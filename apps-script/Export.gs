@@ -1,0 +1,311 @@
+/**
+ * 輸出：把填寫內容做成 Google 文件，再轉成 PDF 或 Word，存進雲端「例行表單輸出／評鑑項次／年度」。
+ * 有綁範本（表單清單「範本檔ID」＝Google 文件）時，複製範本並把 {{欄位代碼}} 換成內容；
+ * 沒有範本就用系統內建的統一格式。
+ *
+ * 範本佔位符：
+ *   {{機構名稱}} {{表單名稱}} {{期別}} {{填寫人}} {{填寫日期}} {{審核人}} {{審核日期}} {{審核意見}}
+ *   {{欄位代碼}}            單選／文字等：填入內容；複選用「、」連接
+ *   {{欄位代碼:框}}         單選／複選：所有選項以 ■／□ 列出（仿紙本）
+ *   {{檢查項目代碼.項目代碼}}   checklist 某一項的結果；{{….項目代碼.說明}} 該項說明
+ *   表格：在範本表格裡放一列含 {{表格代碼.欄代碼}} 的「樣板列」，系統依資料逐列複製。
+ */
+var BOX_ON = '■', BOX_OFF = '□';
+
+function folderByName_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function homeFolder_() {
+  var parents = DriveApp.getFileById(ss_().getId()).getParents();
+  return parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+}
+function settingFolder_(key, name) {
+  var id = setting_(key);
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var f = folderByName_(homeFolder_(), name);
+  saveSetting_(key, f.getId());
+  return f;
+}
+function outFolder_(f, label) {
+  var root = settingFolder_('輸出資料夾ID', '例行表單輸出');
+  var year = String(label || today_()).slice(0, 4);
+  return folderByName_(folderByName_(root, f.item || '未分類'), year);
+}
+
+// ---------- 值轉文字 ----------
+function boxes_(options, v) {
+  var sel = v instanceof Array ? v : [v];
+  return (options || []).map(function (o) { return (sel.indexOf(o) >= 0 ? BOX_ON : BOX_OFF) + o; }).join('  ');
+}
+function text_(fd, v) {
+  if (v == null || v === '') return '';
+  if (fd.type === 'files') return (v || []).map(function (x) { return x.name; }).join('、');
+  if (v instanceof Array) return v.join('、');
+  if (typeof v === 'object') return '';
+  return String(v) + (fd.unit ? ' ' + fd.unit : '');
+}
+function nameOf_(f, r) { return [f.item, f.name, r.label].filter(function (x) { return x; }).join('_').replace(/[\\\/:*?"<>|\n]/g, ' '); }
+
+// ---------- 內建格式 ----------
+function buildDoc_(f, r, data, doc) {
+  var body = doc.getBody();
+  body.setMarginTop(42).setMarginBottom(42).setMarginLeft(48).setMarginRight(48);
+  var st = {};
+  st[DocumentApp.Attribute.FONT_FAMILY] = 'Noto Sans TC';
+  st[DocumentApp.Attribute.FONT_SIZE] = 11;
+  body.setAttributes(st);
+  var head = function (txt, size, bold) {
+    var p = body.appendParagraph(txt).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    p.editAsText().setFontSize(size).setBold(!!bold);
+    return p;
+  };
+  body.getParagraphs()[0].setText(setting_('機構名稱')).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setFontSize(13).setBold(true);
+  head(f.name, 18, true);
+  var meta = [(isFixedCycle_(r.cycle) ? '期別：' : '日期：') + r.label];
+  if (r.due && isFixedCycle_(r.cycle)) meta.push('應完成日：' + r.due);
+  if (f.item) meta.push('評鑑項次：' + f.item);
+  head(meta.join('　'), 10, false);
+
+  (f.schema.sections || []).forEach(function (sec) {
+    var fields = (sec.fields || []).filter(function (fd) { return fd.type !== 'note' && shown_(fd, data); });
+    if (!fields.length) return;
+    var h = body.appendParagraph(sec.title);
+    h.editAsText().setFontSize(12).setBold(true);
+    h.setSpacingBefore(10);
+    var simple = [];
+    var flush = function () {
+      if (!simple.length) return;
+      var t = body.appendTable(simple);
+      for (var i = 0; i < t.getNumRows(); i++) {
+        t.getRow(i).getCell(0).setWidth(130).editAsText().setBold(true);
+        t.getRow(i).editAsText().setFontSize(10);
+      }
+      simple = [];
+    };
+    fields.forEach(function (fd) {
+      var v = data[fd.k];
+      if (fd.type === 'checklist') { flush(); checklistTable_(body, fd, v || {}); return; }
+      if (fd.type === 'table') { flush(); gridTable_(body, fd, v); return; }
+      var s = (fd.type === 'radio' || fd.type === 'checks') ? boxes_(fd.options, v) : text_(fd, v);
+      simple.push([fd.label, s || ' ']);
+    });
+    flush();
+  });
+
+  var sp = body.appendParagraph('');
+  sp.setSpacingBefore(12);
+  var sign = body.appendTable([
+    ['填寫人', r.byName || '', '日期', String(r.submitted || r.updated || '').slice(0, 10)],
+    ['審核', r.status === ST.ok ? r.reviewer : '', '日期', r.status === ST.ok ? String(r.reviewed).slice(0, 10) : '']
+  ]);
+  sign.editAsText().setFontSize(10);
+  if (r.comment) body.appendParagraph('審核意見：' + r.comment).editAsText().setFontSize(10);
+  // 清掉 appendTable 後自動多出的空段落之外的格式
+  return doc;
+}
+function checklistTable_(body, fd, v) {
+  var opts = fd.options || [];
+  var rows = [['項目'].concat(opts).concat(['說明'])], lastG = '';
+  (fd.items || []).forEach(function (it) {
+    if (it.g && it.g !== lastG) { lastG = it.g; rows.push(['【' + it.g + '】'].concat(opts.map(function () { return ''; })).concat([''])); }
+    var x = v[it.k] || {};
+    rows.push([it.label].concat(opts.map(function (o) { return x.v === o ? BOX_ON : BOX_OFF; })).concat([x.note || '']));
+  });
+  var t = body.appendTable(rows);
+  t.editAsText().setFontSize(9.5);
+  t.getRow(0).editAsText().setBold(true);
+  for (var i = 0; i < t.getNumRows(); i++) {
+    t.getRow(i).getCell(0).setWidth(230);
+    for (var j = 1; j <= opts.length; j++) {
+      t.getRow(i).getCell(j).setWidth(44).getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    }
+  }
+}
+function gridTable_(body, fd, v) {
+  var cols = fd.cols || [], rows = [];
+  var head = (fd.rows ? [''] : []).concat(cols.map(function (c) { return c.label; }));
+  rows.push(head);
+  if (fd.rows) {
+    v = v || {};
+    fd.rows.forEach(function (rn, i) {
+      var x = v[i] || v[rn] || {};
+      rows.push([rn].concat(cols.map(function (c) { return text_(c, x[c.k]) || ' '; })));
+    });
+  } else {
+    (v || []).forEach(function (x) { rows.push(cols.map(function (c) { return text_(c, x[c.k]) || ' '; })); });
+    if (rows.length === 1) rows.push(cols.map(function () { return ' '; }));
+  }
+  var t = body.appendTable(rows);
+  t.editAsText().setFontSize(9.5);
+  t.getRow(0).editAsText().setBold(true);
+}
+
+// ---------- 範本 ----------
+function fillTemplate_(f, r, data, doc) {
+  var body = doc.getBody();
+  var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+  var put = function (key, val) { body.replaceText(esc('{{' + key + '}}'), String(val == null ? '' : val)); };
+  // 表格樣板列
+  var tables = body.getTables();
+  tables.forEach(function (t) {
+    for (var i = t.getNumRows() - 1; i >= 0; i--) {
+      var row = t.getRow(i), txt = row.getText(), m = txt.match(/\{\{(\w+)\.\w+\}\}/);
+      if (!m) continue;
+      var fd = fieldOf_(f.schema, m[1]);
+      if (!fd || fd.type !== 'table' || fd.rows) continue;
+      var list = data[fd.k] || [];
+      for (var n = list.length - 1; n >= 0; n--) {
+        var copy = t.insertTableRow(i + 1, row.copy());
+        (fd.cols || []).forEach(function (c) { copy.replaceText(esc('{{' + fd.k + '.' + c.k + '}}'), text_(c, list[n][c.k])); });
+      }
+      t.removeRow(i);
+    }
+  });
+  (f.schema.sections || []).forEach(function (sec) {
+    (sec.fields || []).forEach(function (fd) {
+      var v = shown_(fd, data) ? data[fd.k] : null;
+      if (fd.type === 'checklist') {
+        (fd.items || []).forEach(function (it) {
+          var x = (v || {})[it.k] || {};
+          put(fd.k + '.' + it.k, x.v || '');
+          put(fd.k + '.' + it.k + '.說明', x.note || '');
+          (fd.options || []).forEach(function (o) { put(fd.k + '.' + it.k + '.' + o, x.v === o ? BOX_ON : BOX_OFF); });
+        });
+      } else if (fd.type === 'table' && fd.rows) {
+        fd.rows.forEach(function (rn, i) {
+          var x = (v || {})[i] || {};
+          (fd.cols || []).forEach(function (c) { put(fd.k + '.' + i + '.' + c.k, text_(c, x[c.k])); });
+        });
+      } else if (fd.type !== 'table') {
+        put(fd.k, text_(fd, v));
+        if (fd.options) put(fd.k + ':框', boxes_(fd.options, v));
+      }
+    });
+  });
+  put('機構名稱', setting_('機構名稱'));
+  put('表單名稱', f.name);
+  put('期別', r.label);
+  put('填寫人', r.byName);
+  put('填寫日期', String(r.submitted || r.updated || '').slice(0, 10));
+  put('審核人', r.status === ST.ok ? r.reviewer : '');
+  put('審核日期', r.status === ST.ok ? String(r.reviewed).slice(0, 10) : '');
+  put('審核意見', r.comment || '');
+  body.replaceText('\\{\\{[^}]*\\}\\}', '');           // 沒填到的佔位符清空
+  return doc;
+}
+function fieldOf_(schema, k) {
+  var out = null;
+  (schema.sections || []).forEach(function (s) { (s.fields || []).forEach(function (fd) { if (fd.k === k) out = fd; }); });
+  return out;
+}
+
+// ---------- 轉檔 ----------
+function convert_(docId, folder, name, fmt) {
+  var out = [];
+  if (fmt === 'PDF' || fmt === '兩者') {
+    var pdf = folder.createFile(DriveApp.getFileById(docId).getAs(MimeType.PDF).setName(name + '.pdf'));
+    out.push({ name: pdf.getName(), url: pdf.getUrl(), id: pdf.getId() });
+  }
+  if (fmt === 'Word' || fmt === '兩者') {
+    var blob = UrlFetchApp.fetch('https://docs.google.com/document/d/' + docId + '/export?format=docx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob().setName(name + '.docx');
+    var doc = folder.createFile(blob);
+    out.push({ name: doc.getName(), url: doc.getUrl(), id: doc.getId() });
+  }
+  return out;
+}
+
+/** 輸出一份紀錄。fmt：PDF／Word／兩者（空白＝表單預設）。回傳檔案連結。 */
+function exportRecord(id, fmt) {
+  var r = recOf_(id);
+  if (!r) throw new Error('no_rec');
+  var f = formOf_(r.no);
+  if (!canSee_(f)) throw new Error('forbidden');
+  fmt = /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt;
+  var data = dataOf_(r), folder = outFolder_(f, r.label), name = nameOf_(f, r), doc;
+  if (f.tpl) {
+    var copy = DriveApp.getFileById(f.tpl).makeCopy(name + '（暫存）', folder);
+    doc = fillTemplate_(f, r, data, DocumentApp.openById(copy.getId()));
+  } else {
+    doc = buildDoc_(f, r, data, DocumentApp.create(name + '（暫存）'));
+  }
+  doc.saveAndClose();
+  var files = convert_(doc.getId(), folder, name, fmt);
+  DriveApp.getFileById(doc.getId()).setTrashed(true);
+  withLock_(function () {
+    MEMO_.recs = null;
+    var cur = recOf_(id);
+    if (cur) writeRec_(cur.row, { '輸出檔': files.map(function (x) { return x.url; }).join('\n') });
+  });
+  log_('輸出', f.name + ' ' + r.label, files.map(function (x) { return x.name; }).join('、'));
+  return files;
+}
+
+/** 每日表的月彙整：項目 × 日期一張表（✓ 正常、✗ 異常），下方列出異常說明。ym＝'2027-01'。 */
+function exportMonth(no, ym, fmt) {
+  var f = formOf_(no);
+  if (!canSee_(f)) throw new Error('forbidden');
+  if (!f.schema || !f.schema.monthExport) throw new Error('no_month');
+  if (!/^\d{4}-\d{2}$/.test(String(ym))) throw new Error('bad_period');
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  var fd = null;
+  (f.schema.sections || []).forEach(function (s) { (s.fields || []).forEach(function (x) { if (x.type === 'checklist' && !fd) fd = x; }); });
+  var byDay = {};
+  recRows_().forEach(function (r) { if (r.no === f.no && r.label.slice(0, 7) === ym) byDay[Number(r.label.slice(8, 10))] = r; });
+  var name = [f.item, f.name, ym + '月彙整'].filter(function (x) { return x; }).join('_');
+  var doc = DocumentApp.create(name + '（暫存）'), body = doc.getBody();
+  body.setPageWidth(842).setPageHeight(595).setMarginLeft(24).setMarginRight(24).setMarginTop(28).setMarginBottom(28);
+  body.getParagraphs()[0].setText(setting_('機構名稱')).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(12);
+  body.appendParagraph(f.name + '（' + y + ' 年 ' + m + ' 月）').setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(16);
+  var head = ['項目'], rows = [];
+  for (var d = 1; d <= days; d++) head.push(String(d));
+  rows.push(head);
+  var good = (fd.options || [])[0], notes = [];
+  (fd.items || []).forEach(function (it) {
+    var row = [it.label];
+    for (var d = 1; d <= days; d++) {
+      var r = byDay[d], x = r ? ((dataOf_(r)[fd.k] || {})[it.k] || {}) : {};
+      row.push(!x.v ? '' : x.v === good ? '✓' : '✗');
+      if (x.v && x.v !== good) notes.push(m + '/' + d + ' ' + it.label + '：' + (x.note || x.v));
+    }
+    rows.push(row);
+  });
+  var who = ['檢查人'];
+  for (var d = 1; d <= days; d++) who.push(byDay[d] ? (byDay[d].byName || '').slice(-2) : '');
+  rows.push(who);
+  var t = body.appendTable(rows);
+  t.editAsText().setFontSize(7);
+  t.getRow(0).editAsText().setBold(true);
+  for (var i = 0; i < t.getNumRows(); i++) {
+    t.getRow(i).getCell(0).setWidth(170);
+    for (var j = 1; j <= days; j++) t.getRow(i).getCell(j).setWidth(19).setPaddingLeft(1).setPaddingRight(1);
+  }
+  body.appendParagraph('✓ 正常　✗ 異常　空白＝未填').editAsText().setFontSize(9);
+  if (notes.length) {
+    body.appendParagraph('異常說明').editAsText().setBold(true).setFontSize(11);
+    notes.forEach(function (n) { body.appendListItem(n).editAsText().setFontSize(9).setBold(false); });
+  }
+  doc.saveAndClose();
+  var files = convert_(doc.getId(), outFolder_(f, ym), name, /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt);
+  DriveApp.getFileById(doc.getId()).setTrashed(true);
+  log_('輸出月彙整', f.name + ' ' + ym, files.map(function (x) { return x.name; }).join('、'));
+  return files;
+}
+
+/** 附件上傳（照片、掃描檔，10 MB 以內）。 */
+function uploadFile(o) {
+  o = o || {};
+  var f = formOf_(o.no);
+  if (!canFill_(f)) throw new Error('forbidden');
+  var bytes = Utilities.base64Decode(String(o.b64 || ''));
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('too_big');
+  var type = String(o.type || 'application/octet-stream');
+  if (!/^(image\/|application\/pdf$)/.test(type)) throw new Error('bad_type');
+  var root = settingFolder_('附件資料夾ID', '例行表單附件');
+  var folder = folderByName_(root, (f.item ? f.item + '_' : '') + f.name);
+  var name = String(o.name || 'file').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
+  var file = folder.createFile(Utilities.newBlob(bytes, type, today_() + '_' + name));
+  log_('上傳附件', f.name, file.getName());
+  return { name: name, id: file.getId(), url: file.getUrl() };
+}

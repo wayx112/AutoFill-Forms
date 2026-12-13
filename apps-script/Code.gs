@@ -1,0 +1,169 @@
+/**
+ * 例行表單系統：Google Apps Script 網站後端（綁定在「例行表單系統」試算表上）
+ *
+ * 工作表：
+ *   表單清單   263 張表的主檔（序號、週期、其他週期、評鑑項次、表單名稱、負責單位、督促協助單位、導入系統…）
+ *              系統會在右邊自動補上「啟用填寫、欄位設定、範本檔ID、輸出格式」四欄
+ *   員工       同仁與帳號（帳號、密碼、系統職位、Email…；密碼填完自動加密，試算表不留原密碼）
+ *   系統職位   各職位說明（給人看的）
+ *   指派       （選填）某張表指定由誰填、誰審，優先於「負責單位」自動對應
+ *   填寫紀錄   每一期／每一筆填寫內容（JSON）
+ *   設定       通知方式、提醒天數、輸出資料夾等
+ *   修改紀錄   稽核軌跡
+ *   提醒紀錄   寄過的 Email、日曆同步紀錄
+ *
+ * 權限全部在伺服器端判斷：網頁只拿得到登入者看得到的資料。
+ */
+var APP_TITLE = '例行表單系統';
+var CHUNK = 45000;                 // 儲存格上限 50,000 字，JSON 分段存
+
+function doGet() {
+  var t = HtmlService.createTemplateFromFile('Index');
+  t.logo = LOGO_B64;
+  return t.evaluate()
+    .setTitle(APP_TITLE)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+// ---------- 試算表小工具 ----------
+var MEMO_ = {};
+function ss_() { return MEMO_.ss || (MEMO_.ss = SpreadsheetApp.getActiveSpreadsheet()); }
+/** 取得工作表，沒有就建立並寫入標題列；標題缺的欄位補在最右邊。回傳 {sh, col:{標題:欄號}, w}。 */
+function table_(name, head) {
+  var key = 'tbl_' + name;
+  if (MEMO_[key]) return MEMO_[key];
+  var sh = ss_().getSheetByName(name);
+  if (!sh) {
+    sh = ss_().insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  var w = Math.max(sh.getLastColumn(), 1);
+  var H = sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); });
+  var miss = (head || []).filter(function (c) { return H.indexOf(c) < 0; });
+  if (miss.length) {
+    var max = sh.getMaxColumns(), need = H.length + miss.length;
+    if (need > max) sh.insertColumnsAfter(max, need - max);
+    sh.getRange(1, H.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold');
+    H = H.concat(miss);
+  }
+  var col = {};
+  H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
+  return (MEMO_[key] = { sh: sh, col: col, w: H.length, head: H });
+}
+/** 讀整張表成物件陣列（_row＝列號）。 */
+function rows_(t) {
+  var n = t.sh.getLastRow();
+  if (n < 2) return [];
+  return t.sh.getRange(2, 1, n - 1, t.w).getValues().map(function (r, i) {
+    var o = { _row: i + 2 };
+    t.head.forEach(function (h, j) { if (h) o[h] = r[j] instanceof Date ? r[j] : (r[j] == null ? '' : r[j]); });
+    return o;
+  });
+}
+function str_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  return String(v == null ? '' : v).trim();
+}
+function today_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function now_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'); }
+function props_() { return PropertiesService.getScriptProperties(); }
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+// ---------- 設定 ----------
+var SETTINGS_SHEET = '設定';
+var SETTING_DEFAULTS = {
+  '機構名稱': '嘉義縣私立雙福寶佛門老人長期照顧中心',
+  '通知方式': '日曆',            // 日曆／Email／兩者／關閉
+  '提前提醒天數': '3',
+  '逾期通知主管天數': '3',
+  '每日提醒時間': '7',           // 每天幾點跑逾期檢查（0–23）
+  '日曆ID': '',                  // 空白＝第一次同步時自動建立「例行表單提醒」日曆
+  '輸出資料夾ID': '',            // 空白＝在試算表所在資料夾建立「例行表單輸出」
+  '附件資料夾ID': '',
+  '範本資料夾ID': '1F385Gm7grPSxvXeUl_lDIyX_Y0PvoSOk',
+  '啟用日期': '',                // 從這天開始計算待辦（空白＝第一次開啟的日期）
+  '網址': ''
+};
+var SETTING_NOTES = {
+  '通知方式': '日曆／Email／兩者／關閉',
+  '提前提醒天數': 'Email 提醒：應完成日前幾天先提醒（每日表不提醒）',
+  '逾期通知主管天數': '逾期超過幾天另外通知審核主管',
+  '日曆ID': '空白＝自動建立「例行表單提醒」日曆',
+  '輸出資料夾ID': '空白＝在試算表所在資料夾自動建立「例行表單輸出」',
+  '啟用日期': '從這天開始計算待辦，之前的期別不算逾期'
+};
+function settings_() {
+  if (MEMO_.settings) return MEMO_.settings;
+  var t = table_(SETTINGS_SHEET, ['項目', '值', '說明']), out = {}, have = {};
+  rows_(t).forEach(function (r) { var k = str_(r['項目']); if (k) { have[k] = 1; out[k] = str_(r['值']); } });
+  var add = Object.keys(SETTING_DEFAULTS).filter(function (k) { return !have[k]; });
+  if (add.length) {
+    if (!have['啟用日期']) SETTING_DEFAULTS['啟用日期'] = today_();
+    var vals = add.map(function (k) { out[k] = SETTING_DEFAULTS[k]; return [k, SETTING_DEFAULTS[k], SETTING_NOTES[k] || '']; });
+    t.sh.getRange(t.sh.getLastRow() + 1, 1, vals.length, 3).setNumberFormat('@').setValues(vals);
+  }
+  return (MEMO_.settings = out);
+}
+function setting_(k) { return settings_()[k] || ''; }
+function saveSetting_(k, v) {
+  var t = table_(SETTINGS_SHEET, ['項目', '值', '說明']);
+  settings_();
+  var r = rows_(t).filter(function (x) { return str_(x['項目']) === k; })[0];
+  if (r) t.sh.getRange(r._row, 2).setNumberFormat('@').setValue(String(v));
+  else t.sh.appendRow([k, String(v), '']);
+  MEMO_.settings[k] = String(v);
+}
+
+// ---------- 修改紀錄 ----------
+var LOG_SHEET = '修改紀錄';
+function log_(action, target, detail) {
+  try {
+    var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+    t.sh.appendRow([now_(), SESSION_ ? SESSION_.id : '(系統)', SESSION_ ? SESSION_.name : '', action, target, String(detail || '').slice(0, 2000)]);
+  } catch (e) {}
+}
+function getLog(n) {
+  need_(LV.系統管理員);
+  var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+  var last = t.sh.getLastRow();
+  n = Math.min(Number(n) || 200, 1000);
+  if (last < 2) return [];
+  var from = Math.max(2, last - n + 1);
+  return t.sh.getRange(from, 1, last - from + 1, 6).getValues().reverse().map(function (r) { return r.map(str_); });
+}
+
+// ---------- 網頁 API：所有呼叫都經過 api()，先驗證登入身分 ----------
+// 用函式回傳（不是頂層物件）：Apps Script 依檔案順序載入，頂層物件引用其他檔案的函式會找不到
+function apiTable_() { return {
+  boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
+  newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
+  listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
+  exportMonth: exportMonth, uploadFile: uploadFile,
+  listAccounts: listAccounts, saveAccount: saveAccount, changePassword: changePassword,
+  getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
+  getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig
+}; }
+function api(tok, fn, args) {
+  var table = apiTable_();
+  if (!Object.prototype.hasOwnProperty.call(table, fn)) throw new Error('bad_fn');
+  SESSION_ = session_(tok);
+  if (!SESSION_) throw new Error('need_login');
+  return table[fn].apply(null, args || []);
+}
+
+/** 登入後第一次載入：身分、選單、設定摘要。 */
+function boot() {
+  var s = SESSION_;
+  return {
+    who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
+    org: setting_('機構名稱'),
+    can: { review: s.level >= LV.副主任, overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
+    today: today_()
+  };
+}

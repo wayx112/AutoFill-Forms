@@ -1,0 +1,437 @@
+/**
+ * 表單、指派、填寫紀錄、待辦、審核、總覽。
+ */
+var FORMS_SHEET = '表單清單';
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式'];
+var ASSIGN_SHEET = '指派';
+var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
+var REC_SHEET = '填寫紀錄';
+var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
+                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '內容', '內容2', '內容3', '內容4'];
+var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可' };
+
+// ---------- 表單清單 ----------
+function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
+/** 去掉【】與（）裡的補充說明，用來對應內建欄位設定。 */
+function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
+function forms_() {
+  if (MEMO_.forms) return MEMO_.forms;
+  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
+  var out = [];
+  rows_(t).forEach(function (r) {
+    var no = str_(r['序號']), full = str_(r['表單名稱']);
+    if (!no || !full) return;
+    var name = firstLine_(full), schema = null, custom = str_(r['欄位設定']);
+    if (custom) { try { schema = JSON.parse(custom); } catch (e) { schema = null; } }
+    if (!schema) schema = FORM_DEFS[name] || FORM_DEFS[baseName_(name)] || null;
+    var sys = /ⅴ|v|✓|✔|是/i.test(str_(r['導入系統']));
+    out.push({
+      row: r._row, no: no, name: name, full: full, item: str_(r['評鑑項次']),
+      cycles: [str_(r['週期']), str_(r['其他週期'])].filter(function (c) { return c; }),
+      resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
+      sys: sys, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
+      tpl: str_(r['範本檔ID']), fmt: str_(r['輸出格式']) || 'PDF'
+    });
+  });
+  return (MEMO_.forms = out);
+}
+function formOf_(no) {
+  var f = forms_().filter(function (x) { return x.no === String(no); })[0];
+  if (!f) throw new Error('no_form');
+  return f;
+}
+function fixedCycles_(f) { return f.cycles.filter(isFixedCycle_); }
+function isEventForm_(f) { return !fixedCycles_(f).length; }
+
+// ---------- 指派：誰填、誰審 ----------
+function assignRows_() {
+  if (MEMO_.assign) return MEMO_.assign;
+  var m = {};
+  rows_(table_(ASSIGN_SHEET, ASSIGN_HEAD)).forEach(function (r) { var no = str_(r['表單序號']); if (no) m[no] = r; });
+  return (MEMO_.assign = m);
+}
+function peopleFrom_(s) {
+  return String(s || '').split(/[、,，\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x; })
+    .map(function (x) { return acctOf_(nid_(x)) || staffByName_(x); }).filter(function (a) { return a && a.on; });
+}
+function byTitles_(text) {
+  var want = splitTitles_(text);
+  return staff_().filter(function (a) { return a.on && a.titles.some(function (t) { return want.indexOf(t) >= 0; }); });
+}
+/** 負責填寫的人：「指派」工作表優先，否則依「負責單位」對應員工的「對應總表職稱」。 */
+function assignees_(f) {
+  var key = 'as_' + f.no;
+  if (MEMO_[key]) return MEMO_[key];
+  var a = assignRows_()[f.no], list = a && str_(a['填寫人']) ? peopleFrom_(a['填寫人']) : byTitles_(f.resp);
+  return (MEMO_[key] = list);
+}
+/** 審核人：「指派」工作表優先，否則依「督促協助單位」對應；都沒有就是主任層級的人。 */
+function reviewers_(f) {
+  var key = 'rv_' + f.no;
+  if (MEMO_[key]) return MEMO_[key];
+  var a = assignRows_()[f.no], list = a && str_(a['審核人']) ? peopleFrom_(a['審核人']) : byTitles_(f.sup);
+  list = list.filter(function (p) { return p.level >= LV.副主任; });
+  if (!list.length) list = staff_().filter(function (p) { return p.on && p.level === LV.主任; });
+  return (MEMO_[key] = list);
+}
+function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
+function canSee_(f) { return SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
+function canFill_(f) { return f.ready && (SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id)); }
+function canReview_(f, rec) {
+  if (!(SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id))) return false;
+  return !rec || rec.by !== SESSION_.id || SESSION_.level >= LV.管理員;
+}
+
+// ---------- 填寫紀錄 ----------
+function recTable_() { return table_(REC_SHEET, REC_HEAD); }
+function recRows_() {
+  if (MEMO_.recs) return MEMO_.recs;
+  MEMO_.recs = rows_(recTable_()).filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
+    return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
+             label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
+             by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
+             submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
+             files: str_(r['輸出檔']), summary: str_(r['摘要']),
+             _json: [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
+  });
+  return MEMO_.recs;
+}
+function recOf_(id) { return recRows_().filter(function (r) { return r.id === id; })[0] || null; }
+function recFor_(no, cycle, label) {
+  return recRows_().filter(function (r) { return r.no === no && r.label === label && (!cycle || r.cycle === cycle); })[0] || null;
+}
+function recMeta_(r) {
+  var o = {};
+  Object.keys(r).forEach(function (k) { if (k !== '_json' && k !== 'row') o[k] = r[k]; });
+  return o;
+}
+function dataOf_(r) { try { return JSON.parse(r._json || '{}') || {}; } catch (e) { return {}; } }
+function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.ok); }
+
+/** 寫回一列（只寫有給的欄位）。 */
+function writeRec_(row, o) {
+  var t = recTable_();
+  Object.keys(o).forEach(function (k) {
+    if (k === 'json') {
+      var s = o.json, parts = [s.slice(0, CHUNK), s.slice(CHUNK, CHUNK * 2), s.slice(CHUNK * 2, CHUNK * 3), s.slice(CHUNK * 3)];
+      if (s.length > CHUNK * 4) throw new Error('too_big');
+      ['內容', '內容2', '內容3', '內容4'].forEach(function (c, i) { t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(parts[i]); });
+    } else if (t.col[k]) {
+      t.sh.getRange(row, t.col[k]).setNumberFormat('@').setValue(o[k] == null ? '' : String(o[k]));
+    }
+  });
+}
+
+/** 依欄位設定只留下表單有的欄位。 */
+function cleanData_(schema, data) {
+  var out = {};
+  data = data || {};
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (f) {
+      if (!f.k || f.type === 'note') return;
+      var v = data[f.k];
+      if (v == null || v === '') return;
+      out[f.k] = JSON.parse(JSON.stringify(v));
+    });
+  });
+  return out;
+}
+function missing_(schema, data) {
+  var miss = [];
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (f) {
+      if (!f.req || !shown_(f, data)) return;
+      var v = data[f.k];
+      var empty = v == null || v === '' || (v instanceof Array && !v.length) || (typeof v === 'object' && !(v instanceof Array) && !Object.keys(v).length);
+      if (empty) miss.push(f.label);
+    });
+  });
+  return miss;
+}
+function shown_(f, data) {
+  if (!f.show) return true;
+  var v = data[f.show.k], want = f.show.in || [f.show.eq];
+  if (v instanceof Array) return v.some(function (x) { return want.indexOf(x) >= 0; });
+  return want.indexOf(v) >= 0;
+}
+function summaryOf_(schema, data) {
+  return (schema.summary || []).map(function (k) {
+    var v = data[k];
+    return v instanceof Array ? v.join('、') : str_(v);
+  }).filter(function (x) { return x; }).join('／').slice(0, 200);
+}
+
+// ---------- 待辦 ----------
+var LOOKBACK_DAILY = 14;            // 每日表：只往回看兩週的漏填
+function startDate_() { return setting_('啟用日期') || today_(); }
+/** 某張表在 [from, today] 之間每一期的狀態。 */
+function periodStatus_(f, cycle, from, today, max) {
+  return periodsBetween_(cycle, from, today, max).map(function (p) {
+    var r = recFor_(f.no, cycle, p.label);
+    return { cycle: cycle, label: p.label, start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
+  });
+}
+function myTodo() {
+  var today = today_(), start = startDate_(), me = SESSION_.id, out = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] };
+  forms_().forEach(function (f) {
+    if (!f.ready || !has_(assignees_(f), me)) return;
+    if (isEventForm_(f)) { out.events.push({ no: f.no, name: f.name, item: f.item, cycle: f.cycles[0] || '' }); return; }
+    fixedCycles_(f).forEach(function (c) {
+      var from = start;
+      if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -LOOKBACK_DAILY + 1)); if (lb > from) from = lb; }
+      var daily = CYCLE_DEF[c].kind === 'day', late = [];
+      periodStatus_(f, c, from, today, 60).forEach(function (p) {
+        if (p.status === ST.sub || p.status === ST.ok) return;
+        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
+        if (p.status === ST.back) out.back.push(card);
+        else if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
+        else if (p.due < today) out.overdue.push(card);
+        else if (p.due === today) out.today.push(card);
+        else if (card.days <= 7) out.soon.push(card);
+        else out.later.push(card);
+        if (p.status === ST.draft) card.draft = true;
+      });
+      if (late.length === 1) out.overdue.push(late[0]);
+      else if (late.length) {
+        var last = late[late.length - 1];
+        out.overdue.push({ no: f.no, name: f.name, item: f.item, cycle: c, label: last.label + ' 起共 ' + late.length + ' 天未填', due: last.due,
+                           days: last.days, group: late.map(function (x) { return x.label; }) });
+      }
+    });
+  });
+  // 自己的事件型草稿／退回
+  recRows_().forEach(function (r) {
+    if (r.by !== me || r.status === ST.sub || r.status === ST.ok) return;
+    var f = forms_().filter(function (x) { return x.no === r.no; })[0];
+    if (!f || !isEventForm_(f)) return;
+    (r.status === ST.back ? out.back : out.draft).push({ no: r.no, name: r.name, item: f.item, cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary });
+  });
+  var byDue = function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; };
+  ['overdue', 'today', 'soon', 'later'].forEach(function (k) { out[k].sort(byDue); });
+  if (SESSION_.level >= LV.副主任) out.reviews = reviewQueue().length;
+  return out;
+}
+
+// ---------- 表單列表、開表單 ----------
+function listForms() {
+  return forms_().filter(function (f) { return f.sys && canSee_(f); }).map(function (f) {
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, event: isEventForm_(f),
+             mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
+  });
+}
+function formMeta_(f) {
+  return { no: f.no, name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
+           fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
+           assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
+}
+/** 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。 */
+function openForm(no) {
+  var f = formOf_(no);
+  if (!canSee_(f)) throw new Error('forbidden');
+  var out = { form: formMeta_(f), canFill: canFill_(f), periods: [], records: [] };
+  var today = today_(), start = startDate_();
+  fixedCycles_(f).forEach(function (c) {
+    var from = ymd_(addDays_(parseYmd_(today), -400));
+    out.periods = out.periods.concat(periodStatus_(f, c, from < start ? from : start, today, CYCLE_DEF[c].kind === 'day' ? 31 : 12)
+      .map(function (p) { p.late = !isDone_({ status: p.status }) && p.due < today && p.due >= start; return p; }));
+  });
+  out.records = recRows_().filter(function (r) { return r.no === f.no; }).slice(-200).reverse().map(recMeta_);
+  return out;
+}
+/**
+ * 開一份填寫紀錄：{id} 開舊的；{no, cycle, label} 開固定週期某一期（沒有就是空白）；{no, isNew:true} 事件型新增。
+ * 回傳表單設定、資料、上一期資料（參考用）與可以做的動作。
+ */
+function openRecord(q) {
+  q = q || {};
+  var r = q.id ? recOf_(q.id) : null;
+  var f = formOf_(r ? r.no : q.no);
+  if (!canSee_(f)) throw new Error('forbidden');
+  if (!f.schema) throw new Error('no_schema');
+  var cycle = r ? r.cycle : (q.cycle || f.cycles[0] || ''), label = r ? r.label : String(q.label || '');
+  if (!r && label && isFixedCycle_(cycle)) r = recFor_(f.no, cycle, label);
+  var due = r ? r.due : '';
+  if (!r && isFixedCycle_(cycle)) {
+    if (!label) label = periodOf_(cycle, today_()).label;
+    due = periodByLabel_(cycle, label).due;
+  }
+  // 上一期（固定週期）或同表最近一筆（事件型）作參考
+  var prev = null;
+  var mine = recRows_().filter(function (x) { return x.no === f.no && (!r || x.id !== r.id) && (x.status === ST.ok || x.status === ST.sub); });
+  if (isFixedCycle_(cycle)) mine = mine.filter(function (x) { return x.label < label; });
+  if (mine.length) {
+    mine.sort(function (a, b) { return a.label < b.label ? 1 : -1; });
+    prev = { label: mine[0].label, data: dataOf_(mine[0]), by: mine[0].byName };
+  }
+  var status = r ? r.status : '';
+  var editable = canFill_(f) && (status !== ST.ok || SESSION_.level >= LV.系統管理員);
+  return {
+    form: formMeta_(f), schema: f.schema, staff: staffNames_(),
+    rec: r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' },
+    data: r ? dataOf_(r) : {}, prev: prev, me: SESSION_.name,
+    can: { edit: editable, review: !!r && status === ST.sub && canReview_(f, r), del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
+           export: !!r }
+  };
+}
+function periodByLabel_(cycle, label) {
+  // 從標籤反推：往回找最多 3 年內符合的那一期
+  var ps = periodsBetween_(cycle, ymd_(addDays_(parseYmd_(today_()), -1100)), ymd_(addDays_(parseYmd_(today_()), 370)), 1500);
+  var p = ps.filter(function (x) { return x.label === label; })[0];
+  if (!p) throw new Error('bad_period');
+  return p;
+}
+function staffNames_() { return staff_().filter(function (a) { return a.on; }).map(function (a) { return { name: a.name, title: a.title }; }); }
+function newRecord(no) { return openRecord({ no: no, isNew: true }); }
+
+/** 存檔：action = 'draft'（存草稿）或 'submit'（送審）。 */
+function saveRecord(o) {
+  o = o || {};
+  return withLock_(function () {
+    MEMO_.recs = null;
+    var r = o.id ? recOf_(o.id) : null;
+    var f = formOf_(r ? r.no : o.no);
+    if (!canFill_(f)) throw new Error('forbidden');
+    if (r && r.status === ST.ok && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
+    var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
+    var data = cleanData_(f.schema, o.data);
+    if (!r) {
+      if (isFixedCycle_(cycle)) {
+        if (!label) label = periodOf_(cycle, today_()).label;
+        due = periodByLabel_(cycle, label).due;
+        r = recFor_(f.no, cycle, label);                  // 別人剛好也開了同一期：寫進同一份
+        if (r && r.status === ST.ok) throw new Error('locked_rec');
+      } else {
+        var pk = f.schema.periodKey;
+        label = (pk && data[pk]) ? String(data[pk]).slice(0, 10) : today_();
+      }
+    } else if (!isFixedCycle_(cycle) && f.schema.periodKey && data[f.schema.periodKey]) {
+      label = String(data[f.schema.periodKey]).slice(0, 10);
+    }
+    var submit = o.action === 'submit';
+    if (submit) {
+      var miss = missing_(f.schema, data);
+      if (miss.length) throw new Error('missing:' + miss.join('、'));
+    }
+    var json = JSON.stringify(data), now = now_();
+    var status = submit ? ST.sub : (r && r.status === ST.sub ? ST.sub : (r && r.status === ST.ok ? ST.ok : ST.draft));
+    var fields = { '期別': label, '狀態': status, '填寫人帳號': SESSION_.id, '填寫人': SESSION_.name, '更新時間': now, '摘要': summaryOf_(f.schema, data), json: json };
+    if (submit) { fields['送審時間'] = now; fields['審核意見'] = ''; }
+    var id;
+    if (r) {
+      id = r.id;
+      writeRec_(r.row, fields);
+    } else {
+      var t = recTable_();
+      id = Utilities.getUuid().slice(0, 8) + Date.now().toString(36);
+      var row = Math.max(t.sh.getLastRow(), 1) + 1;
+      fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
+      writeRec_(row, fields);
+    }
+    MEMO_.recs = null;
+    log_(submit ? '送審' : '存檔', f.name + ' ' + label, '紀錄 ' + id);
+    if (submit) try { notifyReviewers_(f, recOf_(id)); } catch (e) {}
+    return openRecord({ id: id });
+  });
+}
+
+/** 審核：ok=true 核可；false 退回（要附意見）。 */
+function reviewRecord(id, ok, comment) {
+  return withLock_(function () {
+    MEMO_.recs = null;
+    var r = recOf_(id);
+    if (!r) throw new Error('no_rec');
+    var f = formOf_(r.no);
+    if (r.status !== ST.sub || !canReview_(f, r)) throw new Error('forbidden');
+    comment = String(comment || '').trim().slice(0, 1000);
+    if (!ok && !comment) throw new Error('need_comment');
+    writeRec_(r.row, { '狀態': ok ? ST.ok : ST.back, '審核人': SESSION_.name, '審核時間': now_(), '審核意見': comment });
+    MEMO_.recs = null;
+    log_(ok ? '核可' : '退回', f.name + ' ' + r.label, comment);
+    if (!ok) try { notifyReturned_(f, recOf_(id)); } catch (e) {}
+    return openRecord({ id: id });
+  });
+}
+function deleteRecord(id) {
+  return withLock_(function () {
+    MEMO_.recs = null;
+    var r = recOf_(id);
+    if (!r) throw new Error('no_rec');
+    if (r.status === ST.ok || !(r.by === SESSION_.id || SESSION_.level >= LV.系統管理員)) throw new Error('forbidden');
+    recTable_().sh.deleteRow(r.row);
+    MEMO_.recs = null;
+    log_('刪除', r.name + ' ' + r.label, '紀錄 ' + id + '（' + r.status + '）');
+    return true;
+  });
+}
+function listRecords(no) {
+  var f = formOf_(no);
+  if (!canSee_(f)) throw new Error('forbidden');
+  return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
+}
+/** 待我審核。 */
+function reviewQueue() {
+  if (SESSION_.level < LV.副主任) return [];
+  return recRows_().filter(function (r) {
+    if (r.status !== ST.sub) return false;
+    var f = forms_().filter(function (x) { return x.no === r.no; })[0];
+    return f && canReview_(f, r);
+  }).map(recMeta_);
+}
+
+/** 總覽（主任以上）：每張可填寫的表本期狀態、逾期數、負責人。 */
+function overview() {
+  need_(LV.主任);
+  var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 };
+  forms_().forEach(function (f) {
+    if (!f.sys) return;
+    var who = assignees_(f).map(function (p) { return p.name; });
+    var o = { no: f.no, name: f.name, item: f.item, cycles: f.cycles, ready: f.ready, event: isEventForm_(f), assignees: who, cur: [], late: 0, count: 0 };
+    if (f.ready) {
+      tot.forms++;
+      if (!who.length) tot.unassigned++;
+      fixedCycles_(f).forEach(function (c) {
+        var from = start;
+        if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -30)); if (lb > from) from = lb; }
+        var ps = periodStatus_(f, c, from, today, 400);
+        if (ps[0]) o.cur.push({ cycle: c, label: ps[0].label, due: ps[0].due, status: ps[0].status });
+        o.late += ps.filter(function (p) { return p.due < today && !isDone_({ status: p.status }); }).length;
+      });
+      o.count = recRows_().filter(function (r) { return r.no === f.no; }).length;
+      if (o.cur.length && o.cur.every(function (c) { return isDone_({ status: c.status }); })) tot.done++;
+      tot.late += o.late;
+    }
+    rows.push(o);
+  });
+  tot.review = recRows_().filter(function (r) { return r.status === ST.sub; }).length;
+  return { rows: rows, tot: tot, today: today, start: start };
+}
+
+// ---------- 表單管理（系統管理員） ----------
+function listFormConfig() {
+  need_(LV.系統管理員);
+  return forms_().map(function (f) {
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, hasSchema: !!f.schema, ready: f.ready,
+             tpl: f.tpl, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
+             assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
+             assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
+  });
+}
+/** 存一張表的設定：啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
+function saveFormConfig(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  return withLock_(function () {
+    var f = formOf_(o.no), t = table_(FORMS_SHEET, FORM_EXTRA);
+    if (o.ready != null) t.sh.getRange(f.row, t.col['啟用填寫']).setValue(o.ready ? '' : '否');
+    if (o.tpl != null) t.sh.getRange(f.row, t.col['範本檔ID']).setNumberFormat('@').setValue(String(o.tpl).replace(/^.*\/d\/([\w-]+).*$/, '$1').trim());
+    if (o.fmt != null) t.sh.getRange(f.row, t.col['輸出格式']).setValue(/^(PDF|Word|兩者)$/.test(o.fmt) ? o.fmt : 'PDF');
+    if (o.fill != null || o.review != null) {
+      var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
+      var row = cur ? cur._row : Math.max(at.sh.getLastRow(), 1) + 1;
+      at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
+    }
+    log_('表單設定', f.name, JSON.stringify(o));
+    MEMO_ = {};
+    return listFormConfig();
+  });
+}

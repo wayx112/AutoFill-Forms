@@ -1,0 +1,180 @@
+/**
+ * 帳號與登入：沿用 Resident Services System 的做法。
+ * 帳號就寫在「員工」工作表：填「帳號」與「密碼」就能登入；密碼一填完（或第一次登入時）自動加密，
+ * 雜湊與鹽存在「密碼雜湊」「鹽」欄，密碼格改成「已設定」。
+ * 系統職位看「系統職位」欄，空白就看「建議系統職位」欄：系統管理員／管理員／主任／副主任／填寫者。
+ * 「對應總表職稱」欄（例如：副主任、護理師、社工行政）決定這個人負責「表單清單」裡哪些「負責單位」的表。
+ */
+var STAFF_SHEET = '員工';
+var STAFF_COLS = ['姓名', '職稱', '部門', '在職', '帳號', '密碼', '系統職位', 'Email', '密碼雜湊', '鹽', '最後登入'];
+var SET_ = '已設定';
+var SESS_HOURS = 12;
+var SESSION_ = null;               // 這次呼叫的登入者
+/** 職位等級：數字越大看得越多。要加新職位，在這裡加一行即可。 */
+var LV = { '填寫者': 1, '副主任': 2, '主任': 3, '管理員': 4, '系統管理員': 5 };
+var ON_RE = /^(是|Y|YES|在職|TRUE|1|啟用)?$/i;
+
+function staffTable_() { return table_(STAFF_SHEET, STAFF_COLS); }
+function nid_(x) { return String(x == null ? '' : x).trim().toLowerCase().split('@')[0]; }
+function cleanTitle_(t) { return String(t || '').replace(/[？?（）()]/g, '').replace(/總表未列|簽到對象/g, '').trim(); }
+function splitTitles_(s) {
+  return String(s || '').split(/[、,，\/\n\s]+/).map(cleanTitle_).filter(function (x) { return x; });
+}
+function roleOfRow_(r) {
+  var sys = str_(r['系統職位']) || str_(r['建議系統職位']);
+  return LV[sys] ? sys : '';
+}
+
+/** 全部員工（含沒有帳號的人），每個人：id, name, title, titles（對應總表職稱）, role, level, email, on。 */
+function staff_() {
+  if (MEMO_.staff) return MEMO_.staff;
+  var t = staffTable_(), out = [];
+  rows_(t).forEach(function (r) {
+    var name = str_(r['姓名']);
+    if (!name || !str_(r['職稱']) && !str_(r['帳號'])) return;           // 備註列
+    var role = roleOfRow_(r);
+    var titles = splitTitles_(r['對應總表職稱'] || r['對應總表職稱（建議）'] || r['對應總表職稱(建議)']);
+    out.push({
+      row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']),
+      titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
+      on: ON_RE.test(str_(r['在職'])), hash: str_(r['密碼雜湊']), salt: str_(r['鹽']),
+      plain: str_(r['密碼']) && str_(r['密碼']) !== SET_ ? str_(r['密碼']) : '', last: str_(r['最後登入'])
+    });
+  });
+  return (MEMO_.staff = out);
+}
+function acctOf_(id) { return staff_().filter(function (a) { return a.id && a.id === id; })[0] || null; }
+function staffByName_(name) { return staff_().filter(function (a) { return a.name === name; })[0] || null; }
+
+function hash_(pw, salt) {
+  var h = salt + '|' + pw;
+  for (var i = 0; i < 1000; i++) {
+    h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + salt, Utilities.Charset.UTF_8));
+  }
+  return h;
+}
+/** 員工表裡新填的密碼：加密存起來，密碼格改成「已設定」。 */
+function hashPlain_() {
+  var t = staffTable_(), done = 0;
+  staff_().forEach(function (a) {
+    if (!a.plain) return;
+    var salt = Utilities.getUuid().replace(/-/g, '');
+    t.sh.getRange(a.row, t.col['密碼雜湊']).setNumberFormat('@').setValue(hash_(a.plain, salt));
+    t.sh.getRange(a.row, t.col['鹽']).setNumberFormat('@').setValue(salt);
+    t.sh.getRange(a.row, t.col['密碼']).setNumberFormat('@').setValue(SET_);
+    done++;
+  });
+  if (done) MEMO_.staff = null;
+  return done;
+}
+/** 簡易觸發：在員工表打完密碼就立刻加密。 */
+function onEdit(e) {
+  try {
+    var sh = e && e.range && e.range.getSheet();
+    if (!sh || sh.getName() !== STAFF_SHEET) return;
+    var t = staffTable_();
+    if (e.range.getColumn() <= t.col['密碼'] && e.range.getLastColumn() >= t.col['密碼']) hashPlain_();
+  } catch (err) {}
+}
+
+function secret_() {
+  var s = props_().getProperty('sessSecret');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props_().setProperty('sessSecret', s); }
+  return s;
+}
+function sign_(body) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, secret_())); }
+
+/** 公開：帳號密碼登入。成功回傳登入憑證（12 小時有效）；同一帳號錯 10 次鎖 10 分鐘。 */
+function login(id, pw) {
+  id = nid_(id);
+  pw = String(pw || '');
+  var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
+  if (fails >= 10 || all >= 200) throw new Error('locked');
+  var a = acctOf_(id);
+  if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
+  if (!a || !a.on || !a.salt || !pw || hash_(pw, a.salt) !== a.hash) {
+    c.put(fk, String(fails + 1), 600);
+    c.put('lf_all', String(all + 1), 600);
+    throw new Error('bad_login');
+  }
+  if (!a.level) throw new Error('no_role');
+  c.remove(fk);
+  try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); } catch (e) {}
+  var exp = Date.now() + SESS_HOURS * 3600e3, body = [id, exp, a.salt.slice(0, 8)].join('|');
+  return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
+}
+/** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過。 */
+function session_(tok) {
+  var p = String(tok || '').split('|');
+  if (p.length !== 4 || Number(p[1]) < Date.now() || sign_(p.slice(0, 3).join('|')) !== p[3]) return null;
+  var a = acctOf_(p[0]);
+  if (!a || !a.on || !a.level || a.salt.slice(0, 8) !== p[2]) return null;
+  return { id: a.id, name: a.name, role: a.role, level: a.level, titles: a.titles, email: a.email };
+}
+function need_(lv) { if (!SESSION_ || SESSION_.level < lv) throw new Error('forbidden'); }
+
+/** 自己改密碼。 */
+function changePassword(oldPw, newPw) {
+  newPw = String(newPw || '');
+  if (newPw.length < 6) throw new Error('bad_pw');
+  var a = acctOf_(SESSION_.id);
+  if (!a || hash_(String(oldPw || ''), a.salt) !== a.hash) throw new Error('bad_login');
+  return withLock_(function () {
+    var t = staffTable_(), salt = Utilities.getUuid().replace(/-/g, '');
+    t.sh.getRange(a.row, t.col['密碼雜湊']).setNumberFormat('@').setValue(hash_(newPw, salt));
+    t.sh.getRange(a.row, t.col['鹽']).setNumberFormat('@').setValue(salt);
+    MEMO_.staff = null;
+    log_('改密碼', a.id, '');
+    var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, salt.slice(0, 8)].join('|');
+    return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
+  });
+}
+
+/** 人員管理：列出全部員工（不含密碼雜湊）。 */
+function listAccounts() {
+  need_(LV.系統管理員);
+  return staff_().map(function (a) {
+    return { row: a.row, id: a.id, name: a.name, title: a.title, dept: a.dept, titles: a.titles.join('、'), role: a.role,
+             email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), last: a.last.slice(0, 16) };
+  });
+}
+/** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效）。 */
+function saveAccount(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var id = nid_(o.id), name = String(o.name || '').trim().slice(0, 40), pw = String(o.pw || '');
+  var role = String(o.role || '').trim(), email = String(o.email || '').trim().slice(0, 100);
+  if (id && !/^[a-z0-9_.-]{2,40}$/.test(id)) throw new Error('bad_id');
+  if (!name) throw new Error('bad_name');
+  if (role && !LV[role]) throw new Error('bad_role');
+  if (pw && pw.length < 6) throw new Error('bad_pw');
+  if (pw && !id) throw new Error('need_id');
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('bad_email');
+  return withLock_(function () {
+    var t = staffTable_(), list = staff_();
+    var row = Number(o.row) || 0;
+    if (row && !list.some(function (a) { return a.row === row; })) row = 0;
+    if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
+    if (!row) row = Math.max(t.sh.getLastRow(), 1) + 1;
+    var put = function (c, v) { if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(v); };
+    put('姓名', name);
+    if (o.title != null) put('職稱', String(o.title).trim().slice(0, 30));
+    if (o.dept != null) put('部門', String(o.dept).trim().slice(0, 30));
+    put('帳號', id);
+    put('系統職位', role);
+    put('Email', email);
+    put('在職', o.on === false ? '否' : '是');
+    if (o.titles != null) {
+      var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+      if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
+      t.sh.getRange(row, tc).setNumberFormat('@').setValue(splitTitles_(o.titles).join('、'));
+    }
+    if (pw) {
+      var salt = Utilities.getUuid().replace(/-/g, '');
+      put('密碼雜湊', hash_(pw, salt)); put('鹽', salt); put('密碼', SET_);
+    }
+    MEMO_.staff = null;
+    log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (role || '（依建議）') + (pw ? '，重設密碼' : ''));
+    return listAccounts();
+  });
+}

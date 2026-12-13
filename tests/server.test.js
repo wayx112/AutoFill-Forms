@@ -1,0 +1,165 @@
+// 後端流程測試：登入 → 待辦 → 填寫 → 送審 → 核可／退回 → 總覽 → 日曆同步。
+// 執行：TZ=Asia/Taipei node --test tests/*.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const { load, FORMS, STAFF } = require('./harness');
+
+function setup() {
+  const h = load({ '表單清單': FORMS, '員工': STAFF });
+  // 系統管理員在試算表填帳號密碼（明碼），第一次登入時自動加密
+  const sh = h.sheets['員工'];
+  h.run('staffTable_()');                                  // 補上帳號等欄位
+  const head = sh.d[0];
+  const col = n => head.indexOf(n) + 1;
+  const row = name => sh.d.findIndex(r => r[0] === name) + 1;
+  [['許泰彬', 'admin'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee'], ['蘇筱雯', 'su'], ['黃秉皇', 'doc']].forEach(([n, id]) => {
+    sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234');
+  });
+  sh.set(row('王又生'), col('Email'), 'wang@example.com');
+  h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
+  return h;
+}
+
+test('登入：密碼自動加密、錯密碼、沒有職位不能登入', () => {
+  const h = setup();
+  const s = h.login('admin', 'pass1234');
+  assert.ok(s.token);
+  assert.strictEqual(s.role, '系統管理員');
+  const sh = h.sheets['員工'], head = sh.d[0];
+  const r = sh.d.find(x => x[0] === '許泰彬');
+  assert.strictEqual(r[head.indexOf('密碼')], '已設定');
+  assert.ok(r[head.indexOf('密碼雜湊')].length > 20);
+  assert.throws(() => h.login('admin', 'wrong'), /bad_login/);
+  assert.throws(() => h.login('doc', 'pass1234'), /no_role/);
+  assert.throws(() => h.api('bad|token|x|y', 'boot'), /need_login/);
+});
+
+test('角色：填寫者只看到自己的表，系統管理員看全部', () => {
+  const h = setup();
+  const lee = h.login('lee', 'pass1234').token, admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const lf = h.api(lee, 'listForms').map(f => f.name);
+  assert.deepStrictEqual(lf, ['生命徵象表']);
+  assert.strictEqual(h.api(admin, 'listForms').length, 6);
+  assert.throws(() => h.api(lee, 'overview'), /forbidden/);
+  assert.throws(() => h.api(lee, 'listAccounts'), /forbidden/);
+  const wf = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name);
+  assert.ok(wf.includes('日常火源自行檢查表'), '防火管理人對應到王又生');
+  assert.throws(() => h.api(lee, 'openForm', '211'), /forbidden/);
+});
+
+test('待辦、填寫、送審、退回、再送審、核可', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token, chu = h.login('chu', 'pass1234').token;
+  const t = h.api(wang, 'myTodo');
+  const fire = t.overdue.filter(c => c.no === '211');
+  assert.strictEqual(fire.length, 1, '每日表的漏填合併成一張卡');
+  assert.ok(fire[0].group.length >= 10, '前兩週沒填的都算逾期');
+  assert.ok(t.events.some(e => e.no === '33'), '異常事件通報單是事件型');
+  // 開本期日常火源
+  const cur = h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: h.run('today_()') });
+  assert.strictEqual(cur.rec.id, '');
+  assert.ok(cur.can.edit);
+  // 缺必填不能送審
+  assert.throws(() => h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data: { who: '王又生' }, action: 'submit' }), /missing:/);
+  const items = {};
+  cur.schema.sections[1].fields[0].items.forEach(it => { items[it.k] = { v: '正常' }; });
+  const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常', junk: 'x' };
+  const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'submit' });
+  assert.strictEqual(saved.rec.status, '送審');
+  assert.strictEqual(saved.data.junk, undefined, '只存表單有的欄位');
+  // 同一期再開還是同一份
+  assert.strictEqual(h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: cur.rec.label }).rec.id, saved.rec.id);
+  // 不能自己審自己
+  assert.strictEqual(saved.can.review, false);
+  // 主任審核：退回要意見
+  const q = h.api(chu, 'reviewQueue');
+  assert.strictEqual(q.length, 1);
+  assert.throws(() => h.api(chu, 'reviewRecord', saved.rec.id, false, ''), /need_comment/);
+  const back = h.api(chu, 'reviewRecord', saved.rec.id, false, '時間請寫實際檢查時間');
+  assert.strictEqual(back.rec.status, '退回');
+  assert.ok(h.api(wang, 'myTodo').back.some(c => c.id === saved.rec.id));
+  const again = h.api(wang, 'saveRecord', { id: saved.rec.id, data: Object.assign({}, data, { time: '07:55' }), action: 'submit' });
+  assert.strictEqual(again.rec.status, '送審');
+  const ok = h.api(chu, 'reviewRecord', saved.rec.id, true, '');
+  assert.strictEqual(ok.rec.status, '核可');
+  assert.strictEqual(ok.rec.reviewer, '朱淑靜');
+  // 核可後填寫人不能改、不能刪
+  assert.throws(() => h.api(wang, 'saveRecord', { id: saved.rec.id, data, action: 'draft' }), /locked_rec/);
+  assert.throws(() => h.api(wang, 'deleteRecord', saved.rec.id), /forbidden/);
+  assert.ok(!h.api(wang, 'myTodo').overdue.concat(h.api(wang, 'myTodo').today).some(c => c.label === cur.rec.label && c.no === '211'));
+  // 送審時寄信給審核人（通知方式＝日曆時不寄）
+  assert.strictEqual(h.calls.filter(c => c[0] === 'mail').length, 0);
+});
+
+test('事件型：新增一筆，期別＝發生日期；上一份可參考', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const n = h.api(wang, 'newRecord', '33');
+  assert.strictEqual(n.form.event, true);
+  const r1 = h.api(wang, 'saveRecord', { no: '33', data: { repDate: '2026-12-01', name: '測試住民', evDate: '2026-11-30', evTime: '11:45', cat: ['跌倒'], b1: '走廊', desc: '自行起身跌坐', who: '王又生' }, action: 'submit' });
+  assert.strictEqual(r1.rec.label, '2026-11-30');
+  assert.strictEqual(r1.rec.summary, '測試住民／跌倒');
+  const n2 = h.api(wang, 'newRecord', '33');
+  assert.strictEqual(n2.prev.label, '2026-11-30');
+  const r2 = h.api(wang, 'saveRecord', { no: '33', data: { name: '另一位', evDate: '2026-12-02' }, action: 'draft' });
+  assert.strictEqual(r2.rec.status, '草稿');
+  assert.ok(h.api(wang, 'myTodo').draft.some(c => c.id === r2.rec.id));
+  assert.ok(h.api(wang, 'deleteRecord', r2.rec.id));
+  assert.strictEqual(h.api(wang, 'listRecords', '33').length, 1);
+});
+
+test('內部品質檢討會議記錄：名稱有【】補充也對得到欄位設定', () => {
+  const h = setup();
+  const su = h.login('su', 'pass1234').token;
+  const o = h.api(su, 'openRecord', { no: '61', cycle: '每季', label: '' });
+  assert.ok(o.schema.sections.length >= 4);
+  assert.match(o.rec.label, /^\d{4}-Q[1-4]$/);
+});
+
+test('總覽、表單設定、人員管理、設定', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const o = h.api(admin, 'overview');
+  assert.strictEqual(o.tot.forms, 5, '5 張範例表單可填寫（生命徵象表還沒有填寫頁）');
+  const vital = o.rows.find(r => r.no === '65');
+  assert.strictEqual(vital.ready, false);
+  // 指定填寫人
+  const cfg = h.api(admin, 'saveFormConfig', { no: '197', fill: 'lee', review: '' });
+  assert.deepStrictEqual(cfg.find(f => f.no === '197').assignees, ['李婕瑀']);
+  // 新增人員、帳號重複
+  const list = h.api(admin, 'saveAccount', { name: '測試員', title: '照服員', id: 'tester', pw: 'abcdef', role: '填寫者', titles: '照服員', email: 't@example.com', on: true });
+  assert.ok(list.some(a => a.id === 'tester' && a.hasPw));
+  assert.throws(() => h.api(admin, 'saveAccount', { name: '另一人', id: 'tester' }), /dup_id/);
+  assert.strictEqual(h.login('tester', 'abcdef').role, '填寫者');
+  // 設定
+  const s = h.api(admin, 'saveSettings', { '通知方式': '兩者', '提前提醒天數': '2' });
+  assert.strictEqual(s.values['通知方式'], '兩者');
+  assert.throws(() => h.api(admin, 'saveSettings', { '通知方式': '飛鴿' }), /bad_setting/);
+  assert.ok(h.api(admin, 'getLog', 50).length >= 3);
+});
+
+test('日曆同步：每張固定週期表一個重複事件，參與者是負責人 Email', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const r = h.api(admin, 'syncCalendar');
+  assert.strictEqual(r.created, 4, '日常火源、廚房、發電機、品質會議（事件型不建）');
+  const ins = h.calls.filter(c => c[0] === 'cal.insert');
+  const fire = ins.find(c => /日常火源/.test(c[1]));
+  assert.strictEqual(fire[2], 'RRULE:FREQ=DAILY');
+  assert.strictEqual(fire[4], 1);
+  assert.ok(r.noEmail.includes('蘇筱雯'));
+  const again = h.api(admin, 'syncCalendar');
+  assert.strictEqual(again.created + again.updated, 0, '沒有變動就不重複建立');
+});
+
+test('每日排程：Email 模式寄彙整信給負責人與主管', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  h.api(admin, 'saveSettings', { '通知方式': 'Email' });
+  const chuRow = h.sheets['員工'].d.findIndex(r => r[0] === '朱淑靜') + 1;
+  h.sheets['員工'].set(chuRow, h.sheets['員工'].d[0].indexOf('Email') + 1, 'chu@example.com');
+  h.run('dailyJob()');
+  const mails = h.calls.filter(c => c[0] === 'mail');
+  assert.ok(mails.some(m => m[1] === 'wang@example.com' && /逾期/.test(m[2])));
+  assert.ok(mails.some(m => m[1] === 'chu@example.com' && /逾期超過/.test(m[2])));
+});
