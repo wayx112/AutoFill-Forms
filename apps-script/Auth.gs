@@ -25,6 +25,10 @@ function cleanTitle_(t) { return String(t || '').replace(/個人卷宗.*$/, '').
 function splitTitles_(s) {
   return String(s || '').split(/[、,，\/\n\s]+/).map(cleanTitle_).filter(function (x) { return x; });
 }
+/** 「對應總表職稱」所在的欄：有「對應總表職稱」就用它（即使這格是空的），沒有才用「（建議）」欄。
+ *  讀與寫都要用同一欄，不然改了職務，人員頁還會讀到舊的建議欄。 */
+function dutyKeyOf_(o) { return ('對應總表職稱' in o) ? '對應總表職稱' : '對應總表職稱（建議）'; }
+function dutyColOf_(t) { return t.col['對應總表職稱'] || t.col['對應總表職稱（建議）']; }
 function roleOfRow_(r) {
   var sys = str_(r['系統職位']) || str_(r['建議系統職位']);
   return LV[sys] ? sys : '';
@@ -38,7 +42,7 @@ function staff_() {
     var name = str_(r['姓名']);
     if (!name || !str_(r['職稱']) && !str_(r['帳號'])) return;           // 備註列
     var role = roleOfRow_(r);
-    var titles = splitTitles_(r['對應總表職稱'] || r['對應總表職稱（建議）'] || r['對應總表職稱(建議)']);
+    var titles = splitTitles_(r[dutyKeyOf_(r)]);
     out.push({
       row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']), campus: str_(r['院區']),
       titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
@@ -185,7 +189,7 @@ function saveAccount(o) {
     put('Email', email);
     put('在職', o.on === false ? '否' : '是');
     if (o.titles != null) {
-      var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+      var tc = dutyColOf_(t);
       if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
       t.sh.getRange(row, tc).setNumberFormat('@').setValue(splitTitles_(o.titles).join('、'));
     }
@@ -234,7 +238,7 @@ function saveDuty(o) {
   var want = (o.rows || []).map(Number);
   return withLock_(function () {
     var t = staffTable_();
-    var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+    var tc = dutyColOf_(t);
     if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
     var names = [];
     staff_().forEach(function (a) {
@@ -283,7 +287,7 @@ function renameDuty(o) {
       });
     });
     var t = staffTable_();
-    var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+    var tc = dutyColOf_(t);
     if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
     staff_().forEach(function (a) {
       if (a.titles.indexOf(from) < 0) return;

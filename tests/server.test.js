@@ -299,3 +299,21 @@ test('職務改名：表單與人員一起改；改成已存在的名稱就併�
   assert.throws(() => h.api(admin, 'renameDuty', { from: '護理師', to: '護理 師' }), /bad_title/);
   assert.throws(() => h.api(wang, 'renameDuty', { from: '護理師', to: '社工' }), /forbidden/);
 });
+
+test('職務改人後，人員頁跟著變（即使有「（建議）」欄且「對應總表職稱」是空的）', () => {
+  const h = setup();
+  const sh = h.sheets['員工'];
+  const admin = h.login('admin', 'pass1234').token;
+  // 舊資料：「（建議）」欄有舊值，正式欄是空的
+  const sug = sh.d[0].length; sh.d[0].push('對應總表職稱（建議）');
+  const fire = sh.d[0].length; sh.d[0].push('對應總表職稱');
+  const row = n => sh.d.findIndex(r => r[0] === n);
+  sh.d.forEach((r, i) => { if (i) { while (r.length < fire + 1) r.push(''); } });
+  sh.d[row('王又生')][sug] = '防火管理人';
+  h.api(admin, 'saveDuty', { title: '防火管理人', rows: [] });               // 拿掉所有人
+  const a = h.api(admin, 'listStaffPage').list.find(x => x.name === '王又生');
+  assert.ok(!a.titles.includes('防火管理人'), '人員頁不該再顯示舊的職務：' + a.titles);
+  const kid = h.api(admin, 'listStaffPage').list.find(x => x.name === '許泰彬').row;
+  h.api(admin, 'saveDuty', { title: '防火管理人', rows: [kid] });
+  assert.ok(h.api(admin, 'listStaffPage').list.find(x => x.name === '許泰彬').titles.includes('防火管理人'));
+});
