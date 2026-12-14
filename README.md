@@ -59,7 +59,9 @@ scripts/deploy.sh init 1jYtogf7DFX650vfaL_6Kqd_Sei331xHT-yoX6-_GHzc   # 只做�
 scripts/deploy.sh                                                     # 推送並更新網頁部署（網址不變）
 ```
 
-Windows 可執行 `scripts/一鍵更新.ps1`。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。
+Windows 可執行 `scripts/一鍵更新.ps1`。
+
+網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`，Apps Script 的 /exec 網址也照常可用。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。
 
 ## 本機測試
 

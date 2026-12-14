@@ -9,6 +9,7 @@ if [ "${1:-}" = "init" ]; then
   git checkout -- appsscript.json 2>/dev/null || true   # clasp create 會覆蓋 manifest
   exit 0
 fi
+node ../scripts/build-pages.js   # GitHub Pages 版畫面跟著更新（記得 commit docs/index.html）
 clasp push --force
 DEP_FILE=../scripts/.deployment-id
 if [ -s "$DEP_FILE" ]; then
