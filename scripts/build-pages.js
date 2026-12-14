@@ -19,7 +19,8 @@ function build() {
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="robots" content="noindex">',
     '<meta name="theme-color" content="#e07b7f">',
-    '<link rel="icon" type="image/png" href="favicon.png">',
+    '<link rel="icon" type="image/svg+xml" href="favicon.svg">',
+    '<link rel="alternate icon" type="image/png" href="favicon.png">',
     '<link rel="apple-touch-icon" href="favicon.png">',
     ...preconnects,
     `<script>window.API_URL=${JSON.stringify(api)};</script>`
@@ -27,7 +28,6 @@ function build() {
   const rep = (a, b) => { if (!html.includes(a)) throw new Error('找不到：' + a); html = html.replace(a, b); };
   rep('<base target="_top">', '');
   rep('<meta charset="utf-8">', '<meta charset="utf-8">' + eol + head);
-  rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.png"');
   if (/<\?/.test(html)) throw new Error('Index.html 還有 Apps Script 樣板語法，GitHub Pages 版無法處理');
   return html;
 }

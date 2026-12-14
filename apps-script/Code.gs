@@ -22,6 +22,7 @@ function doGet() {
   t.logo = LOGO_B64;
   return t.evaluate()
     .setTitle(APP_TITLE)
+    .setFaviconUrl('https://wayx112.github.io/AutoFill-Forms/favicon.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
