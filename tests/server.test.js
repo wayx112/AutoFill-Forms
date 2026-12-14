@@ -172,3 +172,21 @@ test('setup：補齊工作表與員工帳號欄位、安裝排程', () => {
   assert.ok(h.sheets['員工'].d[0].includes('帳號'));
   assert.ok(h.calls.some(c => c[0] === 'trigger'));
 });
+
+test('職務負責人：改由別人負責後，表單跟著換人', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const d0 = h.api(admin, 'listDuties');
+  const fire = d0.duties.find(d => d.title === '防火管理人');
+  assert.ok(fire && fire.resp >= 1);
+  const row = n => d0.staff.find(a => a.name === n).row;
+  const d1 = h.api(admin, 'saveDuty', { title: '防火管理人', rows: [row('許泰彬')] });
+  assert.deepStrictEqual(d1.duties.find(d => d.title === '防火管理人').people, [row('許泰彬')]);
+  const wf = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name).join(',');
+  assert.ok(!wf.includes('日常火源自行檢查表'));
+  const af = h.api(admin, 'listForms').filter(f => f.mine).map(f => f.name).join(',');
+  assert.ok(af.includes('日常火源自行檢查表'));
+  const r = h.sheets['員工'].d.find(x => x[0] === '王又生');
+  assert.ok(!r.join('|').includes('防火管理人'));
+  assert.throws(() => h.api(wang, 'listDuties'), /forbidden/);
+});

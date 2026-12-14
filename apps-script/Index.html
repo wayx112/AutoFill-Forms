@@ -133,6 +133,14 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .seg button[aria-pressed=true]{background:var(--rose);color:#333;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:var(--r1);z-index:90;font-size:16px;box-shadow:0 6px 18px rgb(0 0 0 / .2)}
 .pwbox{position:relative}.pwbox input{padding-right:48px}.eye{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}.eye:hover,.eye:focus-visible{color:var(--accent)}
+.duties{display:grid;gap:8px;margin-top:12px}
+.duty{appearance:none;font:inherit;color:var(--ink);text-align:left;display:grid;grid-template-columns:minmax(180px,260px) 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:12px 14px;cursor:pointer}
+.duty:hover{border-color:var(--rose)}.duty.none{border-left:4px solid var(--coral)}
+.dt{display:grid;gap:2px}.dt b{font-size:18px}.dt .note{font-size:14px}.dp{display:flex;flex-wrap:wrap;gap:6px}
+.ptag.who{background:var(--lime);color:var(--ink);font-size:15px;padding:2px 10px}.de{color:var(--accent);font-size:15px;font-weight:700}
+.pick{display:grid;gap:12px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r1);padding:8px 12px}
+.pg h4{margin:4px 0;font-size:15px;color:var(--mute)}.pick label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.pick input{width:20px;height:20px;min-height:0}
+@media(max-width:600px){.duty{grid-template-columns:1fr}.de{display:none}}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--accent);margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--rose)}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
@@ -190,7 +198,7 @@ const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次�
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
- dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
+ dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 const raw=(fn,...a)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error("timeout")),90000);google.script.run.withSuccessHandler(x=>{clearTimeout(t);res(x)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)});
 let relog=null;
@@ -470,10 +478,11 @@ async function viewOverview(){
 // ---------- 管理 ----------
 const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
- const subs=[["staff","人員"],["forms","表單設定"],["settings","系統設定"],["log","修改紀錄"]];
+ const subs=[["staff","人員"],["duties","職務負責人"],["forms","表單設定"],["settings","系統設定"],["log","修改紀錄"]];
  app.innerHTML=`<h2 class="sec">管理</h2><div class="bar">${subs.map(s=>`<button type="button" class="chip" data-go="admin/${s[0]}" aria-pressed="${s[0]===sub}">${s[1]}</button>`).join("")}</div><div id="adm"><p class="note">載入中…</p></div>`;
  const el=$("#adm");
  if(sub==="staff")return admStaff(el,await call("listStaffPage"));
+ if(sub==="duties")return admDuties(el,await call("listDuties"));
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
  if(sub==="settings")return admSettings(el,await call("getSettings"));
  if(sub==="log"){const l=await call("getLog",300);el.innerHTML=`<div class="scroll"><table><thead><tr><th>時間</th><th>帳號</th><th>姓名</th><th>動作</th><th>對象</th><th>說明</th></tr></thead><tbody>${l.map(r=>`<tr>${r.map((c,i)=>`<td class="${i<2?"nw":""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
@@ -538,6 +547,40 @@ function admStaff(el,pg){
  $("#srole").onchange=e=>{st.role=e.target.value;draw()};
  $("#soff").onclick=e=>{st.off=!st.off;e.currentTarget.setAttribute("aria-pressed",st.off);draw()};
  $$("[data-c]",el).forEach(b=>b.onclick=()=>{st.camp=b.dataset.c;$$("[data-c]",el).forEach(x=>x.setAttribute("aria-pressed",x===b));draw()});
+ draw();
+}
+function admDuties(el,pg){
+ const st={q:"",empty:false};
+ const S_=new Map(pg.staff.map(a=>[a.row,a]));
+ const draw=()=>{
+  const q=st.q.trim();
+  const ds=pg.duties.filter(d=>(!st.empty||!d.people.length)&&(!q||d.title.includes(q)||d.people.some(r=>(S_.get(r)||{}).name&&S_.get(r).name.includes(q))));
+  const none=pg.duties.filter(d=>!d.people.length&&d.resp).length;
+  $("#dfig").innerHTML=`<div class="fig"><b>${pg.duties.length}</b><span>職務</span></div><div class="fig${none?" warn":""}"><b>${none}</b><span>有表單但沒人負責</span></div>`;
+  $("#dl").innerHTML=ds.map(d=>`<button type="button" class="duty${d.people.length||!d.resp?"":" none"}" data-t="${esc(d.title)}">
+   <span class="dt"><b>${esc(d.title)}</b><span class="note">${d.resp?`負責 ${d.resp} 張表${d.respSys?`（${d.respSys} 張在系統）`:""}`:""}${d.resp&&d.sup?"、":""}${d.sup?`督促 ${d.sup} 張`:""}${!d.resp&&!d.sup?"總表沒有用到":""}</span></span>
+   <span class="dp">${d.people.length?d.people.map(r=>S_.get(r)).filter(Boolean).map(a=>`<span class="ptag who">${esc(a.name)}</span>`).join(""):'<span class="ptag warn">還沒有人</span>'}</span>
+   <span class="de" aria-hidden="true">變更</span></button>`).join("")||'<p class="note">沒有符合的職務。</p>';
+  $$("[data-t]",el).forEach(b=>b.onclick=()=>edit(pg.duties.find(d=>d.title===b.dataset.t)));
+ };
+ const edit=d=>{
+  const sel=new Set(d.people);
+  const groups={};pg.staff.forEach(a=>{const g=(a.campus?a.campus+"・":"")+(a.dept||"未分部門");(groups[g]=groups[g]||[]).push(a)});
+  const m=modal(`<h3>${esc(d.title)}</h3><p class="note">勾選負責這個職務的人，可以選多位。${d.resp?`他們會在「我的待辦」看到 ${d.resp} 張「負責單位」是${esc(d.title)}的表，也會收到提醒。`:""}</p>
+   <input type="search" id="dq" placeholder="搜尋姓名或職稱…" style="margin:8px 0">
+   <div class="pick">${Object.keys(groups).sort((x,y)=>x.localeCompare(y,"zh-Hant")).map(g=>`<div class="pg"><h4>${esc(g)}</h4>${groups[g].map(a=>`<label data-n="${esc(a.name+" "+a.title)}"><input type="checkbox" value="${a.row}" ${sel.has(a.row)?"checked":""}><span><b>${esc(a.name)}</b> <span class="note">${esc(a.title)}</span></span></label>`).join("")}</div>`).join("")}</div>
+   <div class="err" id="derr"></div><div class="row"><button type="button" class="btn ghost" data-x>取消</button><button type="button" class="btn" id="dsave">儲存</button></div>`);
+  $(".modal-in",m).classList.add("wide");
+  $("#dq",m).oninput=e=>{const v=e.target.value.trim();$$(".pick label",m).forEach(l=>l.hidden=!!v&&!l.dataset.n.includes(v));$$(".pg",m).forEach(g=>g.hidden=!$$("label:not([hidden])",g).length)};
+  $("#dsave",m).onclick=async e=>{e.target.disabled=true;
+   try{pg=await call("saveDuty",{title:d.title,rows:$$(".pick input:checked",m).map(i=>Number(i.value))});m.remove();toast("已儲存");admDuties(el,pg)}
+   catch(er){$("#derr",m).textContent=errText(er);e.target.disabled=false}};
+ };
+ el.innerHTML=`<p class="note">表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在那個人的待辦裡。</p>
+  <div class="bar"><input id="dsq" type="search" placeholder="搜尋職務或姓名…" style="max-width:280px"><button type="button" class="chip" id="dempty" aria-pressed="false">只看沒人負責</button></div>
+  <div class="figs" id="dfig" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div><div class="duties" id="dl"></div>`;
+ $("#dsq").oninput=e=>{st.q=e.target.value;draw()};
+ $("#dempty").onclick=e=>{st.empty=!st.empty;e.currentTarget.setAttribute("aria-pressed",st.empty);draw()};
  draw();
 }
 function admForms(el,list){

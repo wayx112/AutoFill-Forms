@@ -195,3 +195,55 @@ function saveAccount(o) {
     return listAccounts();
   });
 }
+
+/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱，以及目前對應到誰。 */
+function listDuties() {
+  need_(LV.系統管理員);
+  var map = {};
+  var add = function (t, f, kind) {
+    var d = map[t] || (map[t] = { title: t, resp: 0, respSys: 0, sup: 0 });
+    if (kind === 'resp') { d.resp++; if (f.sys) d.respSys++; } else d.sup++;
+  };
+  forms_().forEach(function (f) {
+    splitTitles_(f.resp).forEach(function (t) { add(t, f, 'resp'); });
+    splitTitles_(f.sup).forEach(function (t) { if (splitTitles_(f.resp).indexOf(t) < 0) add(t, f, 'sup'); });
+  });
+  var staff = staff_();
+  staff.forEach(function (a) { a.titles.forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; }); });
+  var duties = Object.keys(map).map(function (k) {
+    var d = map[k];
+    d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
+    return d;
+  }).sort(function (x, y) { return y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
+  return {
+    duties: duties,
+    staff: staff.filter(function (a) { return a.on; }).map(function (a) {
+      return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus };
+    })
+  };
+}
+/** 設定某個職稱由哪些人負責（o.title、o.rows＝員工列號）。只改「對應總表職稱」欄。 */
+function saveDuty(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var title = cleanTitle_(o.title);
+  if (!title || /[、,，\/\s]/.test(title)) throw new Error('bad_title');
+  var want = (o.rows || []).map(Number);
+  return withLock_(function () {
+    var t = staffTable_();
+    var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+    if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
+    var names = [];
+    staff_().forEach(function (a) {
+      var has = a.titles.indexOf(title) >= 0, on = want.indexOf(a.row) >= 0 && a.on;
+      if (has === on) { if (on) names.push(a.name); return; }
+      var list = on ? a.titles.concat([title]) : a.titles.filter(function (x) { return x !== title; });
+      t.sh.getRange(a.row, tc).setNumberFormat('@').setValue(list.join('、'));
+      if (on) names.push(a.name);
+    });
+    MEMO_.staff = null;
+    Object.keys(MEMO_).forEach(function (k) { if (/^(as|rv)_/.test(k)) MEMO_[k] = null; });
+    log_('職務', title, '負責人：' + (names.join('、') || '（無）'));
+    return listDuties();
+  });
+}
