@@ -140,3 +140,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 3. 住民資料（第二階段，`Residents.gs`）。
 
 **規則**：部署 Apps Script 後在本檔寫版號；改 `Index.html` 後執行 `node scripts/build-pages.js` 並提交 `docs/index.html`；需要 Google 服務的函式加入 `Sync.gs` 的 `GAS_ONLY` 與 `worker/src/index.js` 的 `GAS_FNS`。
+
+### 2026-12-14 22:50 — Claude（Haiku 5.5）：PR 5 已合併並部署
+- 合併 `c164625`（細節打磨與平板、手機比例），AI_SYNC.md 衝突已保留雙方紀錄，沒有衝突標記殘留。測試 22/22 通過。
+- Apps Script 已部署（版號見下一則 deploy 紀錄）。之後改介面請依上方給 Gemini 的待辦進行。
