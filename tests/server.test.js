@@ -274,3 +274,28 @@ test('doPost：GitHub Pages 用的 JSON API，權限與 api() 相同', () => {
   assert.strictEqual(post({ fn: 'hashPlain_', tok: s.token, args: [] }).err, 'bad_fn');
   assert.strictEqual(post({ fn: 'listAccounts', tok: s.token, args: [] }).err, 'forbidden');
 });
+
+test('職務改名：表單與人員一起改；改成已存在的名稱就併入', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const before = h.api(admin, 'listDuties');
+  const cnt = t => before.duties.find(d => d.title === t);
+  const a = cnt('防火管理人');
+  assert.ok(a && a.resp >= 1);
+  // 1) 直接改名（新名稱不存在）
+  const d1 = h.api(admin, 'renameDuty', { from: '防火管理人', to: '防火管理員' });
+  assert.ok(!d1.duties.some(d => d.title === '防火管理人'));
+  const renamed = d1.duties.find(d => d.title === '防火管理員');
+  assert.strictEqual(renamed.resp, a.resp);
+  assert.deepStrictEqual(renamed.people, a.people);
+  const f1 = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name);
+  assert.ok(f1.includes('日常火源自行檢查表'));           // 人員跟著改名，表單還在王又生的待辦
+  // 2) 併入：把「防火管理員」改成既有的「護理師」，人員與表單合併
+  const d2 = h.api(admin, 'renameDuty', { from: '防火管理員', to: '護理師' });
+  const merged = d2.duties.find(d => d.title === '護理師');
+  assert.ok(merged && merged.resp >= renamed.resp);
+  assert.ok(!d2.duties.some(d => d.title === '防火管理員'));
+  // 3) 不能改成含空白或分隔符的名稱
+  assert.throws(() => h.api(admin, 'renameDuty', { from: '護理師', to: '護理 師' }), /bad_title/);
+  assert.throws(() => h.api(wang, 'renameDuty', { from: '護理師', to: '社工' }), /forbidden/);
+});

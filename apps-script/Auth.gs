@@ -250,3 +250,50 @@ function saveDuty(o) {
     return listDuties();
   });
 }
+
+/** 改職務名稱（o.from → o.to）：表單清單的「負責單位」「督促協助單位」與員工的「對應總表職稱」一起改。
+ *  新名稱已經存在就併入（同一張表、同一個人不會重複）。例：社工行政 → 社工。 */
+function renameDuty(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var from = cleanTitle_(o.from), to = cleanTitle_(o.to);
+  if (!from || !to || /[、,，\/\s]/.test(to)) throw new Error('bad_title');
+  if (from === to) return listDuties();
+  // 把一段「、」分隔的職稱字串中的 from 換成 to，去除重複。沒有變動時回傳 null。
+  var swap = function (raw) {
+    var parts = String(raw || '').split(/[、,，\/\n\s]+/).filter(function (x) { return x; });
+    var hit = false, out = [];
+    parts.forEach(function (p) {
+      var c = cleanTitle_(p);
+      if (c === from) { hit = true; c = to; }
+      if (c && out.indexOf(c) < 0) out.push(c);
+    });
+    return hit ? out.join('、') : null;
+  };
+  return withLock_(function () {
+    var nForms = 0, nStaff = 0;
+    var ft = table_(FORMS_SHEET, ['序號', '負責單位', '督促協助單位']);
+    rows_(ft).forEach(function (r) {
+      if (!str_(r['序號'])) return;
+      ['負責單位', '督促協助單位'].forEach(function (c) {
+        var v = swap(r[c]);
+        if (v == null) return;
+        ft.sh.getRange(r._row, ft.col[c]).setNumberFormat('@').setValue(v);
+        nForms++;
+      });
+    });
+    var t = staffTable_();
+    var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+    if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
+    staff_().forEach(function (a) {
+      if (a.titles.indexOf(from) < 0) return;
+      var list = [];
+      a.titles.forEach(function (x) { x = x === from ? to : x; if (list.indexOf(x) < 0) list.push(x); });
+      t.sh.getRange(a.row, tc).setNumberFormat('@').setValue(list.join('、'));
+      nStaff++;
+    });
+    MEMO_ = {};
+    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位');
+    return listDuties();
+  });
+}
