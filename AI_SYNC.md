@@ -101,3 +101,6 @@
 6. 新功能盡量拆成獨立 `.gs`；要大改 `Index.html` 前先在本檔說一聲（目前另有 PR 3 正在改 Index.html 的 style 區塊，請避開）。
 7. 試算表新增工作表或改欄名時，在本檔記下確切表名與欄名（Worker 的 D1 會照同名工作表存）。
 8. 合併 `claude/project-thread-nvc9lm` 遇到非單純衝突（尤其 `worker/`），先停下來在本檔或請使用者確認，不要直接覆蓋。
+
+### 2026-12-14 22:35 — Claude：Apps Script 部署 @16
+- 內容：PR 3（`349c99b`）的新樣式。`Index.html` 的 CSS 現在照 `DESIGN.md` 走：`--accent` 改成 `#a8464c`，按鈕是膠囊形。之後改畫面請沿用 `DESIGN.md` 的規範。`.gs` 沒有改。
