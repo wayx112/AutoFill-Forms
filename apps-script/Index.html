@@ -210,6 +210,41 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
  .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:table-row}
 }
 @media print{header.band,.actions,.bar,.back{display:none}.sheet{break-inside:avoid}}
+/* ---------- 動畫（DESIGN.md §5：說明發生了什麼、只動 opacity/transform、快進慢停；減少動態時全部關閉） ---------- */
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop2{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+@keyframes tout{to{opacity:0;transform:translate(-50%,8px)}}
+.enter>*{animation:up .42s var(--ease-out) both}
+.enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}.enter>*:nth-child(5){animation-delay:.2s}.enter>*:nth-child(n+6){animation-delay:.25s}
+.enter .cards>*,.enter .figs>*,.enter .people>*,.enter .duties>*{animation:up .42s var(--ease-out) both}
+.enter .cards>*:nth-child(2),.enter .figs>*:nth-child(2),.enter .people>*:nth-child(2),.enter .duties>*:nth-child(2){animation-delay:.12s}
+.enter .cards>*:nth-child(3),.enter .figs>*:nth-child(3),.enter .people>*:nth-child(3),.enter .duties>*:nth-child(3){animation-delay:.16s}
+.enter .cards>*:nth-child(4),.enter .figs>*:nth-child(4),.enter .people>*:nth-child(4),.enter .duties>*:nth-child(4){animation-delay:.2s}
+.enter .cards>*:nth-child(5),.enter .figs>*:nth-child(5),.enter .people>*:nth-child(5),.enter .duties>*:nth-child(5){animation-delay:.24s}
+.enter .cards>*:nth-child(n+6),.enter .figs>*:nth-child(n+6),.enter .people>*:nth-child(n+6),.enter .duties>*:nth-child(n+6){animation-delay:.28s}
+.enter .actions{animation:up .42s .2s var(--ease-out) both}
+.tab{position:relative;border-bottom-color:transparent!important}
+.tab::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--rose);transform:scaleX(0);transition:transform .22s var(--ease-out)}
+.tab:hover::after{transform:scaleX(.35)}
+.tab[aria-current=page]::after{transform:none;animation:grow .32s var(--ease-out)}
+.chip:active:not(:disabled),.card:active,.person:active,.duty:active,.seg button:active,.cl .ck label:active,.opts label:active{transform:scale(.97)}
+.chip,.seg button,.cl .ck label,.opts label{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+.pop{animation:pop2 .28s var(--ease-out)}
+.opts input,.ck input{transition:background-color .15s var(--ease),box-shadow .15s var(--ease),border-color .15s var(--ease)}
+.modal{animation:fade .22s var(--ease)}
+.over{animation:fade .3s var(--ease)}.over .in{animation:up .45s .05s var(--ease-out) both}
+.me[open] .me-pop{animation:up .22s var(--ease-out)}
+.toast.out{animation:tout .2s ease-in forwards}
+/* 載入骨架 */
+.skel{display:grid;gap:16px}.skel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sk{border-radius:var(--r2);background:linear-gradient(90deg,var(--soft) 25%,var(--surface) 50%,var(--soft) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite;min-height:20px}
+.sk.t{height:30px;width:min(240px,60%);border-radius:var(--r1)}.sk.l{height:18px;width:min(420px,90%);border-radius:var(--r1)}
+.skel .row3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}.skel .row3 .sk{height:120px}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}.enter>*,.enter .cards>*,.enter .figs>*,.enter .people>*,.enter .duties>*{animation:none}}
+@media print{.enter>*,.enter *{animation:none!important}}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
@@ -226,7 +261,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
 </div></header>
-<main class="band"><div class="wrap" id="app"><p class="note">載入中…</p></div></main>
+<main class="band"><div class="wrap" id="app"><div class="skel" aria-busy="true"><span class="sr">載入中…</span><div class="sk t"></div><div class="sk l"></div><div class="row3"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></div></main>
 
 <script>
 "use strict";
@@ -236,8 +271,18 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const S={sess:store.get("rf_sess"),boot:null};
 const app=$("#app");
+// ---------- 動畫 ----------
+const SKEL=`<div class="skel" aria-busy="true"><span class="sr">載入中…</span><div class="sk t"></div><div class="sk l"></div><div class="row3"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div>`,SKEL2=`<div class="skel" aria-busy="true"><span class="sr">載入中…</span><div class="sk l"></div><div class="row3"><div class="sk"></div><div class="sk"></div></div></div>`;
+const CALM=matchMedia("(prefers-reduced-motion: reduce)");
+// 骨架被真正內容取代時播一次進場動畫（同一頁之後重畫不再播，避免閃動）
+function enterAnim(el){el.classList.remove("enter");void el.offsetWidth;el.classList.add("enter");clearTimeout(el._et);el._et=setTimeout(()=>el.classList.remove("enter"),900);
+ if(!CALM.matches)$$(".fig b",el).forEach(b=>{const n=+b.textContent;if(!(n>1)||n>9999)return;const t0=performance.now(),d=600;b.textContent="0";
+  const step=t=>{const k=Math.min(1,(t-t0)/d);b.textContent=String(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
+new MutationObserver(ms=>{const done=new Set();ms.forEach(m=>{const el=m.target;if((el===app||el.id==="adm")&&!done.has(el)&&[...m.removedNodes].some(n=>n.classList&&n.classList.contains("skel"))&&!el.querySelector(":scope>.skel")){done.add(el);enterAnim(el)}})}).observe(app,{childList:true,subtree:true});
+// 點選選項時輕輕彈一下
+document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;l.classList.remove("pop");void l.offsetWidth;l.classList.add("pop");l.addEventListener("animationend",()=>l.classList.remove("pop"),{once:true})});
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
-function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),220)},2600)}
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
@@ -334,7 +379,7 @@ let busy=0;
 async function route(){
  const h=CUR||"todo",p=h.split("/"),me=++busy;
  renderTabs({todo:"todo",forms:"forms",form:"forms",fill:"forms",rec:"forms",new:"forms",review:"review",overview:"overview",admin:"admin"}[p[0]]||"todo");
- app.innerHTML=`<p class="note">載入中…</p>`;
+ app.innerHTML=SKEL;
  try{
   const v=p[0];
   if(v==="forms")await viewForms();
@@ -611,7 +656,7 @@ async function viewAdmin(sub){
  const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單設定","開放填寫、範本、指派"],["settings","系統設定","通知、院區、排程"],["log","修改紀錄","誰在何時改了什麼"]];
  const cur=subs.find(s=>s[0]===sub)||subs[0];
  app.innerHTML=`<div class="adm"><nav class="side" aria-label="管理項目">${subs.map(s=>`<a href="javascript:void 0" data-go="admin/${s[0]}" ${s===cur?'aria-current="page"':""}><b>${s[1]}</b><span>${s[2]}</span></a>`).join("")}</nav>
-  <section class="adm-main"><h2 class="sec">${cur[1]}</h2><div id="adm"><p class="note">載入中…</p></div></section></div>`;
+  <section class="adm-main"><h2 class="sec">${cur[1]}</h2><div id="adm">${SKEL2}</div></section></div>`;
  const el=$("#adm");
  if(sub==="staff")return admStaff(el,await call("listStaffPage"));
  if(sub==="duties")return admDuties(el,await call("listDuties"));
