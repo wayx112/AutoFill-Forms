@@ -14,7 +14,11 @@ var SESSION_ = null;               // 這次呼叫的登入者
 var LV = { '填寫者': 1, '副主任': 2, '主任': 3, '管理員': 4, '系統管理員': 5 };
 var ON_RE = /^(是|Y|YES|在職|TRUE|1|啟用)?$/i;
 
-function staffTable_() { return table_(STAFF_SHEET, STAFF_COLS); }
+function staffTable_() {
+  var t = table_(STAFF_SHEET, STAFF_COLS);
+  if (!MEMO_.pwFmt) { MEMO_.pwFmt = 1; try { t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} }
+  return t;
+}
 function nid_(x) { return String(x == null ? '' : x).trim().toLowerCase().split('@')[0]; }
 function cleanTitle_(t) { return String(t || '').replace(/[？?（）()]/g, '').replace(/總表未列|簽到對象/g, '').trim(); }
 function splitTitles_(s) {
@@ -92,10 +96,12 @@ function login(id, pw) {
   if (fails >= 10 || all >= 200) throw new Error('locked');
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
-  if (!a || !a.on || !a.salt || !pw || hash_(pw, a.salt) !== a.hash) {
+  // 依原因回報（內部系統，方便同仁與管理員排除問題）
+  var why = !a ? 'no_account' : !a.on ? 'off_duty' : !a.salt || !a.hash ? 'no_pw' : !pw || hash_(pw, a.salt) !== a.hash ? 'wrong_pw' : '';
+  if (why) {
     c.put(fk, String(fails + 1), 600);
     c.put('lf_all', String(all + 1), 600);
-    throw new Error('bad_login');
+    throw new Error(why);
   }
   if (!a.level) throw new Error('no_role');
   c.remove(fk);

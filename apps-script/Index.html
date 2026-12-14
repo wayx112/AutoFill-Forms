@@ -167,11 +167,13 @@ const S={sess:store.get("rf_sess"),boot:null};
 const app=$("#app");
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-const ERR={forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
+const ERR={forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
+ off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
+ wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
-function errText(e){const m=String(e&&e.message||e);if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=(m.match(/[a-z_]+(?::|$)/)||[""])[0].replace(":","");return ERR[k]||("發生錯誤："+m)}
+function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 const raw=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
 let relog=null;
 async function call(fn,...args){
@@ -190,10 +192,11 @@ function askLogin(){return new Promise(done=>{
  const el=document.createElement("div");el.className="over";el.id="login";
  el.innerHTML=`<div class="in" style="max-width:440px"><h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
   <form id="lf"><div class="f"><label class="lab" for="lid">帳號</label><input id="lid" autocomplete="username" autocapitalize="off" value="${esc(store.get("rf_lastid")||"")}"></div>
-  <div class="f"><label class="lab" for="lpw">密碼</label><input id="lpw" type="password" autocomplete="current-password"></div>
+  <div class="f"><label class="lab" for="lpw">密碼</label><div class="unit"><input id="lpw" type="password" autocomplete="current-password"><button type="button" class="chip" id="lshow" aria-pressed="false" style="min-height:var(--tap)">顯示</button></div></div>
   <div class="err" id="lerr"></div><button class="btn" type="submit" style="width:100%;min-height:52px">登入</button></form></div>`;
  document.body.appendChild(el);
  (store.get("rf_lastid")?$("#lpw",el):$("#lid",el)).focus();
+ $("#lshow",el).onclick=e=>{const p=$("#lpw",el),on=p.type==="password";p.type=on?"text":"password";e.target.textContent=on?"隱藏":"顯示";e.target.setAttribute("aria-pressed",on);p.focus()};
  $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id||!pw)return;const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
   try{const x=await raw("login",id,pw);S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
   catch(e){$("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入"}};

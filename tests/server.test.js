@@ -29,7 +29,8 @@ test('登入：密碼自動加密、錯密碼、沒有職位不能登入', () =>
   const r = sh.d.find(x => x[0] === '許泰彬');
   assert.strictEqual(r[head.indexOf('密碼')], '已設定');
   assert.ok(r[head.indexOf('密碼雜湊')].length > 20);
-  assert.throws(() => h.login('admin', 'wrong'), /bad_login/);
+  assert.throws(() => h.login('admin', 'wrong'), /wrong_pw/);
+  assert.throws(() => h.login('nobody', 'x'), /no_account/);
   assert.throws(() => h.login('doc', 'pass1234'), /no_role/);
   assert.throws(() => h.api('bad|token|x|y', 'boot'), /need_login/);
 });
