@@ -199,14 +199,14 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .side a[aria-current=page]{background:var(--lime)}.side a[aria-current=page] b{color:var(--accent);font-weight:700}
 .adm-main>h2.sec{margin-top:4px}
 @media(max-width:600px){.adm{grid-template-columns:1fr;gap:12px}
- .side{position:static;display:flex;overflow-x:auto;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0}
- .side a{border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:8px 14px;white-space:nowrap;flex:none}.side a b{font-size:15px}.side a span{display:none}
+ .side{position:static;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0;scroll-snap-type:x proximity}
+ .side a{border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:12px 14px;line-height:1.4;white-space:nowrap;flex:none;scroll-snap-align:start}.side a b{font-size:15px}.side a span{display:none}
  .side a[aria-current=page]{background:none;border-bottom-color:var(--accent)}}
 .tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
 .tpt{flex:none;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:#dbe7fb;color:#1d4f9c}.tpt.t-試算表{background:#d9f0df;color:#1e6b34}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
 .tplbox .tplf{max-width:none}.chip.upl{min-height:32px;padding:4px 10px;font-size:14px}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
-#fcl td:nth-child(2),#fcl td:nth-child(4){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
+#fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}#fcl td:nth-child(2),#fcl td:nth-child(4){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
 .sheet>p,.sheet>.note{margin:0;padding:0 24px}@media(max-width:600px){.sheet>p,.sheet>.note{padding:0 16px}}
 /* 全站隱藏捲軸（仍可用滑鼠滾輪、觸控捲動） */
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -749,6 +749,7 @@ async function viewAdmin(sub){
  const cur=subs.find(s=>s[0]===sub)||subs[0];
  app.innerHTML=`<div class="adm"><nav class="side" aria-label="管理項目">${subs.map(s=>`<a href="javascript:void 0" data-go="admin/${s[0]}" ${s===cur?'aria-current="page"':""}><b>${s[1]}</b><span>${s[2]}</span></a>`).join("")}</nav>
   <section class="adm-main"><h2 class="sec">${cur[1]}</h2><div id="adm">${SKEL2}</div></section></div>`;
+ {const c=document.querySelector(".adm > .side a[aria-current=page]");if(c&&c.scrollIntoView)c.scrollIntoView({inline:"nearest",block:"nearest"});}
  const el=$("#adm");
  if(sub==="staff")return admStaff(el,await call("listStaffPage"));
  if(sub==="duties")return admDuties(el,await call("listDuties"));
