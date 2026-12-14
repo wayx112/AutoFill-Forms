@@ -190,3 +190,40 @@ test('職務負責人：改由別人負責後，表單跟著換人', () => {
   assert.ok(!r.join('|').includes('防火管理人'));
   assert.throws(() => h.api(wang, 'listDuties'), /forbidden/);
 });
+
+test('讀取快取：第二次讀不碰試算表；存檔、直接改試算表後讀到最新資料', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const proto = h.sheets['員工'].constructor.prototype, orig = proto.getRange;
+  let reads = 0;
+  proto.getRange = function (...a) { reads++; return orig.apply(this, a); };
+  h.api(wang, 'myTodo');                // 第一次會補欄位（快取作廢），再讀一次才是平常的情況
+  reads = 0;
+  h.api(wang, 'myTodo');
+  const first = reads; reads = 0;
+  const t2 = h.api(wang, 'myTodo');
+  assert.ok(first === 0 || first > 3, '快取空的時候要讀試算表');
+  assert.strictEqual(reads, 0, '第二次全部從快取');
+  // 存檔後快取作廢
+  const cur = h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: h.run('today_()') });
+  const items = {};
+  cur.schema.sections[1].fields[0].items.forEach(it => { items[it.k] = { v: '正常' }; });
+  const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常' };
+  const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'draft' });
+  const t3 = h.api(wang, 'myTodo');
+  assert.ok(t3.today.concat(t3.draft).some(c => c.id === saved.rec.id && c.status === '草稿'), '存完馬上看得到');
+  // 從快取來的紀錄，內容只在打開時讀那一列
+  reads = 0;
+  const again = h.api(wang, 'openRecord', { id: saved.rec.id });
+  assert.strictEqual(again.data.result, '全部正常');
+  assert.strictEqual(reads, 1, '只讀內容那一列');
+  // 有人直接在試算表上改（onEdit）→ 快取作廢
+  const sh = h.sheets['表單清單'];
+  sh.set(sh.d.findIndex(r => r[0] === '211') + 1, sh.d[0].indexOf('啟用填寫') + 1, '否');
+  assert.ok(h.api(wang, 'myTodo').overdue.some(c => c.no === '211'), '沒有 onEdit 時還是舊資料（10 分鐘內）');
+  h.run('onEdit({ range: { getSheet: function () { return { getName: function () { return "表單清單"; } }; } } })');
+  assert.ok(!h.api(wang, 'myTodo').overdue.some(c => c.no === '211'), 'onEdit 之後讀到最新資料');
+  proto.getRange = orig;
+  assert.ok(t2.overdue.length >= 1);
+});
+

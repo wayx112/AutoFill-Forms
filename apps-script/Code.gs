@@ -29,10 +29,16 @@ function doGet() {
 // ---------- 試算表小工具 ----------
 var MEMO_ = {};
 function ss_() { return MEMO_.ss || (MEMO_.ss = SpreadsheetApp.getActiveSpreadsheet()); }
-/** 取得工作表，沒有就建立並寫入標題列；標題缺的欄位補在最右邊。回傳 {sh, col:{標題:欄號}, w}。 */
+/** 取得工作表，沒有就建立並寫入標題列；標題缺的欄位補在最右邊。回傳 {sh, col:{標題:欄號}, w}。
+ *  讀取型的網頁呼叫會先找快取（見下方「讀取快取」），找到就連試算表都不用開。 */
 function table_(name, head) {
   var key = 'tbl_' + name;
   if (MEMO_[key]) return MEMO_[key];
+  var g = cacheGrid_(name);
+  if (g) {
+    var CH = g[0];
+    if (!(head || []).some(function (c) { return CH.indexOf(c) < 0; })) return (MEMO_[key] = tableObj_(name, null, CH, g));
+  }
   var sh = ss_().getSheetByName(name);
   if (!sh) {
     sh = ss_().insertSheet(name);
@@ -47,27 +53,98 @@ function table_(name, head) {
     if (need > max) sh.insertColumnsAfter(max, need - max);
     sh.getRange(1, H.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold');
     H = H.concat(miss);
+    bumpCache_();
   }
+  return (MEMO_[key] = tableObj_(name, sh, H, null));
+}
+function tableObj_(name, sh, H, grid) {
   var col = {};
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
-  return (MEMO_[key] = { sh: sh, col: col, w: H.length, head: H });
+  var t = { name: name, col: col, w: H.length, head: H, grid: grid, lazy: grid ? grid.lazy || null : null, _sh: sh };
+  // 工作表物件用到才開（從快取來的時候通常用不到）
+  Object.defineProperty(t, 'sh', { get: function () { return t._sh || (t._sh = ss_().getSheetByName(name)); } });
+  return t;
 }
-/** 讀整張表成物件陣列（_row＝列號）。 */
+/** 讀整張表成物件陣列（_row＝列號）。快取裡的資料只用第一次，之後（例如寫入後重讀）一律讀試算表。 */
 function rows_(t) {
-  var n = t.sh.getLastRow();
-  if (n < 2) return [];
-  return t.sh.getRange(2, 1, n - 1, t.w).getValues().map(function (r, i) {
+  var data;
+  if (t.grid) { data = t.grid.slice(1); t.grid = null; }
+  else {
+    var n = t.sh.getLastRow();
+    data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, t.w).getValues();
+    if (CACHE_ON_) cachePutGrid_(t.name, [t.head].concat(data));
+  }
+  return data.map(function (r, i) {
     var o = { _row: i + 2 };
     t.head.forEach(function (h, j) { if (h) o[h] = r[j] instanceof Date ? r[j] : (r[j] == null ? '' : r[j]); });
     return o;
   });
 }
+
+// ---------- 讀取快取 ----------
+// 每次開網頁都要讀員工、表單清單、填寫紀錄等好幾張工作表，每張要 0.1–0.3 秒。
+// 讀過就把整張表放進 CacheService（伺服器記憶體），10 分鐘內再讀直接拿；
+// 只有「讀取型」的網頁呼叫會用快取，存檔、審核、排程等寫入一律讀試算表最新資料，
+// 寫完（或有人直接在試算表上改）就換版本號，舊快取全部作廢。
+var CACHE_ON_ = false;
+var CACHE_TTL = 600;
+var CACHE_PIECE = 30000;              // 每段字數（快取單筆上限 100KB）
+var CACHE_MAX_PIECES = 30;
+var CACHE_SKIP = { '修改紀錄': 1, '提醒紀錄': 1, '日曆事件': 1 };
+var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4'] };   // 這些欄太大，不放快取，要用時再讀
+function cache_() { return MEMO_.cache || (MEMO_.cache = CacheService.getScriptCache()); }
+function cacheVer_() {
+  if (MEMO_.ver) return MEMO_.ver;
+  var v = cache_().get('dv');
+  if (!v) { v = String(Date.now()); cache_().put('dv', v, 21600); }
+  return (MEMO_.ver = v);
+}
+/** 資料有變：讓所有快取失效。 */
+function bumpCache_() {
+  try { CacheService.getScriptCache().put('dv', String(Date.now()) + String(Math.random()).slice(2, 6), 21600); } catch (e) {}
+  MEMO_.ver = null;
+}
+function cacheKey_(name) { return 'g' + cacheVer_() + ':' + name; }
+function cacheGrid_(name) {
+  if (!CACHE_ON_ || CACHE_SKIP[name]) return null;
+  try {
+    var c = cache_(), k = cacheKey_(name), n = Number(c.get(k) || 0);
+    if (!n) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push(k + ':' + i);
+    var got = c.getAll(keys), s = '';
+    for (var j = 0; j < n; j++) { if (got[keys[j]] == null) return null; s += got[keys[j]]; }
+    var g = JSON.parse(s, function (key, v) { return v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v; });
+    var lazy = CACHE_LAZY[name];
+    if (lazy) g.lazy = lazy;
+    return g;
+  } catch (e) { return null; }
+}
+function cachePutGrid_(name, g) {
+  if (!CACHE_ON_ || CACHE_SKIP[name]) return;
+  try {
+    var lazy = CACHE_LAZY[name], drop = lazy ? lazy.map(function (h) { return g[0].indexOf(h); }).filter(function (i) { return i >= 0; }) : [];
+    var s = JSON.stringify(g.map(function (r, ri) {
+      return r.map(function (v, ci) {
+        if (ri && drop.indexOf(ci) >= 0) return null;
+        return v instanceof Date ? { $d: v.getTime() } : v;
+      });
+    }));
+    var n = Math.ceil(s.length / CACHE_PIECE);
+    if (n > CACHE_MAX_PIECES) return;
+    var k = cacheKey_(name), o = {};
+    for (var i = 0; i < n; i++) o[k + ':' + i] = s.slice(i * CACHE_PIECE, (i + 1) * CACHE_PIECE);
+    o[k] = String(n);
+    cache_().putAll(o, CACHE_TTL);
+  } catch (e) {}
+}
+function tz_() { return MEMO_.tz || (MEMO_.tz = Session.getScriptTimeZone()); }
 function str_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd HH:mm');
   return String(v == null ? '' : v).trim();
 }
-function today_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
-function now_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'); }
+function today_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'); }
+function now_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
 function props_() { return PropertiesService.getScriptProperties(); }
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -109,6 +186,7 @@ function settings_() {
     if (!have['啟用日期']) SETTING_DEFAULTS['啟用日期'] = today_();
     var vals = add.map(function (k) { out[k] = SETTING_DEFAULTS[k]; return [k, SETTING_DEFAULTS[k], SETTING_NOTES[k] || '']; });
     t.sh.getRange(t.sh.getLastRow() + 1, 1, vals.length, 3).setNumberFormat('@').setValues(vals);
+    bumpCache_();
   }
   return (MEMO_.settings = out);
 }
@@ -151,14 +229,19 @@ function apiTable_() { return {
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig
 }; }
+/** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
+var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, overview: 1,
+                 listAccounts: 1, listStaffPage: 1, listDuties: 1, getSettings: 1, getLog: 1, listFormConfig: 1 };
 function api(tok, fn, args) {
   var table = apiTable_();
   if (!Object.prototype.hasOwnProperty.call(table, fn)) throw new Error('bad_fn');
+  var read = READ_FNS[fn] === 1;
+  CACHE_ON_ = read;
   SESSION_ = session_(tok);
   if (!SESSION_) throw new Error('need_login');
-  return table[fn].apply(null, args || []);
+  try { return table[fn].apply(null, args || []); }
+  finally { if (!read) bumpCache_(); }
 }
-
 /** 登入後第一次載入：身分、選單、設定摘要。 */
 function boot() {
   var s = SESSION_;

@@ -16,7 +16,7 @@ var ON_RE = /^(是|Y|YES|在職|TRUE|1|啟用)?$/i;
 
 function staffTable_() {
   var t = table_(STAFF_SHEET, STAFF_COLS);
-  if (!MEMO_.pwFmt) { MEMO_.pwFmt = 1; try { t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} }
+  if (!MEMO_.pwFmt && !CACHE_ON_) { MEMO_.pwFmt = 1; try { t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} }
   return t;
 }
 function nid_(x) { return String(x == null ? '' : x).trim().toLowerCase().split('@')[0]; }
@@ -68,11 +68,12 @@ function hashPlain_() {
     t.sh.getRange(a.row, t.col['密碼']).setNumberFormat('@').setValue(SET_);
     done++;
   });
-  if (done) MEMO_.staff = null;
+  if (done) { MEMO_.staff = null; bumpCache_(); }
   return done;
 }
-/** 簡易觸發：在員工表打完密碼就立刻加密。 */
+/** 簡易觸發：任何工作表被編輯就讓網站快取失效；在員工表打完密碼就立刻加密。 */
 function onEdit(e) {
+  bumpCache_();            // 有人直接改試算表：網站快取作廢，下次讀最新資料
   try {
     var sh = e && e.range && e.range.getSheet();
     if (!sh || sh.getName() !== STAFF_SHEET) return;
@@ -105,7 +106,7 @@ function login(id, pw) {
   }
   if (!a.level) throw new Error('no_role');
   c.remove(fk);
-  try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); } catch (e) {}
+  try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); bumpCache_(); } catch (e) {}
   var exp = Date.now() + SESS_HOURS * 3600e3, body = [id, exp, a.salt.slice(0, 8)].join('|');
   return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
 }

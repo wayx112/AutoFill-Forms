@@ -27,7 +27,7 @@ http.createServer((req, res) => {
       let out;
       try { out = { res: fn === 'login' ? h.login(...a) : h.api(a[0], a[1], ...(a[2] || [])) }; } catch (e) { out = { err: e.message }; }
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(out));
+      setTimeout(() => res.end(JSON.stringify(out)), Number(process.env.DELAY || 0));   // DELAY=毫秒：模擬伺服器慢
     });
     return;
   }

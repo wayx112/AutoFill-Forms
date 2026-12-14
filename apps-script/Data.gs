@@ -86,13 +86,14 @@ function canReview_(f, rec) {
 function recTable_() { return table_(REC_SHEET, REC_HEAD); }
 function recRows_() {
   if (MEMO_.recs) return MEMO_.recs;
-  MEMO_.recs = rows_(recTable_()).filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
+  var t = recTable_(), lazy = !!t.lazy;
+  MEMO_.recs = rows_(t).filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
              label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
              submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
              files: str_(r['輸出檔']), summary: str_(r['摘要']),
-             _json: [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
+             _json: lazy ? null : [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
   });
   return MEMO_.recs;
 }
@@ -105,7 +106,13 @@ function recMeta_(r) {
   Object.keys(r).forEach(function (k) { if (k !== '_json' && k !== 'row') o[k] = r[k]; });
   return o;
 }
-function dataOf_(r) { try { return JSON.parse(r._json || '{}') || {}; } catch (e) { return {}; } }
+function dataOf_(r) {
+  if (r._json == null) {   // 從快取來的紀錄沒有內容欄，用到時只讀這一列
+    var t = recTable_(), v = t.sh.getRange(r.row, 1, 1, t.w).getValues()[0];
+    r._json = ['內容', '內容2', '內容3', '內容4'].map(function (c) { var x = t.col[c] ? v[t.col[c] - 1] : ''; return String(x == null ? '' : x); }).join('');
+  }
+  try { return JSON.parse(r._json || '{}') || {}; } catch (e) { return {}; }
+}
 function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.ok); }
 
 /** 寫回一列（只寫有給的欄位）。 */

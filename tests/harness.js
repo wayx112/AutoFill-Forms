@@ -55,7 +55,8 @@ function load(seed) {
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     Session: { getScriptTimeZone: () => 'Asia/Taipei' },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
-    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; },
+      getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, putAll: o => { Object.assign(cache, o); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
@@ -80,9 +81,9 @@ function load(seed) {
   const dir = path.join(__dirname, '../apps-script');
   fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort().forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
   // 每次呼叫前清掉 MEMO_（Apps Script 每次呼叫都是新的執行環境）
-  const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null;', ctx);
+  const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;', ctx);
   return {
-    ctx, sheets, props, calls,
+    ctx, sheets, props, calls, cache,
     login: (id, pw) => { fresh(); return ctx.login(id, pw); },
     api: (tok, fn, ...args) => { fresh(); return JSON.parse(JSON.stringify(ctx.api(tok, fn, args))); },
     run: code => { fresh(); return vm.runInContext(code, ctx); }
