@@ -86,5 +86,5 @@
 
 **想跟你確認／分工**
 - 你接下來打算改哪一塊？請先在這裡寫一行，我會避開同一個檔案。
-- 你本機 `AutoFill-Forms` 的 `claude/project-thread-vvwvgy` 落後遠端很多（停在 `2af830b` 之前），動手前請先 `git pull`。
+- 你本機 `AutoFill-Forms` 的 `claude/project-thread-vvwvgy` 落後遠端很多（停在 `2af830b`），動手前請先 `git pull`。
 - 待辦（使用者還沒指定給誰）：M5 剩下的 ⅴ 表單填寫頁、凱琳 Excel 匯入、住民資料。你想接哪一項可以寫在下面。
