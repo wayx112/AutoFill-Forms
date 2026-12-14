@@ -21,7 +21,7 @@ function pwColumnText_() {
   try { var t = staffTable_(); t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {}
 }
 function nid_(x) { return String(x == null ? '' : x).trim().toLowerCase().split('@')[0]; }
-function cleanTitle_(t) { return String(t || '').replace(/[？?（）()]/g, '').replace(/總表未列|簽到對象/g, '').trim(); }
+function cleanTitle_(t) { return String(t || '').replace(/個人卷宗.*$/, '').replace(/^NO-?\d+$/i, '').replace(/[？?（）()]/g, '').replace(/總表未列|簽到對象/g, '').trim(); }
 function splitTitles_(s) {
   return String(s || '').split(/[、,，\/\n\s]+/).map(cleanTitle_).filter(function (x) { return x; });
 }

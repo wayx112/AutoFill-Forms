@@ -26,9 +26,18 @@ function forms_() {
     if (custom) { try { schema = JSON.parse(custom); } catch (e) { schema = null; } }
     if (!schema) schema = FORM_DEFS[name] || FORM_DEFS[baseName_(name)] || null;
     var sys = /ⅴ|v|✓|✔|是/i.test(str_(r['導入系統']));
+    // 評鑑項次代碼（A1、B8…）若誤放在週期或其他週期欄，搬到項次欄；週期只留真正的週期名稱。
+    var itemCodes = [], cycles = [];
+    [str_(r['週期']), str_(r['其他週期'])].forEach(function (v) {
+      String(v || '').split(/[、,，\/\s]+/).forEach(function (t) {
+        if (!t) return;
+        if (/^[A-Z]\d+$/i.test(t)) itemCodes.push(t.toUpperCase()); else cycles.push(t);
+      });
+    });
+    var items = String(r['評鑑項次'] || '').split(/[、,，\/\s]+/).concat(itemCodes).filter(function (t, i, a) { return t && a.indexOf(t) === i; });
     out.push({
-      row: r._row, no: no, name: name, full: full, item: str_(r['評鑑項次']),
-      cycles: [str_(r['週期']), str_(r['其他週期'])].filter(function (c) { return c; }),
+      row: r._row, no: no, name: name, full: full, item: items.join('、'),
+      cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
       sys: sys, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF'
