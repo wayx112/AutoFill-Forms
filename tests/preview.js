@@ -31,6 +31,27 @@ http.createServer((req, res) => {
     });
     return;
   }
+  // GitHub Pages 版：http://localhost:8787/pages/ ，後端走 /api（模擬 doPost）
+  if (req.url === '/api' && req.method === 'POST') {
+    let b = '';
+    req.on('data', c => { b += c; });
+    req.on('end', () => {
+      h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;');
+      const out = h.ctx.doPost({ postData: { contents: b } }).s;
+      res.setHeader('content-type', 'application/json');
+      setTimeout(() => res.end(out), Number(process.env.DELAY || 0));
+    });
+    return;
+  }
+  if (req.url.startsWith('/pages/')) {
+    const f = req.url.slice(7).split('?')[0] || 'index.html';
+    const fp = path.join(__dirname, '../docs', path.basename(f));
+    if (!fs.existsSync(fp)) { res.statusCode = 404; return res.end(); }
+    let body = fs.readFileSync(fp);
+    if (f === 'index.html') body = body.toString().replace(/window\.API_URL=[^;]+;/, 'window.API_URL="/api";');
+    res.setHeader('content-type', f.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8');
+    return res.end(body);
+  }
   const logo = h.run('LOGO_B64');
   const html = fs.readFileSync(path.join(__dirname, '../apps-script/Index.html'), 'utf8').replace('<?= logo ?>', logo).replace('<head>', '<head>' + shim);
   res.setHeader('content-type', 'text/html; charset=utf-8');

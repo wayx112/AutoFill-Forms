@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><base target="_top"><meta charset="utf-8">
 <title>例行表單系統</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* 沿用 Resident Services System 與雙福寶色彩識別：米白底、炭灰字、玫瑰粉主色、暖陽橙輔色
    內文 18px、1.5 倍行高；間距 4/8/12/16/24/32；圓角 6（控制項）／10（容器）；觸控目標至少 44px */
@@ -210,14 +210,27 @@ const S={sess:store.get("rf_sess"),boot:null};
 const app=$("#app");
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
+const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
-const raw=(fn,...a)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error("timeout")),90000);google.script.run.withSuccessHandler(x=>{clearTimeout(t);res(x)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)});
+// 呼叫後端：網頁放在 GitHub Pages 時（有 API_URL）用 fetch 直接打 Apps Script 的 doPost；
+// 從 Apps Script 網址開啟時沿用 google.script.run。Content-Type 用 text/plain，瀏覽器不會先發 CORS 預檢。
+const API_URL=window.API_URL||"";
+const raw=(fn,...a)=>API_URL?rawFetch(fn,a):new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error("timeout")),90000);google.script.run.withSuccessHandler(x=>{clearTimeout(t);res(x)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)});
+async function rawFetch(fn,a){
+ const body=fn==="api"?{fn:a[1],tok:a[0],args:a[2]||[]}:{fn,args:a};
+ const ac=new AbortController(),t=setTimeout(()=>ac.abort(),90000);
+ let x;
+ try{const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ac.signal,redirect:"follow"});x=await r.json()}
+ catch(e){throw new Error(e&&e.name==="AbortError"?"timeout":"network")}
+ finally{clearTimeout(t)}
+ if(x.err)throw new Error(x.err);
+ return x.res;
+}
 let relog=null;
 // 畫面快取：列表類頁面先用上次存在這台電腦的資料立刻畫出來，伺服器的新資料回來後有不同再重畫。
 // 只要做了存檔、審核等寫入動作，就把這些暫存全部清掉，避免看到舊狀態。

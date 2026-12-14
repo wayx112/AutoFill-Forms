@@ -5,6 +5,7 @@
   "scripts": {
     "test": "TZ=Asia/Taipei node --test tests/*.test.js",
     "preview": "TZ=Asia/Taipei node tests/preview.js",
-    "deploy": "scripts/deploy.sh"
+    "deploy": "scripts/deploy.sh",
+    "pages": "node scripts/build-pages.js"
   }
 }

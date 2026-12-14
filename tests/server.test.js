@@ -260,3 +260,17 @@ test('表單設定：上傳範本（Word 轉 Google 文件、PDF 原樣保存）
   l = h.api(admin, 'saveFormConfig', { no: '197', tpl: '' });
   assert.strictEqual(l.find(x => x.no === '197').tpl, '');
 });
+
+test('doPost：GitHub Pages 用的 JSON API，權限與 api() 相同', () => {
+  const h = setup();
+  const post = q => { h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;'); return JSON.parse(h.ctx.doPost({ postData: { contents: JSON.stringify(q) } }).s); };
+  const s = post({ fn: 'login', args: ['wang', 'pass1234'] }).res;
+  assert.ok(s.token);
+  assert.strictEqual(post({ fn: 'login', args: ['wang', 'nope'] }).err, 'wrong_pw');
+  const b = post({ fn: 'boot', tok: s.token, args: [true] }).res;
+  assert.strictEqual(b.who.id, 'wang');
+  assert.ok(b.todo.overdue.length >= 1);
+  assert.strictEqual(post({ fn: 'boot', tok: 'x', args: [] }).err, 'need_login');
+  assert.strictEqual(post({ fn: 'hashPlain_', tok: s.token, args: [] }).err, 'bad_fn');
+  assert.strictEqual(post({ fn: 'listAccounts', tok: s.token, args: [] }).err, 'forbidden');
+});

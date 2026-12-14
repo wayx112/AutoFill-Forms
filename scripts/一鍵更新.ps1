@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Push-Location (Join-Path $Root 'apps-script')
 try {
+  node (Join-Path $Root 'scripts\build-pages.js')
   clasp push --force
   if ($LASTEXITCODE -ne 0) { throw 'clasp push 失敗' }
   $DepFile = Join-Path $Root 'scripts\.deployment-id'

@@ -26,6 +26,22 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+/**
+ * JSON API：GitHub Pages 上的網頁用 fetch POST 呼叫（body 是 JSON 字串，Content-Type text/plain）。
+ * {fn:'login', args:[帳號, 密碼]} 或 {fn:<api 名稱>, tok:<登入憑證>, args:[...]}，回傳 {res} 或 {err}。
+ * 權限判斷和 google.script.run 走的 api() 完全一樣。
+ */
+function doPost(e) {
+  var out;
+  try {
+    var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2)) : api(q.tok, q.fn, q.args) };
+  } catch (err) {
+    out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
 // ---------- 試算表小工具 ----------
 var MEMO_ = {};
 function ss_() { return MEMO_.ss || (MEMO_.ss = SpreadsheetApp.getActiveSpreadsheet()); }
