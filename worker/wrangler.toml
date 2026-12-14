@@ -1,0 +1,11 @@
+name = "autofill-forms-api"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GAS_URL = "https://script.google.com/macros/s/AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ/exec"
+
+# KV namespace ID 會在 GitHub Actions 部署時自動建立／填入
+[[kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_BY_CI"

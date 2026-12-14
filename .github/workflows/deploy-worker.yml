@@ -1,0 +1,104 @@
+name: Deploy Cloudflare Worker
+
+on:
+  push:
+    branches:
+      - main
+      - claude/project-thread-vvwvgy
+    paths:
+      - 'worker/**'
+      - 'scripts/.deployment-id'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Ensure KV namespace & configure wrangler.toml
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const acct = process.env.CF_ACCOUNT_ID;
+            const tok = process.env.CF_API_TOKEN;
+            if (!acct || !tok) throw new Error("Missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN");
+
+            const base = `https://api.cloudflare.com/client/v4/accounts/${acct}/storage/kv/namespaces`;
+            const headers = { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" };
+
+            (async () => {
+              let listRes = await fetch(`${base}?per_page=100`, { headers });
+              let listJson = await listRes.json();
+              if (!listJson.success) throw new Error("List KV failed: " + JSON.stringify(listJson.errors));
+
+              let ns = (listJson.result || []).find(x => x.title === "autofill-forms-cache");
+              if (!ns) {
+                let crRes = await fetch(base, {
+                  method: "POST",
+                  headers,
+                  body: JSON.stringify({ title: "autofill-forms-cache" })
+                });
+                let crJson = await crRes.json();
+                if (!crJson.success) throw new Error("Create KV failed: " + JSON.stringify(crJson.errors));
+                ns = crJson.result;
+                console.log("Created KV namespace:", ns.id);
+              } else {
+                console.log("Reusing KV namespace:", ns.id);
+              }
+
+              const depId = fs.readFileSync("scripts/.deployment-id", "utf8").trim();
+              const gasUrl = `https://script.google.com/macros/s/${depId}/exec`;
+              let toml = fs.readFileSync("worker/wrangler.toml", "utf8");
+              toml = toml.replace(/id = "[^"]*"/, `id = "${ns.id}"`);
+              toml = toml.replace(/GAS_URL = "[^"]*"/, `GAS_URL = "${gasUrl}"`);
+              fs.writeFileSync("worker/wrangler.toml", toml);
+              console.log("Updated worker/wrangler.toml with KV id and GAS_URL");
+            })().catch(e => { console.error(e); process.exit(1); });
+          '
+
+      - name: Deploy Worker
+        id: deploy
+        working-directory: worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          OUTPUT=$(npx --yes wrangler@4 deploy 2>&1)
+          echo "$OUTPUT"
+          URL=$(echo "$OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1 || true)
+          echo "worker_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Sync Worker Secret (SYNC_KEY)
+        working-directory: worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SYNC_KEY: ${{ secrets.SYNC_KEY }}
+        run: |
+          if [ -n "$SYNC_KEY" ]; then
+            printf '%s' "$SYNC_KEY" | npx --yes wrangler@4 secret put SYNC_KEY
+          else
+            echo "::warning::SYNC_KEY secret is empty; /purge endpoint will remain disabled until set."
+          fi
+
+      - name: Print Worker URL
+        run: |
+          echo "### Cloudflare Worker 部署完成" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Worker 網址：\`${{ steps.deploy.outputs.worker_url }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 健康檢查：\`${{ steps.deploy.outputs.worker_url }}/health\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "#### 下一步" >> "$GITHUB_STEP_SUMMARY"
+          echo "1. 將 Worker 網址寫入 \`scripts/.worker-url\`，執行 \`node scripts/build-pages.js\` 並推送（讓 GitHub Pages 改走 Worker）。" >> "$GITHUB_STEP_SUMMARY"
+          echo "2. 在 Apps Script「專案設定 → 指令碼屬性」新增 \`WORKER_URL\`（上方網址）與 \`SYNC_KEY\`（與 GitHub Secret 相同），讓直接編輯試算表時能自動清除快取。" >> "$GITHUB_STEP_SUMMARY"

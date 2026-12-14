@@ -123,10 +123,20 @@ function cacheVer_() {
 }
 /** 可安裝觸發：試算表結構有變（插入／刪除列等）。 */
 function onSheetChange() { bumpCache_(); }
-/** 資料有變：讓所有快取失效。 */
+/** 資料有變：讓所有快取失效（若有設定 WORKER_URL 與 SYNC_KEY，一併通知 Cloudflare Worker 清除邊緣快取）。 */
 function bumpCache_() {
   try { CacheService.getScriptCache().put('dv', String(Date.now()) + String(Math.random()).slice(2, 6), 21600); } catch (e) {}
   MEMO_.ver = null;
+  purgeWorkerCache_();
+}
+function purgeWorkerCache_() {
+  if (MEMO_.purged) return;
+  MEMO_.purged = true;
+  try {
+    var p = props_(), url = String(p.getProperty('WORKER_URL') || '').replace(/\/+$/, ''), key = String(p.getProperty('SYNC_KEY') || '');
+    if (!url || !key || typeof UrlFetchApp === 'undefined') return;
+    UrlFetchApp.fetch(url + '/purge', { method: 'post', headers: { 'x-sync-key': key }, muteHttpExceptions: true });
+  } catch (e) {}
 }
 function cacheKey_(name) { return 'g' + cacheVer_() + ':' + name; }
 function cacheGrid_(name) {

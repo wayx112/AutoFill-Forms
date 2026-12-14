@@ -5,9 +5,15 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 
 function build() {
+  const workerPath = path.join(root, 'scripts/.worker-url');
+  const workerUrl = fs.existsSync(workerPath) ? fs.readFileSync(workerPath, 'utf8').trim().replace(/\/+$/, '') : '';
   const dep = fs.readFileSync(path.join(root, 'scripts/.deployment-id'), 'utf8').trim();
-  const api = `https://script.google.com/macros/s/${dep}/exec`;
+  const api = workerUrl || `https://script.google.com/macros/s/${dep}/exec`;
+  const preconnects = workerUrl
+    ? [`<link rel="preconnect" href="${new URL(workerUrl).origin}">`]
+    : ['<link rel="preconnect" href="https://script.google.com">', '<link rel="preconnect" href="https://script.googleusercontent.com">'];
   let html = fs.readFileSync(path.join(root, 'apps-script/Index.html'), 'utf8');
+  const eol = html.includes('\r\n') ? '\r\n' : '\n';
   const head = [
     '<!-- 這個檔案由 scripts/build-pages.js 從 apps-script/Index.html 產生，請改 Index.html 後重新產生 -->',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -15,13 +21,12 @@ function build() {
     '<meta name="theme-color" content="#e07b7f">',
     '<link rel="icon" type="image/png" href="favicon.png">',
     '<link rel="apple-touch-icon" href="favicon.png">',
-    '<link rel="preconnect" href="https://script.google.com">',
-    '<link rel="preconnect" href="https://script.googleusercontent.com">',
+    ...preconnects,
     `<script>window.API_URL=${JSON.stringify(api)};</script>`
-  ].join('\n');
+  ].join(eol);
   const rep = (a, b) => { if (!html.includes(a)) throw new Error('找不到：' + a); html = html.replace(a, b); };
   rep('<base target="_top">', '');
-  rep('<meta charset="utf-8">', '<meta charset="utf-8">\n' + head);
+  rep('<meta charset="utf-8">', '<meta charset="utf-8">' + eol + head);
   rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.png"');
   if (/<\?/.test(html)) throw new Error('Index.html 還有 Apps Script 樣板語法，GitHub Pages 版無法處理');
   return html;
