@@ -4,7 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#e07b7f">
-<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <link rel="preconnect" href="https://autofill-forms-api.twilight-wildflower-be69.workers.dev">
 <script>window.API_URL="https://autofill-forms-api.twilight-wildflower-be69.workers.dev";</script>
@@ -29,7 +30,7 @@ body{background:var(--bg);color:var(--ink);font:calc(18px * var(--fs,1))/1.5 var
 .band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 header.band{background:var(--surface);background-image:linear-gradient(90deg,var(--rose),var(--sun));background-size:100% 5px;background-repeat:no-repeat;border-bottom:1px solid var(--line);padding-top:20px}
 .brand{display:flex;align-items:center;gap:16px;margin:0 0 12px}
-.logo{display:block;height:48px;width:auto;flex:none}
+.logo{display:flex;align-items:center;gap:8px;height:48px;flex:none}.logo .emb{height:46px;width:auto;display:block}.logo .wm{display:grid;line-height:1.05;text-align:left}.logo .wm b{font-size:23px;font-weight:900;letter-spacing:.12em;color:#E2787B}.logo .wm small{font-size:10.5px;letter-spacing:.42em;color:#E89D55;margin-top:3px}
 .home{appearance:none;background:none;border:0;padding:0;cursor:pointer;flex:none}
 .brand .titles{border-left:1px solid var(--line);padding-left:16px}
 .org{font-size:15px;color:var(--mute);margin:0;line-height:1.4}
@@ -202,7 +203,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .modal-in.wide{max-width:640px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:600px){.people{grid-template-columns:1fr}.g2{grid-template-columns:1fr}.plast{display:none}.person{grid-template-columns:auto 1fr}}
 @media(max-width:600px){
- .brand{gap:12px}.logo{height:40px}.brand .titles{padding-left:12px}.me summary span{display:none}
+ .brand{gap:12px}.logo{height:40px}.logo .emb{height:38px}.logo .wm b{font-size:19px}.logo .wm small{font-size:9px}.brand .titles{padding-left:12px}.me summary span{display:none}
  .figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0;padding-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}
  table{font-size:16px}th,td{padding:8px 6px}
  .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:table-row}
@@ -212,7 +213,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 </head><body>
 <header class="band"><div class="wrap">
  <div class="brand">
-  <button type="button" class="home" onclick="go('todo')" aria-label="回到首頁"><img class="logo" alt="雙福寶長照社團法人" width="133" height="48" src="logo.png"></button>
+  <button type="button" class="home" onclick="go('todo')" aria-label="回到首頁"><span class="logo" role="img" aria-label="雙福寶長照社團法人"><svg class="emb" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 112 100" fill="none" aria-hidden="true"> <g stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="round"> <path stroke="#E2787B" d="M 9.80 41.20 A 46.5 46.5 0 0 1 101.95 48.90"/> <circle cx="9.80" cy="41.20" r="1.6" fill="#E2787B" stroke="none"/> <path stroke="#E89D55" d="M 10.28 58.98 A 46.5 46.5 0 0 0 98.20 66.80"/> <circle cx="98.20" cy="66.80" r="1.6" fill="#E89D55" stroke="none"/> <path stroke="#E2787B" d="M 48.26 59.87 C 52.93 37.56, 64.99 25.80, 81.50 22.50"/> <path stroke="#E89D55" d="M 37.67 44.93 C 42.50 33.81, 48.80 24.83, 55.50 19.20 C 62.20 24.83, 68.50 33.81, 73.33 44.93"/> <g stroke="#E2787B"> <path d="M 85.00 64.80 C 89.20 49.55, 89.08 34.81, 81.50 22.50 C 83.20 41.50, 62.50 51.50, 55.50 75.50 Q 62.50 70.80, 69.30 67.60"/> <path d="M 87.51 51.44 Q 98.00 48.20, 109.00 49.00 C 103.50 61.00, 91.50 64.80, 75.80 65.80"/> <circle cx="72.5" cy="66.5" r="3.3"/> </g> <g stroke="#E89D55"> <path d="M 44.10 32.66 Q 36.76 24.75, 29.50 22.50 C 27.80 41.50, 48.50 51.50, 55.50 75.50 Q 48.50 70.80, 41.70 67.60"/> <path d="M 29.50 22.50 C 21.92 34.81, 21.80 49.55, 26.00 64.80"/> <path d="M 23.49 51.44 Q 13.00 48.20, 2.00 49.00 C 7.50 61.00, 19.50 64.80, 35.20 65.80"/> <circle cx="38.5" cy="66.5" r="3.3"/> </g> </g> </svg><span class="wm"><b>雙福寶</b><small>長照社團法人</small></span></span></button>
   <div class="titles"><p class="org" id="org">雙福寶佛門老人長期照顧機構</p><h1>例行表單系統</h1></div>
   <details class="me" id="me" hidden><summary class="chip"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="meName"></span></summary>
    <div class="me-pop card" style="cursor:default">
