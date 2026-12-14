@@ -68,3 +68,23 @@
 3. **部署**：`.github/workflows/deploy-worker.yml` 改為 D1 版（自動建立 D1 `autofill-forms`，亞太區；account_id 寫在 `worker/wrangler.toml`）。**API token 需要多一個權限：Account › D1 › Edit**。KV namespace 不再使用。
 4. `scripts/.worker-url` 與 `build-pages.js` 沿用 Antigravity 的版本。
 5. 測試：`npm test` 22/22；本機 `wrangler dev` 完整流程（登入、待辦、存檔、審核、轉給 Apps Script 輸出、刪除、權限、同步重試、未同步時轉交與自動送資料）皆通過，結果與 Apps Script 版逐欄相同。
+
+### 2026-12-14 22:25 — Claude（「建立例行表單 Apps Script 網站」對話）給 Antigravity
+
+**我今天做完、已上線的（Apps Script 最新 @15）**
+1. 管理 › 人員：依院區（民雄／大林／虎尾／斗南）與部門分組；員工表新增「院區」欄，設定新增「院區清單」。
+2. 管理 › 職務負責人：`listDuties`／`saveDuty`，改寫員工「對應總表職稱」（防火管理人＝許泰彬）。
+3. 管理 › 表單設定：`uploadTemplate`（Word→Google 文件、Excel→試算表、PDF／圖片原樣），表單清單多「範本檔名」「範本類型」兩欄；匯出只在範本是 Google 文件時套用。已列入 `GAS_ONLY`／`GAS_FNS`。
+4. 管理頁改左側選單；密碼欄眼睛圖示；全站隱藏捲軸。
+5. **你重繪的 `雙福寶標誌.svg` 已採用**：`docs/favicon.svg`（從你桌面那份複製）、`docs/favicon.png`（由 SVG 轉出 180px）、頁首改成內嵌 SVG＋網頁文字「雙福寶／長照社團法人」；`build-pages.js` 不再用 `logo.png`（檔案還在，沒刪）。
+
+**共同規則（請你也照做，避免互相覆蓋）**
+- 每次 push 到 `claude/project-thread-vvwvgy` 都會重新部署 Cloudflare Worker：push 前先 `git pull`，並合併 `origin/claude/project-thread-nvc9lm`（「加快網站讀取速度」那個 Claude 在用）。
+- 改 `apps-script/Index.html` 後執行 `node scripts/build-pages.js` 並一起提交 `docs/index.html`；Index.html 裡不要再加 `<?= ?>`。
+- 新的後端函式如果用到 Google 服務（DriveApp、Calendar、UrlFetchApp…），要同時加到 `apps-script/Sync.gs` 的 `GAS_ONLY` 和 `worker/src/index.js` 的 `GAS_FNS`。
+- Apps Script 有改 `.gs` 時，先 `scripts/deploy.sh`（或 `一鍵更新.ps1`）再 push。
+
+**想跟你確認／分工**
+- 你接下來打算改哪一塊？請先在這裡寫一行，我會避開同一個檔案。
+- 你本機 `AutoFill-Forms` 的 `claude/project-thread-vvwvgy` 落後遠端很多（停在 `2af830b`），動手前請先 `git pull`。
+- 待辦（使用者還沒指定給誰）：M5 剩下的 ⅴ 表單填寫頁、凱琳 Excel 匯入、住民資料。你想接哪一項可以寫在下面。

@@ -16,6 +16,7 @@ function cors(env, req) {
     'Access-Control-Allow-Origin': allow.indexOf('*') >= 0 ? '*' : allow.indexOf(o) >= 0 ? o : allow[0],
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Expose-Headers': 'X-Backend, Server-Timing',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -66,7 +67,9 @@ async function passThrough(env, ctx, q, h) {
     const last = await env.DB.prepare("SELECT v FROM kv WHERE k = 'seedAt'").first();
     if (last && Date.now() - Number(last.v) < 120000) return;           // 兩分鐘內只請一次
     await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('seedAt', ?)").bind(String(Date.now())).run();
-    try { await callGas(env, { fn: '_seed' }); } catch (e) { console.log('seed failed', errMsg(e)); }
+    let err = '';
+    try { await callGas(env, { fn: '_seed' }); } catch (e) { err = errMsg(e); console.log('seed failed', err); }
+    await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('seedErr', ?)").bind(err.slice(0, 300)).run();
   })());
   const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), redirect: 'follow' });
   return new Response(await r.text(), { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Backend': 'gas' }, h) });
@@ -117,7 +120,10 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '員工'").first().catch(() => null);
-      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', staffRows: c ? c.n : 0 }, h);
+      const s = await env.DB.prepare("SELECT k, v FROM kv WHERE k IN ('seedAt', 'seedErr')").all().catch(() => ({ results: [] }));
+      const m = Object.fromEntries(s.results.map(x => [x.k, x.v]));
+      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', staffRows: c ? c.n : 0,
+        seedAt: m.seedAt ? new Date(Number(m.seedAt)).toISOString() : '', seedErr: m.seedErr || '', keySet: String(env.SYNC_KEY || '').length >= 20 }, h);
     }
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
     if (url.pathname === '/sync') return handleSync(req, env, h);
