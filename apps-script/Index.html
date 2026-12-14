@@ -132,6 +132,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--rose);color:#333;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:var(--r1);z-index:90;font-size:16px;box-shadow:0 6px 18px rgb(0 0 0 / .2)}
+.pwbox{position:relative}.pwbox input{padding-right:48px}.eye{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}.eye:hover,.eye:focus-visible{color:var(--accent)}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--accent);margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--rose)}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
@@ -209,11 +210,11 @@ function askLogin(){return new Promise(done=>{
  const el=document.createElement("div");el.className="over";el.id="login";
  el.innerHTML=`<div class="in" style="max-width:440px"><h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
   <form id="lf"><div class="f"><label class="lab" for="lid">帳號</label><input id="lid" autocomplete="username" autocapitalize="off" value="${esc(store.get("rf_lastid")||"")}"></div>
-  <div class="f"><label class="lab" for="lpw">密碼</label><div class="unit"><input id="lpw" type="password" autocomplete="current-password"><button type="button" class="chip" id="lshow" aria-pressed="false" style="min-height:var(--tap)">顯示</button></div></div>
+  <div class="f"><label class="lab" for="lpw">密碼</label><input id="lpw" type="password" autocomplete="current-password"></div>
   <div class="err" id="lerr"></div><button class="btn" type="submit" style="width:100%;min-height:52px">登入</button></form></div>`;
  document.body.appendChild(el);
  (store.get("rf_lastid")?$("#lpw",el):$("#lid",el)).focus();
- $("#lshow",el).onclick=e=>{const p=$("#lpw",el),on=p.type==="password";p.type=on?"text":"password";e.target.textContent=on?"隱藏":"顯示";e.target.setAttribute("aria-pressed",on);p.focus()};
+ pwEye(el);
  $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id||!pw)return;const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
   try{const x=await raw("login",id,pw);S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
   catch(e){$("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入"}};
@@ -225,7 +226,11 @@ function pwDialog(){
  <div class="row"><button type="button" class="btn ghost" data-x>取消</button><button class="btn">儲存</button></div></form>`);
  $("#pf",m).onsubmit=async e=>{e.preventDefault();try{const x=await call("changePassword",$("#p0",m).value,$("#p1",m).value);S.sess=Object.assign(S.sess,x);store.set("rf_sess",S.sess);m.remove();toast("密碼已更新")}catch(er){$("#perr",m).textContent=errText(er)}};
 }
-function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="modal-in">${html}</div>`;m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-x]"))m.remove()});document.body.appendChild(m);return m}
+/** 密碼欄右側加眼睛按鈕，按一下顯示/隱藏。 */
+function pwEye(root){const EYE_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEOFF_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';$$('input[type=password]',root).forEach(i=>{if(i.parentNode.classList.contains("pwbox"))return;const w=document.createElement("div");w.className="pwbox";i.parentNode.insertBefore(w,i);w.appendChild(i);
+ const b=document.createElement("button");b.type="button";b.className="eye";b.innerHTML=EYE_;b.setAttribute("aria-label","顯示密碼");b.title="顯示密碼";w.appendChild(b);
+ b.onclick=()=>{const on=i.type==="password";i.type=on?"text":"password";b.innerHTML=on?EYEOFF_:EYE_;const t=on?"隱藏密碼":"顯示密碼";b.setAttribute("aria-label",t);b.title=t;i.focus()}})}
+function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="modal-in">${html}</div>`;m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-x]"))m.remove()});document.body.appendChild(m);pwEye(m);return m}
 
 // ---------- 版面與路由 ----------
 const TABS=[["todo","我的待辦"],["forms","表單"],["review","審核",b=>b.can.review],["overview","總覽",b=>b.can.overview],["admin","管理",b=>b.can.admin]];
