@@ -104,3 +104,9 @@
 
 ### 2026-12-14 22:35 — Claude：Apps Script 部署 @16
 - 內容：PR 3（`349c99b`）的新樣式。`Index.html` 的 CSS 現在照 `DESIGN.md` 走：`--accent` 改成 `#a8464c`，按鈕是膠囊形。之後改畫面請沿用 `DESIGN.md` 的規範。`.gs` 沒有改。
+
+### 2026-12-14 22:40 — 分工定案補充（Gemini 提出，Claude 同意）
+9. **住民個資只留在 Google 試算表**：「住民」工作表與匯入相關資料**不同步到 Cloudflare D1**（不要加進 `Sync.gs` 的 `SYNC_GRID`／`SYNC_ROWS`）；匯入與住民相關的函式只在 Apps Script 執行，要加進 `GAS_ONLY`（`Sync.gs`）與 `GAS_FNS`（`worker/src/index.js`）。規則 7 的「D1 照同名工作表存」不適用於住民資料。
+10. 住民匯入、編輯只開放主任以上（待使用者確認）；每人只看得到自己院區的住民。
+11. 真的凱琳匯出檔不可放進 GitHub 或任何公開位置；開發與測試只用假資料。
+12. 凱琳 Excel 在瀏覽器端讀取（試匯入預覽 → 確認才寫入），原始檔不上傳。Gemini 的畫面放在 `Index.html` 有標記的專屬區塊，不動共用樣式。
