@@ -81,5 +81,5 @@ npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wa
 - 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
 - 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
 - 部署：GitHub Actions（`.github/workflows/worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
-- 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。確認無誤後把 Worker 網址寫進 `worker/url.txt`，執行 `npm run pages` 讓 GitHub Pages 改用 Cloudflare。
+- 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。GitHub Pages 用的 API 網址在 `scripts/.worker-url`。
 - 本機測試：`cd worker && npm install && npx wrangler d1 execute autofill-forms --local --file schema.sql && npx wrangler dev`（`.dev.vars` 放 `SYNC_KEY`、`GAS_URL`、`ALLOW_ORIGINS="*"`）。

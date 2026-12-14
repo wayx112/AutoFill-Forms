@@ -60,6 +60,17 @@ async function afterCommit(env, db, ch, mails) {
   if (mails.length) { try { await callGas(env, { fn: '_mail', mails }); } catch (e) { console.log('mail failed', errMsg(e)); } }
 }
 
+/** D1 還沒有資料（剛部署、還沒同步）：這次照舊交給 Apps Script 處理，同時請 Apps Script 把整份資料送過來。 */
+async function passThrough(env, ctx, q, h) {
+  ctx.waitUntil((async () => {
+    const last = await env.DB.prepare("SELECT v FROM kv WHERE k = 'seedAt'").first();
+    if (last && Date.now() - Number(last.v) < 120000) return;           // 兩分鐘內只請一次
+    await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('seedAt', ?)").bind(String(Date.now())).run();
+    try { await callGas(env, { fn: '_seed' }); } catch (e) { console.log('seed failed', errMsg(e)); }
+  })());
+  const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), redirect: 'follow' });
+  return new Response(await r.text(), { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Backend': 'gas' }, h) });
+}
 async function handleApi(req, env, ctx, h) {
   let q;
   try { q = JSON.parse(await req.text()); } catch (e) { return json({ err: 'bad_request' }, h, 400); }
@@ -67,6 +78,7 @@ async function handleApi(req, env, ctx, h) {
   const t0 = Date.now();
   try {
     const book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : []);
+    if (!book.sheets.get('員工').exists()) return await passThrough(env, ctx, q, h);
     if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args));
     const gas = makeGas(book.globals(env));
     let res;
@@ -103,7 +115,10 @@ export default {
   async fetch(req, env, ctx) {
     const h = cors(env, req), url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
-    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, app: '例行表單系統 API' }, h);
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
+      const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '員工'").first().catch(() => null);
+      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', staffRows: c ? c.n : 0 }, h);
+    }
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
     if (url.pathname === '/sync') return handleSync(req, env, h);
     if (url.pathname === '/') return handleApi(req, env, ctx, h);

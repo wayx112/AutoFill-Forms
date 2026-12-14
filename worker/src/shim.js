@@ -269,7 +269,7 @@ function splitRow(sheet, v, idx, noCol) {
 export async function applyOps(db, ops) {
   for (const op of ops || []) {
     const sheet = String(op.sheet || '');
-    if (!sheet) continue;
+    if (!sheet && op.t !== 'kv') continue;
     if (op.t === 'grid') {
       const grid = (op.grid || []).filter((r, i) => i === 0 || (r || []).some(x => x !== '' && x != null));
       const head = (grid[0] || []).map(norm);
@@ -307,6 +307,8 @@ export async function applyOps(db, ops) {
           db.prepare('UPDATE rows SET r = -r WHERE sheet = ? AND r < 0').bind(sheet)
         ]);
       }
+    } else if (op.t === 'kv' && op.k === 'sessSecret' && op.v) {
+      await db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('sessSecret', String(op.v)).run();
     } else if (op.t === 'append') {
       const st = (op.rows || []).map(r => db.prepare('INSERT INTO rows (sheet, r, v) SELECT ?, COALESCE(MAX(r), 0) + 1, ? FROM rows WHERE sheet = ?').bind(sheet, JSON.stringify(r), sheet));
       if (st.length) await db.batch(st);

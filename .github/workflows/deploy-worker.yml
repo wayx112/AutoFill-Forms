@@ -5,8 +5,8 @@
 name: Deploy Cloudflare Worker
 on:
   push:
-    branches: [main, claude/project-thread-vvwvgy, claude/project-thread-nvc9lm]
-    paths: ['worker/**', 'apps-script/**', '.github/workflows/worker.yml']
+    branches: [main, claude/project-thread-vvwvgy]
+    paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 concurrency: worker-deploy
 jobs:

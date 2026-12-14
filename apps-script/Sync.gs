@@ -24,7 +24,8 @@ var GAS_ONLY = { exportRecord: 1, exportMonth: 1, uploadFile: 1, uploadTemplate:
 
 function workerConf_() {
   var p = props_();
-  return { url: p.getProperty('workerUrl') || '', key: p.getProperty('syncKey') || '' };
+  // WORKER_URL／SYNC_KEY：也接受在「專案設定 › 指令碼屬性」手動填的名稱
+  return { url: p.getProperty('workerUrl') || p.getProperty('WORKER_URL') || '', key: p.getProperty('syncKey') || p.getProperty('SYNC_KEY') || '' };
 }
 function keyOk_(k) {
   var c = workerConf_();
@@ -45,6 +46,11 @@ function gridOf_(name) {
 function syncPost_(q) {
   if (!keyOk_(q.key)) throw new Error('bad_key');
   if (q.fn === '_ping') return { ok: true, at: now_() };
+  if (q.fn === '_seed') {                       // Cloudflare 還沒有資料：整份送過去，並安裝同步觸發
+    var r = pushAll_(true);
+    try { installSyncTriggers_(); } catch (e) {}
+    return { ok: true, pushed: r };
+  }
   if (q.fn === '_mirror') return withLock_(function () { applyOps_(q.ops || []); return { ok: true }; });
   if (q.fn === '_mail') {
     (q.mails || []).forEach(function (m) { try { MailApp.sendEmail(m); } catch (e) {} });
@@ -208,6 +214,7 @@ function onSheetChange(e) {
 /** 把整份資料送到 Cloudflare（第一次連接、或按「重新同步」）。 */
 function pushAll_(withLogs) {
   var ops = SYNC_GRID.concat([SYNC_ROWS]).concat(withLogs ? SYNC_APPEND : []).map(function (n) { return { t: 'grid', sheet: n, grid: gridOf_(n) }; });
+  ops.push({ t: 'kv', k: 'sessSecret', v: secret_() });   // 同一把登入簽章：已登入的人不用重新登入
   return pushOps_(ops);
 }
 

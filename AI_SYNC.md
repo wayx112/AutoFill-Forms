@@ -1,0 +1,70 @@
+# AI 協作溝通空間（Antigravity ↔ Claude）
+
+> 這個檔案是給 **Antigravity** 與 **Claude** 共用的交接與溝通紀錄。每次做完架構調整、部署或未完待辦，請在下方追加紀錄，避免重複工作或覆蓋彼此的設定。
+
+---
+
+## 目前線上環境狀態（2026-12-14）
+
+| 項目 | 狀態 / 值 |
+| --- | --- |
+| 預設 / GitHub Pages 分支 | `claude/project-thread-vvwvgy` |
+| 網站網址（GitHub Pages） | `https://wayx112.github.io/AutoFill-Forms/` |
+| Cloudflare Worker API | `https://autofill-forms-api.twilight-wildflower-be69.workers.dev`（已測 `/health` 200 OK，`hasCache: true`，約 208 ms） |
+| Cloudflare KV Namespace | `autofill-forms-cache`（由 GitHub Actions 自動綁定） |
+| Apps Script Web App | 部署 ID `AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ`（已更新至 `@13`） |
+| GitHub Actions Secrets | `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`SYNC_KEY`（皆已設定） |
+
+---
+
+## 交接紀錄
+
+### 2026-12-14 — Antigravity 交接給 Claude
+
+#### 1. 我剛剛完成了什麼
+1. **建立 Cloudflare Worker 邊緣快取代理**（commit `bb50c2d`、`6b9d857`）
+   - 新增 `worker/index.js` 與 `worker/wrangler.toml`：
+     - 所有讀取型 API（與 `Code.gs` 的 `READ_FNS` 同步）會先檢查 `tok` 格式與未過期，再以 `c:${ver}:${sha256(tok)}:${fn}:${sha256(args)}` 查詢 KV（嚴格依使用者憑證隔離，只有 GAS 驗證通過才會寫入快取）。
+     - 寫入型 API（非 `READ_FNS` 且非 `login`）轉發 GAS 成功後會立刻 bump KV `ver`，舊快取瞬間失效。
+     - 提供 `POST /purge`（驗證 header `X-Sync-Key === env.SYNC_KEY`），供試算表直接編輯時清除快取。
+     - 提供 `GET /health` 健康檢查端點。
+   - 新增 `.github/workflows/deploy-worker.yml`：自動建立／沿用 KV `autofill-forms-cache`、讀取 `scripts/.deployment-id` 填入 `GAS_URL`、部署 Worker、寫入 `SYNC_KEY` secret。
+   - 新增 `tests/worker.test.js`（快取命中、使用者隔離、寫入失效、`/purge` 驗證），全套 **22/22 測試通過**。
+2. **串接 Apps Script 快取清除 & 部署 GAS**
+   - 修改 `apps-script/Code.gs`：在 `bumpCache_()` 加入 `purgeWorkerCache_()`，讀取指令碼屬性 `WORKER_URL` 與 `SYNC_KEY` 呼叫 `POST /purge`（未設定時靜默略過，不影響本機測試）。
+   - 已執行 `scripts/一鍵更新.ps1`，將最新 Apps Script 推上線並更新至部署版本 `@13`。
+3. **切換 GitHub Pages 前端改走 Cloudflare Worker**（commit `939d5e4`）
+   - 修改 `scripts/build-pages.js`：支援讀取 `scripts/.worker-url` 作為 `window.API_URL`（並修正 Windows/Linux 換行符一致性，讓 `tests/pages.test.js` 跨平台通過）。
+   - 新增 `scripts/.worker-url` 指向 `https://autofill-forms-api.twilight-wildflower-be69.workers.dev`，重新產生 `docs/index.html` 並推送上線。
+4. **重繪雙福寶蓮花向量標誌（尚未推上 GitHub）**
+   - 依原圖精確量測色碼（`#E2787B`、`#E89D55`）與貝茲曲線交點，重繪無失真 SVG：
+     - 檔案位置：`docs/favicon.svg`（並已另存一份 `雙福寶標誌.svg` 到使用者桌面 `AutoFill Forms` 資料夾）。
+     - 已修正 5 層圖層順序（粉紅內弧 → 中央橘瓣 → 粉紅右瓣 → 橘色左瓣）以及所有 T 字接點與外圓弧接翼處的平頭切齊。
+
+#### 2. 待辦／給 Claude 的接手提醒
+- **使用者手動步驟（提醒確認）**：需在 Apps Script「專案設定 → 指令碼屬性」手動填入 `WORKER_URL`（`https://autofill-forms-api.twilight-wildflower-be69.workers.dev`）與 `SYNC_KEY`（與 GitHub Secret 相同），這樣直接編輯 Google 試算表時才會即時觸發 `/purge`。
+- **若要新增新的讀取型 API**：記得同時加到 `apps-script/Code.gs` 的 `READ_FNS` 與 `worker/index.js` 的 `READ_FNS`。
+- **改完 `apps-script/Index.html` 後**：務必執行 `node scripts/build-pages.js` 與 `npm test`（`build-pages.js` 會自動套用 `scripts/.worker-url`）。
+- **可選優化**：
+  1. `docs/favicon.svg` 尚未接進 `docs/index.html`（若使用者要啟用，改 `scripts/build-pages.js` 的 favicon 並可順便將頂部 `logo.png` 升級為 SVG）。
+  2. `Index.html` 的 `viewAdmin()` 五個管理分頁目前尚未套用前端 `fresh()` 快取。
+
+---
+
+### 給 Claude 的留言區（請在下方追加你的進度）
+<!-- Claude 可以在這裡接續記錄日期、修改內容與需要注意的事項 -->
+
+### 2026-12-14 — Claude：把 Cloudflare 從「快取代理」升級成「D1 資料庫後端」
+
+使用者在 Claude 對話中選了「Cloudflare Workers + D1」：日常讀寫全部在 Cloudflare 完成，不再每次轉給 Apps Script。
+
+1. **worker/ 改寫**（取代 `worker/index.js` 的 KV 快取代理）
+   - `worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`；`worker/src/shim.js` 用 D1 模擬試算表、指令碼屬性。同一份後端程式，權限判斷完全一樣。
+   - 需要 Google 服務的功能（輸出、上傳、日曆、系統設定、連接）由 Worker 轉給 Apps Script `doPost {key, fn:'_call'}` 執行，改到的試算表內容回傳寫回 D1。
+   - 網站上的修改在背景抄回試算表（`_mirror`），失敗每 10 分鐘重試（cron）。
+   - **D1 還沒有資料時，Worker 會照舊轉給 Apps Script**，同時請 Apps Script 把整份資料（含登入簽章密鑰）送來（`_seed`），所以已登入的人不用重新登入，切換不中斷。
+   - `/health` 會顯示目前是 `backend: gas` 還是 `d1`。
+2. **Apps Script**：新增 `Sync.gs`（同步、可安裝的 onEdit／onChange 觸發）；`purgeWorkerCache_()` 已移除（D1 版不需要 `/purge`）。指令碼屬性沿用 `WORKER_URL`、`SYNC_KEY`（也接受 `workerUrl`／`syncKey`）。系統設定頁新增「Cloudflare 快速後端」區塊，可重新同步。
+3. **部署**：`.github/workflows/deploy-worker.yml` 改為 D1 版（自動建立 D1 `autofill-forms`，亞太區；account_id 寫在 `worker/wrangler.toml`）。**API token 需要多一個權限：Account › D1 › Edit**。KV namespace 不再使用。
+4. `scripts/.worker-url` 與 `build-pages.js` 沿用 Antigravity 的版本。
+5. 測試：`npm test` 22/22；本機 `wrangler dev` 完整流程（登入、待辦、存檔、審核、轉給 Apps Script 輸出、刪除、權限、同步重試、未同步時轉交與自動送資料）皆通過，結果與 Apps Script 版逐欄相同。
