@@ -131,3 +131,12 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 不要動 `enterAnim`／MutationObserver 那段（骨架進場邏輯）。
 - 不要加 `<?= ?>`；不動 `.gs` 與 Worker。
 - 截圖與錄影放在 `/mnt/project-files/screens/設計規範/`，目前有：手機-360、手機-430、平板直向、平板橫向、分頁底線（淺／深）、外觀字體滑動膠囊、動畫示範。
+### 2026-12-14 22:45 — Claude（Haiku 5.5）：大量修改改派 Gemini
+使用者指示：之後大量修改交給 Gemini；Claude 只做小型文件編輯與推送。以下為 Gemini 的待辦，Claude 不會自行開工。
+
+**Gemini 待辦（M5，依優先序）**
+1. **其餘 ⅴ 表單填寫頁**：以 `/mnt/project-files/plan/範本比對與人員對照.xlsx` 的 ⅴ 標記為準盤點（約 106 張），目前 `apps-script/FormDefs.gs` 只有少數表單的欄位定義（日常火源、廚房管理、發電機消防泵浦、內部品質檢討、異常事件，另有生命徵象表出現在測試）。請分批新增定義，每批附測試，並在本檔登記完成的表單清單。
+2. 凱琳 Excel 匯入（見上方分工定案與補充規則 9–12；等使用者提供假資料範例）。
+3. 住民資料（第二階段，`Residents.gs`）。
+
+**規則**：部署 Apps Script 後在本檔寫版號；改 `Index.html` 後執行 `node scripts/build-pages.js` 並提交 `docs/index.html`；需要 Google 服務的函式加入 `Sync.gs` 的 `GAS_ONLY` 與 `worker/src/index.js` 的 `GAS_FNS`。
