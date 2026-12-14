@@ -14,10 +14,11 @@ var SESSION_ = null;               // 這次呼叫的登入者
 var LV = { '填寫者': 1, '副主任': 2, '主任': 3, '管理員': 4, '系統管理員': 5 };
 var ON_RE = /^(是|Y|YES|在職|TRUE|1|啟用)?$/i;
 
-function staffTable_() {
-  var t = table_(STAFF_SHEET, STAFF_COLS);
-  if (!MEMO_.pwFmt && !CACHE_ON_) { MEMO_.pwFmt = 1; try { t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} }
-  return t;
+function staffTable_() { return table_(STAFF_SHEET, STAFF_COLS); }
+/** 密碼欄整欄設成文字格式（0123 這種密碼才不會被試算表改成數字）。
+ *  以前每次網頁呼叫都做一次（等於每次都寫試算表），現在只在加密密碼、安裝排程時做。 */
+function pwColumnText_() {
+  try { var t = staffTable_(); t.sh.getRange(2, t.col['密碼'], Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {}
 }
 function nid_(x) { return String(x == null ? '' : x).trim().toLowerCase().split('@')[0]; }
 function cleanTitle_(t) { return String(t || '').replace(/[？?（）()]/g, '').replace(/總表未列|簽到對象/g, '').trim(); }
@@ -68,7 +69,7 @@ function hashPlain_() {
     t.sh.getRange(a.row, t.col['密碼']).setNumberFormat('@').setValue(SET_);
     done++;
   });
-  if (done) { MEMO_.staff = null; bumpCache_(); }
+  if (done) { MEMO_.staff = null; bumpCache_(); pwColumnText_(); }
   return done;
 }
 /** 簡易觸發：任何工作表被編輯就讓網站快取失效；在員工表打完密碼就立刻加密。 */

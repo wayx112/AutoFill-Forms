@@ -205,14 +205,16 @@ let relog=null;
 // 畫面快取：列表類頁面先用上次存在這台電腦的資料立刻畫出來，伺服器的新資料回來後有不同再重畫。
 // 只要做了存檔、審核等寫入動作，就把這些暫存全部清掉，避免看到舊狀態。
 const READ=new Set(["boot","myTodo","listForms","openForm","openRecord","newRecord","listRecords","reviewQueue","overview","listAccounts","listStaffPage","listDuties","getSettings","getLog","listFormConfig"]);
-function clearC(){try{Object.keys(localStorage).filter(k=>k.startsWith("rf_c_")).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+// 暫存放在 sessionStorage：關掉分頁或登出就清掉，不會留在電腦上
+const ses={get:k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function clearC(){try{Object.keys(sessionStorage).filter(k=>k.startsWith("rf_c_")).forEach(k=>sessionStorage.removeItem(k))}catch(e){}}
 async function fresh(fn,args,draw){
- const k="rf_c_"+fn+"_"+JSON.stringify(args),old=store.get(k),me=busy;
+ const k="rf_c_"+fn+"_"+JSON.stringify(args),old=ses.get(k),me=busy;
  const pre=S.pre&&S.pre[fn];if(pre)delete S.pre[fn];
  const p=pre||call(fn,...args);
  if(old)draw(old);
  const x=await p;if(me!==busy)return;
- store.set(k,x);
+ ses.set(k,x);
  if(!old||JSON.stringify(old)!==JSON.stringify(x))draw(x);
 }
 async function call(fn,...args){
@@ -238,10 +240,10 @@ function askLogin(){return new Promise(done=>{
  (store.get("rf_lastid")?$("#lpw",el):$("#lid",el)).focus();
  pwEye(el);
  $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id||!pw)return;const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
-  try{const x=await raw("login",id,pw);clearC();store.set("rf_boot",null);S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
+  try{const x=await raw("login",id,pw);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
   catch(e){$("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入"}};
 })}
-function logout(){S.sess=null;store.set("rf_sess",null);store.set("rf_boot",null);clearC();location.reload()}
+function logout(){S.sess=null;store.set("rf_sess",null);clearC();location.reload()}
 function pwDialog(){
  const m=modal(`<h3>改密碼</h3><form id="pf" style="display:grid;gap:12px"><div class="f"><label class="lab">目前密碼</label><input type="password" id="p0" autocomplete="current-password"></div>
  <div class="f"><label class="lab">新密碼（至少 6 個字）</label><input type="password" id="p1" autocomplete="new-password"></div><div class="err" id="perr"></div>
@@ -645,12 +647,13 @@ function admSettings(el,s){
 (async function start(){
  try{
   if(!S.sess)await askLogin();
-  // 身分和待辦同時向伺服器要（以前是一個等完才要下一個）；上次的身分資料先拿來畫畫面
-  const pb=call("boot"),uid=String(S.sess.token||"").split("|")[0],ob=store.get("rf_boot");
-  S.pre={myTodo:call("myTodo")};S.pre.myTodo.catch(()=>{});
+  // 身分和首頁待辦一次拿回來（以前是兩趟，一個等完才要下一個）；這個分頁看過的身分資料先拿來畫畫面
+  const pa=call("boot",true),uid=String(S.sess.token||"").split("|")[0],ob=ses.get("rf_c_boot");
+  const pb=pa.then(b=>{b=Object.assign({},b);delete b.todo;ses.set("rf_c_boot",b);return b});
+  S.pre={myTodo:pa.then(b=>b.todo)};S.pre.myTodo.catch(()=>{});
   const showMe=()=>{$("#org").textContent=S.boot.org;$("#me").hidden=false;$("#meName").textContent=S.boot.who.name;$("#meRole").textContent=S.boot.who.name+"｜"+S.boot.who.role};
-  if(ob&&ob.who&&ob.who.id===uid){S.boot=ob;pb.then(b=>{const ch=JSON.stringify(b)!==JSON.stringify(S.boot);S.boot=b;store.set("rf_boot",b);showMe();if(ch)route()}).catch(()=>{})}
-  else{S.boot=await pb;store.set("rf_boot",S.boot)}
+  if(ob&&ob.who&&ob.who.id===uid){S.boot=ob;pb.then(b=>{const ch=JSON.stringify(b)!==JSON.stringify(S.boot);S.boot=b;showMe();if(ch)route()}).catch(()=>{})}
+  else S.boot=await pb;
   showMe();
   if(GH&&google.script.url)google.script.url.getLocation(l=>{if(l&&l.hash)CUR=decodeURIComponent(l.hash);route()});
   else{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()}

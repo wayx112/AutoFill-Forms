@@ -8,6 +8,7 @@ var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '�
 var REC_SHEET = '填寫紀錄';
 var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
                 '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '內容', '內容2', '內容3', '內容4'];
+var REC_BIG = ['內容', '內容2', '內容3', '內容4'];        // 表單全文，列表用不到
 var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可' };
 
 // ---------- 表單清單 ----------
@@ -86,8 +87,8 @@ function canReview_(f, rec) {
 function recTable_() { return table_(REC_SHEET, REC_HEAD); }
 function recRows_() {
   if (MEMO_.recs) return MEMO_.recs;
-  var t = recTable_(), lazy = !!t.lazy;
-  MEMO_.recs = rows_(t).filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
+  var t = recTable_(), rows = rows_(t, REC_BIG), lazy = !!t.lazy;
+  MEMO_.recs = rows.filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
              label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
@@ -99,7 +100,12 @@ function recRows_() {
 }
 function recOf_(id) { return recRows_().filter(function (r) { return r.id === id; })[0] || null; }
 function recFor_(no, cycle, label) {
-  return recRows_().filter(function (r) { return r.no === no && r.label === label && (!cycle || r.cycle === cycle); })[0] || null;
+  if (!MEMO_.recIdx || MEMO_.recIdxOf !== recRows_()) {     // 依「表單|期別」建索引，待辦計算時不用每期掃一次全部紀錄
+    var idx = {};
+    recRows_().forEach(function (r) { var k = r.no + '|' + r.label; (idx[k] = idx[k] || []).push(r); });
+    MEMO_.recIdx = idx; MEMO_.recIdxOf = recRows_();
+  }
+  return (MEMO_.recIdx[no + '|' + label] || []).filter(function (r) { return !cycle || r.cycle === cycle; })[0] || null;
 }
 function recMeta_(r) {
   var o = {};

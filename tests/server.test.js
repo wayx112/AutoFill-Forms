@@ -227,3 +227,19 @@ test('讀取快取：第二次讀不碰試算表；存檔、直接改試算表�
   assert.ok(t2.overdue.length >= 1);
 });
 
+
+test('boot(true) 順便帶回待辦；列表不讀內容欄，紀錄用索引查', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const b = h.api(wang, 'boot', true);
+  assert.strictEqual(b.who.id, 'wang');
+  assert.ok(b.todo && b.todo.overdue.length >= 1);
+  assert.strictEqual(h.api(wang, 'boot').todo, undefined);
+  const cur = h.api(wang, 'openRecord', { no: '33', isNew: true });
+  const r = h.api(wang, 'saveRecord', { no: '33', data: { name: '甲', evDate: '2026-12-02' }, action: 'draft' });
+  // 沒有快取時（寫入型呼叫）讀紀錄也不讀內容欄
+  const n = h.run(`MEMO_ = {}; recRows_(); recTable_().lazy`);
+  assert.ok(n, '內容欄延後讀');
+  assert.strictEqual(h.api(wang, 'openRecord', { id: r.rec.id }).data.name, '甲');
+  assert.ok(cur);
+});

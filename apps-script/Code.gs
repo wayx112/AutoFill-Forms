@@ -66,12 +66,18 @@ function tableObj_(name, sh, H, grid) {
   return t;
 }
 /** 讀整張表成物件陣列（_row＝列號）。快取裡的資料只用第一次，之後（例如寫入後重讀）一律讀試算表。 */
-function rows_(t) {
+function rows_(t, lazyCols) {
   var data;
   if (t.grid) { data = t.grid.slice(1); t.grid = null; }
   else {
-    var n = t.sh.getLastRow();
-    data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, t.w).getValues();
+    // lazyCols：很大的欄（填寫紀錄的內容）如果都排在最右邊，就不讀，要用時再讀單列
+    var n = t.sh.getLastRow(), w = t.w, cut = (lazyCols || []).map(function (h) { return t.col[h] || 0; });
+    var first = Math.min.apply(null, cut.length ? cut : [0]);
+    if (first > 1 && cut.every(function (c) { return c >= first; }) && t.head.slice(first - 1).every(function (h) { return !h || lazyCols.indexOf(h) >= 0; })) {
+      w = first - 1; t.lazy = lazyCols;
+    }
+    data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, w).getValues();
+    if (w < t.w) data = data.map(function (r) { return r.concat(new Array(t.w - w)); });
     if (CACHE_ON_) cachePutGrid_(t.name, [t.head].concat(data));
   }
   return data.map(function (r, i) {
@@ -99,6 +105,8 @@ function cacheVer_() {
   if (!v) { v = String(Date.now()); cache_().put('dv', v, 21600); }
   return (MEMO_.ver = v);
 }
+/** 可安裝觸發：試算表結構有變（插入／刪除列等）。 */
+function onSheetChange() { bumpCache_(); }
 /** 資料有變：讓所有快取失效。 */
 function bumpCache_() {
   try { CacheService.getScriptCache().put('dv', String(Date.now()) + String(Math.random()).slice(2, 6), 21600); } catch (e) {}
@@ -242,13 +250,15 @@ function api(tok, fn, args) {
   try { return table[fn].apply(null, args || []); }
   finally { if (!read) bumpCache_(); }
 }
-/** 登入後第一次載入：身分、選單、設定摘要。 */
-function boot() {
+/** 登入後第一次載入：身分、選單、設定摘要。withTodo＝順便帶回首頁待辦（開網頁少一趟來回）。 */
+function boot(withTodo) {
   var s = SESSION_;
-  return {
+  var out = {
     who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
     org: setting_('機構名稱'),
     can: { review: s.level >= LV.副主任, overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
     today: today_()
   };
+  if (withTodo) out.todo = myTodo();
+  return out;
 }

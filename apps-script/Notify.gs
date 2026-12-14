@@ -184,6 +184,10 @@ function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyJob') ScriptApp.deleteTrigger(t); });
   var h = Math.min(23, Math.max(0, Number(setting_('每日提醒時間')) || 7));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(h).inTimezone('Asia/Taipei').create();
+  // 試算表結構變動（插入／刪除列、改工作表）onEdit 抓不到，另裝 onChange 讓網站快取失效
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'onSheetChange') ScriptApp.deleteTrigger(t); });
+  try { ScriptApp.newTrigger('onSheetChange').forSpreadsheet(ss_()).onChange().create(); } catch (e) {}
+  pwColumnText_();
   log_('安裝排程', 'dailyJob', '每天 ' + h + ' 點');
   return { hour: h };
 }
