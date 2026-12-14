@@ -23,7 +23,7 @@ function doGet() {
   return t.evaluate()
     .setTitle(APP_TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 // ---------- 試算表小工具 ----------
@@ -87,6 +87,7 @@ var SETTING_DEFAULTS = {
   '輸出資料夾ID': '',            // 空白＝在試算表所在資料夾建立「例行表單輸出」
   '附件資料夾ID': '',
   '範本資料夾ID': '1F385Gm7grPSxvXeUl_lDIyX_Y0PvoSOk',
+  '院區清單': '民雄、大林、虎尾、斗南',
   '啟用日期': '',                // 從這天開始計算待辦（空白＝第一次開啟的日期）
   '網址': ''
 };
@@ -96,7 +97,8 @@ var SETTING_NOTES = {
   '逾期通知主管天數': '逾期超過幾天另外通知審核主管',
   '日曆ID': '空白＝自動建立「例行表單提醒」日曆',
   '輸出資料夾ID': '空白＝在試算表所在資料夾自動建立「例行表單輸出」',
-  '啟用日期': '從這天開始計算待辦，之前的期別不算逾期'
+  '啟用日期': '從這天開始計算待辦，之前的期別不算逾期',
+  '院區清單': '人員頁可選的院區，用「、」分隔'
 };
 function settings_() {
   if (MEMO_.settings) return MEMO_.settings;
@@ -145,7 +147,7 @@ function apiTable_() { return {
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
   listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
   exportMonth: exportMonth, uploadFile: uploadFile,
-  listAccounts: listAccounts, saveAccount: saveAccount, changePassword: changePassword,
+  listAccounts: listAccounts, listStaffPage: listStaffPage, saveAccount: saveAccount, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig
 }; }

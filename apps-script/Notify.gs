@@ -200,7 +200,7 @@ function getSettings() {
 function saveSettings(o) {
   need_(LV.系統管理員);
   o = o || {};
-  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期'];
+  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單'];
   withLock_(function () {
     ok.forEach(function (k) {
       if (o[k] == null) return;

@@ -6,7 +6,7 @@
  * 「對應總表職稱」欄（例如：副主任、護理師、社工行政）決定這個人負責「表單清單」裡哪些「負責單位」的表。
  */
 var STAFF_SHEET = '員工';
-var STAFF_COLS = ['姓名', '職稱', '部門', '在職', '帳號', '密碼', '系統職位', 'Email', '密碼雜湊', '鹽', '最後登入'];
+var STAFF_COLS = ['姓名', '職稱', '院區', '部門', '在職', '帳號', '密碼', '系統職位', 'Email', '密碼雜湊', '鹽', '最後登入'];
 var SET_ = '已設定';
 var SESS_HOURS = 12;
 var SESSION_ = null;               // 這次呼叫的登入者
@@ -39,7 +39,7 @@ function staff_() {
     var role = roleOfRow_(r);
     var titles = splitTitles_(r['對應總表職稱'] || r['對應總表職稱（建議）'] || r['對應總表職稱(建議)']);
     out.push({
-      row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']),
+      row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']), campus: str_(r['院區']),
       titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
       on: ON_RE.test(str_(r['在職'])), hash: str_(r['密碼雜湊']), salt: str_(r['鹽']),
       plain: str_(r['密碼']) && str_(r['密碼']) !== SET_ ? str_(r['密碼']) : '', last: str_(r['最後登入'])
@@ -140,9 +140,19 @@ function changePassword(oldPw, newPw) {
 function listAccounts() {
   need_(LV.系統管理員);
   return staff_().map(function (a) {
-    return { row: a.row, id: a.id, name: a.name, title: a.title, dept: a.dept, titles: a.titles.join('、'), role: a.role,
+    return { row: a.row, id: a.id, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), role: a.role,
              email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), last: a.last.slice(0, 16) };
   });
+}
+/** 人員頁用：院區清單（設定）加上員工表裡已經出現的院區。 */
+function campusList_() {
+  var out = splitTitles_(setting_('院區清單'));
+  staff_().forEach(function (a) { if (a.campus && out.indexOf(a.campus) < 0) out.push(a.campus); });
+  return out;
+}
+function listStaffPage() {
+  need_(LV.系統管理員);
+  return { list: listAccounts(), campuses: campusList_(), org: setting_('機構名稱') };
 }
 /** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效）。 */
 function saveAccount(o) {
@@ -166,6 +176,7 @@ function saveAccount(o) {
     put('姓名', name);
     if (o.title != null) put('職稱', String(o.title).trim().slice(0, 30));
     if (o.dept != null) put('部門', String(o.dept).trim().slice(0, 30));
+    if (o.campus != null) put('院區', String(o.campus).trim().slice(0, 20));
     put('帳號', id);
     put('系統職位', role);
     put('Email', email);
