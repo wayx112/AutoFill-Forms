@@ -1,0 +1,4 @@
+src/gas.js
+node_modules
+.wrangler
+.dev.vars

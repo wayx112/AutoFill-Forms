@@ -78,6 +78,7 @@ function onEdit(e) {
   try {
     var sh = e && e.range && e.range.getSheet();
     if (!sh || sh.getName() !== STAFF_SHEET) return;
+    if (props_().getProperty('workerUrl')) return;   // 接了 Cloudflare：由可安裝的 onSheetEdit 加密並同步
     var t = staffTable_();
     if (e.range.getColumn() <= t.col['密碼'] && e.range.getLastColumn() >= t.col['密碼']) hashPlain_();
   } catch (err) {}

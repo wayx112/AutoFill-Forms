@@ -198,7 +198,7 @@ function getSettings() {
   var trig = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dailyJob'; }).length > 0;
   var quota = -1;
   try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
-  return { values: settings_(), notes: SETTING_NOTES, url: appUrl_(), trigger: trig, quota: quota,
+  return { values: settings_(), notes: SETTING_NOTES, url: appUrl_(), trigger: trig, quota: quota, worker: workerConf_().url,
            calendar: setting_('日曆ID') ? 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(setting_('日曆ID')) : '' };
 }
 function saveSettings(o) {

@@ -35,6 +35,7 @@ function doPost(e) {
   var out;
   try {
     var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (q.key) return ContentService.createTextOutput(JSON.stringify(syncPost_(q))).setMimeType(ContentService.MimeType.JSON);
     out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2)) : api(q.tok, q.fn, q.args) };
   } catch (err) {
     out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
@@ -78,7 +79,7 @@ function tableObj_(name, sh, H, grid) {
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
   var t = { name: name, col: col, w: H.length, head: H, grid: grid, lazy: grid ? grid.lazy || null : null, _sh: sh };
   // 工作表物件用到才開（從快取來的時候通常用不到）
-  Object.defineProperty(t, 'sh', { get: function () { return t._sh || (t._sh = ss_().getSheetByName(name)); } });
+  Object.defineProperty(t, 'sh', { get: function () { var s = t._sh || (t._sh = ss_().getSheetByName(name)); return CAPTURE_ ? capSheet_(s, name) : s; } });
   return t;
 }
 /** 讀整張表成物件陣列（_row＝列號）。快取裡的資料只用第一次，之後（例如寫入後重讀）一律讀試算表。 */
@@ -251,7 +252,7 @@ function apiTable_() { return {
   exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
   listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, saveAccount: saveAccount, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
-  getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig
+  getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker
 }; }
 /** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
 var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, overview: 1,

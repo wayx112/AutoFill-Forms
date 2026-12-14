@@ -7,7 +7,6 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <link rel="preconnect" href="https://script.google.com">
-<link rel="preconnect" href="https://script.googleusercontent.com">
 <script>window.API_URL="https://script.google.com/macros/s/AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ/exec";</script>
 <title>例行表單系統</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -242,7 +241,7 @@ const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次�
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
- dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
+ dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 // 呼叫後端：網頁放在 GitHub Pages 時（有 API_URL）用 fetch 直接打 Apps Script 的 doPost；
 // 從 Apps Script 網址開啟時沿用 google.script.run。Content-Type 用 text/plain，瀏覽器不會先發 CORS 預檢。
@@ -763,9 +762,16 @@ function admSettings(el,s){
    <div class="f"><span class="lab">日曆</span>${s.calendar?`<a href="${esc(s.calendar)}" target="_blank" style="color:var(--accent)">開啟「例行表單提醒」日曆</a>`:'<span class="note">第一次同步時建立</span>'}<button class="btn ghost" id="bcal" style="align-self:flex-start">同步日曆</button></div>
    <div class="f"><span class="lab">今日 Email 剩餘額度</span><span>${s.quota<0?"—":s.quota+" 封"}</span></div>
   </div></div>
+  <form class="sheet" id="wf"><h2>Cloudflare 快速後端</h2><p class="note">${s.worker?`已連接：${esc(s.worker)}。按「重新同步」會把試算表整份重送一次。`:"連接後，網站日常讀寫改由 Cloudflare 處理（更快），試算表仍是可直接編輯的副本。"}</p><div class="fields">
+   <div class="f wide"><label class="lab">Cloudflare 網址</label><input name="url" value="${esc(s.worker||"")}" placeholder="https://autofill-forms-api.xxx.workers.dev"></div>
+   <div class="f wide"><label class="lab">同步金鑰（SYNC_KEY）</label><input name="key" type="password" autocomplete="off" placeholder="${s.worker?"已設定，重新同步可留空":"和 GitHub 的 SYNC_KEY 相同"}"></div>
+   <div class="f wide"><div class="err" id="werr"></div><button class="btn" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
   <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab">${esc(k)}${s.notes[k]?` <span class="hint">${esc(s.notes[k])}</span>`:""}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:`<input name="${k}" value="${esc(v[k]||"")}" ${k==="啟用日期"?'type="date"':""}>`}</div>`).join("")}
    <div class="f wide"><div class="err" id="serr"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
  $("#sf").onsubmit=async e=>{e.preventDefault();const o={};keys.forEach(k=>o[k]=e.target[k].value);try{admSettings(el,await call("saveSettings",o));toast("已儲存")}catch(er){$("#serr").textContent=errText(er)}};
+ $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
+  try{const x=await call("connectWorker",{url:e.target.url.value,key:e.target.key.value});toast("已同步到 Cloudflare");admSettings(el,await call("getSettings"))}catch(er){$("#werr").textContent=errText(er);b.disabled=false;b.textContent="再試一次"}};
+ pwEye(el);
  $("#btrig").onclick=async e=>{e.target.disabled=true;try{const x=await call("installTriggers");toast("已安裝：每天 "+x.hour+" 點檢查");admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false}};
  $("#bcal").onclick=async e=>{e.target.disabled=true;e.target.textContent="同步中…";try{const x=await call("syncCalendar");modal(`<h3>日曆已同步</h3><p>新增 ${x.created}、更新 ${x.updated}、移除 ${x.removed} 個重複事件。</p>${x.noEmail.length?`<p class="note">這些同仁沒有 Email，收不到日曆邀請：${esc(x.noEmail.join("、"))}。請到「人員」補上。</p>`:""}<div class="row"><button class="btn" data-x>關閉</button></div>`);admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false;e.target.textContent="同步日曆"}};
 }

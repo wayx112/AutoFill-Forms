@@ -73,3 +73,13 @@ npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wa
 ## 新增表單
 
 在 `apps-script/FormDefs.gs` 加一段欄位設定（以表單清單的名稱對應），或把同格式的 JSON 貼到「表單清單」的「欄位設定」欄。欄位類型與輸出範本的佔位符寫法見各檔案開頭的說明。
+
+## Cloudflare 快速後端（worker/）
+
+日常讀寫改由 Cloudflare Worker + D1 處理（每次約 0.1–0.3 秒），Apps Script 只負責需要 Google 服務的功能（輸出 PDF／Word、上傳到雲端硬碟、日曆、寄信）。
+
+- 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
+- 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
+- 部署：GitHub Actions（`.github/workflows/worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
+- 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。確認無誤後把 Worker 網址寫進 `worker/url.txt`，執行 `npm run pages` 讓 GitHub Pages 改用 Cloudflare。
+- 本機測試：`cd worker && npm install && npx wrangler d1 execute autofill-forms --local --file schema.sql && npx wrangler dev`（`.dev.vars` 放 `SYNC_KEY`、`GAS_URL`、`ALLOW_ORIGINS="*"`）。
