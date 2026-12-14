@@ -163,3 +163,11 @@ test('每日排程：Email 模式寄彙整信給負責人與主管', () => {
   assert.ok(mails.some(m => m[1] === 'wang@example.com' && /逾期/.test(m[2])));
   assert.ok(mails.some(m => m[1] === 'chu@example.com' && /逾期超過/.test(m[2])));
 });
+
+test('setup：補齊工作表與員工帳號欄位、安裝排程', () => {
+  const h = load({ '表單清單': FORMS, '員工': STAFF });
+  h.run('setup()');
+  ['設定', '指派', '填寫紀錄', '修改紀錄'].forEach(n => assert.ok(h.sheets[n], n));
+  assert.ok(h.sheets['員工'].d[0].includes('帳號'));
+  assert.ok(h.calls.some(c => c[0] === 'trigger'));
+});

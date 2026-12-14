@@ -51,6 +51,7 @@ function load(seed) {
   };
   const ctx = {
     console,
+    Logger: { log: () => {} },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     Session: { getScriptTimeZone: () => 'Asia/Taipei' },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },

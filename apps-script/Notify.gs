@@ -215,3 +215,21 @@ function saveSettings(o) {
   if (o['每日提醒時間'] != null) installTriggers();
   return getSettings();
 }
+
+/**
+ * 第一次設定：在 Apps Script 編輯器選這個函式按「執行」，完成授權。
+ * 會建立／補齊各工作表與欄位（員工表的帳號、密碼等欄），並安裝每日排程。
+ */
+function setup() {
+  MEMO_ = {};
+  SESSION_ = null;
+  settings_();
+  staffTable_();
+  forms_();
+  table_(ASSIGN_SHEET, ASSIGN_HEAD);
+  recTable_();
+  table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+  hashPlain_();
+  installTriggers();
+  Logger.log('完成：工作表已建立，每日排程已安裝。');
+}
