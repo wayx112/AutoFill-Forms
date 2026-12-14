@@ -232,7 +232,7 @@ function apiTable_() { return {
   boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
   listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
-  exportMonth: exportMonth, uploadFile: uploadFile,
+  exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
   listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, saveAccount: saveAccount, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig

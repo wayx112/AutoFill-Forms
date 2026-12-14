@@ -67,10 +67,19 @@ function load(seed) {
       base64Encode: b => bytesOf(b).toString('base64'),
       base64EncodeWebSafe: b => bytesOf(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64Decode: s => signed(Buffer.from(s, 'base64')),
-      newBlob: (b, t, n) => ({ b, t, n })
+      newBlob: (b, t, n) => ({ b, t, n, getBytes: () => Array.from(Buffer.from(String(b), 'utf8')) })
     },
+    MimeType: { GOOGLE_DOCS: 'application/vnd.google-apps.document', GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet' },
+    DriveApp: (() => {
+      const files = {}; let n = 0;
+      const folder = id => ({ getId: () => id, createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t }; calls.push(['drive.create', blob.n]); return { getId: () => fid, getName: () => blob.n }; },
+        getFoldersByName: () => ({ hasNext: () => false }), createFolder: nm => folder('D_' + nm) });
+      return { _files: files, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
+        getFileById: id => { if (!files[id]) throw new Error('nf'); return { getName: () => files[id].name, getMimeType: () => files[id].mime, getParents: () => ({ hasNext: () => false }) }; } };
+    })(),
+    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
     MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },
+    ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },
     CalendarApp: { createCalendar: () => ({ getId: () => 'CAL_ID' }), Color: { PINK: 'pink' } },
     Calendar: { Events: {
       insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },

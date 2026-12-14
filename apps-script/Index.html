@@ -153,6 +153,11 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
  .side{position:static;display:flex;overflow-x:auto;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0}
  .side a{border-left:0;border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:8px 14px;white-space:nowrap;flex:none}.side a b{font-size:15px}.side a span{display:none}
  .side a[aria-current=page]{background:none;border-bottom-color:var(--accent)}}
+.tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
+.tpt{flex:none;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:#dbe7fb;color:#1d4f9c}.tpt.t-試算表{background:#d9f0df;color:#1e6b34}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
+.tplbox .tplf{max-width:none}.chip.upl{min-height:32px;padding:4px 10px;font-size:14px}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
+/* 全站隱藏捲軸（仍可用滑鼠滾輪、觸控捲動） */
+*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--accent);margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--rose)}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
@@ -204,13 +209,13 @@ const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){ret
 const S={sess:store.get("rf_sess"),boot:null};
 const app=$("#app");
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
-function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
- dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
+ dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 const raw=(fn,...a)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error("timeout")),90000);google.script.run.withSuccessHandler(x=>{clearTimeout(t);res(x)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)});
 let relog=null;
@@ -618,21 +623,38 @@ function admDuties(el,pg){
  $("#dempty").onclick=e=>{st.empty=!st.empty;e.currentTarget.setAttribute("aria-pressed",st.empty);draw()};
  draw();
 }
+const TPL_ACCEPT=".doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg";
+const tplUrl=id=>"https://drive.google.com/open?id="+encodeURIComponent(id);
+const tplIcon=f=>`<span class="tpt t-${esc(f.tplType||"文件")}">${esc(f.tplType||"文件")}</span>`;
+async function upTpl(no,file,errEl){
+ if(!file)return null;
+ if(file.size>10*1024*1024){toast(file.name+" 超過 10 MB");return null}
+ toast("上傳中："+file.name);
+ const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(file)});
+ try{const l=await call("uploadTemplate",{no,name:file.name,type:file.type,b64});toast("範本已上傳");return l}
+ catch(er){(errEl?errEl.textContent=errText(er):toast(errText(er)));return null}
+}
 function admForms(el,list){
  const st={all:false};
  const draw=()=>{const rows=list.filter(f=>st.all||f.sys);
   $("#fcl").innerHTML=`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（未標 ⅴ）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?esc(f.assignees.join("、")):'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td>${f.tpl?"已綁定":""} <span class="note">${esc(f.fmt)}</span></td></tr>`).join("")}</tbody></table>`;
-  $$("tr[data-no]",el).forEach(tr=>tr.onclick=()=>edit(list.find(f=>f.no===tr.dataset.no)));
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?esc(f.assignees.join("、")):'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`;
+  $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label"))return;edit(list.find(f=>f.no===tr.dataset.no))});
+  $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
  const edit=f=>{
   const m=modal(`<h3>${esc(f.name)}</h3><p class="note">負責單位：${esc(f.resp)}｜督促協助：${esc(f.sup)}</p><form id="ff" style="display:grid;gap:12px">
    ${f.hasSchema?`<div class="opts"><label><input type="checkbox" name="ready" ${f.ready?"checked":""}><span>開放填寫</span></label></div>`:`<p class="note">這張表還沒有填寫頁欄位設定。</p>`}
    <div class="f"><label class="lab">指定填寫人 <span class="hint">帳號或姓名，用「、」分隔；留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）</span></label><input name="fill" value="${esc(f.assign?f.assign.fill:"")}"></div>
    <div class="f"><label class="lab">指定審核人 <span class="hint">留白＝依督促協助單位（目前：${esc(f.reviewers.join("、"))}）</span></label><input name="review" value="${esc(f.assign?f.assign.review:"")}"></div>
-   <div class="f"><label class="lab">範本 Google 文件 <span class="hint">貼上網址或檔案 ID，留白＝系統內建格式</span></label><input name="tpl" value="${esc(f.tpl)}"></div>
+   <div class="f"><span class="lab">範本檔 <span class="hint">Word 會轉成 Google 文件，匯出時自動把 {{欄位}} 填好；Excel、PDF、圖片當作參考範本保存</span></span>
+    <div class="tplbox">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:'<span class="note">還沒有範本，匯出時用系統內建格式。</span>'}
+     <div class="row" style="margin:0;justify-content:flex-start"><label class="btn ghost"><input type="file" hidden accept="${TPL_ACCEPT}" id="tplup">${f.tpl?"換一個檔案":"上傳檔案"}</label>${f.tpl?'<button type="button" class="btn ghost" id="tplrm">移除</button>':""}</div>
+     <details><summary class="note" style="cursor:pointer">或貼上雲端硬碟檔案網址</summary><input name="tpl" value="${esc(f.tpl)}" placeholder="https://docs.google.com/document/d/…" style="margin-top:6px"></details></div></div>
    <div class="f"><label class="lab">預設輸出格式</label><select name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
    <div class="err" id="ferr"></div><div class="row"><button type="button" class="btn ghost" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+  $("#tplup",m).onchange=async e=>{const x=await upTpl(f.no,e.target.files[0],$("#ferr",m));if(x){list=x;m.remove();draw();edit(list.find(y=>y.no===f.no))}};
+  $("#tplrm",m)&&($("#tplrm",m).onclick=async()=>{try{list=await call("saveFormConfig",{no:f.no,tpl:""});m.remove();toast("已移除範本");draw()}catch(er){$("#ferr",m).textContent=errText(er)}});
   $("#ff",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    try{list=await call("saveFormConfig",{no:f.no,ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,tpl:F.tpl.value,fmt:F.fmt.value});m.remove();toast("已儲存");draw()}
    catch(er){$("#ferr",m).textContent=errText(er)}};

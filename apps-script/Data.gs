@@ -2,7 +2,7 @@
  * 表單、指派、填寫紀錄、待辦、審核、總覽。
  */
 var FORMS_SHEET = '表單清單';
-var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式'];
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型'];
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -31,7 +31,7 @@ function forms_() {
       cycles: [str_(r['週期']), str_(r['其他週期'])].filter(function (c) { return c; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
       sys: sys, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
-      tpl: str_(r['範本檔ID']), fmt: str_(r['輸出格式']) || 'PDF'
+      tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF'
     });
   });
   return (MEMO_.forms = out);
@@ -424,7 +424,7 @@ function listFormConfig() {
   need_(LV.系統管理員);
   return forms_().map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, hasSchema: !!f.schema, ready: f.ready,
-             tpl: f.tpl, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
+             tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
   });
@@ -436,7 +436,13 @@ function saveFormConfig(o) {
   return withLock_(function () {
     var f = formOf_(o.no), t = table_(FORMS_SHEET, FORM_EXTRA);
     if (o.ready != null) t.sh.getRange(f.row, t.col['啟用填寫']).setValue(o.ready ? '' : '否');
-    if (o.tpl != null) t.sh.getRange(f.row, t.col['範本檔ID']).setNumberFormat('@').setValue(String(o.tpl).replace(/^.*\/d\/([\w-]+).*$/, '$1').trim());
+    if (o.tpl != null) {
+      var id = String(o.tpl).replace(/^.*\/d\/([\w-]+).*$/, '$1').replace(/^.*[?&]id=([\w-]+).*$/, '$1').trim(), nm = '', ty = '';
+      if (id) {
+        try { var df = DriveApp.getFileById(id); nm = df.getName(); ty = typeOfMime_(df.getMimeType()); } catch (e) { throw new Error('no_file'); }
+      }
+      setTpl_(t, f.row, id, nm, ty);
+    }
     if (o.fmt != null) t.sh.getRange(f.row, t.col['輸出格式']).setValue(/^(PDF|Word|兩者)$/.test(o.fmt) ? o.fmt : 'PDF');
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
@@ -444,6 +450,69 @@ function saveFormConfig(o) {
       at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
     log_('表單設定', f.name, JSON.stringify(o));
+    MEMO_ = {};
+    return listFormConfig();
+  });
+}
+
+/** 範本類型：文件（Google 文件，可自動填入）、試算表、PDF、圖片、其他。 */
+function typeOfMime_(m) {
+  m = String(m || '');
+  if (m === MimeType.GOOGLE_DOCS) return '文件';
+  if (m === MimeType.GOOGLE_SHEETS) return '試算表';
+  if (m === 'application/pdf') return 'PDF';
+  if (/^image\//.test(m)) return '圖片';
+  return '其他';
+}
+function setTpl_(t, row, id, name, type) {
+  t.sh.getRange(row, t.col['範本檔ID']).setNumberFormat('@').setValue(id || '');
+  t.sh.getRange(row, t.col['範本檔名']).setNumberFormat('@').setValue(name || '');
+  t.sh.getRange(row, t.col['範本類型']).setNumberFormat('@').setValue(type || '');
+}
+var TPL_TYPES = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': MimeType.GOOGLE_DOCS,
+  'application/msword': MimeType.GOOGLE_DOCS,
+  'application/vnd.oasis.opendocument.text': MimeType.GOOGLE_DOCS,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': MimeType.GOOGLE_SHEETS,
+  'application/vnd.ms-excel': MimeType.GOOGLE_SHEETS,
+  'application/pdf': '',
+  'image/png': '', 'image/jpeg': ''
+};
+/** 表單設定：上傳範本檔（Word 會轉成 Google 文件，匯出時可自動填入；Excel 轉試算表；PDF、圖片原樣保存）。 */
+function uploadTemplate(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var f = formOf_(o.no);
+  var type = String(o.type || ''), name = String(o.name || '範本').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
+  if (!type) type = /\.docx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    : /\.doc$/i.test(name) ? 'application/msword' : /\.xlsx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    : /\.xls$/i.test(name) ? 'application/vnd.ms-excel' : '';
+  if (!(type in TPL_TYPES)) throw new Error('bad_tpl_type');
+  var bytes = Utilities.base64Decode(String(o.b64 || ''));
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('too_big');
+  var folder = settingFolder_('範本資料夾ID', '例行表單範本');
+  var title = (f.item ? f.item + '_' : '') + f.name, target = TPL_TYPES[type], id, mime;
+  if (target) {
+    var b = 'tpl' + Utilities.getUuid().replace(/-/g, '');
+    var meta = { name: title, mimeType: target, parents: [folder.getId()] };
+    var head = Utilities.newBlob('--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+      '\r\n--' + b + '\r\nContent-Type: ' + type + '\r\n\r\n').getBytes();
+    var tail = Utilities.newBlob('\r\n--' + b + '--').getBytes();
+    var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,mimeType', {
+      method: 'post', contentType: 'multipart/related; boundary=' + b, payload: head.concat(bytes).concat(tail),
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+    });
+    if (res.getResponseCode() >= 300) throw new Error('convert_failed');
+    var j = JSON.parse(res.getContentText());
+    id = j.id; mime = j.mimeType;
+  } else {
+    var file = folder.createFile(Utilities.newBlob(bytes, type, title + name.replace(/^.*(\.[^.]+)$/, '$1')));
+    id = file.getId(); mime = type;
+  }
+  return withLock_(function () {
+    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    setTpl_(t, f.row, id, name, typeOfMime_(mime));
+    log_('上傳範本', f.name, name);
     MEMO_ = {};
     return listFormConfig();
   });

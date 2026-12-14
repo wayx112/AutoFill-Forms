@@ -224,7 +224,7 @@ function exportRecord(id, fmt) {
   if (!canSee_(f)) throw new Error('forbidden');
   fmt = /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt;
   var data = dataOf_(r), folder = outFolder_(f, r.label), name = nameOf_(f, r), doc;
-  if (f.tpl) {
+  if (f.tpl && (f.tplType || '文件') === '文件') {
     var copy = DriveApp.getFileById(f.tpl).makeCopy(name + '（暫存）', folder);
     doc = fillTemplate_(f, r, data, DocumentApp.openById(copy.getId()));
   } else {

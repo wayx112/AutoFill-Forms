@@ -243,3 +243,20 @@ test('boot(true) 順便帶回待辦；列表不讀內容欄，紀錄用索引查
   assert.strictEqual(h.api(wang, 'openRecord', { id: r.rec.id }).data.name, '甲');
   assert.ok(cur);
 });
+
+test('表單設定：上傳範本（Word 轉 Google 文件、PDF 原樣保存）', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token, lee = h.login('lee', 'pass1234').token;
+  const b64 = Buffer.from('hello').toString('base64');
+  let l = h.api(admin, 'uploadTemplate', { no: '211', name: '火源檢查.docx', type: '', b64 });
+  let f = l.find(x => x.no === '211');
+  assert.strictEqual(f.tpl, 'DOC1'); assert.strictEqual(f.tplType, '文件'); assert.strictEqual(f.tplName, '火源檢查.docx');
+  assert.ok(h.calls.some(c => c[0] === 'fetch'));
+  l = h.api(admin, 'uploadTemplate', { no: '197', name: '廚房.pdf', type: 'application/pdf', b64 });
+  f = l.find(x => x.no === '197');
+  assert.strictEqual(f.tplType, 'PDF'); assert.ok(f.tpl);
+  assert.throws(() => h.api(admin, 'uploadTemplate', { no: '197', name: 'x.exe', type: 'application/x-msdownload', b64 }), /bad_tpl_type/);
+  assert.throws(() => h.api(lee, 'uploadTemplate', { no: '197', name: '廚房.pdf', type: 'application/pdf', b64 }), /forbidden/);
+  l = h.api(admin, 'saveFormConfig', { no: '197', tpl: '' });
+  assert.strictEqual(l.find(x => x.no === '197').tpl, '');
+});
