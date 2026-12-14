@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>例行表單系統｜雙福寶</title>
+<meta name="description" content="雙福寶佛門老人長期照顧機構 例行表單系統">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e07b7f">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<style>
+ html,body{margin:0;height:100%;background:#faf8f5;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#333}
+ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#faf8f5}
+ #wait{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:1}
+ #wait img{width:166px;height:auto}
+ #wait p{margin:16px 0 0;color:#6e6460;font-size:16px}
+ #wait a{color:#c25a5f}
+ #slow{display:none}
+</style>
+</head>
+<body>
+<div id="wait">
+ <div>
+  <img src="logo.png" alt="雙福寶長照社團法人" width="332" height="120">
+  <p>例行表單系統載入中…</p>
+  <p id="slow">等很久還沒出現嗎？<a id="direct" href="#" target="_blank" rel="noopener">點這裡直接開啟</a></p>
+ </div>
+</div>
+<script>
+ // 系統網址只要改這一行（Apps Script 重新部署用同一個部署 ID，網址不會變）。
+ var APP = 'https://script.google.com/macros/s/AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ/exec';
+ var f = document.createElement('iframe');
+ f.src = APP;
+ f.title = '例行表單系統';
+ f.allow = 'clipboard-write';
+ f.style.opacity = '0';
+ f.onload = function () { f.style.opacity = "1"; document.getElementById("wait").style.display = "none"; };
+ document.body.appendChild(f);
+ document.getElementById('direct').href = APP;
+ setTimeout(function () { document.getElementById('slow').style.display = 'block'; }, 8000);
+</script>
+</body>
+</html>
