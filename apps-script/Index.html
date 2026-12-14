@@ -141,6 +141,18 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .pick{display:grid;gap:12px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r1);padding:8px 12px}
 .pg h4{margin:4px 0;font-size:15px;color:var(--mute)}.pick label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.pick input{width:20px;height:20px;min-height:0}
 @media(max-width:600px){.duty{grid-template-columns:1fr}.de{display:none}}
+/* 管理：左側選單 */
+.adm{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
+.side{position:sticky;top:12px;display:grid;gap:2px;border-left:1px solid var(--line);padding-top:4px}
+.side a{display:grid;gap:1px;padding:10px 14px;margin-left:-1px;border-left:3px solid transparent;color:var(--ink);text-decoration:none;border-radius:0 var(--r1) var(--r1) 0}
+.side a b{font-size:17px;font-weight:600}.side a span{font-size:13px;color:var(--mute)}
+.side a:hover{background:var(--soft)}
+.side a[aria-current=page]{border-left-color:var(--accent);background:var(--lime)}.side a[aria-current=page] b{color:var(--accent);font-weight:700}
+.adm-main>h2.sec{margin-top:4px}
+@media(max-width:800px){.adm{grid-template-columns:1fr;gap:12px}
+ .side{position:static;display:flex;overflow-x:auto;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0}
+ .side a{border-left:0;border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:8px 14px;white-space:nowrap;flex:none}.side a b{font-size:15px}.side a span{display:none}
+ .side a[aria-current=page]{background:none;border-bottom-color:var(--accent)}}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--accent);margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--rose)}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
@@ -499,8 +511,10 @@ async function viewOverview(){
 // ---------- 管理 ----------
 const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
- const subs=[["staff","人員"],["duties","職務負責人"],["forms","表單設定"],["settings","系統設定"],["log","修改紀錄"]];
- app.innerHTML=`<h2 class="sec">管理</h2><div class="bar">${subs.map(s=>`<button type="button" class="chip" data-go="admin/${s[0]}" aria-pressed="${s[0]===sub}">${s[1]}</button>`).join("")}</div><div id="adm"><p class="note">載入中…</p></div>`;
+ const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單設定","開放填寫、範本、指派"],["settings","系統設定","通知、院區、排程"],["log","修改紀錄","誰在何時改了什麼"]];
+ const cur=subs.find(s=>s[0]===sub)||subs[0];
+ app.innerHTML=`<div class="adm"><nav class="side" aria-label="管理項目">${subs.map(s=>`<a href="javascript:void 0" data-go="admin/${s[0]}" ${s===cur?'aria-current="page"':""}><b>${s[1]}</b><span>${s[2]}</span></a>`).join("")}</nav>
+  <section class="adm-main"><h2 class="sec">${cur[1]}</h2><div id="adm"><p class="note">載入中…</p></div></section></div>`;
  const el=$("#adm");
  if(sub==="staff")return admStaff(el,await call("listStaffPage"));
  if(sub==="duties")return admDuties(el,await call("listDuties"));
