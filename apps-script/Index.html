@@ -14,6 +14,7 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--cardline:#3d3532;--segsel:#4a403d}
 :root[data-theme=light]{color-scheme:light}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:var(--ease)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;zoom:var(--fs,1)}
@@ -202,7 +203,15 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .person{appearance:none;font:inherit;text-align:left;color:var(--ink);display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);border-radius:var(--r2);padding:14px 16px;cursor:pointer;transition:box-shadow .22s var(--ease),transform .22s var(--ease)}
-.person:hover{box-shadow:var(--sh2);transform:translateY(-1px)}.person.off{opacity:.55}
+.person:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
+/* 人名格子 */
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5em,max-content));gap:4px;min-width:12em}
+.names .nm{font-size:15px;padding:2px 8px;border-radius:var(--r1);background:var(--soft);border:1px solid var(--line);white-space:nowrap;text-align:center}
+/* 指定人員：下拉加入 + 已選的小膠囊（可按 ✕ 移除） */
+.pickbox{display:grid;gap:8px}.pickbox select{min-height:var(--tap)}
+.pickbox .chips{display:flex;flex-wrap:wrap;gap:6px}
+.pickbox .chip{min-height:36px;padding:4px 12px}
+.pickbox .note{font-size:15px}.person.off{opacity:.55}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--soft);color:var(--ink)}
 .av.r0{background:#a8464c;color:#fff}.av.r1{background:#e07b7f;color:#222}.av.r2{background:#f5a65b;color:#222}.av.r3{background:#fbe4e5;color:#7a2e32}.av.r4{background:#e6f2e8;color:#2e6b3a}
 .pinfo{display:grid;gap:2px;min-width:0}.pinfo b{font-size:18px}
@@ -380,9 +389,11 @@ async function call(fn,...args){
 
 // ---------- 偏好 ----------
 function segSync(){$$(".seg").forEach(s=>{const bs=$$("button",s),i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true");s.style.setProperty("--n",bs.length);s.style.setProperty("--i",Math.max(i,0));s.classList.toggle("noi",i<0)})}
-function applyPrefs(){const p=store.get("rf_prefs")||{};const r=document.documentElement;p.theme&&p.theme!=="system"?r.dataset.theme=p.theme:delete r.dataset.theme;r.style.setProperty("--fs",p.fs||1);
+function applyPrefs(anim){const p=store.get("rf_prefs")||{};const r=document.documentElement;const set=()=>{p.theme&&p.theme!=="system"?r.dataset.theme=p.theme:delete r.dataset.theme};
+ if(anim&&document.startViewTransition&&!CALM.matches){document.startViewTransition(set)}else set();
+ r.style.setProperty("--fs",p.fs||1);
  $$(".seg[data-pref]").forEach(s=>$$("button",s).forEach(b=>b.setAttribute("aria-pressed",String(String(p[s.dataset.pref]||(s.dataset.pref==="fs"?"1":"system"))===b.dataset.v))));segSync()}
-$$(".seg[data-pref]").forEach(s=>s.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=store.get("rf_prefs")||{};p[s.dataset.pref]=b.dataset.v;store.set("rf_prefs",p);applyPrefs()}));
+$$(".seg[data-pref]").forEach(s=>s.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=store.get("rf_prefs")||{};p[s.dataset.pref]=b.dataset.v;store.set("rf_prefs",p);applyPrefs(s.dataset.pref==="theme")}));
 applyPrefs();
 
 // ---------- 登入 ----------
@@ -410,6 +421,22 @@ function pwDialog(){
 function pwEye(root){const EYE_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEOFF_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';$$('input[type=password]',root).forEach(i=>{if(i.parentNode.classList.contains("pwbox"))return;const w=document.createElement("div");w.className="pwbox";i.parentNode.insertBefore(w,i);w.appendChild(i);
  const b=document.createElement("button");b.type="button";b.className="eye";b.innerHTML=EYE_;b.setAttribute("aria-label","顯示密碼");b.title="顯示密碼";w.appendChild(b);
  b.onclick=()=>{const on=i.type==="password";i.type=on?"text":"password";b.innerHTML=on?EYEOFF_:EYE_;const t=on?"隱藏密碼":"顯示密碼";b.setAttribute("aria-label",t);b.title=t;i.focus()}})}
+/** 人員下拉：把文字欄變成「下拉加入＋膠囊可移除」；文字欄仍是真正送出的值（用「、」分隔的帳號）。 */
+function pickStaff(m,name,list){
+ const inp=$(`[name=${name}]`,m); if(!inp) return;
+ const byKey=v=>list.find(a=>a.id===v)||list.find(a=>a.name===v);
+ const nameOf=v=>{const a=byKey(v);return a?a.name:v};
+ const box=document.createElement("div"); box.className="pickbox";
+ const sel=document.createElement("select"); sel.setAttribute("aria-label","加入同仁");
+ sel.innerHTML='<option value="">＋ 選擇同仁加入…</option>'+list.filter(a=>a.on!==false).map(a=>`<option value="${esc(a.id||a.name)}">${esc(a.name)}（${esc(a.campus||"未設院區")}）</option>`).join("");
+ const chips=document.createElement("div"); chips.className="chips";
+ const cur=()=>inp.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
+ const save=arr=>{inp.value=arr.join("、");draw()};
+ const draw=()=>{const a=cur();chips.innerHTML=a.length?a.map(v=>`<button type="button" class="chip" data-rm="${esc(v)}" aria-label="移除 ${esc(nameOf(v))}">${esc(nameOf(v))} ✕</button>`).join(""):'<span class="note">尚未指定，留白＝依對應自動決定</span>'};
+ sel.onchange=()=>{const v=sel.value;sel.value="";if(!v)return;const a=cur();if(!a.includes(v)){a.push(v);save(a)}};
+ chips.onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;save(cur().filter(x=>x!==b.dataset.rm))};
+ box.append(sel,chips); inp.hidden=true; inp.after(box); draw();
+}
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="modal-in">${html}</div>`;m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-x]"))m.remove()});document.body.appendChild(m);pwEye(m);return m}
 
 // ---------- 版面與路由 ----------
@@ -828,7 +855,7 @@ function admForms(el,list){
  const st={all:false};
  const draw=()=>{const rows=list.filter(f=>st.all||f.sys);
   $("#fcl").innerHTML=`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（未標 ⅴ）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?esc(f.assignees.join("、")):'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`;
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`;
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label"))return;edit(list.find(f=>f.no===tr.dataset.no))});
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
@@ -845,6 +872,7 @@ function admForms(el,list){
    <div class="err" id="ferr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $("#tplup",m).onchange=async e=>{const x=await upTpl(f.no,e.target.files[0],$("#ferr",m));if(x){list=x;m.remove();draw();edit(list.find(y=>y.no===f.no))}};
   $("#tplrm",m)&&($("#tplrm",m).onclick=async()=>{try{list=await call("saveFormConfig",{no:f.no,tpl:""});m.remove();toast("已移除範本");draw()}catch(er){$("#ferr",m).textContent=errText(er)}});
+  call("listStaffPage").then(x=>{ if(!m.isConnected) return; pickStaff(m,"fill",x.list||[]); pickStaff(m,"review",x.list||[]); }).catch(()=>{});
   $("#ff",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    try{list=await call("saveFormConfig",{no:f.no,ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,tpl:F.tpl.value,fmt:F.fmt.value});m.remove();toast("已儲存");draw()}
    catch(er){$("#ferr",m).textContent=errText(er)}};
