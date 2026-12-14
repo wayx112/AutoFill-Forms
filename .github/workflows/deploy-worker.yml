@@ -36,8 +36,11 @@ jobs:
       - name: D1 資料庫
         if: steps.chk.outputs.skip != '1'
         run: |
-          find_id() { npx wrangler d1 list --json | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));const d=l.find(x=>x.name==='autofill-forms');process.stdout.write(d?(d.uuid||d.id||''):'')"; }
-          id=$(find_id)
+          find_id() {
+            out=$(npx wrangler d1 list --json 2>&1) || { echo "::error::讀不到 D1 資料庫清單。請確認 CLOUDFLARE_API_TOKEN 有「Account › D1 › Edit」權限。"; echo "$out" | tail -5 >&2; exit 1; }
+            printf '%s' "$out" | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));const d=l.find(x=>x.name==='autofill-forms');process.stdout.write(d?(d.uuid||d.id||''):'')"
+          }
+          id=$(find_id) || exit 1
           if [ -z "$id" ]; then npx wrangler d1 create autofill-forms --location apac; id=$(find_id); fi
           test -n "$id"
           sed -i "s/DATABASE_ID/$id/" wrangler.toml
