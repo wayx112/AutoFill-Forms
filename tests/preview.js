@@ -16,7 +16,7 @@ h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -20)))");
 
 const shim = `<script>window.google={script:{run:(function mk(ok,fail){return new Proxy({},{get(_,fn){
  if(fn==='withSuccessHandler')return f=>mk(f,fail);if(fn==='withFailureHandler')return f=>mk(ok,f);
- return(...a)=>fetch('/rpc',{method:'POST',body:JSON.stringify({fn,a})}).then(r=>r.json()).then(x=>x.err?fail&&fail(new Error(x.err)):ok&&ok(x.res))}})})()}};</script>`;
+ return(...a)=>fetch('/rpc',{method:'POST',body:JSON.stringify({fn,a})}).then(r=>r.json()).then(x=>x.err?fail&&fail(new Error(x.err)):ok&&ok(x.res))}})})(),history:{push(){},replace(){},setChangeHandler(){}},url:{getLocation(cb){setTimeout(()=>cb({hash:""}),0)}}}};</script>`;
 
 http.createServer((req, res) => {
   if (req.url === '/rpc') {

@@ -167,14 +167,14 @@ const S={sess:store.get("rf_sess"),boot:null};
 const app=$("#app");
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-const ERR={forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
+const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
-const raw=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
+const raw=(fn,...a)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error("timeout")),90000);google.script.run.withSuccessHandler(x=>{clearTimeout(t);res(x)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)});
 let relog=null;
 async function call(fn,...args){
  try{return await raw("api",(S.sess||{}).token||"",fn,args)}
@@ -201,7 +201,7 @@ function askLogin(){return new Promise(done=>{
   try{const x=await raw("login",id,pw);S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
   catch(e){$("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入"}};
 })}
-function logout(){S.sess=null;store.set("rf_sess",null);location.hash="";location.reload()}
+function logout(){S.sess=null;store.set("rf_sess",null);location.reload()}
 function pwDialog(){
  const m=modal(`<h3>改密碼</h3><form id="pf" style="display:grid;gap:12px"><div class="f"><label class="lab">目前密碼</label><input type="password" id="p0" autocomplete="current-password"></div>
  <div class="f"><label class="lab">新密碼（至少 6 個字）</label><input type="password" id="p1" autocomplete="new-password"></div><div class="err" id="perr"></div>
@@ -214,13 +214,21 @@ function modal(html){const m=document.createElement("div");m.className="modal";m
 const TABS=[["todo","我的待辦"],["forms","表單"],["review","審核",b=>b.can.review],["overview","總覽",b=>b.can.overview],["admin","管理",b=>b.can.admin]];
 function renderTabs(cur,badge){
  const b=S.boot;$("#tabs").hidden=false;
- $("#tabs").innerHTML=TABS.filter(t=>!t[2]||t[2](b)).map(t=>`<a class="tab" href="#${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
+ $("#tabs").innerHTML=TABS.filter(t=>!t[2]||t[2](b)).map(t=>`<a class="tab" href="javascript:void 0" data-go="${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
 }
-function go(h){location.hash=h}
-window.addEventListener("hashchange",route);
+// 網址列：Apps Script 網頁在 iframe 裡，連結 href="#…" 會被 <base target="_top"> 帶去整頁重新載入，
+// 所以畫面切換全部用 go()；有 google.script.history 時同步到上層網址，支援返回鍵。
+let CUR="todo";
+const GH=window.google&&google.script&&google.script.history;
+function go(h,replace){CUR=h||"todo";if(GH){try{GH[replace?"replace":"push"]({h:CUR},null,CUR)}catch(e){}}else if(!replace){if(location.hash.slice(1)!==CUR){location.hash=CUR;return}}else history.replaceState(null,"","#"+CUR);route()}
+if(GH)GH.setChangeHandler(e=>{CUR=(e.state&&e.state.h)||(e.location&&e.location.hash)||"todo";route()});
+else window.addEventListener("hashchange",()=>{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()});
+document.addEventListener("click",e=>{const a=e.target.closest("[data-go]");if(a){e.preventDefault();go(a.dataset.go)}});
+window.addEventListener("error",e=>{app.insertAdjacentHTML("afterbegin",`<div class="alert">畫面程式錯誤：${esc(e.message)}</div>`)});
+window.addEventListener("unhandledrejection",e=>{app.insertAdjacentHTML("afterbegin",`<div class="alert">${esc(errText(e.reason))}</div>`)});
 let busy=0;
 async function route(){
- const h=decodeURIComponent(location.hash.slice(1))||"todo",p=h.split("/"),me=++busy;
+ const h=CUR||"todo",p=h.split("/"),me=++busy;
  renderTabs({todo:"todo",forms:"forms",form:"forms",fill:"forms",rec:"forms",new:"forms",review:"review",overview:"overview",admin:"admin"}[p[0]]||"todo");
  app.innerHTML=`<p class="note">載入中…</p>`;
  try{
@@ -251,7 +259,7 @@ async function viewTodo(){
  const total=t.overdue.length+t.today.length+t.soon.length+t.later.length+t.back.length;
  app.innerHTML=`<div class="figs"><div class="fig${t.overdue.length?" warn":""}"><b>${t.overdue.length}</b><span>已逾期</span></div><div class="fig"><b>${t.today.length}</b><span>今天到期</span></div>
   <div class="fig"><b>${t.soon.length}</b><span>7 天內到期</span></div><div class="fig${t.back.length?" warn":""}"><b>${t.back.length}</b><span>被退回</span></div>${S.boot.can.review?`<div class="fig"><b>${t.reviews||0}</b><span>待我審核</span></div>`:""}</div>
-  ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="#review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
+  ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="javascript:void 0" data-go="review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
   ${sec("被退回，請修改後再送審",t.back,true)}${sec("已逾期",t.overdue,true)}${sec("今天到期",t.today)}${sec("7 天內到期",t.soon)}${sec("草稿",t.draft)}${sec("本期其他",t.later)}
   ${!total&&!t.draft.length?`<div class="empty"><b>目前沒有待填的表單</b>週期表單到期前會出現在這裡。</div>`:""}
   ${t.events.length?`<h2 class="sec">事件型表單</h2><p class="sub">有發生時再填，按一下新增一筆。</p><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(e.no)}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}`;
@@ -289,7 +297,7 @@ async function viewForm(no){
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(f.no)}')">＋ 新增一筆</button>`:""}</div>
    ${x.records.length?`<div class="scroll"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
  }
- app.innerHTML=`<button class="back" onclick="history.length>1?history.back():go('forms')">‹ 返回</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
+ app.innerHTML=`<button class="back" onclick="go('forms')">‹ 返回</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
  const mx=$("#mx");if(mx)mx.onclick=async()=>{mx.disabled=true;mx.textContent="輸出中…";try{showFiles(await call("exportMonth",f.no,$("#mm").value))}catch(e){toast(errText(e))}mx.disabled=false;mx.textContent="輸出月彙整"};
 }
 function showFiles(files){modal(`<h3>已輸出</h3><p class="note">檔案已存到雲端「例行表單輸出」資料夾。</p><div class="files">${files.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div><div class="row"><button class="btn" data-x>關閉</button></div>`)}
@@ -390,7 +398,7 @@ function renderActs(){
  $("#acts").innerHTML=a.join("")+`<span class="msg" id="amsg">${r.id?`${esc(r.byName)} ${esc(String(r.updated).slice(0,16))} 更新`:"尚未儲存"}</span>`;
  const on=(id,fn)=>{const b=$("#"+id);if(b)b.onclick=async()=>{const all=$$("#acts button");all.forEach(x=>x.disabled=true);try{await fn()}catch(e){toast(errText(e));$("#amsg").textContent=errText(e)}all.forEach(x=>x.disabled=false)}};
  const save=async action=>{$("#amsg").textContent=action==="submit"?"送審中…":"儲存中…";const x=await call("saveRecord",{id:R.rec.id,no:R.form.no,cycle:R.rec.cycle,label:R.rec.label,data:R.data,action});
-  const fresh=!R.rec.id;R=x;R.dirty=false;if(fresh)history.replaceState(null,"","#rec/"+R.rec.id);
+  const fresh=!R.rec.id;R=x;R.dirty=false;if(fresh){CUR="rec/"+R.rec.id;if(GH){try{GH.replace({h:CUR},null,CUR)}catch(e){}}}
   renderFields();renderActs();setHeadPill();$("#amsg").textContent=action==="submit"?"已送審":"已儲存草稿";toast(action==="submit"?"已送審":"已儲存")};
  on("bsave",()=>save("draft"));on("bsub",()=>save("submit"));
  on("bok",async()=>{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain("已核可")});
@@ -441,7 +449,7 @@ async function viewOverview(){
 const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
  const subs=[["staff","人員"],["forms","表單設定"],["settings","系統設定"],["log","修改紀錄"]];
- app.innerHTML=`<h2 class="sec">管理</h2><div class="bar">${subs.map(s=>`<a class="chip" href="#admin/${s[0]}" aria-pressed="${s[0]===sub}">${s[1]}</a>`).join("")}</div><div id="adm"><p class="note">載入中…</p></div>`;
+ app.innerHTML=`<h2 class="sec">管理</h2><div class="bar">${subs.map(s=>`<button type="button" class="chip" data-go="admin/${s[0]}" aria-pressed="${s[0]===sub}">${s[1]}</button>`).join("")}</div><div id="adm"><p class="note">載入中…</p></div>`;
  const el=$("#adm");
  if(sub==="staff")return admStaff(el,await call("listAccounts"));
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
@@ -516,7 +524,8 @@ function admSettings(el,s){
   if(!S.sess)await askLogin();
   S.boot=await call("boot");
   $("#org").textContent=S.boot.org;$("#me").hidden=false;$("#meName").textContent=S.boot.who.name;$("#meRole").textContent=S.boot.who.name+"｜"+S.boot.who.role;
-  route();
+  if(GH&&google.script.url)google.script.url.getLocation(l=>{if(l&&l.hash)CUR=decodeURIComponent(l.hash);route()});
+  else{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()}
  }catch(e){app.innerHTML=`<div class="alert">${esc(errText(e))}</div>`}
 })();
 </script>
