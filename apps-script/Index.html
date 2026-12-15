@@ -463,7 +463,7 @@ let busy=0;
 async function route(){
  const h=CUR||"todo",p=h.split("/"),me=++busy;
  renderTabs({todo:"todo",forms:"forms",form:"forms",fill:"forms",rec:"forms",new:"forms",review:"review",overview:"overview",admin:"admin"}[p[0]]||"todo");
- app.innerHTML=SKEL;
+ if(!(p[0]==="admin"&&app.querySelector(".adm > .side")))app.innerHTML=SKEL; // 管理內切換分頁時保留左側選單
  try{
   const v=p[0];
   if(v==="forms")await viewForms();
@@ -740,7 +740,13 @@ const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
  const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單設定","開放填寫、範本、指派"],["settings","系統設定","通知、院區、排程"],["log","修改紀錄","誰在何時改了什麼"]];
  const cur=subs.find(s=>s[0]===sub)||subs[0];
- app.innerHTML=`<div class="adm"><nav class="side" aria-label="管理項目">${subs.map(s=>`<a href="javascript:void 0" data-go="admin/${s[0]}" ${s===cur?'aria-current="page"':""}><b>${s[1]}</b><span>${s[2]}</span></a>`).join("")}</nav>
+ const shell=app.querySelector(".adm");
+ if(shell&&shell.querySelector(".side")){
+  // 左側選單已經在畫面上：只換右邊內容，左邊不重畫（不跳動、捲動位置保留）
+  shell.querySelectorAll(".side a").forEach(a=>{const on=a.dataset.go==="admin/"+cur[0];on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")});
+  shell.querySelector(".adm-main>h2.sec").textContent=cur[1];
+  shell.querySelector("#adm").innerHTML=SKEL2;
+ } else app.innerHTML=`<div class="adm"><nav class="side" aria-label="管理項目">${subs.map(s=>`<a href="javascript:void 0" data-go="admin/${s[0]}" ${s===cur?'aria-current="page"':""}><b>${s[1]}</b><span>${s[2]}</span></a>`).join("")}</nav>
   <section class="adm-main"><h2 class="sec">${cur[1]}</h2><div id="adm">${SKEL2}</div></section></div>`;
  {const c=document.querySelector(".adm > .side a[aria-current=page]");if(c&&c.scrollIntoView)c.scrollIntoView({inline:"nearest",block:"nearest"});}
  const el=$("#adm");
