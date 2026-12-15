@@ -143,6 +143,8 @@ function syncCalendar_() {
     t.sh.deleteRow(r._row);
     res.removed++;
   });
+  // 所有在職人員沒有 Email 的都列出（不只目前有提醒的表）
+  staff_().forEach(function (p) { if (p.on && !p.email) res.noEmail[p.name] = 1; });
   res.noEmail = Object.keys(res.noEmail);
   noteLog_('日曆同步', '', JSON.stringify({ created: res.created, updated: res.updated, removed: res.removed }));
   return res;
