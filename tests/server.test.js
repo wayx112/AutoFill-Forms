@@ -439,3 +439,14 @@ test('重設為首次登入：舊密碼與登入立即失效、顯示新代碼�
   h.api(admin, 'saveAccount', { row: hw.row, name: '黃重設', id: 'hwang', role: '填寫者', on: false });
   assert.throws(() => h.api(admin, 'resetToFirstLogin', hw.row), /off_duty/);
 });
+
+test('重設：純數字帳號用帳號找人，不會被當成列號（避免重設到別人）', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const list = h.api(admin, 'saveAccount', { name: '數字帳號', title: '照服員', dept: '照服組', campus: '民雄', id: '99', pw: 'oldpass11', role: '填寫者', on: true });
+  const num = list.find(x => x.id === '99');
+  const fc = h.api(admin, 'resetToFirstLogin', '99');
+  assert.strictEqual(fc.id, '99');
+  assert.strictEqual(fc.name, '數字帳號');
+  assert.ok(num.row >= 2);
+});

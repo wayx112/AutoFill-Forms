@@ -169,9 +169,10 @@ function resetToFirstLogin(rowOrId) {
     return issueCode_(accountByRef_(a.row));
   });
 }
+/** 數字（列號）只當列號；字串一律當帳號。純數字帳號（例如 1234）不會被誤認成列號。 */
 function accountByRef_(rowOrId) {
-  return typeof rowOrId === 'number' || /^\d+$/.test(String(rowOrId))
-    ? staff_().filter(function (x) { return x.row === Number(rowOrId); })[0]
+  return typeof rowOrId === 'number'
+    ? staff_().filter(function (x) { return x.row === rowOrId; })[0]
     : acctOf_(nid_(rowOrId));
 }
 /** 寫入新代碼（呼叫端需已持有鎖）。回傳的 code 只給這一次。 */
