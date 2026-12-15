@@ -1165,8 +1165,37 @@ function admStaff(el,pg){
   if($("#bcode",m))$("#bcode",m).onclick=async e=>{e.target.disabled=true;
    try{const fc=await call("issueFirstCode",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc)}
    catch(er){$("#aerr",m).textContent=errText(er);e.target.disabled=false}};
+  // 重設密碼：兩個選項。(1) 管理員直接設定新密碼 (2) 讓同仁自己設定（產生 4 位代碼）
+  const resetChoice=()=>new Promise(res=>{
+   const cm=modal(`<h3>重設 ${esc(a.name)} 的密碼</h3><p class="note">請選一種方式。兩種都會讓目前的密碼<b>立即失效</b>，已登入的裝置也會被登出。待辦、已填紀錄與負責的表單都不會變動。</p>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:12px">
+     <button type="button" class="btn" id="rset_admin">管理員直接設定新密碼</button>
+     <button type="button" class="btn ghost" id="rset_self">讓同仁自己設定（產生 4 位數代碼）</button>
+     <button type="button" class="btn gray" id="rset_cancel">取消</button></div>`);
+   $("#rset_admin",cm).onclick=()=>{cm.remove();res("admin")};
+   $("#rset_self",cm).onclick=()=>{cm.remove();res("self")};
+   $("#rset_cancel",cm).onclick=()=>{cm.remove();res(null)};
+  });
+  const setByAdmin=()=>new Promise(res=>{
+   const pm=modal(`<h3>直接設定新密碼</h3><p class="note">請設定 <b>${esc(a.name)}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。</p>
+    <div class="f" style="margin:8px 0"><label class="lab" for="rset_pw">新密碼</label><input id="rset_pw" type="password" autocomplete="new-password"></div>
+    <div class="err" id="rset_err" role="alert"></div>
+    <div class="row"><button type="button" class="btn gray" id="rset_back">返回</button><button type="button" class="btn" id="rset_go">設定密碼</button></div>`);
+   $("#rset_back",pm).onclick=()=>{pm.remove();res(false)};
+   $("#rset_go",pm).onclick=async e=>{const v=$("#rset_pw",pm).value;
+    if(v.length<6){$("#rset_err",pm).textContent="密碼至少要 6 個字。";return}
+    e.target.disabled=true;
+    try{
+     const F=$("#af",m);
+     const l=await call("saveAccount",{row:a.row,name:F.name.value,title:F.title.value,campus:F.campus.value,dept:F.dept.value,id:F.id.value,pw:v,role:F.role.value,titles:F.titles.value,email:F.email.value,on:F.on.checked});
+     pm.remove();m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});toast(`已設定 ${a.name} 的新密碼，舊密碼已失效`);res(true);
+    }catch(er){$("#rset_err",pm).textContent=errText(er);e.target.disabled=false}};
+  });
   if($("#breset",m))$("#breset",m).onclick=async()=>{
-   const ok=await askConfirm("重設密碼？",`<p>執行後：</p><ul class="probs"><li><b>${esc(a.name)}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。</li><li>系統會產生一組新的 4 位數首次登入代碼，<b>只顯示這一次</b>，請交給本人。</li><li>本人用代碼自行設定新密碼後即可登入。</li><li>待辦、已填紀錄與負責的表單<b>都不會變動</b>。</li></ul>`,"重設並產生代碼",true);
+   const choice=await resetChoice();
+   if(choice==="admin"){await setByAdmin();return}
+   if(choice!=="self")return;
+   const ok=await askConfirm("讓同仁自己設定？",`<p>執行後：</p><ul class="probs"><li><b>${esc(a.name)}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。</li><li>系統會產生一組新的 4 位數首次登入代碼，<b>只顯示這一次</b>，請交給本人。</li><li>本人用代碼自行設定新密碼後即可登入。</li><li>待辦、已填紀錄與負責的表單<b>都不會變動</b>。</li></ul>`,"重設並產生代碼",true);
    if(!ok)return;
    try{const fc=await call("resetToFirstLogin",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc,"已重設密碼")}
    catch(er){$("#aerr",m).textContent=errText(er)}};
