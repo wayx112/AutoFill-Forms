@@ -835,8 +835,8 @@ function admStaff(el,pg){
    <div class="f"><label class="lab">帳號</label><input name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
    <div class="f"><label class="lab">${a.hasPw?"重設密碼（不改請留白）":"密碼"}</label><input name="pw" type="password" autocomplete="new-password"></div>
    <div class="f"><label class="lab">系統職位</label><select name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
-   <div class="f"><label class="lab">Email <span class="hint">日曆提醒會寄到這裡</span></label><input name="email" type="email" value="${esc(a.email||"")}"></div></div>
-   <div class="f"><label class="lab">對應總表職稱 <span class="hint">決定負責哪些表，用「、」分隔</span></label><input name="titles" value="${esc(a.titles||"")}"></div>
+   <div class="f"><label class="lab" title="日曆提醒會寄到這裡">Email</label><input name="email" type="email" value="${esc(a.email||"")}"></div></div>
+   <div class="f"><label class="lab" title="決定負責哪些表，用「、」分隔">對應總表職稱</label><input name="titles" value="${esc(a.titles||"")}"></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
    <div class="err" id="aerr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
@@ -875,7 +875,7 @@ function admDuties(el,pg){
   const sel=new Set(d.people);
   const groups={};pg.staff.forEach(a=>{const g=(a.campus?a.campus+"・":"")+(a.dept||"未分部門");(groups[g]=groups[g]||[]).push(a)});
   const m=modal(`<h3>${esc(d.title)}</h3><p class="note">勾選負責這個職務的人，可以選多位。${d.resp?`他們會在「我的待辦」看到 ${d.resp} 張「負責單位」是${esc(d.title)}的表，也會收到提醒。`:""}</p>
-   <div class="f" style="margin:8px 0"><label class="lab" for="dname">職務名稱 <span class="hint">改名會同時更新所有表單的「負責單位」與人員的職稱；改成已存在的名稱就會併入那個職務</span></label><input id="dname" value="${esc(d.title)}"></div>
+   <div class="f" style="margin:8px 0"><label class="lab" title="改名會同時更新所有表單的「負責單位」與人員的職稱；改成已存在的名稱就會併入那個職務" for="dname">職務名稱</label><input id="dname" value="${esc(d.title)}"></div>
    <input type="search" id="dq" placeholder="搜尋姓名或職稱…" style="margin:8px 0">
    <div class="pick">${Object.keys(groups).sort((x,y)=>x.localeCompare(y,"zh-Hant")).map(g=>`<div class="pg"><h4>${esc(g)}</h4>${groups[g].map(a=>`<label data-n="${esc(a.name+" "+a.title)}"><input type="checkbox" value="${a.row}" ${sel.has(a.row)?"checked":""}><span><b>${esc(a.name)}</b> <span class="note">${esc(a.title)}</span></span></label>`).join("")}</div>`).join("")}</div>
    <div class="err" id="derr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button type="button" class="btn" id="dsave">儲存</button></div>`);
@@ -917,9 +917,9 @@ function admForms(el,list){
  const edit=f=>{
   const m=modal(`<h3>${esc(f.name)}</h3><p class="note">負責單位：${esc(f.resp)}｜督促協助：${esc(f.sup)}</p><form id="ff" style="display:grid;gap:12px">
    ${f.hasSchema?`<div class="opts"><label><input type="checkbox" name="ready" ${f.ready?"checked":""}><span>開放填寫</span></label></div>`:`<p class="note">這張表還沒有填寫頁欄位設定。</p>`}
-   <div class="f"><label class="lab">指定填寫人 <span class="hint">帳號或姓名，用「、」分隔；留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）</span></label><input name="fill" value="${esc(f.assign?f.assign.fill:"")}"></div>
-   <div class="f"><label class="lab">指定審核人 <span class="hint">留白＝依督促協助單位（目前：${esc(f.reviewers.join("、"))}）</span></label><input name="review" value="${esc(f.assign?f.assign.review:"")}"></div>
-   <div class="f"><span class="lab">範本檔 <span class="hint">Word 會轉成 Google 文件，匯出時自動把 {{欄位}} 填好；Excel、PDF、圖片當作參考範本保存</span></span>
+   <div class="f"><label class="lab" title="帳號或姓名，用「、」分隔；留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）">指定填寫人</label><input name="fill" value="${esc(f.assign?f.assign.fill:"")}"></div>
+   <div class="f"><label class="lab" title="留白＝依督促協助單位（目前：${esc(f.reviewers.join("、"))}）">指定審核人</label><input name="review" value="${esc(f.assign?f.assign.review:"")}"></div>
+   <div class="f"><span class="lab" title="Word 會轉成 Google 文件，匯出時自動把 {{欄位}} 填好；Excel、PDF、圖片當作參考範本保存">範本檔</span>
     <div class="tplbox">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:'<span class="note">還沒有範本，匯出時用系統內建格式。</span>'}
      <div class="row" style="margin:0;justify-content:flex-start"><label class="btn ghost"><input type="file" hidden accept="${TPL_ACCEPT}" id="tplup">${f.tpl?"換一個檔案":"上傳檔案"}</label>${f.tpl?'<button type="button" class="btn ghost" id="tplrm">移除</button>':""}</div>
      <details><summary class="note" style="cursor:pointer">或貼上雲端硬碟檔案網址</summary><input name="tpl" value="${esc(f.tpl)}" placeholder="https://docs.google.com/document/d/…" style="margin-top:6px"></details></div></div>
@@ -950,7 +950,7 @@ function admSettings(el,s){
    <div class="f wide"><label class="lab">Cloudflare 網址</label><input name="url" value="${esc(s.worker||"")}" placeholder="https://autofill-forms-api.xxx.workers.dev"></div>
    <div class="f wide"><label class="lab">同步金鑰（SYNC_KEY）</label><input name="key" type="password" autocomplete="off" placeholder="${s.worker?"已設定，重新同步可留空":"和 GitHub 的 SYNC_KEY 相同"}"></div>
    <div class="f wide"><div class="err" id="werr"></div><button class="btn" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
-  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab">${esc(k)}${s.notes[k]?` <span class="hint">${esc(s.notes[k])}</span>`:""}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:`<input name="${k}" value="${esc(v[k]||"")}" ${k==="啟用日期"?'type="date"':""}>`}</div>`).join("")}
+  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab" title="${esc(s.notes[k]||"")}">${esc(k)}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:`<input name="${k}" value="${esc(v[k]||"")}" ${k==="啟用日期"?'type="date"':""}>`}</div>`).join("")}
    <div class="f wide"><div class="err" id="serr"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
  $("#sf").onsubmit=async e=>{e.preventDefault();const o={};keys.forEach(k=>o[k]=e.target[k].value);try{admSettings(el,await call("saveSettings",o));toast("已儲存")}catch(er){$("#serr").textContent=errText(er)}};
  $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
