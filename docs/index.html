@@ -465,7 +465,8 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl .tplf{max-width:100%}
  #fcl .upl{white-space:nowrap}
  #fcl .tplc .note{margin-right:8px}
- #ftpl{width:auto;max-width:200px;flex:0 0 auto}
+ #ftplseg{width:max-content;flex:0 0 auto}
+ #tplcount{align-self:center;white-space:nowrap}
 }
 </style>
 </head><body>
@@ -1259,10 +1260,10 @@ function admForms(el,list){
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
-  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">改看 ⅴ 的表單（凱琳已有，只提醒）</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><select id="ftpl" aria-label="範本篩選"><option value="">範本：全部</option><option value="yes">已上傳</option><option value="no">未上傳</option></select><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
+  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">改看 ⅴ 的表單（凱琳已有，只提醒）</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
  $("#fq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
- $("#ftpl").value=st.tpl;$("#ftpl").onchange=e=>{st.tpl=e.target.value;draw()};
+ $$("#ftplseg button").forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.v===st.tpl));b.onclick=()=>{st.tpl=b.dataset.v;$$("#ftplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()}});segSync();
  draw();
 }
 function admSettings(el,s){
