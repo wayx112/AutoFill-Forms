@@ -27,7 +27,7 @@ function build() {
   ].join(eol);
   const rep = (a, b) => { if (!html.includes(a)) throw new Error('找不到：' + a); html = html.replace(a, b); };
   rep('<base target="_top">', '');
-  rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.png"');
+  rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.svg"');
   rep('<meta charset="utf-8">', '<meta charset="utf-8">' + eol + head);
   if (/<\?/.test(html)) throw new Error('Index.html 還有 Apps Script 樣板語法，GitHub Pages 版無法處理');
   return html;

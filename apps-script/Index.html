@@ -34,7 +34,7 @@ h1{font-size:clamp(24px,3vw,30px);line-height:1.25;margin:2px 0 0;font-weight:70
 .me summary{list-style:none}.me summary::-webkit-details-marker{display:none}
 .me-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));box-shadow:var(--sh2);border-radius:var(--r3)}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -8px}
-.tab{appearance:none;flex:none;border:0;background:transparent;color:var(--mute);font:inherit;font-size:17px;padding:10px 14px;min-height:var(--tap);transition:color .12s var(--ease);cursor:pointer;position:relative;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.tdiv{flex:none;align-self:center;width:1px;height:22px;margin:0 6px;background:var(--line)}.tab{appearance:none;flex:none;border:0;background:transparent;color:var(--mute);font:inherit;font-size:17px;padding:10px 14px;min-height:var(--tap);transition:color .12s var(--ease);cursor:pointer;position:relative;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .tab:hover{color:var(--ink)}
 .tab[aria-current=page]{color:var(--ink);font-weight:600}
 .badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--coral);color:#fff;font-size:13px;font-weight:700;text-align:center;line-height:22px}
@@ -50,7 +50,7 @@ h2.sec:first-child{margin-top:0}
 @media(min-width:900px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
 .fig{padding:16px 20px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}
 .fig b{display:block;font:700 clamp(28px,3.6vw,36px)/1.15 var(--font);font-variant-numeric:tabular-nums}
-.fig span{font-size:16px;color:var(--mute)}.fig.warn b{color:var(--coral)}
+.fig span{font-size:16px;color:var(--mute)}.fig.warn b{color:var(--coral)}button.fig{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.fig[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}.bar .grow{flex:1 1 220px}
 /* 欄位 */
 input,select,textarea{font:inherit;font-size:18px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:var(--r1);padding:10px 14px;width:100%;min-height:var(--tap);transition:border-color .12s var(--ease),box-shadow .12s var(--ease)}
@@ -450,7 +450,8 @@ function modal(html){const m=document.createElement("div");m.className="modal";m
 const TABS=[["todo","我的待辦"],["forms","表單"],["review","審核",b=>b.can.review],["overview","總覽",b=>b.can.overview],["admin","管理",b=>b.can.admin]];
 function renderTabs(cur,badge){
  const b=S.boot;$("#tabs").hidden=false;
- const h=TABS.filter(t=>!t[2]||t[2](b)).map(t=>`<a class="tab" href="javascript:void 0" data-go="${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
+ const vis=TABS.filter(t=>!t[2]||t[2](b)), first=vis.findIndex(t=>t[2]); // 填表群組在前，管理人員群組在後，中間加分隔線
+ const h=vis.map((t,i)=>(i===first?'<span class="tdiv" role="separator" aria-orientation="vertical"></span>':"")+`<a class="tab" href="javascript:void 0" data-go="${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
  // 內容沒變（例如在管理裡切換側欄）就不重建，底線動畫不會再跑一次
  if($("#tabs").dataset.h!==h){$("#tabs").dataset.h=h;$("#tabs").innerHTML=h;}
 }
@@ -736,19 +737,29 @@ async function viewReview(){
 // ---------- 總覽 ----------
 async function viewOverview(){
  await fresh("overview",[],o=>{const t=o.tot;
- const st=store.get("rf_ovf")||{g:"",late:false};
+ const st=store.get("rf_ovf")||{g:"",late:false,fk:""};
  const draw=()=>{
-  const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late));
+  const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="核可"))));
   $("#ol").innerHTML=`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" onclick="go('form/${esc(r.no)}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
    <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`;
  };
  const pend=o.rows.filter(r=>r.ready===false).length;
  app.innerHTML=`<h2 class="sec">總覽</h2>
-  <div class="figs"><div class="fig"><b>${t.forms}</b><span>可填寫表單</span></div><div class="fig"><b>${t.done}</b><span>本期已完成</span></div><div class="fig${t.late?" warn":""}"><b>${t.late}</b><span>逾期期數</span></div><div class="fig${t.unassigned?" warn":""}"><b>${t.unassigned}</b><span>未指派</span></div><div class="fig"><b>${t.review}</b><span>待審核</span></div></div>
+  <div class="figs"><button type="button" class="fig fig-btn" data-card="forms" aria-pressed="false"><b>${t.forms}</b><span>可填寫表單</span></button><button type="button" class="fig fig-btn" data-card="done" aria-pressed="false"><b>${t.done}</b><span>本期已完成</span></button><button type="button" class="fig fig-btn${t.late?" warn":""}" data-card="late" aria-pressed="false"><b>${t.late}</b><span>逾期期數</span></button><button type="button" class="fig fig-btn${t.unassigned?" warn":""}" data-card="un" aria-pressed="false"><b>${t.unassigned}</b><span>未指派</span></button><button type="button" class="fig fig-btn" data-card="review" aria-pressed="false"><b>${t.review}</b><span>待審核</span></button></div>
   <div class="bar">${["","A","B","C","D"].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.g===g}">${g||"全部"}</button>`).join("")}<button type="button" class="chip" id="olate" aria-pressed="${st.late}">只看逾期</button></div>
   <div class="scroll" id="ol"></div>`;
  $$("[data-g]").forEach(b=>b.onclick=()=>{st.g=b.dataset.g;$$("[data-g]").forEach(x=>x.setAttribute("aria-pressed",x===b));store.set("rf_ovf",st);draw()});
  $("#olate").onclick=e=>{st.late=!st.late;e.target.setAttribute("aria-pressed",st.late);store.set("rf_ovf",st);draw()};
+ $$("[data-card]").forEach(b=>b.onclick=()=>{const k=b.dataset.card;
+  if(k==="review")return go("review");
+  if(k==="forms"){st.g="";st.late=false;st.fk=""}
+  else if(k==="late"){st.g="";st.late=true;st.fk=""}
+  else{st.g="";st.late=false;st.fk=st.fk===k?"":k}
+  store.set("rf_ovf",st);
+  $$("[data-card]").forEach(x=>{const c=x.dataset.card;x.setAttribute("aria-pressed",String(c==="forms"?!st.fk&&!st.late:c==="late"?st.late:c===st.fk))});
+  $$("[data-g]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.g===st.g)));
+  $("#olate").setAttribute("aria-pressed",String(st.late));
+  draw();$("#ol").scrollIntoView({behavior:CALM.matches?"auto":"smooth",block:"start"})});
  draw();
  });
 }
