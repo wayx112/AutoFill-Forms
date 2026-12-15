@@ -433,16 +433,20 @@ html{-webkit-tap-highlight-color:transparent}
 /* 表單設定表格：桌機不左右捲動，欄位自動換行 */
 @media (min-width:601px){
  #fcl{overflow-x:visible}
- #fcl table{width:100%}
- #fcl td,#fcl th{padding:10px 8px}
- #fcl td:nth-child(1){width:48px}
- /* 欄寬：表單名稱至少 12 字寬、填寫人限 15 字寬（超過換行）、審核人與範本不換行 */
- #fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7),#fcl td:nth-child(8){white-space:nowrap}
- #fcl td:nth-child(3){min-width:12em;white-space:normal}
- #fcl td:nth-child(6){min-width:0;width:15em;white-space:normal}
+ /* 固定版面：欄寬用百分比，總和 100%，不會超出卡片；內容超出的部分換行 */
+ #fcl table{width:100%;table-layout:fixed}
+ #fcl td,#fcl th{padding:10px 8px;min-width:0;overflow-wrap:anywhere;white-space:normal;vertical-align:top}
+ #fcl th:nth-child(1),#fcl td:nth-child(1){width:4%}
+ #fcl th:nth-child(2),#fcl td:nth-child(2){width:5%}
+ #fcl th:nth-child(3),#fcl td:nth-child(3){width:28%}
+ #fcl th:nth-child(4),#fcl td:nth-child(4){width:7%}
+ #fcl th:nth-child(5),#fcl td:nth-child(5){width:8%}
+ #fcl th:nth-child(6),#fcl td:nth-child(6){width:18%}
+ #fcl th:nth-child(7),#fcl td:nth-child(7){width:11%}
+ #fcl th:nth-child(8),#fcl td:nth-child(8){width:19%}
  #fcl .names{min-width:0;max-width:none;white-space:normal}
- #fcl .tplc{white-space:nowrap}
- #fcl .tplf{max-width:150px}
+ #fcl .tplc{white-space:normal}
+ #fcl .tplf{max-width:100%}
  #fcl .upl{white-space:nowrap}
 }
 </style>
