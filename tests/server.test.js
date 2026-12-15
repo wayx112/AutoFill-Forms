@@ -67,6 +67,7 @@ test('待辦、填寫、送審、退回、再送審、核可', () => {
   const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常', junk: 'x' };
   const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'submit' });
   assert.strictEqual(saved.rec.status, '送審');
+  assert.match(saved.rec.id, /^[0-9a-f]{32}$/, '紀錄ID 是 128 位亂數，網址 #rec/ 不含時間或可猜的部分');
   assert.strictEqual(saved.data.junk, undefined, '只存表單有的欄位');
   // 同一期再開還是同一份
   assert.strictEqual(h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: cur.rec.label }).rec.id, saved.rec.id);
