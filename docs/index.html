@@ -480,6 +480,10 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl .tplf{max-width:100%}
  #fcl .upl{white-space:nowrap}
  #fcl .tplc .note{margin-right:8px}
+ #fcl .tplcell{display:grid;gap:8px;justify-items:start;min-width:200px;max-width:260px}
+ #fcl .tplrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+ #fcl .tplf.tplname{max-width:100%;white-space:normal;word-break:break-all;line-height:1.35}
+ #fcl .tplcell .upl{white-space:nowrap}
 }
 @media (min-width:601px){
  #ftplseg{width:max-content;flex:0 0 auto}
@@ -1248,7 +1252,7 @@ function admForms(el,list){
  const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
  const scope=list.filter(f=>st.cov?!f.sys:f.sys),nUp=scope.filter(f=>f.tpl).length; if($("#tplcount"))$("#tplcount").textContent=`範本已上傳 ${nUp} ／ 共 ${scope.length} 張`;
   $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:14px">${esc(f.schedText)}</div>`:""}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<span class="pill s-核可">✓ 已上傳</span> <a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a> <label class="chip upl">重新上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`:`<span class="note">未上傳</span> <label class="chip upl">＋ 上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<div class="tplcell"><div class="tplrow"><span class="pill s-核可">✓ 已上傳</span>${tplIcon(f)}</div><a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf tplname" title="${esc(f.tplName||"範本")}"><span>${esc(f.tplName||"已綁定範本")}</span></a><label class="chip upl">重新上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div>`:`<span class="note">未上傳</span> <label class="chip upl">＋ 上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label"))return;edit(list.find(f=>f.no===tr.dataset.no))});
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
