@@ -362,6 +362,26 @@ html{-webkit-tap-highlight-color:transparent}
  .dtd,.dtt{min-height:48px;font-size:17px}
  .dt-ft .btn{min-height:48px;flex:1}
 }
+/* 手機字級與間距：只在 600px 以下生效，按鈕與頁籤保留 48px 觸控區 */
+@media (max-width:600px){
+ body{font-size:16px;line-height:1.5}
+ h1{font-size:20px}
+ h2.sec,.sec{font-size:19px;margin:14px 0 8px}
+ .sheet>h2{font-size:17px;padding:14px 16px 4px}
+ .org{font-size:12px}
+ .f>.lab,.lab{font-size:15px}
+ .f .hint,.note,.sub{font-size:13px}
+ .f{gap:4px}.fields{gap:10px;padding:10px 16px 16px}
+ .fig{padding:10px 12px}.fig b{font-size:24px}.fig span{font-size:13px}
+ .figs{gap:8px}
+ .card{padding:12px 14px}
+ .qcard{padding:10px 12px}
+ table{font-size:14px}th,td{padding:6px 6px}
+ .bar{gap:6px;margin:8px 0}.bar .chip{font-size:14px;padding:6px 12px}
+ .btn{font-size:15px;padding-inline:16px}
+ .tab{font-size:15px;padding:8px 10px}
+ .band{padding-top:8px;padding-bottom:4px}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
