@@ -495,7 +495,7 @@ async function viewTodo(){
   ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="javascript:void 0" data-go="review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
   ${sec("被退回，請修改後再送審",t.back,true)}${sec("已逾期",t.overdue,true)}${sec("今天到期",t.today)}${sec("7 天內到期",t.soon)}${sec("草稿",t.draft)}${sec("本期其他",t.later)}
   ${!total&&!t.draft.length?`<div class="empty"><b>目前沒有待填的表單</b>週期表單到期前會出現在這裡。</div>`:""}
-  ${t.events.length?`<h2 class="sec">事件型表單</h2><p class="sub">有發生時再填，按一下新增一筆。</p><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(e.no)}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}`;
+  ${t.events.length?`<h2 class="sec">事件型表單</h2><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(e.no)}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}`;
  });
 }
 
@@ -508,7 +508,7 @@ async function viewForms(){
   const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!q||(f.name+f.item+f.resp).includes(q)));
   $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" onclick="go('form/${esc(f.no)}')"><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b></div>`;
  };
- app.innerHTML=`<h2 class="sec">表單</h2><p class="sub">總表中標 ⅴ（導入系統）的表單。</p>
+ app.innerHTML=`<h2 class="sec">表單</h2>
   <div class="bar"><input class="grow" id="fq" placeholder="搜尋表單名稱、項次" value="${esc(st.q)}" style="flex:1 1 220px;width:auto">
   <button type="button" class="chip" id="fmine" aria-pressed="${st.mine}">只看我負責的</button><button type="button" class="chip" id="fready" aria-pressed="${st.ready}">只看可填寫的</button></div>
   <div class="scroll" id="fl"></div>`;
@@ -724,7 +724,7 @@ async function viewOverview(){
    <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`;
  };
  const pend=o.rows.filter(r=>r.ready===false).length;
- app.innerHTML=`<h2 class="sec">總覽</h2><p class="sub">從 ${esc(o.start)} 起算。尚有 ${pend} 張 ⅴ 表單還沒建立填寫頁，會在後續逐批加入。</p>
+ app.innerHTML=`<h2 class="sec">總覽</h2>
   <div class="figs"><div class="fig"><b>${t.forms}</b><span>可填寫表單</span></div><div class="fig"><b>${t.done}</b><span>本期已完成</span></div><div class="fig${t.late?" warn":""}"><b>${t.late}</b><span>逾期期數</span></div><div class="fig${t.unassigned?" warn":""}"><b>${t.unassigned}</b><span>未指派</span></div><div class="fig"><b>${t.review}</b><span>待審核</span></div></div>
   <div class="bar">${["","A","B","C","D"].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.g===g}">${g||"全部"}</button>`).join("")}<button type="button" class="chip" id="olate" aria-pressed="${st.late}">只看逾期</button></div>
   <div class="scroll" id="ol"></div>`;
