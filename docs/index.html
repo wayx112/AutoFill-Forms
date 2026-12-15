@@ -382,6 +382,7 @@ html{-webkit-tap-highlight-color:transparent}
  .tab{font-size:15px;padding:8px 10px}
  .band{padding-top:8px;padding-bottom:4px}
 }
+.logs{border-top:1px solid var(--line)}.logr{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:8px 4px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap}.logr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.logr .lt{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}.logr .lw{flex:none;font-weight:600}.logr .la{flex:none;color:var(--accent)}.logr .lx{flex:none;max-width:90px;color:var(--mute)}.logr .ld{flex:1 1 0}.logr[aria-expanded=true]{white-space:normal}.logr[aria-expanded=true] span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}@media(max-width:600px){.logr .lx{display:none}.logr .lt{font-size:13px}.logr{font-size:14px;gap:8px}}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
@@ -955,7 +956,7 @@ async function viewAdmin(sub){
  if(sub==="duties")return admDuties(el,await call("listDuties"));
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
  if(sub==="settings")return admSettings(el,await call("getSettings"));
- if(sub==="log"){const l=await call("getLog",300);el.innerHTML=`<div class="scroll"><table><thead><tr><th>時間</th><th>帳號</th><th>姓名</th><th>動作</th><th>對象</th><th>說明</th></tr></thead><tbody>${l.map(r=>`<tr>${r.map((c,i)=>`<td class="${i<2?"nw":""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+ if(sub==="log"){const l=await call("getLog",300);el.innerHTML=`<div class="logs">${l.map(r=>`<button type="button" class="logr" aria-expanded="false"><span class="lt">${esc(r[0])}</span><span class="lw">${esc(r[2]||r[1])}</span><span class="la">${esc(r[3])}</span><span class="lx">${esc(r[4])}</span><span class="ld">${esc(r[5])}</span></button>`).join("")||'<div class="empty">還沒有紀錄</div>'}</div>`;$$(".logr").forEach(b=>b.onclick=()=>b.setAttribute("aria-expanded",String(b.getAttribute("aria-expanded")!=="true")))}
 }
 function admStaff(el,pg){
  const list=pg.list,camps=pg.campuses||[];
