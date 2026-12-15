@@ -57,6 +57,7 @@ h2.sec:first-child{margin-top:0}
 .qs{display:grid;gap:8px}.qs h3{margin:0 0 2px;font-size:17px}.qcard{appearance:none;text-align:left;border:1px solid var(--cardline);background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh1);padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-height:var(--tap)}.qcard b{font-size:17px;white-space:nowrap}.qcard span{font-size:14px;color:var(--mute)}
 @media(min-width:600px) and (max-width:899px){.qs{grid-template-columns:1fr 1fr;gap:10px}.qs h3{grid-column:1/-1}}
 @media(min-width:900px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
+.calcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}.calic{flex:none;width:44px;height:44px;border-radius:var(--r1);display:grid;place-items:center;background:var(--coralbg);color:var(--accent)}.calt{flex:1;min-width:200px;display:grid;gap:2px}.calt b{font-size:17px}.calbtns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .fig{padding:16px 20px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}
 .fig b{display:block;font:700 clamp(28px,3.6vw,36px)/1.15 var(--font);font-variant-numeric:tabular-nums}
 .fig span{font-size:16px;color:var(--mute)}.fig.warn b{color:var(--coral)}button.fig{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.fig[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
@@ -152,7 +153,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 @media(max-width:600px){.prog{flex:1 0 100%;margin:0}.actions .msg{flex-basis:100%;font-size:14px}}
 .prog .pb{flex:0 0 96px;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.prog .pb i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s}
 .prog .fl{color:var(--coral);font-weight:700}
-.f.miss{outline:2px solid var(--coral);outline-offset:4px;border-radius:var(--r1)}
+.f.miss>.lab{color:var(--coral)}.f.miss>.lab::after{content:"請填寫";margin-left:10px;font-size:14px;font-weight:500}
 .cl tr.miss td:first-child{box-shadow:inset 4px 0 0 var(--coral);color:var(--coral)}
 .probs{margin:8px 0 0;padding-left:1.2em;display:grid;gap:4px}.probs li{font-size:16px}
 .flags{margin:6px 0 0;padding-left:1.2em}.flags li{margin:2px 0}
@@ -942,7 +943,7 @@ function admSettings(el,s){
  el.innerHTML=`<div class="sheet"><h2>通知與排程</h2><div class="fields">
    <div class="f wide"><span class="lab">網站網址</span><span>${s.url?`<a href="${esc(s.url)}" target="_blank" style="color:var(--accent)">${esc(s.url)}</a>`:'<span class="note">部署後才會有</span>'}</span></div>
    <div class="f"><span class="lab">每日排程</span><span>${s.trigger?'<span class="pill s-核可">已安裝</span>':'<span class="pill late">尚未安裝</span>'}</span><button class="btn ghost" id="btrig" style="align-self:flex-start">${s.trigger?"重新安裝":"安裝每日排程"}</button></div>
-   <div class="f"><span class="lab">日曆</span>${s.calendar?`<a href="${esc(s.calendar)}" target="_blank" style="color:var(--accent)">開啟「例行表單提醒」日曆</a>`:'<span class="note">第一次同步時建立</span>'}<button class="btn ghost" id="bcal" style="align-self:flex-start">同步日曆</button></div>
+   <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}</span></div><div class="calbtns">${s.calendar?`<a class="btn ghost" href="${esc(s.calendar)}" target="_blank" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn" id="bcal">同步日曆</button></div></div></div>
    <div class="f"><span class="lab">今日 Email 剩餘額度</span><span>${s.quota<0?"—":s.quota+" 封"}</span></div>
   </div></div>
   <form class="sheet" id="wf"><h2>Cloudflare 快速後端</h2><p class="note">${s.worker?`已連接：${esc(s.worker)}。按「重新同步」會把試算表整份重送一次。`:"連接後，網站日常讀寫改由 Cloudflare 處理（更快），試算表仍是可直接編輯的副本。"}</p><div class="fields">

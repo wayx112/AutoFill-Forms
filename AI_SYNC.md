@@ -208,6 +208,27 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 **Claude 會做的**：等 Gemini 完成後，合併、推送、必要時部署，並提供設定頁截圖。
 
 ---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：自製日期與時間選擇器
+
+使用者需求（2026-12-15）：「這兩個表都改成我自己做的 UI」。目前表單的日期、時間欄位用瀏覽器原生選擇器（`Index.html` 第 573 行：`case"date":case"time":` 產生 `<input type="date|time">`），深色模式下風格不一致（截圖：發生日期、發生時間）。Claude 不改程式，請 Gemini 做。
+
+**要做的（前端，只動 `apps-script/Index.html`）**
+1. 做一個自製**日期選擇器**與**時間選擇器**，全站共用，取代 `type="date"`／`type="time"` 的原生輸入。
+   - 日期：月曆格（週一至週日，或依站內慣例），可切換月份，可點今天，清除按鈕。
+   - 時間：兩欄（時、分，分鐘可用 5 分鐘間隔或 1 分鐘），或滾輪式；24 小時制，清除按鈕。
+   - 輸出值格式與原生一致（`YYYY-MM-DD`、`HH:MM`），讓既有的讀取、儲存、驗證程式不用改。
+2. 外觀依 `DESIGN.md` 與站內 token（`--accent`、`--surface`、`--line`、`--r1/--r2`、`--tap` 等），深色模式用 `[data-theme]` 與 `prefers-color-scheme` 跟著切換，與站內其他元件一致。
+3. 手機友善：觸控目標至少 `--tap`（48px），彈出層不超出螢幕，可用鍵盤操作（Esc 關閉、方向鍵移動），`aria-` 屬性完整。
+4. 入口：`<input>` 保留（以 `data-k` 讀值），外加一個按鈕或聚焦即開啟的浮層；選定後寫回 `input.value` 並觸發 `input`／`change` 事件。
+5. 範圍：所有 `date`／`time` 欄位（表單填寫、表單設定、人員、事件表單等），不只「發生日期」「發生時間」。表格（`fd.cols`，約第 591 行）裡的日期欄也要一併處理。
+
+**注意**
+- 只改 `apps-script/Index.html`，改完執行 `node scripts/build-pages.js` 並一起提交 `docs/index.html`。
+- 跑 `npm test`（需 24/24 通過）。
+- 不改 Apps Script 後端與資料格式。
+- 自動測試以外，請在 `tests/preview.js` 的 `/pages/` 版用瀏覽器確認手機與桌機的深色、淺色模式各一張截圖，存到 `/mnt/project-files/screens/日期時間選擇器/`。
+
+**Claude 會做的**：等 Gemini 完成後檢查截圖、跑測試、開 PR 到 `claude/project-thread-vvwvgy`，並請使用者決定是否合併上線。
 ### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：日曆連結「您無法存取」
 
 現象：系統設定的「開啟「例行表單提醒」日曆」連結，用其他帳號開會顯示「您無法存取 …@group.calendar.google.com 的日曆」。
