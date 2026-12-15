@@ -436,9 +436,12 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl table{width:100%}
  #fcl td,#fcl th{padding:10px 8px}
  #fcl td:nth-child(1){width:48px}
- #fcl td:nth-child(3),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(6),#fcl td:nth-child(7),#fcl td:nth-child(8){min-width:0;white-space:normal}
- #fcl .names{min-width:0}
- #fcl .tplc{white-space:normal}
+ /* 欄寬：表單名稱至少 12 字寬、填寫人限 15 字寬（超過換行）、審核人與範本不換行 */
+ #fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7),#fcl td:nth-child(8){white-space:nowrap}
+ #fcl td:nth-child(3){min-width:12em;white-space:normal}
+ #fcl td:nth-child(6){min-width:0;width:15em;white-space:normal}
+ #fcl .names{min-width:0;max-width:none;white-space:normal}
+ #fcl .tplc{white-space:nowrap}
  #fcl .tplf{max-width:150px}
  #fcl .upl{white-space:nowrap}
 }
