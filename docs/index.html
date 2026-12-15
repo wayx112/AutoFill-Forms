@@ -1168,12 +1168,12 @@ function admStaff(el,pg){
    <div class="f"><label class="lab" for="st_campus">院區</label><select id="st_campus" name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
    <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
    <div class="f"><label class="lab" for="st_id">帳號</label><input id="st_id" name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
-   <div class="f"><label class="lab" for="st_pw">${a.hasPw?"重設密碼（不改請留白）":"密碼（留白＝由同仁首次登入自設）"}</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>
+   ${a.hasPw?"":`<div class="f"><label class="lab" for="st_pw">密碼（留白＝由同仁首次登入自設）</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>`}
    <div class="f"><label class="lab" for="st_role">系統職位</label><select id="st_role" name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
    <div class="f"><label class="lab" for="st_email">Email</label><input id="st_email" name="email" type="email" value="${esc(a.email||"")}"><span class="hint">日曆與逾期提醒會寄到這裡</span></div></div>
    <div class="f"><label class="lab" for="st_titles">對應總表職稱</label><input id="st_titles" name="titles" value="${esc(a.titles||"")}"><span class="hint">決定負責哪些表，多位職稱請用「、」分隔</span></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
-   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}${a.row&&a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="breset" style="margin-right:auto">重設密碼（讓同仁自行設定）</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}${a.row&&a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="breset" style="margin-right:auto">重設密碼</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
   const showCode=(fc,head)=>{
    const cm=modal(`<h3>${head?esc(head)+"：首次登入代碼":"首次登入代碼"}</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}${head?"舊密碼已失效。":""}忘了代碼時，回到該同仁的編輯視窗按「重新產生首次代碼」（舊代碼立即失效）。</p>
@@ -1226,7 +1226,7 @@ function admStaff(el,pg){
    catch(er){$("#aerr",m).textContent=errText(er)}};
   $("#af",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    try{
-    const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw.value;
+    const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw?F.pw.value:"";
     const isNewNoPw=!a.row&&!pwv&&idv&&F.role.value&&F.on.checked;
     if(a.row&&a.on&&!F.on.checked){
      const ok=await askConfirm("設為離職？",`<p>執行後，<b>${esc(a.name)}</b> 會：</p><ul class="probs"><li>立即<b>無法登入</b>，已登入的裝置也會被登出。</li><li>待辦、已填紀錄、負責的表單與日曆參與者<b>全部保留</b>，不會刪除。</li><li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li></ul><p class="note">如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。</p>`,"設為離職",true);
