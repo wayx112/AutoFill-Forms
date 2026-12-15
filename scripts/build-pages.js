@@ -28,6 +28,7 @@ function build() {
   const rep = (a, b) => { if (!html.includes(a)) throw new Error('找不到：' + a); html = html.replace(a, b); };
   rep('<base target="_top">', '');
   rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.svg"');
+  rep("<?!= include('UiKit') ?>", fs.readFileSync(path.join(root, 'apps-script/UiKit.html'), 'utf8').trim());
   rep('<meta charset="utf-8">', '<meta charset="utf-8">' + eol + head);
   if (/<\?/.test(html)) throw new Error('Index.html 還有 Apps Script 樣板語法，GitHub Pages 版無法處理');
   return html;
