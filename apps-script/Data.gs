@@ -49,8 +49,14 @@ function forms_() {
   });
   return (MEMO_.forms = out);
 }
+/** 網址用的表單代號：表單序號經伺服器金鑰雜湊後取 12 碼（不可猜、不改試算表的序號）。 */
+function formAlias_(no) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('form|' + String(no), secret_())).slice(0, 12);
+}
+/** 接受表單序號，也接受網址代號（舊連結用序號，仍然可以開）。權限仍由 canSee_ 檢查。 */
 function formOf_(no) {
-  var f = forms_().filter(function (x) { return x.no === String(no); })[0];
+  var s = String(no), all = forms_();
+  var f = all.filter(function (x) { return x.no === s; })[0] || all.filter(function (x) { return formAlias_(x.no) === s; })[0];
   if (!f) throw new Error('no_form');
   return f;
 }
@@ -246,7 +252,7 @@ function listForms() {
   });
 }
 function formMeta_(f) {
-  return { no: f.no, name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
+  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
            assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
 }

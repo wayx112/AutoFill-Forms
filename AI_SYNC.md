@@ -408,3 +408,10 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 後端實際行為：「在職」取消勾選只把 `在職` 改成「否」，登入立即失效（session 驗證會失敗）；待辦、填寫紀錄、負責職務、日曆參與者都保留。系統沒有「刪除帳號」的功能。
 - 代碼只存雜湊，無法再查看；忘了代碼就按「重新產生首次代碼」，舊代碼立即失效。
 - 部署：Apps Script 需由 wayde 在電腦上執行 `scripts/一鍵更新.ps1` 才會上線；版號待補。
+
+### 2026-12-15 — Claude：網址的表單代號改成金鑰雜湊（分支 claude/url-alias）
+- `apps-script/Data.gs`：`formAlias_(no)` 用 sessSecret 做 HMAC，取 12 碼；`formOf_` 同時接受序號與代號（舊連結仍可開，權限仍由 `canSee_` 檢查）。
+- `apps-script/Code.gs`：`boot` 回傳 `aliases`（序號→代號，只含這個人看得到的表）。
+- `apps-script/Index.html`：`AL(no)` 產生網址的表單代號，所有 `#form/`、`#new/`、`#fill/` 連結都改用它。
+- 試算表「表單序號」沒有改。期別（`#fill/…/<週期>/<期別>`）尚未改，需要待辦與期別清單也帶代號，下一個 PR。
+- 測試 30/30；`docs/index.html` 已重建。

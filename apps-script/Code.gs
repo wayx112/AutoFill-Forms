@@ -282,6 +282,8 @@ function boot(withTodo) {
     can: { review: s.level >= LV.副主任, overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
     today: today_()
   };
+  out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
+  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
   if (withTodo) out.todo = myTodo();
   return out;
 }
