@@ -408,3 +408,17 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 後端實際行為：「在職」取消勾選只把 `在職` 改成「否」，登入立即失效（session 驗證會失敗）；待辦、填寫紀錄、負責職務、日曆參與者都保留。系統沒有「刪除帳號」的功能。
 - 代碼只存雜湊，無法再查看；忘了代碼就按「重新產生首次代碼」，舊代碼立即失效。
 - 部署：Apps Script 需由 wayde 在電腦上執行 `scripts/一鍵更新.ps1` 才會上線；版號待補。
+
+### 2026-12-15 — Claude：Apps Script 線上自動部署（GitHub Actions + clasp）
+- 新增 `.github/workflows/deploy-apps-script.yml`：推送 `claude/project-thread-vvwvgy` 且 `apps-script/**` 有變動時，用 clasp 推送並更新同一個網頁部署（網址不變）。設定不完整時略過，不會失敗。
+- 憑證只放 GitHub Secrets／Variables，不寫入倉庫。`.clasprc.json`、`apps-script/.clasp.json` 都在 `.gitignore`。
+- **一次性設定（wayde 要做）**
+  1. 打開 https://script.google.com/home/usersettings，開啟「Google Apps Script API」。
+  2. 在有瀏覽器的電腦執行：`npm i -g @google/clasp`，再 `clasp login`。登入後會產生 `.clasprc.json`（Windows 在 `C:\Users\<使用者>\.clasprc.json`）。
+  3. GitHub 倉庫 Settings → Secrets and variables → Actions：
+     - Secret `CLASPRC_JSON`：整個 `.clasprc.json` 的內容（這是登入憑證，當密碼看待，不要貼到聊天或 Issue）。
+     - Variable `APPS_SCRIPT_ID`：`apps-script/.clasp.json` 裡的 `scriptId`。
+     - Variable `APPS_SCRIPT_DEPLOYMENT_ID`：`scripts/.deployment-id` 的內容（以 AKfy 開頭）。
+  4. 合併後到 Actions 執行一次「Deploy Apps Script (clasp)」，確認 `clasp push`、`update-deployment` 都成功。
+- 若憑證外流：到 Google 帳戶的第三方存取管理撤銷 clasp 權限，再重新 `clasp login` 並更新 `CLASPRC_JSON`。
+- 之後仍可在電腦跑 `一鍵更新.ps1`，兩者會更新同一個部署。
