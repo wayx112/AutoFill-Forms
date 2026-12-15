@@ -412,6 +412,18 @@ html{-webkit-tap-highlight-color:transparent}
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
+/* 表單設定表格：桌機不左右捲動，欄位自動換行 */
+@media (min-width:601px){
+ #fcl{overflow-x:visible}
+ #fcl table{width:100%}
+ #fcl td,#fcl th{padding:10px 8px}
+ #fcl td:nth-child(1){width:48px}
+ #fcl td:nth-child(3),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(6),#fcl td:nth-child(7),#fcl td:nth-child(8){min-width:0;white-space:normal}
+ #fcl .names{min-width:0}
+ #fcl .tplc{white-space:normal}
+ #fcl .tplf{max-width:150px}
+ #fcl .upl{white-space:nowrap}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
