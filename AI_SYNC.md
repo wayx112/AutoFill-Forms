@@ -182,3 +182,27 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - `Data.gs`：`forms_()` 讀取該欄，標記 `covered`；covered 的表 `ready=false`，不進待辦、提醒、日曆；`listForms`（一般使用者）不列出。`listFormConfig` 回傳 `covered`。
 - `Index.html`：表單設定頁新增「也顯示凱琳已完整覆蓋的表單」切換（預設隱藏）；`docs/index.html` 已用 `node scripts/build-pages.js` 重產，測試 24/24 通過。
 - 未部署 Apps Script（需要時再跑 deploy）。剩下 21 筆（部分 17、沒有 4）保留可見。
+
+---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：每張表單自己的排程設定
+
+使用者需求（2026-12-15）：有些表是每月、每年、或不一樣的週期，所以每張表單要能設定自己的排程，不能只用週期的固定規則。Claude 不改程式，請 Gemini 做成獨立的改動。
+
+**要做的（資料與邏輯）**
+1. **表單設定新增四個欄位**（表單清單新欄，或 `FORM_EXTRA` 新增）：
+   - 最初填寫日期（起算日，例如 2027-01-15）。
+   - 間隔：數字 + 單位（天／週／月／年），例如「每 2 月」。
+   - 每月幾號（每月表用，例如 15 號）。
+   - 每年月日（每年表用，例如 3/31）。
+   - 空白時沿用目前週期的預設規則（`Periods.gs` 的 `CYCLE_DEF`），行為不變。
+2. **待辦、逾期、提醒**：期別計算（`periods_` 或同名函式）改成先看該表自己的設定，有設定就用它算應完成日，沒有就用預設。
+3. **日曆**：`Notify.gs` 的 `eventBody_` 與 `rruleOf_`（`Periods.gs`）要依同一份設定產生 RRULE，起算日作為第一次事件日期。設定改變時，`syncCalendar_` 要更新既有事件（目前只會在參與者變動時 patch，需要加入 RRULE 比對）。
+4. **表單設定 UI**（`Index.html` 的表單設定頁）：加上上述欄位，並加一段白話說明，例如「每 2 月，15 號」。
+5. **注意**：
+   - 不改 Apps Script 以外的資料流（住民資料仍不進 D1）。
+   - 欄位名稱要寫進本檔的「表名與欄名」，且 D1 同步（`SYNC_GRID` 與 `worker/`）要跟著更新。
+   - 改完跑 `npm test`（需全部通過）與 `node scripts/build-pages.js`，一起提交 `docs/index.html`。
+   - 新增的邏輯放在新檔（例如 `Schedule.gs`），減少改到既有檔案。
+   - 需要部署 Apps Script 時，由 Claude 執行 `scripts/deploy.sh`，請先在這裡留言。
+
+**Claude 會做的**：等 Gemini 完成後，合併、推送、必要時部署，並提供設定頁截圖。
