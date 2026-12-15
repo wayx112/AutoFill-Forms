@@ -188,7 +188,6 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .seg button{appearance:none;font:inherit;font-size:15px;min-height:44px;border:0;border-radius:var(--pill);background:transparent;color:var(--segink);cursor:pointer;transition:color .22s var(--ease)}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{color:var(--ink);font-weight:600}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:12px 24px;border-radius:var(--pill);z-index:90;font-size:16px;font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .2);animation:tin .22s var(--ease-out)}
 @keyframes tin{from{opacity:0;transform:translate(-50%,8px)}}
 .pwbox{position:relative}.pwbox input{padding-right:48px}.eye{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}.eye:hover,.eye:focus-visible{color:var(--accent)}
 .duties{display:grid;gap:8px;margin-top:12px}
@@ -282,7 +281,6 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .modal{animation:fade .22s var(--ease)}
 .over{animation:fade .3s var(--ease)}.over .in{animation:up .45s .05s var(--ease-out) both}
 .me[open] .me-pop{animation:up .22s var(--ease-out)}
-.toast.out{animation:tout .2s ease-in forwards}
 /* 載入骨架 */
 .skel{display:grid;gap:16px}.sr,.skel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sk{border-radius:var(--r2);background:linear-gradient(90deg,var(--soft) 25%,var(--surface) 50%,var(--soft) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite;min-height:20px}
@@ -519,7 +517,6 @@ new MutationObserver(ms=>{const done=new Set();ms.forEach(m=>{const el=m.target;
 // 點選選項時輕輕彈一下
 document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;l.classList.remove("pop");void l.offsetWidth;l.classList.add("pop");l.addEventListener("animationend",()=>l.classList.remove("pop"),{once:true})});
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
-function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.setAttribute("aria-live","polite");d.textContent=t;document.body.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),220)},2600)}
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
@@ -774,7 +771,7 @@ async function viewForm(no){
    ${x.records.length?`<div class="scroll stack-tbl"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td class="st-main">${esc(r.summary||r.label)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
  }
  app.innerHTML=`<button class="back" onclick="go('forms')">‹ 表單列表</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
- const mx=$("#mx");if(mx)mx.onclick=async()=>{mx.disabled=true;mx.textContent="輸出中…";try{showFiles(await call("exportMonth",f.no,$("#mm").value))}catch(e){toast(errText(e))}mx.disabled=false;mx.textContent="輸出月彙整"};
+ const mx=$("#mx");if(mx)mx.onclick=async()=>{mx.disabled=true;mx.textContent="輸出中…";try{showFiles(await call("exportMonth",f.no,$("#mm").value))}catch(e){toast(errText(e),"err")}mx.disabled=false;mx.textContent="輸出月彙整"};
  });
 }
 function showFiles(files){modal(`<h3>已輸出</h3><p class="note">檔案已存到雲端「例行表單輸出」資料夾。</p><div class="files">${files.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div><div class="row"><button class="btn" data-x>關閉</button></div>`)}
@@ -984,7 +981,7 @@ function bindForm(){
   for(const file of t.files){if(file.size>10*1024*1024){toast(file.name+" 超過 10 MB");continue}
    $("#amsg").textContent="上傳中："+file.name;
    const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(file)});
-   try{const x=await call("uploadFile",{no:R.form.no,name:file.name,type:file.type,b64});(d[k]=d[k]||[]).push(x);renderFields();changed()}catch(er){toast(errText(er))}}
+   try{const x=await call("uploadFile",{no:R.form.no,name:file.name,type:file.type,b64});(d[k]=d[k]||[]).push(x);renderFields();changed();toast("已加入附件："+file.name)}catch(er){toast(errText(er),"err")}}
  });
 }
 // 原生 change 事件也要更新資料（radio、checkbox、select、date 有些瀏覽器不觸發 input）
@@ -1014,7 +1011,7 @@ function renderActs(){
  if(c.export)a.push(`<button class="btn ghost" id="bpdf">輸出 PDF</button><button class="btn ghost" id="bdoc">輸出 Word</button>`);
  if(c.del)a.push(`<button class="btn danger" id="bdel">刪除</button>`);
  $("#acts").innerHTML=(c.edit?`<span class="prog" id="prog" role="status"></span>`:"")+`<span class="msg" id="amsg">${r.id?`${esc(r.byName)} ${esc(String(r.updated).slice(0,16))} 更新`:"尚未儲存"}</span><span class="br" aria-hidden="true"></span>`+a.join("");
- const on=(id,fn)=>{const b=$("#"+id);if(b)b.onclick=async()=>{const all=$$("#acts button");all.forEach(x=>x.disabled=true);try{await fn()}catch(e){toast(errText(e));$("#amsg").textContent=errText(e)}all.forEach(x=>x.disabled=false)}};
+ const on=(id,fn)=>{const b=$("#"+id);if(b)b.onclick=async()=>{const all=$$("#acts button");all.forEach(x=>x.disabled=true);try{await fn()}catch(e){toast(errText(e),"err");$("#amsg").textContent=errText(e)}all.forEach(x=>x.disabled=false)}};
  const save=async action=>{$("#amsg").textContent=action==="submit"?"送審中…":"儲存中…";const x=await call("saveRecord",{id:R.rec.id,no:R.form.no,cycle:R.rec.cycle,label:R.rec.label,data:R.data,action});
   const dk=draftKey(),fresh=!R.rec.id;R=x;R.dirty=false;dropDraft(dk);if(fresh){CUR="rec/"+R.rec.id;if(GH){try{GH.replace({h:CUR},null,CUR)}catch(e){}}}
   renderFields();renderActs();setHeadPill();showFlags();$("#amsg").textContent=action==="submit"?"已送審":"已儲存草稿";toast(action==="submit"?"已送審":"已儲存")};
@@ -1023,13 +1020,13 @@ function renderActs(){
   markMiss(ck.probs);const more=ck.probs.length-8;
   modal(`<h3>還有 ${ck.probs.length} 個地方要補</h3><p class="note" style="margin:0">補好之後再按「送出審核」。內容可以先按「儲存草稿」保留。</p><ul class="probs">${ck.probs.slice(0,8).map(p=>`<li>${esc(p.text)}</li>`).join("")}${more>0?`<li>…還有 ${more} 項</li>`:""}</ul><div class="row"><button class="btn" data-x>去補填</button></div>`);
   $("#amsg").textContent="還有 "+ck.probs.length+" 個地方要補"});
- on("bok",async()=>{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain("已核可")});
+ on("bok",async()=>{try{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain("已核可")}catch(e){toast(errText(e),"err")}});
  on("bback",async()=>{const m=modal(`<h3>退回</h3><div class="f"><label class="lab" for="bc">退回意見（必填）</label><textarea id="bc"></textarea></div><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="bcgo">退回</button></div>`);
-  $("#bcgo",m).onclick=async()=>{try{R=await call("reviewRecord",R.rec.id,false,$("#bc",m).value);m.remove();viewRecordAgain("已退回")}catch(e){toast(errText(e))}}});
- const ex=fmt=>async()=>{if(R.dirty){toast("請先存檔再輸出");return}$("#amsg").textContent="輸出中，約需 10–20 秒…";showFiles(await call("exportRecord",R.rec.id,fmt));$("#amsg").textContent="已輸出"};
+  $("#bcgo",m).onclick=async()=>{try{R=await call("reviewRecord",R.rec.id,false,$("#bc",m).value);m.remove();viewRecordAgain("已退回")}catch(e){toast(errText(e),"err")}}});
+ const ex=fmt=>async()=>{if(R.dirty){toast("請先存檔再輸出","err");return}$("#amsg").textContent="輸出中，約需 10–20 秒…";try{showFiles(await call("exportRecord",R.rec.id,fmt));$("#amsg").textContent="已輸出"}catch(e){$("#amsg").textContent="輸出失敗";toast(errText(e),"err")}};
  on("bpdf",ex("PDF"));updProg();on("bdoc",ex("Word"));
  on("bdel",async()=>{const m=modal(`<h3>刪除這份紀錄？</h3><p>刪除後無法復原。</p><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="dgo">刪除</button></div>`);
-  $("#dgo",m).onclick=async()=>{try{await call("deleteRecord",R.rec.id);m.remove();toast("已刪除");go("form/"+R.form.no)}catch(e){toast(errText(e))}}});
+  $("#dgo",m).onclick=async()=>{try{await call("deleteRecord",R.rec.id);m.remove();toast("已刪除");go("form/"+R.form.no)}catch(e){toast(errText(e),"err")}}});
 }
 /** 已送出的紀錄：把「不符合／異常」項目整理在最上面，審核時先看重點（參考 SafetyCulture 的 Flagged items）。 */
 function showFlags(){const box=$("#flagbox");if(!box)return;const f=R.rec.status&&R.rec.status!=="草稿"?checkRec(R.data).flags:[];
@@ -1149,12 +1146,12 @@ function admStaff(el,pg){
    <div class="f"><label class="lab" for="st_campus">院區</label><select id="st_campus" name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
    <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
    <div class="f"><label class="lab" for="st_id">帳號</label><input id="st_id" name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
-   <div class="f"><label class="lab" for="st_pw">${a.hasPw?"重設密碼（不改請留白）":"密碼（留白＝由同仁首次登入自設）"}</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>
+   ${a.hasPw?"":`<div class="f"><label class="lab" for="st_pw">密碼（留白＝由同仁首次登入自設）</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>`}
    <div class="f"><label class="lab" for="st_role">系統職位</label><select id="st_role" name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
    <div class="f"><label class="lab" for="st_email">Email</label><input id="st_email" name="email" type="email" value="${esc(a.email||"")}"><span class="hint">日曆與逾期提醒會寄到這裡</span></div></div>
    <div class="f"><label class="lab" for="st_titles">對應總表職稱</label><input id="st_titles" name="titles" value="${esc(a.titles||"")}"><span class="hint">決定負責哪些表，多位職稱請用「、」分隔</span></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
-   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}${a.row&&a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="breset" style="margin-right:auto">重設密碼（讓同仁自行設定）</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}${a.row&&a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="breset" style="margin-right:auto">重設密碼</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
   const showCode=(fc,head)=>{
    const cm=modal(`<h3>${head?esc(head)+"：首次登入代碼":"首次登入代碼"}</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}${head?"舊密碼已失效。":""}忘了代碼時，回到該同仁的編輯視窗按「重新產生首次代碼」（舊代碼立即失效）。</p>
@@ -1169,7 +1166,7 @@ function admStaff(el,pg){
    $("#ccancel",cm).onclick=()=>{cm.remove();res(false)};
   });
   if($("#bcode",m))$("#bcode",m).onclick=async e=>{e.target.disabled=true;
-   try{const fc=await call("issueFirstCode",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc)}
+   try{const fc=await call("issueFirstCode",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});toast("已產生首次登入代碼");showCode(fc)}
    catch(er){$("#aerr",m).textContent=errText(er);e.target.disabled=false}};
   // 重設密碼：兩個選項。(1) 管理員直接設定新密碼 (2) 讓同仁自己設定（產生 4 位代碼）
   const resetChoice=()=>new Promise(res=>{
@@ -1203,11 +1200,11 @@ function admStaff(el,pg){
    if(choice!=="self")return;
    const ok=await askConfirm("讓同仁自己設定？",`<p>執行後：</p><ul class="probs"><li><b>${esc(a.name)}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。</li><li>系統會產生一組新的 4 位數首次登入代碼，<b>只顯示這一次</b>，請交給本人。</li><li>本人用代碼自行設定新密碼後即可登入。</li><li>待辦、已填紀錄與負責的表單<b>都不會變動</b>。</li></ul>`,"重設並產生代碼",true);
    if(!ok)return;
-   try{const fc=await call("resetToFirstLogin",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc,"已重設密碼")}
+   try{const fc=await call("resetToFirstLogin",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});toast("已重設密碼，請把新代碼交給同仁");showCode(fc,"已重設密碼")}
    catch(er){$("#aerr",m).textContent=errText(er)}};
   $("#af",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    try{
-    const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw.value;
+    const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw?F.pw.value:"";
     const isNewNoPw=!a.row&&!pwv&&idv&&F.role.value&&F.on.checked;
     if(a.row&&a.on&&!F.on.checked){
      const ok=await askConfirm("設為離職？",`<p>執行後，<b>${esc(a.name)}</b> 會：</p><ul class="probs"><li>立即<b>無法登入</b>，已登入的裝置也會被登出。</li><li>待辦、已填紀錄、負責的表單與日曆參與者<b>全部保留</b>，不會刪除。</li><li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li></ul><p class="note">如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。</p>`,"設為離職",true);
@@ -1218,7 +1215,7 @@ function admStaff(el,pg){
     toast(a.row&&a.on&&!F.on.checked?`${F.name.value} 已設為離職，無法登入；資料都保留`:"已儲存");
     if(isNewNoPw){
      const created=l.find(x=>x.id===idv&&!x.hasPw);
-     if(created){try{const fc=await call("issueFirstCode",created.row);l=await call("listAccounts");admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc);return}catch(er){toast(errText(er))}}
+     if(created){try{const fc=await call("issueFirstCode",created.row);l=await call("listAccounts");admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc);return}catch(er){toast(errText(er),"err")}}
     }
     admStaff(el,{list:l,campuses:camps,org:pg.org});
    }catch(er){$("#aerr",m).textContent=errText(er)}};
@@ -1283,7 +1280,7 @@ async function upTpl(no,file,errEl){
  toast("上傳中："+file.name);
  const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(file)});
  try{const l=await call("uploadTemplate",{no,name:file.name,type:file.type,b64});toast("範本已上傳");return l}
- catch(er){(errEl?errEl.textContent=errText(er):toast(errText(er)));return null}
+ catch(er){(errEl?errEl.textContent=errText(er):toast(errText(er),"err"));return null}
 }
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
@@ -1364,8 +1361,8 @@ function admSettings(el,s){
  $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
   try{const x=await call("connectWorker",{url:e.target.url.value,key:e.target.key.value});toast("已同步到 Cloudflare");admSettings(el,await call("getSettings"))}catch(er){$("#werr").textContent=errText(er);b.disabled=false;b.textContent="再試一次"}};
  pwEye(el);
- $("#btrig").onclick=async e=>{e.target.disabled=true;try{const x=await call("installTriggers");toast("已安裝：每天 "+x.hour+" 點檢查");admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false}};
- $("#bcal").onclick=async e=>{e.target.disabled=true;e.target.textContent="同步中…";const showCal=x=>{modal(`<h3>日曆已同步</h3><p>新增 ${x.created||0} 個、更新 ${x.updated||0} 個、移除 ${x.removed||0} 個重複事件。</p>${x.calendar?`<p><a href="${esc(x.calendar)}" target="_blank" rel="noopener">開啟「例行表單提醒」日曆</a></p>`:""}${x.shared&&x.shared.length?`<p class="note">已分享日曆給 ${x.shared.length} 位管理員（${esc(x.shared.join("、"))}）。</p>`:""}${x.noEmail&&x.noEmail.length?`<p class="note">以下人員沒有 Email，收不到提醒：${esc(x.noEmail.join("、"))}。請到「人員」補上。</p>`:""}${x.shareNoEmail&&x.shareNoEmail.length?`<p class="note">這些管理員沒有 Email，無法自動分享日曆：${esc(x.shareNoEmail.join("、"))}。</p>`:""}${x.shareErrors&&x.shareErrors.length?`<p class="note">部分分享失敗（已記入提醒紀錄）：${esc(x.shareErrors.join("、"))}。</p>`:""}<div class="row"><button class="btn" data-x>關閉</button></div>`)};const asObj=v=>{if(typeof v==="string"){try{return JSON.parse(v)}catch(_){return null}}return v&&typeof v==="object"?v:null};try{const x=asObj(await call("syncCalendar"));if(!x)throw new Error("無法讀取同步結果");showCal(x);admSettings(el,await call("getSettings"))}catch(er){const o=asObj(er&&er.message);if(o&&"created" in o){showCal(o);admSettings(el,await call("getSettings"))}else{toast(errText(er));e.target.disabled=false;e.target.textContent="同步日曆"}}};
+ $("#btrig").onclick=async e=>{e.target.disabled=true;try{const x=await call("installTriggers");toast("已安裝：每天 "+x.hour+" 點檢查");admSettings(el,await call("getSettings"))}catch(er){toast(errText(er),"err");e.target.disabled=false}};
+ $("#bcal").onclick=async e=>{e.target.disabled=true;e.target.textContent="同步中…";const showCal=x=>{modal(`<h3>日曆已同步</h3><p>新增 ${x.created||0} 個、更新 ${x.updated||0} 個、移除 ${x.removed||0} 個重複事件。</p>${x.calendar?`<p><a href="${esc(x.calendar)}" target="_blank" rel="noopener">開啟「例行表單提醒」日曆</a></p>`:""}${x.shared&&x.shared.length?`<p class="note">已分享日曆給 ${x.shared.length} 位管理員（${esc(x.shared.join("、"))}）。</p>`:""}${x.noEmail&&x.noEmail.length?`<p class="note">以下人員沒有 Email，收不到提醒：${esc(x.noEmail.join("、"))}。請到「人員」補上。</p>`:""}${x.shareNoEmail&&x.shareNoEmail.length?`<p class="note">這些管理員沒有 Email，無法自動分享日曆：${esc(x.shareNoEmail.join("、"))}。</p>`:""}${x.shareErrors&&x.shareErrors.length?`<p class="note">部分分享失敗（已記入提醒紀錄）：${esc(x.shareErrors.join("、"))}。</p>`:""}<div class="row"><button class="btn" data-x>關閉</button></div>`)};const asObj=v=>{if(typeof v==="string"){try{return JSON.parse(v)}catch(_){return null}}return v&&typeof v==="object"?v:null};try{const x=asObj(await call("syncCalendar"));if(!x)throw new Error("無法讀取同步結果");showCal(x);admSettings(el,await call("getSettings"))}catch(er){const o=asObj(er&&er.message);if(o&&"created" in o){showCal(o);admSettings(el,await call("getSettings"))}else{toast(errText(er),"err");e.target.disabled=false;e.target.textContent="同步日曆"}}};
 }
 
 // ---------- 啟動 ----------

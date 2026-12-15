@@ -9,3 +9,27 @@ select{appearance:none;-webkit-appearance:none;border-radius:var(--pill);border-
 /* 平板：點輸入框、下拉選單以外的地方就收起鍵盤（讓焦點離開輸入框） */
 document.addEventListener("pointerdown",function(e){var a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(e.target.closest&&e.target.closest("input,textarea,select,label"))return;a.blur();},true);
 </script>
+<style>
+/* 通知（toast）：成功、失敗共用一份。失敗用紅色並停留較久，文字一律用 textContent 輸出。 */
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:12px 24px;border-radius:var(--pill);z-index:90;font-size:16px;font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .2);animation:tin .22s var(--ease-out)}
+.toast.err{background:var(--coral);color:#fff}
+.toast.out{animation:tout .2s ease-in forwards}
+</style>
+<script>
+/* 統一通知：toast(訊息, "err"?)。成功 2.6 秒，失敗 4.5 秒。沒有捕捉到的錯誤也會顯示成失敗通知。 */
+function toast(t,kind){
+  document.querySelectorAll(".toast").forEach(function(x){x.remove()});
+  var err=kind==="err";
+  var d=document.createElement("div");
+  d.className="toast"+(err?" err":"");
+  d.setAttribute("role",err?"alert":"status");
+  d.setAttribute("aria-live",err?"assertive":"polite");
+  d.textContent=String(t==null?"":t);
+  document.body.appendChild(d);
+  setTimeout(function(){d.classList.add("out");setTimeout(function(){d.remove()},220)},err?4500:2600);
+}
+window.addEventListener("unhandledrejection",function(e){
+  var r=e.reason;
+  toast((r&&r.message)||"操作失敗，請再試一次","err");
+});
+</script>
