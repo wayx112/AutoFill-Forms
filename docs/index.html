@@ -500,7 +500,7 @@ function todoCard(c,late){
   <div class="meta"><span>${esc(c.cycle)}｜${esc(c.label)}</span>${c.item?`<span>${esc(c.item)}</span>`:""}</div>
   <div class="meta">${when}${c.status?pill(c.status):""}${c.summary?`<span>${esc(c.summary)}</span>`:""}</div></button>`;
 }
-function startQuick(kind){const st=Object.assign({mine:false,q:"",ready:true},store.get("rf_formsf")||{});st.evt=true;store.set("rf_formsf",st);go("forms")}
+function startQuick(kind){sessionStorage.setItem("rf_quick","1");go("forms")} // 快速入口只影響這一次進入表單
 async function viewTodo(){
  await fresh("myTodo",[],t=>{S.reviewCount=t.reviews||0;renderTabs("todo");
  const sec=(title,list,late)=>list.length?`<h2 class="sec">${title}</h2><div class="cards">${list.map(c=>todoCard(c,late)).join("")}</div>`:"";
@@ -520,6 +520,9 @@ async function viewTodo(){
 async function viewForms(){
  await fresh("listForms",[],list=>{
  const st=store.get("rf_formsf")||{mine:S.boot.who.level<3,q:"",ready:true};
+ // 從快速入口進來：只套用一次「事件型」篩選；從分頁再進來或點出去，篩選都會關掉
+ if(sessionStorage.getItem("rf_quick")==="1"){sessionStorage.removeItem("rf_quick");st.evt=true;store.set("rf_formsf",st)}
+ else if(st.evt){st.evt=false;store.set("rf_formsf",st)}
  const draw=()=>{
   const q=st.q.trim();
   const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!st.evt||f.event)&&(!q||(f.name+f.item+f.resp).includes(q)));
