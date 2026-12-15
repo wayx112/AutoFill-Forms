@@ -456,7 +456,9 @@ function modal(html){const m=document.createElement("div");m.className="modal";m
 const TABS=[["todo","我的待辦"],["forms","表單"],["review","審核",b=>b.can.review],["overview","總覽",b=>b.can.overview],["admin","管理",b=>b.can.admin]];
 function renderTabs(cur,badge){
  const b=S.boot;$("#tabs").hidden=false;
- $("#tabs").innerHTML=TABS.filter(t=>!t[2]||t[2](b)).map(t=>`<a class="tab" href="javascript:void 0" data-go="${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
+ const h=TABS.filter(t=>!t[2]||t[2](b)).map(t=>`<a class="tab" href="javascript:void 0" data-go="${t[0]}" ${t[0]===cur?'aria-current="page"':""}>${t[1]}${t[0]==="review"&&S.reviewCount?` <span class="badge">${S.reviewCount}</span>`:""}</a>`).join("");
+ // 內容沒變（例如在管理裡切換側欄）就不重建，底線動畫不會再跑一次
+ if($("#tabs").dataset.h!==h){$("#tabs").dataset.h=h;$("#tabs").innerHTML=h;}
 }
 // 網址列：Apps Script 網頁在 iframe 裡，連結 href="#…" 會被 <base target="_top"> 帶去整頁重新載入，
 // 所以畫面切換全部用 go()；有 google.script.history 時同步到上層網址，支援返回鍵。
