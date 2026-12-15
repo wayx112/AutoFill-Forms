@@ -514,16 +514,17 @@ async function viewForms(){
  const st=store.get("rf_formsf")||{mine:S.boot.who.level<3,q:"",ready:true};
  const draw=()=>{
   const q=st.q.trim();
-  const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!q||(f.name+f.item+f.resp).includes(q)));
-  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" onclick="go('form/${esc(f.no)}')"><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b></div>`;
+  const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!st.evt||f.event)&&(!q||(f.name+f.item+f.resp).includes(q)));
+  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" onclick="go('${f.event?"new":"form"}/${esc(f.no)}')"><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b></div>`;
  };
  app.innerHTML=`<h2 class="sec">表單</h2>
   <div class="bar"><input class="grow" id="fq" placeholder="搜尋表單名稱、項次" value="${esc(st.q)}" style="flex:1 1 220px;width:auto">
-  <button type="button" class="chip" id="fmine" aria-pressed="${st.mine}">只看我負責的</button><button type="button" class="chip" id="fready" aria-pressed="${st.ready}">只看可填寫的</button></div>
+  <button type="button" class="chip" id="fmine" aria-pressed="${st.mine}">只看我負責的</button><button type="button" class="chip" id="fready" aria-pressed="${st.ready}">只看可填寫的</button><button type="button" class="chip" id="fevt" aria-pressed="${!!st.evt}">事件型（新入住、有需求時）</button></div>
   <div class="scroll" id="fl"></div>`;
  $("#fq").oninput=e=>{st.q=e.target.value;store.set("rf_formsf",st);draw()};
  $("#fmine").onclick=e=>{st.mine=!st.mine;e.target.setAttribute("aria-pressed",st.mine);store.set("rf_formsf",st);draw()};
  $("#fready").onclick=e=>{st.ready=!st.ready;e.target.setAttribute("aria-pressed",st.ready);store.set("rf_formsf",st);draw()};
+ $("#fevt").onclick=e=>{st.evt=!st.evt;e.target.setAttribute("aria-pressed",st.evt);store.set("rf_formsf",st);draw()};
  draw();
  });
 }
