@@ -3,6 +3,7 @@
  */
 var FORMS_SHEET = '表單清單';
 var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型'];
+var COVER_COL = '凱琳覆蓋（隱藏）', COVER_TAG = '凱琳完整覆蓋';
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -17,7 +18,7 @@ function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
-  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
+  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註', COVER_COL].concat(FORM_EXTRA));
   var out = [];
   rows_(t).forEach(function (r) {
     var no = str_(r['序號']), full = str_(r['表單名稱']);
@@ -26,6 +27,8 @@ function forms_() {
     if (custom) { try { schema = JSON.parse(custom); } catch (e) { schema = null; } }
     if (!schema) schema = FORM_DEFS[name] || FORM_DEFS[baseName_(name)] || null;
     var sys = /ⅴ|v|✓|✔|是/i.test(str_(r['導入系統']));
+    // 凱琳已完整覆蓋（試算表「凱琳覆蓋（隱藏）」欄由公式標記）：不由本系統填寫，也不提醒、不列入待辦與日曆。
+    var covered = str_(r[COVER_COL]).indexOf(COVER_TAG) >= 0;
     // 評鑑項次代碼（A1、B8…）若誤放在週期或其他週期欄，搬到項次欄；週期只留真正的週期名稱。
     var itemCodes = [], cycles = [];
     [str_(r['週期']), str_(r['其他週期'])].forEach(function (v) {
@@ -39,7 +42,7 @@ function forms_() {
       row: r._row, no: no, name: name, full: full, item: items.join('、'),
       cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
-      sys: sys, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
+      sys: sys, covered: covered, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否' && !covered,
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF'
     });
   });
@@ -236,7 +239,7 @@ function myTodo() {
 
 // ---------- 表單列表、開表單 ----------
 function listForms() {
-  return forms_().filter(function (f) { return f.sys && canSee_(f); }).map(function (f) {
+  return forms_().filter(function (f) { return f.sys && !f.covered && canSee_(f); }).map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, event: isEventForm_(f),
              mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
   });
@@ -432,7 +435,7 @@ function overview() {
 function listFormConfig() {
   need_(LV.系統管理員);
   return forms_().map(function (f) {
-    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, hasSchema: !!f.schema, ready: f.ready,
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, covered: f.covered, hasSchema: !!f.schema, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
