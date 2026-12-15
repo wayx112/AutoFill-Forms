@@ -1,0 +1,11 @@
+<style>
+/* 共用元件（UiKit）：搜尋框、下拉選單。所有頁面都用這一份，改這裡就全站一起變。
+   由 Index.html 的 include('UiKit') 樣板載入；GitHub Pages 版由 scripts/build-pages.js 直接嵌入。 */
+input[type=search]{border-radius:var(--pill);padding:10px 18px;min-height:var(--tap);border-color:var(--line)}
+.fq{font-size:18px;min-height:var(--tap);padding:10px 18px;border-color:var(--line)}
+select{appearance:none;-webkit-appearance:none;border-radius:var(--pill);border-color:var(--line);padding:10px 44px 10px 18px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a817c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px 16px}
+</style>
+<script>
+/* 平板：點輸入框、下拉選單以外的地方就收起鍵盤（讓焦點離開輸入框） */
+document.addEventListener("pointerdown",function(e){var a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(e.target.closest&&e.target.closest("input,textarea,select,label"))return;a.blur();},true);
+</script>

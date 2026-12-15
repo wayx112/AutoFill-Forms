@@ -17,6 +17,9 @@
 var APP_TITLE = '例行表單系統';
 var CHUNK = 45000;                 // 儲存格上限 50,000 字，JSON 分段存
 
+// 共用元件檔（UiKit.html）嵌入頁面用；Index.html 寫 <?!= include('UiKit') ?>
+function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
+
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
   t.logo = LOGO_B64;
