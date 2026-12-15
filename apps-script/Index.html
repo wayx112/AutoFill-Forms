@@ -331,10 +331,11 @@ html{-webkit-tap-highlight-color:transparent}
 /* 手機頁首：一列（小標誌、短標題、使用者圖示）；字與間距再縮小 */
 @media (max-width:600px){
  header.band{padding-top:8px;padding-bottom:4px}
- .brand{flex-wrap:nowrap;gap:8px;margin-bottom:4px}
+ .brand{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:4px}
  .logo{height:30px}
- .home{min-height:44px;min-width:44px}
- .brand .titles{flex:1 1 0;min-width:0;padding-left:10px}
+ .home{min-height:44px;min-width:44px;justify-self:start}
+ .brand .titles{grid-column:2;min-width:0;padding-left:0;border-left:0;text-align:center}
+ .brand .me{grid-column:3;justify-self:end}
  .org{display:none}
  h1{font-size:calc(18px*var(--k,1));line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .me{flex:none}
