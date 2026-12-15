@@ -416,3 +416,26 @@ test('首次登入代碼：正確設定密碼、用過失效、錯 5 次作廢�
   for (let i = 0; i < 10; i++) assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /wrong_code/);
   assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /locked/);
 });
+
+test('重設為首次登入：舊密碼與登入立即失效、顯示新代碼、不能重設自己、離職帳號不行', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const list = h.api(admin, 'saveAccount', { name: '黃重設', title: '照服員', dept: '照服組', campus: '民雄', id: 'hwang', pw: 'oldpass11', role: '填寫者', on: true });
+  const hw = list.find(x => x.id === 'hwang');
+  assert.ok(hw.hasPw);
+  assert.ok(h.login('hwang', 'oldpass11').token);
+  // 系統管理員不能把自己重設
+  const me = list.find(x => x.id === 'admin');
+  assert.throws(() => h.api(admin, 'resetToFirstLogin', me.row), /self_reset/);
+  // 重設：回傳 4 位代碼，舊密碼登入失效
+  const fc = h.api(admin, 'resetToFirstLogin', hw.row);
+  assert.match(fc.code, /^\d{4}$/);
+  assert.throws(() => h.login('hwang', 'oldpass11'), /bad_login|no_pw|wrong_code|bad/);
+  // 同仁用新代碼自行設定密碼
+  const sess = h.run(`firstLogin('hwang', '${fc.code}', 'brandnew99')`);
+  assert.ok(sess && sess.token);
+  assert.ok(h.login('hwang', 'brandnew99').token);
+  // 離職帳號不能重設
+  h.api(admin, 'saveAccount', { row: hw.row, name: '黃重設', id: 'hwang', role: '填寫者', on: false });
+  assert.throws(() => h.api(admin, 'resetToFirstLogin', hw.row), /off_duty/);
+});
