@@ -719,6 +719,7 @@ function renderTabs(cur,badge){
 // 所以畫面切換全部用 go()；有 google.script.history 時同步到上層網址，支援返回鍵。
 let CUR="todo";
 const GH=window.google&&google.script&&google.script.history;
+const AL=n=>(S.boot&&S.boot.aliases&&S.boot.aliases[n])||n;   // 網址用的表單代號（伺服器給的雜湊），沒有就用序號
 function go(h,replace){CUR=h||"todo";if(GH){try{GH[replace?"replace":"push"]({h:CUR},null,CUR)}catch(e){}}else if(!replace){if(location.hash.slice(1)!==CUR){location.hash=CUR;return}}else history.replaceState(null,"","#"+CUR);route()}
 if(GH)GH.setChangeHandler(e=>{CUR=(e.state&&e.state.h)||(e.location&&e.location.hash)||"todo";route()});
 else window.addEventListener("hashchange",()=>{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()});
@@ -747,7 +748,7 @@ async function route(){
 
 // ---------- 我的待辦 ----------
 function todoCard(c,late){
- const href=c.group?`form/${c.no}`:c.id?`rec/${c.id}`:`fill/${c.no}/${c.cycle}/${c.label}`;
+ const href=c.group?`form/${AL(c.no)}`:c.id?`rec/${c.id}`:`fill/${AL(c.no)}/${c.cycle}/${c.label}`;
  const when=c.due?(c.days<0?`<span class="pill late">逾期 ${-c.days} 天</span>`:c.days===0?`<span class="pill today">今天到期</span>`:`<span class="note">${esc(c.due)} 到期</span>`):"";
  return `<button type="button" class="card${late?" late":""}" onclick="go('${esc(href)}')"><h3>${esc(c.name)}</h3>
   <div class="meta"><span>${esc(c.cycle)}｜${esc(c.label)}</span>${c.item?`<span>${esc(c.item)}</span>`:""}</div>
@@ -771,7 +772,7 @@ async function viewTodo(){
   ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="javascript:void 0" data-go="review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
   ${sec("被退回，請修改後再送審",t.back,true)}${sec("已逾期",t.overdue,true)}${sec("今天到期",t.today)}${sec("7 天內到期",t.soon)}${sec("草稿",t.draft)}${sec("本期其他",t.later)}
   ${!total&&!t.draft.length?`<div class="empty"><b>目前沒有待填的表單</b>週期表單到期前會出現在這裡。</div>`:""}
-  ${t.events.length?`<h2 class="sec">事件型表單</h2><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(e.no)}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}</div></div>`;
+  ${t.events.length?`<h2 class="sec">事件型表單</h2><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(AL(e.no))}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}</div></div>`;
  $$("[data-jump]").forEach(b=>b.onclick=()=>{const k=b.dataset.jump;if(k==="review")return go("review");const H={overdue:"已逾期",back:"被退回，請修改後再送審",today:"今天到期",soon:"7 天內到期"}[k];const h=[...document.querySelectorAll("#app h2.sec")].find(x=>x.textContent.trim()===H);if(h)h.scrollIntoView({behavior:CALM.matches?"auto":"smooth",block:"start"})});
  });
 }
@@ -806,11 +807,11 @@ async function viewForm(no){
  const info=`<div class="note" style="margin:0 0 16px">${[f.item&&"評鑑項次 "+f.item,"週期 "+f.cycles.join("、"),"負責 "+(f.assignees.join("、")||f.resp+"（尚未對應到同仁）"),"審核 "+(f.reviewers.join("、")||f.sup)].filter(Boolean).map(esc).join("｜")}${f.note?`<br>備註：${esc(f.note)}`:""}</div>`;
  let body="";
  if(!f.event){
-  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(f.no)}/${esc(x.periods[0]&&x.periods[0].cycle||f.cycles[0])}/${esc(x.periods[0]?x.periods[0].label:"")}')">填寫本期</button>`:""}
+  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(AL(f.no))}/${esc(x.periods[0]&&x.periods[0].cycle||f.cycles[0])}/${esc(x.periods[0]?x.periods[0].label:"")}')">填寫本期</button>`:""}
    ${f.monthExport?`<div class="mexport"><input type="month" id="mm" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
    <div class="scroll stack-tbl"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" tabindex="0" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw st-main">${esc(p.label)}</td><td class="nw">${esc(p.due)} 到期</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
  }else{
-  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(f.no)}')">＋ 新增一筆</button>`:""}</div>
+  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(AL(f.no))}')">＋ 新增一筆</button>`:""}</div>
    ${x.records.length?`<div class="scroll stack-tbl"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td class="st-main">${esc(r.summary||r.label)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
  }
  app.innerHTML=`<button class="back" onclick="go('forms')">‹ 表單列表</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
@@ -1035,7 +1036,7 @@ async function viewRecord(q){
  const f=R.form,r=R.rec,isNew=!r.id;
  if(isNew&&R.can.edit)R.schema.sections.forEach(s=>s.fields.forEach(fd=>{if(R.data[fd.k]!=null)return;if(fd.auto==="me")R.data[fd.k]=S.boot.who.name;else if(fd.auto==="today")R.data[fd.k]=S.boot.today;else if(fd.auto==="now")R.data[fd.k]=nowHM()}));
  const title=f.event?(r.label&&r.id?r.label:"新增一筆"):`${r.label}${r.due?`（${r.due} 到期）`:""}`;
- app.innerHTML=`<button class="back" onclick="go('form/${esc(f.no)}')">‹ 返回紀錄列表</button>
+ app.innerHTML=`<button class="back" onclick="go('form/${esc(AL(f.no))}')">‹ 返回紀錄列表</button>
   <div class="head2"><h2>${esc(f.name)}</h2><span class="note">${esc(title)}</span>${pill(r.status)}</div>
   ${r.status==="退回"?`<div class="alert"><b>被 ${esc(r.reviewer)} 退回：</b>${esc(r.comment)}</div>`:""}
   ${r.status==="核可"?`<div class="info">已由 ${esc(r.reviewer)} 於 ${esc(String(r.reviewed).slice(0,16))} 核可。${r.comment?"意見："+esc(r.comment):""}</div>`:""}
@@ -1069,7 +1070,7 @@ function renderActs(){
  const ex=fmt=>async()=>{if(R.dirty){toast("請先存檔再輸出","err");return}$("#amsg").textContent="輸出中，約需 10–20 秒…";try{showFiles(await call("exportRecord",R.rec.id,fmt));$("#amsg").textContent="已輸出"}catch(e){$("#amsg").textContent="輸出失敗";toast(errText(e),"err")}};
  on("bpdf",ex("PDF"));updProg();on("bdoc",ex("Word"));
  on("bdel",async()=>{const m=modal(`<h3>刪除這份紀錄？</h3><p>刪除後無法復原。</p><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="dgo">刪除</button></div>`);
-  $("#dgo",m).onclick=async()=>{try{await call("deleteRecord",R.rec.id);m.remove();toast("已刪除");go("form/"+R.form.no)}catch(e){toast(errText(e),"err")}}});
+  $("#dgo",m).onclick=async()=>{try{await call("deleteRecord",R.rec.id);m.remove();toast("已刪除");go("form/"+AL(R.form.no))}catch(e){toast(errText(e),"err")}}});
 }
 /** 已送出的紀錄：把「不符合／異常」項目整理在最上面，審核時先看重點（參考 SafetyCulture 的 Flagged items）。 */
 function showFlags(){const box=$("#flagbox");if(!box)return;const f=R.rec.status&&R.rec.status!=="草稿"?checkRec(R.data).flags:[];
@@ -1106,7 +1107,7 @@ async function viewOverview(){
  const st=store.get("rf_ovf")||{g:"",late:false,fk:""};
  const draw=()=>{
   const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="核可"))));
-  $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(r.no)}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
+  $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(AL(r.no))}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
    <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
  };
  const isCardOn=c=>c==="forms"?!st.fk&&!st.late&&!st.g:c==="late"?st.late:c===st.fk;

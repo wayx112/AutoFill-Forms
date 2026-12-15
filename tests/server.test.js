@@ -451,3 +451,16 @@ test('重設：純數字帳號用帳號找人，不會被當成列號（避免�
   assert.strictEqual(fc.name, '數字帳號');
   assert.ok(num.row >= 2);
 });
+
+test('網址代號：表單用金鑰雜湊的代號，舊序號仍可開，代號不等於序號', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const b = h.api(wang, 'boot');
+  const alias = b.aliases['211'];
+  assert.ok(alias && alias !== '211', '網址不應該直接出現表單序號');
+  assert.match(alias, /^[A-Za-z0-9_-]{12}$/);
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', '211').form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.alias, alias);
+  assert.throws(() => h.api(wang, 'openForm', 'nope-nope-x'), /no_form/);
+});
