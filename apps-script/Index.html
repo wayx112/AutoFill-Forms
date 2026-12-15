@@ -409,6 +409,9 @@ html{-webkit-tap-highlight-color:transparent}
  header.band .home{flex:none}
  header.band .titles{min-width:0}
 }
+/* 使用者選單：區塊之間留足間距 */
+.me-pop .f+.f{margin-top:14px}
+.me-pop .row{margin-top:16px}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
@@ -1243,5 +1246,8 @@ function admSettings(el,s){
   else{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()}
  }catch(e){app.innerHTML=`<div class="alert">${esc(errText(e))}</div>`}
 })();
+/* 使用者選單：點選單以外的地方或按 Esc 就關閉 */
+document.addEventListener("click",e=>{const m=document.getElementById("me");if(m&&m.open&&!m.contains(e.target))m.open=false});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const m=document.getElementById("me");if(m&&m.open){m.open=false;const s=m.querySelector("summary");if(s)s.focus()}});
 </script>
 </body></html>
