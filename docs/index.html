@@ -563,7 +563,7 @@ const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
- no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
+ no_form:"找不到這張表單。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
@@ -736,7 +736,7 @@ async function route(){
   const v=p[0];
   if(v==="forms")await viewForms();
   else if(v==="form")await viewForm(p[1]);
-  else if(v==="fill")await viewRecord({no:p[1],cycle:p[2],label:p[3]});
+  else if(v==="fill")await viewRecord(p.length>=4?{no:p[1],cycle:p[2],label:p[3]}:{no:p[1],pa:p[2]});
   else if(v==="new")await viewRecord({no:p[1],isNew:true});
   else if(v==="rec")await viewRecord({id:p[1]});
   else if(v==="review")await viewReview();
@@ -748,7 +748,7 @@ async function route(){
 
 // ---------- 我的待辦 ----------
 function todoCard(c,late){
- const href=c.group?`form/${AL(c.no)}`:c.id?`rec/${c.id}`:`fill/${AL(c.no)}/${c.cycle}/${c.label}`;
+ const href=c.group?`form/${AL(c.no)}`:c.id?`rec/${c.id}`:c.pa?`fill/${AL(c.no)}/${c.pa}`:`fill/${AL(c.no)}/${c.cycle}/${c.label}`;
  const when=c.due?(c.days<0?`<span class="pill late">逾期 ${-c.days} 天</span>`:c.days===0?`<span class="pill today">今天到期</span>`:`<span class="note">${esc(c.due)} 到期</span>`):"";
  return `<button type="button" class="card${late?" late":""}" onclick="go('${esc(href)}')"><h3>${esc(c.name)}</h3>
   <div class="meta"><span>${esc(c.cycle)}｜${esc(c.label)}</span>${c.item?`<span>${esc(c.item)}</span>`:""}</div>
@@ -807,7 +807,7 @@ async function viewForm(no){
  const info=`<div class="note" style="margin:0 0 16px">${[f.item&&"評鑑項次 "+f.item,"週期 "+f.cycles.join("、"),"負責 "+(f.assignees.join("、")||f.resp+"（尚未對應到同仁）"),"審核 "+(f.reviewers.join("、")||f.sup)].filter(Boolean).map(esc).join("｜")}${f.note?`<br>備註：${esc(f.note)}`:""}</div>`;
  let body="";
  if(!f.event){
-  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(AL(f.no))}/${esc(x.periods[0]&&x.periods[0].cycle||f.cycles[0])}/${esc(x.periods[0]?x.periods[0].label:"")}')">填寫本期</button>`:""}
+  body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(AL(f.no))}/${esc(x.periods[0]&&x.periods[0].pa||'')}')">填寫本期</button>`:""}
    ${f.monthExport?`<div class="mexport"><input type="month" id="mm" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
    <div class="scroll stack-tbl"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" tabindex="0" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw st-main">${esc(p.label)}</td><td class="nw">${esc(p.due)} 到期</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
  }else{

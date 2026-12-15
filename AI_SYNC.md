@@ -415,3 +415,8 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - `apps-script/Index.html`：`AL(no)` 產生網址的表單代號，所有 `#form/`、`#new/`、`#fill/` 連結都改用它。
 - 試算表「表單序號」沒有改。期別（`#fill/…/<週期>/<期別>`）尚未改，需要待辦與期別清單也帶代號，下一個 PR。
 - 測試 30/30；`docs/index.html` 已重建。
+
+### 2026-12-15 — Claude：網址的期別改成代號（分支 claude/period-alias）
+- `apps-script/Data.gs`：`pAlias_(no, cycle, label)` 用金鑰雜湊取 12 碼；待辦卡與 `periodStatus_` 帶 `pa`；`periodOfAlias_` 在過去 400 天到未來 60 天的固定週期中找回（週期、期別）；`openRecord({no, pa})` 可直接開。
+- `apps-script/Index.html`：待辦與「填寫本期」改成 `#fill/<表單代號>/<期別代號>`；舊的 `#fill/<no>/<週期>/<期別>` 仍可開。
+- 測試 31/31；`docs/index.html` 已重建。

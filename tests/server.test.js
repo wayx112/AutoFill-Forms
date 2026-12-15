@@ -463,3 +463,18 @@ test('網址代號：表單用金鑰雜湊的代號，舊序號仍可開，代�
   assert.strictEqual(h.api(wang, 'openForm', alias).form.alias, alias);
   assert.throws(() => h.api(wang, 'openForm', 'nope-nope-x'), /no_form/);
 });
+
+test('網址期別代號：待辦與表單帶期別代號，用代號開同一期，舊的週期＋期別仍可開，亂碼找不到回 no_period', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const t = h.api(wang, 'myTodo');
+  const card = t.overdue.concat(t.today, t.soon, t.later).find(c => c.no === '211' && c.pa);
+  assert.ok(card, '待辦卡要有期別代號');
+  assert.match(card.pa, /^[A-Za-z0-9_-]{12}$/);
+  assert.ok(!String(card.pa).includes(card.label), '代號不含期別文字');
+  const byAlias = h.api(wang, 'openRecord', { no: h.api(wang, 'boot').aliases['211'], pa: card.pa });
+  const byLabel = h.api(wang, 'openRecord', { no: '211', cycle: card.cycle, label: card.label });
+  assert.strictEqual(byAlias.rec.label, byLabel.rec.label);
+  assert.strictEqual(byAlias.rec.cycle, card.cycle);
+  assert.throws(() => h.api(wang, 'openRecord', { no: '211', pa: 'zzzzzzzzzzzz' }), /no_period/);
+});
