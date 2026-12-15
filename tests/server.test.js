@@ -317,3 +317,57 @@ test('職務改人後，人員頁跟著變（即使有「（建議）」欄且�
   h.api(admin, 'saveDuty', { title: '防火管理人', rows: [kid] });
   assert.ok(h.api(admin, 'listStaffPage').list.find(x => x.name === '許泰彬').titles.includes('防火管理人'));
 });
+
+test('日曆同步自動設定說明、清空預設提醒、分享給系統管理員（失敗不中斷）', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  // 還沒填 Email 時列入 shareNoEmail，不中斷同步
+  const r0 = h.api(admin, 'syncCalendar');
+  assert.ok(r0.created >= 1);
+  assert.ok(r0.shareNoEmail.includes('許泰彬'));
+  assert.ok(h.calls.some(c => c[0] === 'cal.desc' && /自動產生與同步/.test(c[2])));
+  assert.ok(h.calls.some(c => c[0] === 'cal.reminders' && Array.isArray(c[2]) && c[2].length === 0));
+  // 補上管理員 Email 後自動分享唯讀權限
+  const sh = h.sheets['員工'], head = sh.d[0];
+  sh.set(sh.d.findIndex(r => r[0] === '許泰彬') + 1, head.indexOf('Email') + 1, 'admin@example.com');
+  const r1 = h.api(admin, 'syncCalendar');
+  assert.ok(h.calls.some(c => c[0] === 'cal.acl' && c[2] === 'reader' && c[3] === 'admin@example.com'));
+  assert.ok(r1.shared.includes('許泰彬'));
+  // 分享失敗時不中斷事件同步，且記入提醒紀錄
+  h.ctx.Calendar.Acl.insert = () => { throw new Error('acl_fail'); };
+  const r2 = h.api(admin, 'syncCalendar');
+  assert.ok(r2.shareErrors.includes('許泰彬'));
+});
+
+test('每張表單自訂排程：儲存設定、待辦期別計算、日曆 RRULE 與變更自動更新', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  // 先同步一次日曆（預設規則）
+  h.api(admin, 'syncCalendar');
+  // 設定 197 廚房管理表為「每 2 月，15 號，2026-01-15 起」
+  const l = h.api(admin, 'saveFormConfig', {
+    no: '197',
+    sched: { start: '2026-01-15', interval: '2月', dom: '15', md: '' }
+  });
+  const f = l.find(x => x.no === '197');
+  assert.strictEqual(f.sched.start, '2026-01-15');
+  assert.strictEqual(f.sched.interval, '2月');
+  assert.strictEqual(f.sched.dom, '15');
+  assert.ok(f.schedText.includes('每 2 月') && f.schedText.includes('15 號'));
+  // 驗證自訂排程期別與 RRULE
+  const ps = h.run("schedulePeriodsBetween_(formOf_('197'), '每月', '2026-01-01', '2026-06-01', 20)");
+  assert.ok(ps.some(p => p.due === '2026-01-15'));
+  assert.ok(ps.some(p => p.due === '2026-03-15'));
+  assert.ok(ps.some(p => p.due === '2026-05-15'));
+  const rr = h.run("scheduleRruleOf_(formOf_('197'), '每月', '2026-05-01')");
+  assert.strictEqual(rr.first, '2026-01-15');
+  assert.strictEqual(rr.rule, 'RRULE:FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15');
+  // 再次同步日曆：因為 RRULE 變了，應自動 patch 既有事件
+  const r2 = h.api(admin, 'syncCalendar');
+  assert.ok(r2.updated >= 1);
+  assert.ok(h.calls.some(c => c[0] === 'cal.patch' && c[2] === 'RRULE:FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15'));
+  // 驗證每年月日
+  h.api(admin, 'saveFormConfig', { no: '214', sched: { start: '2026-03-31', interval: '1年', dom: '', md: '3/31' } });
+  const rrY = h.run("scheduleRruleOf_(formOf_('214'), '每月', '2026-05-01')");
+  assert.strictEqual(rrY.rule, 'RRULE:FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=31');
+});

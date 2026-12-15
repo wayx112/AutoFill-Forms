@@ -82,10 +82,16 @@ function load(seed) {
     MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
     ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },
     CalendarApp: { createCalendar: () => ({ getId: () => 'CAL_ID' }), Color: { PINK: 'pink' } },
-    Calendar: { Events: {
-      insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },
-      patch: () => calls.push(['cal.patch']), remove: () => calls.push(['cal.remove'])
-    } }
+    Calendar: {
+      Calendars: { patch: (b, cal) => calls.push(['cal.desc', cal, b.description]) },
+      CalendarList: { patch: (b, cal) => calls.push(['cal.reminders', cal, b.defaultReminders]) },
+      Acl: { insert: (b, cal) => calls.push(['cal.acl', cal, b.role, b.scope && b.scope.value]) },
+      Events: {
+        insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },
+        patch: (b, cal, id) => calls.push(['cal.patch', id, b && b.recurrence ? b.recurrence[0] : '']),
+        remove: () => calls.push(['cal.remove'])
+      }
+    }
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '../apps-script');

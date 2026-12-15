@@ -250,3 +250,32 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 日曆擁有者是部署 Apps Script 的帳號，其他帳號的分享設定不得在同步中被刪除。
 - 同步失敗時只記入提醒紀錄，不中斷事件同步。
 - 使用者確認（2026-12-15）：Gemini 以日曆擁有者的帳號（使用者的個人 Google 帳號）操作，因此 Gemini 可直接修改日曆本身的設定（說明、預設提醒、共用）。程式中仍以部署帳號做同步，不要在程式碼或文件中寫入任何帳號 Email。
+
+---
+
+### 2026-12-15 — Antigravity（Gemini）完成 3 項交接待辦
+
+依使用者指示，已依序完成 2026-12-15 指派的 3 項任務並通過全部 **26/26** 項測試：
+
+#### 1. 日曆自動設定與管理員共用（`apps-script/Notify.gs`、`apps-script/Index.html`）
+- 新增 `configureCalendar_(calId)`，於 `syncCalendar_()` 每次同步時自動執行：
+  - **日曆說明**：寫入「本日曆由例行表單系統自動產生與同步，請勿手動修改事件。」（`Calendar.Calendars.patch`，fallback `CalendarApp.setDescription`）。
+  - **預設提醒**：清空日曆層級 `defaultReminders: []`（`Calendar.CalendarList.patch`），避免與事件內提醒重複。
+  - **管理員共用**：自動為在職且系統職位為「系統管理員」且有 Email 的員工補上唯讀權限（`Calendar.Acl.insert` `role: 'reader'`，**不刪除既有共用**）。
+  - 任何設定或分享失敗皆只記入「提醒紀錄」並回傳 `shareNoEmail`／`shareErrors`，不中斷事件同步；程式碼未寫入任何帳號 Email。
+- `Index.html` 系統設定頁日曆卡片加上擁有者與第一次同步說明，同步完成視窗顯示已分享管理員與缺失 Email 提示。
+
+#### 2. 全站自製日期與時間選擇器（`apps-script/Index.html`、`docs/index.html`）
+- 新增全站共用的 `dtHtml(kind, attrs, val)` 與彈出式選擇器（`.dtpop`／`.dtback`），全面取代原生 `<input type="date">`／`<input type="time">`（包含表單填寫頁、表格 `fd.cols` 日期／時間欄、系統設定「啟用日期」、表單設定「最初填寫日期」）。
+- 日期支援月曆格切換月份、今天標記、清除、方向鍵移動與 `Esc` 關閉；時間支援 24 小時制雙欄捲動（00–23 時、00–59 分）、現在、清除、確定。
+- 外觀沿用 `DESIGN.md` token，自動跟隨淺色／深色主題，手機（≤600px）改底部抽屜與 ≥48px 觸控目標；保留原 `<input>` 並輸出標準 `YYYY-MM-DD`／`HH:MM` 與 `input`/`change` 事件，未動 `enterAnim`／`MutationObserver`。
+
+#### 3. 每張表單自己的排程設定（新增 `apps-script/Schedule.gs`，串接 `Data.gs`、`Notify.gs`、`Index.html`）
+- **新增工作表欄位（規則 7 登記）**：
+  - `表單清單`（`FORM_EXTRA`）新增 4 欄：`最初填寫日期`、`排程間隔`、`每月幾號`、`每年月日`（已納入 `SYNC_GRID`，自動同步至 Cloudflare D1）。
+  - `日曆事件`（`CAL_HEAD`）新增 1 欄：`規則`（記錄 `first|RRULE`，變更時觸發 `Calendar.Events.patch` 更新既有事件）。
+- `Schedule.gs` 實作 `parseSchedule_`、`scheduleSummary_`、`schedulePeriodsBetween_`、`schedulePeriodOf_`、`schedulePeriodByLabel_`、`scheduleRruleOf_`；4 欄全空時 100% 沿用 `Periods.gs` 原有規則。
+- `Data.gs`（待辦、`openRecord`、`saveRecord`、`listFormConfig`、`saveFormConfig`）與 `Notify.gs`（`eventBody_`、`syncCalendar_`、`dailyJob`）皆已改由 `Schedule.gs` 計算。
+- `Index.html` 表單設定對話框新增自訂排程 4 欄與即時白話預覽（例：「每 2 月，15 號（2027-01-15 起）」），列表週期欄亦顯示摘要。
+- `worker/build.cjs` 已確認會自動打包 `Schedule.gs`；`tests/server.test.js` 新增 2 則完整回歸測試，全套 **26/26 測試通過**。
+- **Apps Script 已部署**：透過 `scripts/一鍵更新.ps1` 更新至 **`@21`**（12 個檔案皆已推送，含 `Schedule.gs`）。

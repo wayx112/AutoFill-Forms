@@ -323,6 +323,45 @@ html{-webkit-tap-highlight-color:transparent}
 }
 @keyframes sheetup{from{transform:translateY(40px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.modal-in{animation:none}}
+/* ---------- 自製日期與時間選擇器 ---------- */
+.dtbox{position:relative;display:flex;align-items:center}
+.dtbox input[data-dt]{padding-right:44px;cursor:pointer;font-variant-numeric:tabular-nums}
+.dtbox input[data-dt]:disabled{cursor:default}
+.dtbtn{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}
+.dtbtn:hover,.dtbox:focus-within .dtbtn{color:var(--accent)}
+.dtbox:has(input:disabled) .dtbtn{pointer-events:none;opacity:.45}
+.dtback{position:fixed;inset:0;z-index:110;background:transparent}
+.dtpop{position:fixed;z-index:111;width:min(320px,calc(100vw - 16px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r2);box-shadow:0 16px 40px rgb(0 0 0 / .22);padding:12px;user-select:none}
+.dt-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.dt-hd b{font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.dt-nav{appearance:none;width:var(--tap);height:var(--tap);display:grid;place-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:18px;cursor:pointer}
+.dt-nav:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.dt-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--mute);margin-bottom:4px}
+.dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;min-height:40px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.dtd:hover{background:var(--soft)}
+.dtd.out{color:var(--mute);opacity:.45}
+.dtd.tod{box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:700;color:var(--accent)}
+.dtd.sel{background:var(--accent);color:#fff;font-weight:700;box-shadow:none}
+:root[data-theme=dark] .dtd.sel{color:#1a1716}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dtd.sel{color:#1a1716}}
+.dt-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.dt-col-wrap{display:flex;flex-direction:column;gap:4px}
+.dt-col-lab{font-size:13px;color:var(--mute);text-align:center}
+.dt-col{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r1);padding:4px;display:flex;flex-direction:column;gap:2px}
+.dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;min-height:42px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
+.dtt:hover{background:var(--soft)}
+.dtt.sel{background:var(--accent);color:#fff;font-weight:700}
+:root[data-theme=dark] .dtt.sel{color:#1a1716}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dtt.sel{color:#1a1716}}
+.dt-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.dt-ft .btn{min-height:40px;padding:6px 14px;font-size:15px}
+@media (max-width:600px){
+ .dtback{background:rgb(0 0 0 / .42)}
+ .dtpop{left:50%!important;top:auto!important;bottom:0!important;transform:translateX(-50%);width:100%;max-width:440px;border-radius:var(--r3,16px) var(--r3,16px) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));animation:sheetup .28s var(--ease-out)}
+ .dtd,.dtt{min-height:48px;font-size:17px}
+ .dt-ft .btn{min-height:48px;flex:1}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
@@ -572,6 +611,109 @@ function showFiles(files){modal(`<h3>已輸出</h3><p class="note">檔案已存�
 let R=null;    // 目前開著的紀錄
 const shown=(fd,d)=>{if(!fd.show)return true;const v=d[fd.show.k],w=fd.show.in||[fd.show.eq];return Array.isArray(v)?v.some(x=>w.includes(x)):w.includes(v)};
 function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+// ---------- 自製日期與時間選擇器（全站共用，輸出 YYYY-MM-DD / HH:MM） ----------
+const DT_IC={
+ date:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ time:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+function dtHtml(kind,attrs,val){
+ return `<div class="dtbox"><input type="text" readonly inputmode="none" data-dt="${kind}" value="${esc(val||"")}" placeholder="${kind==="date"?"YYYY-MM-DD":"HH:MM"}" aria-haspopup="dialog" ${attrs||""}><button type="button" class="dtbtn" tabindex="-1" aria-label="${kind==="date"?"選擇日期":"選擇時間"}">${DT_IC[kind]}</button></div>`;
+}
+let dtCur=null;
+function closeDT(retFocus){
+ if(!dtCur)return;
+ const inp=dtCur.inp;
+ dtCur.back.remove();dtCur.pop.remove();
+ document.removeEventListener("keydown",dtCur.onKey);
+ window.removeEventListener("resize",dtCur.onPos);
+ dtCur=null;
+ if(retFocus&&inp&&inp.isConnected)inp.focus();
+}
+function setDTVal(inp,val){
+ if(inp.value!==val){inp.value=val;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}
+}
+function openDT(inp){
+ if(!inp||inp.disabled)return;
+ closeDT(false);
+ const kind=inp.dataset.dt,pad=n=>String(n).padStart(2,"0");
+ const back=document.createElement("div");back.className="dtback";
+ const pop=document.createElement("div");pop.className="dtpop dt-"+kind;pop.setAttribute("role","dialog");pop.setAttribute("aria-modal","true");pop.setAttribute("aria-label",kind==="date"?"選擇日期":"選擇時間");
+ document.body.append(back,pop);
+ const pos=()=>{
+  if(window.innerWidth<=600)return;
+  const r=inp.getBoundingClientRect(),pw=pop.offsetWidth||320,ph=pop.offsetHeight||340;
+  const left=Math.max(8,Math.min(r.left,window.innerWidth-pw-8));
+  const below=window.innerHeight-r.bottom;
+  const top=below>=ph+8||below>=r.top?Math.min(r.bottom+6,window.innerHeight-ph-8):Math.max(8,r.top-ph-6);
+  pop.style.left=left+"px";pop.style.top=top+"px";
+ };
+ const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+ let onKey=e=>{if(e.key==="Escape"){e.preventDefault();closeDT(true)}};
+ if(kind==="date"){
+  const tod=todayStr(),m=String(inp.value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let yr=m?Number(m[1]):new Date().getFullYear(),mo=m?Number(m[2])-1:new Date().getMonth(),sel=m?inp.value:"";
+  const draw=(focusDay)=>{
+   const first=new Date(yr,mo,1),startDow=first.getDay(),daysInMo=new Date(yr,mo+1,0).getDate(),prevDays=new Date(yr,mo,0).getDate();
+   const cells=[];
+   for(let i=startDow-1;i>=0;i--){const d=new Date(yr,mo-1,prevDays-i);cells.push({s:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,n:d.getDate(),out:true})}
+   for(let i=1;i<=daysInMo;i++){cells.push({s:`${yr}-${pad(mo+1)}-${pad(i)}`,n:i,out:false})}
+   while(cells.length%7!==0||cells.length<42){const i=cells.length-(startDow+daysInMo)+1,d=new Date(yr,mo+1,i);cells.push({s:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,n:d.getDate(),out:true})}
+   pop.innerHTML=`<div class="dt-hd"><button type="button" class="dt-nav" data-m="-1" aria-label="上個月">‹</button><b>${yr} 年 ${mo+1} 月</b><button type="button" class="dt-nav" data-m="1" aria-label="下個月">›</button></div>
+    <div class="dt-wk"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+    <div class="dt-grid">${cells.map(c=>`<button type="button" class="dtd${c.out?" out":""}${c.s===tod?" tod":""}${c.s===sel?" sel":""}" data-d="${c.s}" aria-label="${c.s}" ${c.s===sel?'aria-pressed="true"':""}>${c.n}</button>`).join("")}</div>
+    <div class="dt-ft"><button type="button" class="btn gray" data-act="clr">清除</button><button type="button" class="btn ghost" data-act="tod">今天</button></div>`;
+   $$("[data-m]",pop).forEach(b=>b.onclick=()=>{const d=new Date(yr,mo+Number(b.dataset.m),1);yr=d.getFullYear();mo=d.getMonth();draw()});
+   $$("[data-d]",pop).forEach(b=>b.onclick=()=>{setDTVal(inp,b.dataset.d);closeDT(true)});
+   $("[data-act=clr]",pop).onclick=()=>{setDTVal(inp,"");closeDT(true)};
+   $("[data-act=tod]",pop).onclick=()=>{setDTVal(inp,tod);closeDT(true)};
+   pos();
+   if(focusDay){const btn=$(`[data-d="${focusDay}"]`,pop);if(btn)btn.focus()}
+  };
+  onKey=e=>{
+   if(e.key==="Escape"){e.preventDefault();closeDT(true);return}
+   const a=document.activeElement;
+   if(a&&a.dataset&&a.dataset.d&&/^Arrow/.test(e.key)){
+    e.preventDefault();
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+    const p=a.dataset.d.split("-").map(Number),nd=new Date(p[0],p[1]-1,p[2]+step);
+    yr=nd.getFullYear();mo=nd.getMonth();
+    draw(`${yr}-${pad(mo+1)}-${pad(nd.getDate())}`);
+   }
+  };
+  draw(sel||tod);
+ }else{
+  const m=String(inp.value||"").match(/^(\d{2}):(\d{2})$/),now=new Date();
+  let hh=m?Number(m[1]):now.getHours(),mm=m?Number(m[2]):now.getMinutes();
+  const draw=()=>{
+   pop.innerHTML=`<div class="dt-hd"><span>時間（24 小時制）</span><b>${pad(hh)} : ${pad(mm)}</b></div>
+    <div class="dt-cols">
+     <div class="dt-col-wrap"><span class="dt-col-lab">時</span><div class="dt-col" id="dt-h">${Array.from({length:24},(_,i)=>`<button type="button" class="dtt${i===hh?" sel":""}" data-h="${i}">${pad(i)}</button>`).join("")}</div></div>
+     <div class="dt-col-wrap"><span class="dt-col-lab">分</span><div class="dt-col" id="dt-m">${Array.from({length:60},(_,i)=>`<button type="button" class="dtt${i===mm?" sel":""}" data-min="${i}">${pad(i)}</button>`).join("")}</div></div>
+    </div>
+    <div class="dt-ft"><button type="button" class="btn gray" data-act="clr">清除</button><button type="button" class="btn ghost" data-act="now">現在</button><button type="button" class="btn" data-act="ok">確定</button></div>`;
+   $$("[data-h]",pop).forEach(b=>b.onclick=()=>{hh=Number(b.dataset.h);draw()});
+   $$("[data-min]",pop).forEach(b=>b.onclick=()=>{mm=Number(b.dataset.min);setDTVal(inp,pad(hh)+":"+pad(mm));draw()});
+   $("[data-act=clr]",pop).onclick=()=>{setDTVal(inp,"");closeDT(true)};
+   $("[data-act=now]",pop).onclick=()=>{setDTVal(inp,nowHM());closeDT(true)};
+   $("[data-act=ok]",pop).onclick=()=>{setDTVal(inp,pad(hh)+":"+pad(mm));closeDT(true)};
+   pos();
+   ["#dt-h .sel","#dt-m .sel"].forEach(s=>{const el=$(s,pop);if(el)el.scrollIntoView({block:"center"})});
+  };
+  draw();
+ }
+ back.onclick=()=>closeDT(false);
+ document.addEventListener("keydown",onKey);
+ window.addEventListener("resize",pos);
+ dtCur={inp,back,pop,onKey,onPos:pos};
+}
+document.addEventListener("click",e=>{
+ const box=e.target.closest(".dtbox");
+ if(box){const inp=$("input[data-dt]",box);if(inp&&!inp.disabled){e.preventDefault();openDT(inp)}}
+});
+document.addEventListener("keydown",e=>{
+ const inp=e.target;
+ if(inp&&inp.matches&&inp.matches("input[data-dt]")&&!inp.disabled&&(e.key==="Enter"||e.key===" "||e.key==="ArrowDown")){e.preventDefault();openDT(inp)}
+});
 function fieldHtml(fd,v,ro,staff){
  const dis=ro?"disabled":"",id="f_"+fd.k,req=fd.req?'<span class="req"> *</span>':"";
  const lab=`<span class="lab">${esc(fd.label)}${req}${fd.hint?` <span class="hint">${esc(fd.hint)}</span>`:""}</span>`;
@@ -580,7 +722,7 @@ function fieldHtml(fd,v,ro,staff){
  switch(fd.type){
   case"textarea":inner=`<textarea data-k="${fd.k}" ${dis}>${esc(v||"")}</textarea>`;break;
   case"number":inner=`<div class="unit"><input type="number" inputmode="decimal" step="any" data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
-  case"date":case"time":inner=`<input type="${fd.type}" data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;break;
+  case"date":case"time":inner=dtHtml(fd.type,`data-k="${fd.k}" ${dis}`,v);break;
   case"select":inner=`<select data-k="${fd.k}" ${dis}><option value=""></option>${fd.options.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;break;
   case"radio":inner=`<div class="opts" role="radiogroup">${fd.options.map(o=>`<label><input type="radio" name="${id}" data-k="${fd.k}" value="${esc(o)}" ${o===v?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
   case"checks":inner=`<div class="opts">${fd.options.map(o=>`<label><input type="checkbox" data-k="${fd.k}" data-multi value="${esc(o)}" ${(v||[]).includes(o)?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
@@ -598,7 +740,7 @@ function fieldHtml(fd,v,ro,staff){
      <td class="nt"><input data-cln="${fd.k}" data-it="${it.k}" value="${esc(x.note||"")}" placeholder="${fd.noteOn?esc(fd.noteOn)+"時請說明":""}" ${dis}></td></tr>`}).join("")}</tbody></table></div>`;
    break}
   case"table":{
-   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:`<input type="${c.type==="date"||c.type==="time"?c.type:"text"}" value="${esc(val||"")}" ${a}>`};
+   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
    if(fd.rows){v=v||{};inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>`<td>${cell(c,(v[ri]||{})[c.k],ri)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>`<td>${cell(c,row[c.k],ri)}</td>`).join("")}${ro?"":`<td><button type="button" class="chip" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="chip" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
    break}
@@ -909,27 +1051,54 @@ async function upTpl(no,file,errEl){
 function admForms(el,list){
  const st={all:false,cov:false};
  const draw=()=>{const rows=list.filter(f=>(st.all||f.sys)&&(st.cov||!f.covered));
-  $("#fcl").innerHTML=`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（未標 ⅴ）</span>'}${f.covered?' <span class="note">（凱琳已完整覆蓋，隱藏）</span>':""}</td><td class="nw">${esc(f.cycles.join("、"))}</td>
+  $("#fcl").innerHTML=`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（未標 ⅴ）</span>'}${f.covered?' <span class="note">（凱琳已完整覆蓋，隱藏）</span>':""}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:13px">${esc(f.schedText)}</div>`:""}</td>
    <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`;
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label"))return;edit(list.find(f=>f.no===tr.dataset.no))});
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
  const edit=f=>{
+  const sc=f.sched||{},ivM=String(sc.interval||"").match(/^(\d+)\s*(天|週|月|年)$/);
+  const ivN=ivM?ivM[1]:"",ivU=ivM?ivM[2]:"月";
   const m=modal(`<h3>${esc(f.name)}</h3><p class="note">負責單位：${esc(f.resp)}｜督促協助：${esc(f.sup)}</p><form id="ff" style="display:grid;gap:12px">
    ${f.hasSchema?`<div class="opts"><label><input type="checkbox" name="ready" ${f.ready?"checked":""}><span>開放填寫</span></label></div>`:`<p class="note">這張表還沒有填寫頁欄位設定。</p>`}
    <div class="f"><label class="lab">指定填寫人 <span class="hint">帳號或姓名，用「、」分隔；留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）</span></label><input name="fill" value="${esc(f.assign?f.assign.fill:"")}"></div>
    <div class="f"><label class="lab">指定審核人 <span class="hint">留白＝依督促協助單位（目前：${esc(f.reviewers.join("、"))}）</span></label><input name="review" value="${esc(f.assign?f.assign.review:"")}"></div>
+   <div class="f"><span class="lab">自訂排程 <span class="hint">全部留白＝沿用「${esc(f.cycles.join("、")||"預設")}」規則</span></span>
+    <div class="tplbox">
+     <div class="g2">
+      <div class="f"><label class="lab" style="font-size:14px">最初填寫日期</label>${dtHtml("date",'name="scStart"',sc.start||"")}</div>
+      <div class="f"><label class="lab" style="font-size:14px">間隔</label><div style="display:flex;gap:6px"><input name="scN" type="number" min="1" max="365" placeholder="例：2" value="${esc(ivN)}" style="flex:1"><select name="scU" style="flex:1">${["天","週","月","年"].map(u=>`<option ${u===ivU?"selected":""}>${u}</option>`).join("")}</select></div></div>
+      <div class="f"><label class="lab" style="font-size:14px">每月幾號 <span class="hint">1–31</span></label><input name="scDom" type="number" min="1" max="31" placeholder="例：15" value="${esc(sc.dom||"")}"></div>
+      <div class="f"><label class="lab" style="font-size:14px">每年月日 <span class="hint">月/日</span></label><input name="scMd" placeholder="例：3/31" value="${esc(sc.md||"")}"></div>
+     </div>
+     <div class="note" id="scPrev" style="font-size:14px">${esc(f.schedText||"目前使用預設週期規則")}</div>
+    </div>
+   </div>
    <div class="f"><span class="lab">範本檔 <span class="hint">Word 會轉成 Google 文件，匯出時自動把 {{欄位}} 填好；Excel、PDF、圖片當作參考範本保存</span></span>
     <div class="tplbox">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:'<span class="note">還沒有範本，匯出時用系統內建格式。</span>'}
      <div class="row" style="margin:0;justify-content:flex-start"><label class="btn ghost"><input type="file" hidden accept="${TPL_ACCEPT}" id="tplup">${f.tpl?"換一個檔案":"上傳檔案"}</label>${f.tpl?'<button type="button" class="btn ghost" id="tplrm">移除</button>':""}</div>
      <details><summary class="note" style="cursor:pointer">或貼上雲端硬碟檔案網址</summary><input name="tpl" value="${esc(f.tpl)}" placeholder="https://docs.google.com/document/d/…" style="margin-top:6px"></details></div></div>
    <div class="f"><label class="lab">預設輸出格式</label><select name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
    <div class="err" id="ferr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+  const updPrev=()=>{
+   const F=$("#ff",m),st=F.scStart.value.trim(),n=F.scN.value.trim(),u=F.scU.value,dom=F.scDom.value.trim(),md=F.scMd.value.trim();
+   const parts=[];
+   if(n)parts.push(Number(n)===1?"每"+u:`每 ${n} ${u}`);
+   else if(md)parts.push("每年");
+   else if(dom)parts.push("每月");
+   if(dom&&(!n||u==="月"))parts.push(dom+" 號");
+   if(md&&(!n||u==="年"))parts.push(md);
+   let txt=parts.join("，");
+   if(st)txt+=(txt?"（":"")+st+" 起"+(txt?"）":"");
+   $("#scPrev",m).textContent=txt||"目前使用預設週期規則";
+  };
+  ["scStart","scN","scU","scDom","scMd"].forEach(k=>{const el2=$(`[name="${k}"]`,m);if(el2){el2.addEventListener("input",updPrev);el2.addEventListener("change",updPrev)}});
   $("#tplup",m).onchange=async e=>{const x=await upTpl(f.no,e.target.files[0],$("#ferr",m));if(x){list=x;m.remove();draw();edit(list.find(y=>y.no===f.no))}};
   $("#tplrm",m)&&($("#tplrm",m).onclick=async()=>{try{list=await call("saveFormConfig",{no:f.no,tpl:""});m.remove();toast("已移除範本");draw()}catch(er){$("#ferr",m).textContent=errText(er)}});
   call("listStaffPage").then(x=>{ if(!m.isConnected) return; pickStaff(m,"fill",x.list||[]); pickStaff(m,"review",x.list||[]); }).catch(()=>{});
   $("#ff",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
-   try{list=await call("saveFormConfig",{no:f.no,ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,tpl:F.tpl.value,fmt:F.fmt.value});m.remove();toast("已儲存");draw()}
+   const sched={start:F.scStart.value.trim(),interval:F.scN.value.trim()?F.scN.value.trim()+F.scU.value:"",dom:F.scDom.value.trim(),md:F.scMd.value.trim()};
+   try{list=await call("saveFormConfig",{no:f.no,ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,tpl:F.tpl.value,fmt:F.fmt.value,sched});m.remove();toast("已儲存");draw()}
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
@@ -943,21 +1112,21 @@ function admSettings(el,s){
  el.innerHTML=`<div class="sheet"><h2>通知與排程</h2><div class="fields">
    <div class="f wide"><span class="lab">網站網址</span><span>${s.url?`<a href="${esc(s.url)}" target="_blank" style="color:var(--accent)">${esc(s.url)}</a>`:'<span class="note">部署後才會有</span>'}</span></div>
    <div class="f"><span class="lab">每日排程</span><span>${s.trigger?'<span class="pill s-核可">已安裝</span>':'<span class="pill late">尚未安裝</span>'}</span><button class="btn ghost" id="btrig" style="align-self:flex-start">${s.trigger?"重新安裝":"安裝每日排程"}</button></div>
-   <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}</span></div><div class="calbtns">${s.calendar?`<a class="btn ghost" href="${esc(s.calendar)}" target="_blank" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn" id="bcal">同步日曆</button></div></div></div>
+   <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟。</span></div><div class="calbtns">${s.calendar?`<a class="btn ghost" href="${esc(s.calendar)}" target="_blank" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn" id="bcal">同步日曆</button></div></div></div>
    <div class="f"><span class="lab">今日 Email 剩餘額度</span><span>${s.quota<0?"—":s.quota+" 封"}</span></div>
   </div></div>
   <form class="sheet" id="wf"><h2>Cloudflare 快速後端</h2><p class="note">${s.worker?`已連接：${esc(s.worker)}。按「重新同步」會把試算表整份重送一次。`:"連接後，網站日常讀寫改由 Cloudflare 處理（更快），試算表仍是可直接編輯的副本。"}</p><div class="fields">
    <div class="f wide"><label class="lab">Cloudflare 網址</label><input name="url" value="${esc(s.worker||"")}" placeholder="https://autofill-forms-api.xxx.workers.dev"></div>
    <div class="f wide"><label class="lab">同步金鑰（SYNC_KEY）</label><input name="key" type="password" autocomplete="off" placeholder="${s.worker?"已設定，重新同步可留空":"和 GitHub 的 SYNC_KEY 相同"}"></div>
    <div class="f wide"><div class="err" id="werr"></div><button class="btn" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
-  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab">${esc(k)}${s.notes[k]?` <span class="hint">${esc(s.notes[k])}</span>`:""}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:`<input name="${k}" value="${esc(v[k]||"")}" ${k==="啟用日期"?'type="date"':""}>`}</div>`).join("")}
+  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab">${esc(k)}${s.notes[k]?` <span class="hint">${esc(s.notes[k])}</span>`:""}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:(k==="啟用日期"?dtHtml("date",`name="${k}"`,v[k]):`<input name="${k}" value="${esc(v[k]||"")}">`)}</div>`).join("")}
    <div class="f wide"><div class="err" id="serr"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
  $("#sf").onsubmit=async e=>{e.preventDefault();const o={};keys.forEach(k=>o[k]=e.target[k].value);try{admSettings(el,await call("saveSettings",o));toast("已儲存")}catch(er){$("#serr").textContent=errText(er)}};
  $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
   try{const x=await call("connectWorker",{url:e.target.url.value,key:e.target.key.value});toast("已同步到 Cloudflare");admSettings(el,await call("getSettings"))}catch(er){$("#werr").textContent=errText(er);b.disabled=false;b.textContent="再試一次"}};
  pwEye(el);
  $("#btrig").onclick=async e=>{e.target.disabled=true;try{const x=await call("installTriggers");toast("已安裝：每天 "+x.hour+" 點檢查");admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false}};
- $("#bcal").onclick=async e=>{e.target.disabled=true;e.target.textContent="同步中…";try{const x=await call("syncCalendar");modal(`<h3>日曆已同步</h3><p>新增 ${x.created}、更新 ${x.updated}、移除 ${x.removed} 個重複事件。</p>${x.noEmail.length?`<p class="note">這些同仁沒有 Email，收不到日曆邀請：${esc(x.noEmail.join("、"))}。請到「人員」補上。</p>`:""}<div class="row"><button class="btn" data-x>關閉</button></div>`);admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false;e.target.textContent="同步日曆"}};
+ $("#bcal").onclick=async e=>{e.target.disabled=true;e.target.textContent="同步中…";try{const x=await call("syncCalendar");modal(`<h3>日曆已同步</h3><p>新增 ${x.created}、更新 ${x.updated}、移除 ${x.removed} 個重複事件。${x.shared&&x.shared.length?`已分享日曆給 ${x.shared.length} 位管理員（${esc(x.shared.join("、"))}）。`:""}</p>${x.noEmail&&x.noEmail.length?`<p class="note">這些同仁沒有 Email，收不到日曆邀請：${esc(x.noEmail.join("、"))}。請到「人員」補上。</p>`:""}${x.shareNoEmail&&x.shareNoEmail.length?`<p class="note">這些管理員沒有 Email，無法自動分享日曆：${esc(x.shareNoEmail.join("、"))}。</p>`:""}${x.shareErrors&&x.shareErrors.length?`<p class="note">日曆設定／分享部分失敗（已記入提醒紀錄）：${esc(x.shareErrors.join("、"))}。</p>`:""}<div class="row"><button class="btn" data-x>關閉</button></div>`);admSettings(el,await call("getSettings"))}catch(er){toast(errText(er));e.target.disabled=false;e.target.textContent="同步日曆"}};
 }
 
 // ---------- 啟動 ----------
