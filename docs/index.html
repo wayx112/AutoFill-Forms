@@ -608,7 +608,7 @@ async function call(fn,...args){
 function segSync(){$$(".seg").forEach(s=>{const bs=$$("button",s),i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true");s.style.setProperty("--n",bs.length);s.style.setProperty("--i",Math.max(i,0));s.classList.toggle("noi",i<0)})}
 function applyPrefs(anim){const p=store.get("rf_prefs")||{};const r=document.documentElement;const set=()=>{p.theme&&p.theme!=="system"?r.dataset.theme=p.theme:delete r.dataset.theme};
  if(anim&&document.startViewTransition&&!CALM.matches){document.startViewTransition(set)}else set();
- r.style.setProperty("--fs",p.fs||1);
+ const FS_OK=["1","1.12","1.25"],fsv=FS_OK.includes(String(p.fs))?String(p.fs):"1";r.style.setProperty("--fs",fsv);
  $$(".seg[data-pref]").forEach(s=>$$("button",s).forEach(b=>b.setAttribute("aria-pressed",String(String(p[s.dataset.pref]||(s.dataset.pref==="fs"?"1":"system"))===b.dataset.v))));segSync()}
 $$(".seg[data-pref]").forEach(s=>s.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=store.get("rf_prefs")||{};p[s.dataset.pref]=b.dataset.v;store.set("rf_prefs",p);applyPrefs(s.dataset.pref==="theme")}));
 applyPrefs();
