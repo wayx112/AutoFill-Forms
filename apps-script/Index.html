@@ -432,7 +432,8 @@ html{-webkit-tap-highlight-color:transparent}
 .me-pop .row{margin-top:16px}
 /* 表單設定表格：桌機不左右捲動，欄位自動換行 */
 @media (min-width:601px){
- #fcl{overflow-x:visible}
+ /* 讓表頭與列跟著卡片的圓角裁切，四個角才乾淨 */
+ #fcl{overflow:hidden;overflow:clip}
  /* 固定版面：欄寬用百分比，總和 100%，不會超出卡片；內容超出的部分換行 */
  #fcl table{width:100%;table-layout:fixed}
  #fcl td,#fcl th{padding:10px 8px;min-width:0;overflow-wrap:anywhere;white-space:normal;vertical-align:top}
