@@ -371,3 +371,48 @@ test('每張表單自訂排程：儲存設定、待辦期別計算、日曆 RRUL
   const rrY = h.run("scheduleRruleOf_(formOf_('214'), '每月', '2026-05-01')");
   assert.strictEqual(rrY.rule, 'RRULE:FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=31');
 });
+
+test('首次登入代碼：正確設定密碼、用過失效、錯 5 次作廢、過期失效、10 次鎖定、不影響已設密碼帳號', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  // 1) 建立無密碼新帳號並產生 4 位數代碼（只存雜湊）
+  const list = h.api(admin, 'saveAccount', { name: '林新進', title: '照服員', dept: '照服組', campus: '民雄', id: 'lin', pw: '', role: '填寫者', on: true });
+  const lin = list.find(x => x.id === 'lin');
+  assert.ok(lin && !lin.hasPw);
+  const fc1 = h.api(admin, 'issueFirstCode', lin.row);
+  assert.match(fc1.code, /^\d{4}$/);
+  // 確認試算表裡不存明碼
+  const sh = h.sheets['員工'], head = sh.d[0], rLin = sh.d[lin.row - 1];
+  const storedHash = rLin[head.indexOf('首次代碼雜湊')];
+  assert.ok(storedHash && !storedHash.includes(fc1.code));
+
+  // 2) 錯代碼 4 次回 wrong_code，第 5 次作廢回 expired_code，之後連正確代碼也無法使用
+  const bad = fc1.code === '0000' ? '9999' : '0000';
+  for (let i = 0; i < 4; i++) assert.throws(() => h.run(`firstLogin('lin', '${bad}', 'newpass123')`), /wrong_code/);
+  assert.throws(() => h.run(`firstLogin('lin', '${bad}', 'newpass123')`), /expired_code/);
+  assert.throws(() => h.run(`firstLogin('lin', '${fc1.code}', 'newpass123')`), /wrong_code/);
+
+  // 3) 過期代碼回 expired_code 並自動清除
+  const fc2 = h.api(admin, 'issueFirstCode', lin.row);
+  sh.set(lin.row, head.indexOf('代碼到期') + 1, '2020-01-01 00:00:00');
+  assert.throws(() => h.run(`firstLogin('lin', '${fc2.code}', 'newpass123')`), /expired_code/);
+  assert.strictEqual(sh.get(lin.row, head.indexOf('首次代碼雜湊') + 1), '');
+
+  // 4) 重新發代碼，透過 doPost 公開呼叫 firstLogin：正確代碼可直接設密碼並登入
+  h.cache['lf_lin'] = '0';
+  const fc3 = h.api(admin, 'issueFirstCode', lin.row);
+  const post = q => { h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;'); return JSON.parse(h.ctx.doPost({ postData: { contents: JSON.stringify(q) } }).s); };
+  assert.strictEqual(post({ fn: 'firstLogin', args: ['lin', fc3.code, '123'] }).err, 'bad_pw');
+  const sess = post({ fn: 'firstLogin', args: ['lin', fc3.code, 'mynewpw88'] }).res;
+  assert.ok(sess && sess.token && sess.name === '林新進');
+  assert.strictEqual(h.api(sess.token, 'boot').who.id, 'lin');
+
+  // 5) 用過的代碼不能再用；新密碼可正常登入；已設密碼帳號不可再發首次代碼
+  assert.throws(() => h.run(`firstLogin('lin', '${fc3.code}', 'otherpw88')`), /wrong_code/);
+  assert.ok(h.login('lin', 'mynewpw88').token);
+  assert.throws(() => h.api(admin, 'issueFirstCode', lin.row), /has_pw/);
+
+  // 6) 不存在的帳號也回 wrong_code（不揭露帳號是否存在），且錯滿 10 次鎖定
+  for (let i = 0; i < 10; i++) assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /wrong_code/);
+  assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /locked/);
+});

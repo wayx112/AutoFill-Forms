@@ -37,7 +37,9 @@ function doPost(e) {
   try {
     var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (q.key) return ContentService.createTextOutput(JSON.stringify(syncPost_(q))).setMimeType(ContentService.MimeType.JSON);
-    out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2)) : api(q.tok, q.fn, q.args) };
+    out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2))
+      : q.fn === 'firstLogin' ? firstLogin.apply(null, (q.args || []).slice(0, 3))
+      : api(q.tok, q.fn, q.args) };
   } catch (err) {
     out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
   }
@@ -251,7 +253,7 @@ function apiTable_() { return {
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
   listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
   exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
-  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, changePassword: changePassword,
+  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker
 }; }

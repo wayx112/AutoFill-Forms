@@ -6,9 +6,11 @@
  * 「對應總表職稱」欄（例如：副主任、護理師、社工行政）決定這個人負責「表單清單」裡哪些「負責單位」的表。
  */
 var STAFF_SHEET = '員工';
-var STAFF_COLS = ['姓名', '職稱', '院區', '部門', '在職', '帳號', '密碼', '系統職位', 'Email', '密碼雜湊', '鹽', '最後登入'];
+var STAFF_COLS = ['姓名', '職稱', '院區', '部門', '在職', '帳號', '密碼', '系統職位', 'Email', '密碼雜湊', '鹽', '最後登入', '首次代碼雜湊', '代碼到期', '代碼錯誤次數'];
 var SET_ = '已設定';
 var SESS_HOURS = 12;
+var FIRST_CODE_DAYS = 7;
+var FIRST_CODE_MAX_FAILS = 5;
 var SESSION_ = null;               // 這次呼叫的登入者
 /** 職位等級：數字越大看得越多。要加新職位，在這裡加一行即可。 */
 var LV = { '填寫者': 1, '副主任': 2, '主任': 3, '管理員': 4, '系統管理員': 5 };
@@ -47,7 +49,8 @@ function staff_() {
       row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']), campus: str_(r['院區']),
       titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
       on: ON_RE.test(str_(r['在職'])), hash: str_(r['密碼雜湊']), salt: str_(r['鹽']),
-      plain: str_(r['密碼']) && str_(r['密碼']) !== SET_ ? str_(r['密碼']) : '', last: str_(r['最後登入'])
+      plain: str_(r['密碼']) && str_(r['密碼']) !== SET_ ? str_(r['密碼']) : '', last: str_(r['最後登入']),
+      codeHash: str_(r['首次代碼雜湊']), codeExp: str_(r['代碼到期']), codeFails: Number(r['代碼錯誤次數']) || 0
     });
   });
   return (MEMO_.staff = out);
@@ -116,6 +119,114 @@ function login(id, pw) {
   var exp = Date.now() + SESS_HOURS * 3600e3, body = [id, exp, a.salt.slice(0, 8)].join('|');
   return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
 }
+function parseTs_(s) {
+  var m = String(s || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+}
+function fmtTs_(ms) { return Utilities.formatDate(new Date(ms), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
+function gen4Code_() {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + '|' + Date.now() + '|' + Math.random(), Utilities.Charset.UTF_8);
+  var n = (((bytes[0] & 0xff) << 24) | ((bytes[1] & 0xff) << 16) | ((bytes[2] & 0xff) << 8) | (bytes[3] & 0xff)) >>> 0;
+  return String(n % 10000).padStart(4, '0');
+}
+function clearFirstCode_(t, row) {
+  ['首次代碼雜湊', '代碼到期', '代碼錯誤次數'].forEach(function (c) {
+    if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue('');
+  });
+}
+/** 系統管理員：為尚未設定密碼的帳號產生一次性 4 位數字首次登入代碼（7 天有效，錯 5 次作廢，只回傳這一次）。 */
+function issueFirstCode(rowOrId) {
+  need_(LV.系統管理員);
+  return withLock_(function () {
+    MEMO_.staff = null;
+    var t = staffTable_(), list = staff_();
+    var a = typeof rowOrId === 'number' || /^\d+$/.test(String(rowOrId))
+      ? list.filter(function (x) { return x.row === Number(rowOrId); })[0]
+      : acctOf_(nid_(rowOrId));
+    if (!a) throw new Error('no_account');
+    if (!a.id) throw new Error('need_id');
+    if (!a.on) throw new Error('off_duty');
+    if (!a.level) throw new Error('no_role');
+    if (a.hash || a.plain) throw new Error('has_pw');
+    var code = gen4Code_(), salt = Utilities.getUuid().replace(/-/g, '');
+    var expStr = fmtTs_(Date.now() + FIRST_CODE_DAYS * 86400e3);
+    t.sh.getRange(a.row, t.col['首次代碼雜湊']).setNumberFormat('@').setValue(salt + '|' + hash_(code, salt));
+    t.sh.getRange(a.row, t.col['代碼到期']).setNumberFormat('@').setValue(expStr);
+    t.sh.getRange(a.row, t.col['代碼錯誤次數']).setNumberFormat('@').setValue('0');
+    MEMO_.staff = null;
+    bumpCache_();
+    var emailed = false;
+    if (a.email && typeof useMail_ === 'function' && useMail_()) {
+      try {
+        mail_(a.email, '首次登入代碼', [
+          '您好，' + escH_(a.name) + '：',
+          '您的系統帳號為 <b>' + escH_(a.id) + '</b>，首次登入代碼為 <b style="font-size:20px;letter-spacing:2px">' + code + '</b>。',
+          '請在登入畫面選擇「首次登入」，輸入帳號、代碼與自訂密碼（至少 6 個字）。代碼 7 天內有效、用過即失效，輸入錯誤 5 次會自動作廢。'
+        ]);
+        emailed = true;
+      } catch (e) {}
+    }
+    log_('首次代碼', a.name, '帳號 ' + a.id + '（7 天有效' + (emailed ? '，已寄信' : '') + '）');
+    return { id: a.id, name: a.name, code: code, expires: expStr, emailed: emailed };
+  });
+}
+/** 公開：首次登入自行設定密碼（驗證 4 位一次性代碼，通過後直接回傳登入憑證；錯 5 次該組代碼作廢，並沿用 10 次鎖定）。 */
+function firstLogin(id, code, newPw) {
+  id = nid_(id);
+  code = String(code || '').trim();
+  newPw = String(newPw || '');
+  var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
+  if (fails >= 10 || all >= 200) throw new Error('locked');
+  var bumpLf = function () { c.put(fk, String(fails + 1), 600); c.put('lf_all', String(all + 1), 600); };
+  var a = acctOf_(id);
+  if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
+  // 不揭露帳號是否存在或狀態，一律回 wrong_code
+  if (!a || !a.on || !a.level || a.hash || !a.codeHash) {
+    bumpLf();
+    throw new Error('wrong_code');
+  }
+  var expMs = parseTs_(a.codeExp);
+  if (!expMs || Date.now() > expMs) {
+    withLock_(function () { clearFirstCode_(staffTable_(), a.row); MEMO_.staff = null; bumpCache_(); });
+    bumpLf();
+    throw new Error('expired_code');
+  }
+  var cp = a.codeHash.split('|');
+  if (cp.length !== 2 || !/^\d{4}$/.test(code) || hash_(code, cp[0]) !== cp[1]) {
+    var invalidated = false;
+    withLock_(function () {
+      MEMO_.staff = null;
+      var cur = acctOf_(id), t = staffTable_();
+      if (!cur || !cur.codeHash) return;
+      var nf = (cur.codeFails || 0) + 1;
+      if (nf >= FIRST_CODE_MAX_FAILS) { clearFirstCode_(t, cur.row); invalidated = true; }
+      else t.sh.getRange(cur.row, t.col['代碼錯誤次數']).setNumberFormat('@').setValue(String(nf));
+      MEMO_.staff = null;
+      bumpCache_();
+    });
+    bumpLf();
+    throw new Error(invalidated ? 'expired_code' : 'wrong_code');
+  }
+  if (newPw.length < 6) throw new Error('bad_pw');
+  return withLock_(function () {
+    MEMO_.staff = null;
+    var cur = acctOf_(id), t = staffTable_();
+    if (!cur || !cur.on || !cur.level || cur.hash || !cur.codeHash) throw new Error('wrong_code');
+    var salt = Utilities.getUuid().replace(/-/g, '');
+    t.sh.getRange(cur.row, t.col['密碼雜湊']).setNumberFormat('@').setValue(hash_(newPw, salt));
+    t.sh.getRange(cur.row, t.col['鹽']).setNumberFormat('@').setValue(salt);
+    t.sh.getRange(cur.row, t.col['密碼']).setNumberFormat('@').setValue(SET_);
+    t.sh.getRange(cur.row, t.col['最後登入']).setValue(new Date());
+    clearFirstCode_(t, cur.row);
+    MEMO_.staff = null;
+    bumpCache_();
+    c.remove(fk);
+    log_('首次設密碼', cur.id, '');
+    var exp = Date.now() + SESS_HOURS * 3600e3, body = [cur.id, exp, salt.slice(0, 8)].join('|');
+    return { token: body + '|' + sign_(body), name: cur.name, role: cur.role, exp: exp };
+  });
+}
 /** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過。 */
 function session_(tok) {
   var p = String(tok || '').split('|');
@@ -148,7 +259,7 @@ function listAccounts() {
   need_(LV.系統管理員);
   return staff_().map(function (a) {
     return { row: a.row, id: a.id, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), role: a.role,
-             email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), last: a.last.slice(0, 16) };
+             email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), hasCode: !!(a.codeHash && parseTs_(a.codeExp) > Date.now()), last: a.last.slice(0, 16) };
   });
 }
 /** 人員頁用：院區清單（設定）加上員工表裡已經出現的院區。 */
@@ -196,6 +307,7 @@ function saveAccount(o) {
     if (pw) {
       var salt = Utilities.getUuid().replace(/-/g, '');
       put('密碼雜湊', hash_(pw, salt)); put('鹽', salt); put('密碼', SET_);
+      clearFirstCode_(t, row);
     }
     MEMO_.staff = null;
     log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (role || '（依建議）') + (pw ? '，重設密碼' : ''));

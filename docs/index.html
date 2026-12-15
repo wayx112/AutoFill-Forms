@@ -422,8 +422,8 @@ document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closes
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),220)},2600)}
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
- off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號還沒設定密碼。請在「員工」表的「密碼」欄填入密碼。",
- wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",locked:"密碼錯太多次，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
+ off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
+ wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
@@ -476,16 +476,49 @@ applyPrefs();
 // ---------- 登入 ----------
 function askLogin(){return new Promise(done=>{
  const el=document.createElement("div");el.className="over";el.id="login";
- el.innerHTML=`<div class="in" style="max-width:440px"><h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
-  <form id="lf"><div class="f"><label class="lab" for="lid">帳號</label><input id="lid" autocomplete="username" autocapitalize="off" value="${esc(store.get("rf_lastid")||"")}"></div>
-  <div class="f"><label class="lab" for="lpw">密碼</label><input id="lpw" type="password" autocomplete="current-password"></div>
-  <div class="err" id="lerr"></div><button class="btn" type="submit" style="width:100%;min-height:52px">登入</button></form></div>`;
+ let mode="login",prefill=store.get("rf_lastid")||"";
+ const draw=(errMsg)=>{
+  if(mode==="login"){
+   el.innerHTML=`<div class="in" style="max-width:440px"><h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
+    <form id="lf"><div class="f"><label class="lab" for="lid">帳號</label><input id="lid" autocomplete="username" autocapitalize="off" value="${esc(prefill)}"></div>
+    <div class="f"><label class="lab" for="lpw">密碼</label><input id="lpw" type="password" autocomplete="current-password"></div>
+    <div class="err" id="lerr">${esc(errMsg||"")}</div>
+    <button class="btn" type="submit" style="width:100%;min-height:52px">登入</button>
+    <button class="btn ghost" type="button" id="tofirst" style="width:100%">首次登入（用 4 位代碼設定密碼）</button></form></div>`;
+   (prefill?$("#lpw",el):$("#lid",el)).focus();
+   pwEye(el);
+   $("#tofirst",el).onclick=()=>{prefill=$("#lid",el).value.trim();mode="first";draw("")};
+   $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id)return;
+    if(!pw){prefill=id;mode="first";draw("");return}
+    const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
+    try{const x=await raw("login",id,pw);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
+    catch(e){
+     if(/\bno_pw\b/.test(String(e&&e.message||e))){prefill=id;mode="first";draw("這個帳號尚未設定密碼，請輸入 4 位首次登入代碼並設定新密碼。");return}
+     $("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入";
+    }};
+  }else{
+   el.innerHTML=`<div class="in" style="max-width:440px"><h2>首次登入</h2><p class="note">輸入管理員提供的 4 位數字代碼並自行設定密碼（至少 6 個字）。</p>
+    <form id="flf"><div class="f"><label class="lab" for="fid">帳號</label><input id="fid" autocomplete="username" autocapitalize="off" value="${esc(prefill)}"></div>
+    <div class="f"><label class="lab" for="fcode">首次登入代碼（4 位數字）</label><input id="fcode" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="one-time-code" placeholder="例：0428" style="letter-spacing:4px;font-variant-numeric:tabular-nums"></div>
+    <div class="f"><label class="lab" for="fpw1">新密碼（至少 6 個字）</label><input id="fpw1" type="password" autocomplete="new-password"></div>
+    <div class="f"><label class="lab" for="fpw2">再次輸入新密碼</label><input id="fpw2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="ferr">${esc(errMsg||"")}</div>
+    <button class="btn" type="submit" style="width:100%;min-height:52px">設定密碼並登入</button>
+    <button class="btn ghost" type="button" id="tologin" style="width:100%">返回一般登入</button></form></div>`;
+   (prefill?$("#fcode",el):$("#fid",el)).focus();
+   pwEye(el);
+   $("#tologin",el).onclick=()=>{prefill=$("#fid",el).value.trim();mode="login";draw("")};
+   $("#flf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#fid",el).value.trim(),code=$("#fcode",el).value.trim(),p1=$("#fpw1",el).value,p2=$("#fpw2",el).value;
+    if(!id||!/^\d{4}$/.test(code)){$("#ferr",el).textContent="請輸入帳號與 4 位數字代碼。";return}
+    if(p1.length<6){$("#ferr",el).textContent=ERR.bad_pw;return}
+    if(p1!==p2){$("#ferr",el).textContent="兩次輸入的新密碼不一致。";return}
+    const b=$("[type=submit]",el);b.disabled=true;b.textContent="設定中…";$("#ferr",el).textContent="";
+    try{const x=await raw("firstLogin",id,code,p1);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
+    catch(e){$("#ferr",el).textContent=errText(e);b.disabled=false;b.textContent="設定密碼並登入"}};
+  }
+ };
  document.body.appendChild(el);
- (store.get("rf_lastid")?$("#lpw",el):$("#lid",el)).focus();
- pwEye(el);
- $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id||!pw)return;const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
-  try{const x=await raw("login",id,pw);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
-  catch(e){$("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入"}};
+ draw("");
 })}
 function logout(){draftKeys().forEach(k=>store.set(k,null));S.sess=null;store.set("rf_sess",null);clearC();location.reload()}
 function pwDialog(){
@@ -969,7 +1002,7 @@ function admStaff(el,pg){
  const card=a=>`<button type="button" class="person${a.on?"":" off"}" data-i="${list.indexOf(a)}">
    <span class="av r${a.role?ri(a.role):5}">${ini(a.name)}</span>
    <span class="pinfo"><b>${esc(a.name)}</b><span class="note">${esc(a.title||"（未填職稱）")}</span>
-    <span class="ptags">${a.role?`<span class="rpill r${ri(a.role)}">${esc(a.role)}</span>`:'<span class="ptag">不能登入</span>'}${a.on?"":'<span class="ptag">離職</span>'}${a.role&&!a.hasPw?'<span class="ptag warn">未設密碼</span>':""}${a.role&&!a.email?'<span class="ptag">沒有 Email</span>':""}${a.titles?`<span class="ptag" title="對應總表職稱">負責：${esc(a.titles)}</span>`:""}</span></span>
+    <span class="ptags">${a.role?`<span class="rpill r${ri(a.role)}">${esc(a.role)}</span>`:'<span class="ptag">不能登入</span>'}${a.on?"":'<span class="ptag">離職</span>'}${a.role&&!a.hasPw?(a.hasCode?'<span class="ptag">已發首次代碼</span>':'<span class="ptag warn">未設密碼</span>'):""}${a.role&&!a.email?'<span class="ptag">沒有 Email</span>':""}${a.titles?`<span class="ptag" title="對應總表職稱">負責：${esc(a.titles)}</span>`:""}</span></span>
    <span class="plast note">${a.last?"最後登入<br>"+esc(a.last):"尚未登入"}</span></button>`;
  const draw=()=>{
   store.set("rf_stf",st);
@@ -996,16 +1029,34 @@ function admStaff(el,pg){
    <div class="f"><label class="lab">院區</label><select name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
    <div class="f"><label class="lab">部門</label><input name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
    <div class="f"><label class="lab">帳號</label><input name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
-   <div class="f"><label class="lab">${a.hasPw?"重設密碼（不改請留白）":"密碼"}</label><input name="pw" type="password" autocomplete="new-password"></div>
+   <div class="f"><label class="lab">${a.hasPw?"重設密碼（不改請留白）":"密碼（留白＝由同仁首次登入自設）"}</label><input name="pw" type="password" autocomplete="new-password"></div>
    <div class="f"><label class="lab">系統職位</label><select name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
    <div class="f"><label class="lab" title="日曆提醒會寄到這裡">Email</label><input name="email" type="email" value="${esc(a.email||"")}"></div></div>
    <div class="f"><label class="lab" title="決定負責哪些表，用「、」分隔">對應總表職稱</label><input name="titles" value="${esc(a.titles||"")}"></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
-   <div class="err" id="aerr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+   <div class="err" id="aerr"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
+  const showCode=fc=>{
+   const cm=modal(`<h3>首次登入代碼</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}</p>
+    <div style="text-align:center;font-size:40px;font-weight:900;letter-spacing:10px;padding:16px;margin:8px 0;background:var(--soft);border-radius:var(--r2);color:var(--accent);font-variant-numeric:tabular-nums">${esc(fc.code)}</div>
+    <div class="row"><button type="button" class="btn ghost" id="cpcode">複製代碼</button><button type="button" class="btn" data-x>知道了</button></div>`);
+   $("#cpcode",cm).onclick=()=>{try{navigator.clipboard.writeText(fc.code);toast("已複製代碼 "+fc.code)}catch(e){toast("代碼："+fc.code)}};
+  };
+  if($("#bcode",m))$("#bcode",m).onclick=async e=>{e.target.disabled=true;
+   try{const fc=await call("issueFirstCode",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc)}
+   catch(er){$("#aerr",m).textContent=errText(er);e.target.disabled=false}};
   $("#af",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
-   try{const l=await call("saveAccount",{row:a.row,name:F.name.value,title:F.title.value,campus:F.campus.value,dept:F.dept.value,id:F.id.value,pw:F.pw.value,role:F.role.value,titles:F.titles.value,email:F.email.value,on:F.on.checked});m.remove();toast("已儲存");admStaff(el,{list:l,campuses:camps,org:pg.org})}
-   catch(er){$("#aerr",m).textContent=errText(er)}};
+   try{
+    const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw.value;
+    const isNewNoPw=!a.row&&!pwv&&idv&&F.role.value&&F.on.checked;
+    let l=await call("saveAccount",{row:a.row,name:F.name.value,title:F.title.value,campus:F.campus.value,dept:F.dept.value,id:F.id.value,pw:pwv,role:F.role.value,titles:F.titles.value,email:F.email.value,on:F.on.checked});
+    m.remove();toast("已儲存");
+    if(isNewNoPw){
+     const created=l.find(x=>x.id===idv&&!x.hasPw);
+     if(created){try{const fc=await call("issueFirstCode",created.row);l=await call("listAccounts");admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc);return}catch(er){toast(errText(er))}}
+    }
+    admStaff(el,{list:l,campuses:camps,org:pg.org});
+   }catch(er){$("#aerr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<div class="bar"><button class="btn" id="addp">＋ 新增人員</button><input id="sq" type="search" placeholder="搜尋姓名、職稱、帳號…" style="max-width:280px" value="${esc(st.q)}">
   <select id="srole" style="max-width:180px"><option value="">所有職位</option>${ROLES.map(r=>`<option ${r===st.role?"selected":""}>${r}</option>`).join("")}<option value="none" ${st.role==="none"?"selected":""}>不能登入</option></select>
