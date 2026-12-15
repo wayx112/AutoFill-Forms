@@ -420,3 +420,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - `apps-script/Data.gs`：`pAlias_(no, cycle, label)` 用金鑰雜湊取 12 碼；待辦卡與 `periodStatus_` 帶 `pa`；`periodOfAlias_` 在過去 400 天到未來 60 天的固定週期中找回（週期、期別）；`openRecord({no, pa})` 可直接開。
 - `apps-script/Index.html`：待辦與「填寫本期」改成 `#fill/<表單代號>/<期別代號>`；舊的 `#fill/<no>/<週期>/<期別>` 仍可開。
 - 測試 31/31；`docs/index.html` 已重建。
+### 2026-12-15 — Claude：網址不放私密資料（分支 claude/url-privacy）
+- 改：`apps-script/Data.gs` 新增紀錄的 ID 改為 128 位亂數（32 位十六進位，不含時間）。舊紀錄 ID 不變。
+- 測試：新增紀錄 ID 格式斷言；`npm test` 29/29。
+- 檢查結果見 PR 說明。

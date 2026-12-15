@@ -375,7 +375,7 @@ function saveRecord(o) {
       writeRec_(r.row, fields);
     } else {
       var t = recTable_();
-      id = Utilities.getUuid().slice(0, 8) + Date.now().toString(36);
+      id = Utilities.getUuid().replace(/-/g, '');   // 128 位亂數，網址 #rec/ 不含時間或可猜的部分
       var row = Math.max(t.sh.getLastRow(), 1) + 1;
       fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
       writeRec_(row, fields);
