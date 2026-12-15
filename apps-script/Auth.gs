@@ -25,6 +25,10 @@ function cleanTitle_(t) { return String(t || '').replace(/個人卷宗.*$/, '').
 function splitTitles_(s) {
   return String(s || '').split(/[、,，\/\n\s]+/).map(cleanTitle_).filter(function (x) { return x; });
 }
+/** 「對應總表職稱」所在的欄：有「對應總表職稱」就用它（即使這格是空的），沒有才用「（建議）」欄。
+ *  讀與寫都要用同一欄，不然改了職務，人員頁還會讀到舊的建議欄。 */
+function dutyKeyOf_(o) { return ('對應總表職稱' in o) ? '對應總表職稱' : '對應總表職稱（建議）'; }
+function dutyColOf_(t) { return t.col['對應總表職稱'] || t.col['對應總表職稱（建議）']; }
 function roleOfRow_(r) {
   var sys = str_(r['系統職位']) || str_(r['建議系統職位']);
   return LV[sys] ? sys : '';
@@ -38,7 +42,7 @@ function staff_() {
     var name = str_(r['姓名']);
     if (!name || !str_(r['職稱']) && !str_(r['帳號'])) return;           // 備註列
     var role = roleOfRow_(r);
-    var titles = splitTitles_(r['對應總表職稱'] || r['對應總表職稱（建議）'] || r['對應總表職稱(建議)']);
+    var titles = splitTitles_(r[dutyKeyOf_(r)]);
     out.push({
       row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']), campus: str_(r['院區']),
       titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
@@ -185,7 +189,7 @@ function saveAccount(o) {
     put('Email', email);
     put('在職', o.on === false ? '否' : '是');
     if (o.titles != null) {
-      var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+      var tc = dutyColOf_(t);
       if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
       t.sh.getRange(row, tc).setNumberFormat('@').setValue(splitTitles_(o.titles).join('、'));
     }
@@ -234,7 +238,7 @@ function saveDuty(o) {
   var want = (o.rows || []).map(Number);
   return withLock_(function () {
     var t = staffTable_();
-    var tc = t.col['對應總表職稱'] || t.col['對應總表職稱（建議）'];
+    var tc = dutyColOf_(t);
     if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
     var names = [];
     staff_().forEach(function (a) {
@@ -247,6 +251,53 @@ function saveDuty(o) {
     MEMO_.staff = null;
     Object.keys(MEMO_).forEach(function (k) { if (/^(as|rv)_/.test(k)) MEMO_[k] = null; });
     log_('職務', title, '負責人：' + (names.join('、') || '（無）'));
+    return listDuties();
+  });
+}
+
+/** 改職務名稱（o.from → o.to）：表單清單的「負責單位」「督促協助單位」與員工的「對應總表職稱」一起改。
+ *  新名稱已經存在就併入（同一張表、同一個人不會重複）。例：社工行政 → 社工。 */
+function renameDuty(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var from = cleanTitle_(o.from), to = cleanTitle_(o.to);
+  if (!from || !to || /[、,，\/\s]/.test(to)) throw new Error('bad_title');
+  if (from === to) return listDuties();
+  // 把一段「、」分隔的職稱字串中的 from 換成 to，去除重複。沒有變動時回傳 null。
+  var swap = function (raw) {
+    var parts = String(raw || '').split(/[、,，\/\n\s]+/).filter(function (x) { return x; });
+    var hit = false, out = [];
+    parts.forEach(function (p) {
+      var c = cleanTitle_(p);
+      if (c === from) { hit = true; c = to; }
+      if (c && out.indexOf(c) < 0) out.push(c);
+    });
+    return hit ? out.join('、') : null;
+  };
+  return withLock_(function () {
+    var nForms = 0, nStaff = 0;
+    var ft = table_(FORMS_SHEET, ['序號', '負責單位', '督促協助單位']);
+    rows_(ft).forEach(function (r) {
+      if (!str_(r['序號'])) return;
+      ['負責單位', '督促協助單位'].forEach(function (c) {
+        var v = swap(r[c]);
+        if (v == null) return;
+        ft.sh.getRange(r._row, ft.col[c]).setNumberFormat('@').setValue(v);
+        nForms++;
+      });
+    });
+    var t = staffTable_();
+    var tc = dutyColOf_(t);
+    if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
+    staff_().forEach(function (a) {
+      if (a.titles.indexOf(from) < 0) return;
+      var list = [];
+      a.titles.forEach(function (x) { x = x === from ? to : x; if (list.indexOf(x) < 0) list.push(x); });
+      t.sh.getRange(a.row, tc).setNumberFormat('@').setValue(list.join('、'));
+      nStaff++;
+    });
+    MEMO_ = {};
+    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位');
     return listDuties();
   });
 }
