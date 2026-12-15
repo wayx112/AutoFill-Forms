@@ -383,6 +383,13 @@ html{-webkit-tap-highlight-color:transparent}
  .band{padding-top:8px;padding-bottom:4px}
 }
 .logs{border-top:1px solid var(--line)}.logr{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:8px 4px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap}.logr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.logr .lt{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}.logr .lw{flex:none;font-weight:600}.logr .la{flex:none;color:var(--accent)}.logr .lx{flex:none;max-width:90px;color:var(--mute)}.logr .ld{flex:1 1 0}.logr[aria-expanded=true]{white-space:normal}.logr[aria-expanded=true] span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}@media(max-width:600px){.logr .lx{display:none}.logr .lt{font-size:13px}.logr{font-size:14px;gap:8px}}
+/* 表單設定：填寫人、審核人改成一行文字，不再用方框 */
+.names{display:block;min-width:0;max-width:none}
+.names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:nowrap}
+.names .nm+.nm::before{content:"、";color:var(--mute)}
+#fcl .names{max-width:none}
+#fcl td:nth-child(6){min-width:11em}
+@media(max-width:600px){#fcl td{padding:6px 6px}}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
