@@ -391,6 +391,16 @@ html{-webkit-tap-highlight-color:transparent}
 #fcl td:nth-child(6){min-width:11em}
 @media(max-width:600px){#fcl td{padding:6px 6px}}
 .fq{flex:1 1 220px;max-width:360px;min-width:180px;min-height:44px;font:inherit;font-size:16px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill);background:var(--surface);color:var(--ink)}
+/* 桌機頁首精簡：貼邊、較矮（參考 YouTube 頂欄） */
+@media (min-width:601px){
+ header.band{padding-top:10px;padding-left:clamp(12px,1.2vw,20px);padding-right:clamp(12px,1.2vw,20px)}
+ header.band .brand{margin-bottom:4px}
+ header.band .logo{height:40px}
+ header.band h1{font-size:22px}
+ header.band .org{font-size:13px}
+ header.band .brand .titles{padding-left:12px}
+ header.band .tabs{margin:0 -4px}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
