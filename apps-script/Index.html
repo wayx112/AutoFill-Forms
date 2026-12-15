@@ -392,6 +392,15 @@ html{-webkit-tap-highlight-color:transparent}
  header.band .brand .titles{padding-left:12px}
  header.band .tabs{margin:0 -4px}
 }
+/* 桌機單列頁首：標誌、標題、頁籤、使用者按鈕同一列（參考 YouTube 頂欄） */
+@media (min-width:601px){
+ header.band .wrap{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:20px}
+ header.band .brand{display:contents}
+ header.band .home{order:1}
+ header.band .titles{order:2;margin:0}
+ header.band #tabs{order:3;justify-self:start;margin:0;min-width:0;max-width:100%}
+ header.band .me{order:4}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
