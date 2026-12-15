@@ -525,7 +525,7 @@ const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次�
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
- dup_id:"這個帳號已經有人用了。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
+ dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 // 呼叫後端：網頁放在 GitHub Pages 時（有 API_URL）用 fetch 直接打 Apps Script 的 doPost；
 // 從 Apps Script 網址開啟時沿用 google.script.run。Content-Type 用 text/plain，瀏覽器不會先發 CORS 預檢。
@@ -1154,23 +1154,68 @@ function admStaff(el,pg){
    <div class="f"><label class="lab" for="st_email">Email</label><input id="st_email" name="email" type="email" value="${esc(a.email||"")}"><span class="hint">日曆與逾期提醒會寄到這裡</span></div></div>
    <div class="f"><label class="lab" for="st_titles">對應總表職稱</label><input id="st_titles" name="titles" value="${esc(a.titles||"")}"><span class="hint">決定負責哪些表，多位職稱請用「、」分隔</span></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
-   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}${a.row&&a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="breset" style="margin-right:auto">重設密碼（讓同仁自行設定）</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
-  const showCode=fc=>{
-   const cm=modal(`<h3>首次登入代碼</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}</p>
+  const showCode=(fc,head)=>{
+   const cm=modal(`<h3>${head?esc(head)+"：首次登入代碼":"首次登入代碼"}</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}${head?"舊密碼已失效。":""}忘了代碼時，回到該同仁的編輯視窗按「重新產生首次代碼」（舊代碼立即失效）。</p>
     <div style="text-align:center;font-size:40px;font-weight:900;letter-spacing:10px;padding:16px;margin:8px 0;background:var(--soft);border-radius:var(--r2);color:var(--accent);font-variant-numeric:tabular-nums">${esc(fc.code)}</div>
     <div class="row"><button type="button" class="btn ghost" id="cpcode">複製代碼</button><button type="button" class="btn" data-x>知道了</button></div>`);
    $("#cpcode",cm).onclick=()=>{try{navigator.clipboard.writeText(fc.code);toast("已複製代碼 "+fc.code)}catch(e){toast("代碼："+fc.code)}};
   };
+  // 確認框：回傳 true（按下確定）或 false（取消／關閉）
+  const askConfirm=(title,body,okText,danger)=>new Promise(res=>{
+   const cm=modal(`<h3>${esc(title)}</h3>${body}<div class="row"><button type="button" class="btn gray" id="ccancel">取消</button><button type="button" class="btn${danger?" danger":""}" id="cok">${esc(okText)}</button></div>`);
+   $("#cok",cm).onclick=()=>{cm.remove();res(true)};
+   $("#ccancel",cm).onclick=()=>{cm.remove();res(false)};
+  });
   if($("#bcode",m))$("#bcode",m).onclick=async e=>{e.target.disabled=true;
    try{const fc=await call("issueFirstCode",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc)}
    catch(er){$("#aerr",m).textContent=errText(er);e.target.disabled=false}};
+  // 重設密碼：兩個選項。(1) 管理員直接設定新密碼 (2) 讓同仁自己設定（產生 4 位代碼）
+  const resetChoice=()=>new Promise(res=>{
+   const cm=modal(`<h3>重設 ${esc(a.name)} 的密碼</h3><p class="note">請選一種方式。兩種都會讓目前的密碼<b>立即失效</b>，已登入的裝置也會被登出。待辦、已填紀錄與負責的表單都不會變動。</p>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:12px">
+     <button type="button" class="btn" id="rset_admin">管理員直接設定新密碼</button>
+     <button type="button" class="btn ghost" id="rset_self">讓同仁自己設定（產生 4 位數代碼）</button>
+     <button type="button" class="btn gray" id="rset_cancel">取消</button></div>`);
+   $("#rset_admin",cm).onclick=()=>{cm.remove();res("admin")};
+   $("#rset_self",cm).onclick=()=>{cm.remove();res("self")};
+   $("#rset_cancel",cm).onclick=()=>{cm.remove();res(null)};
+  });
+  const setByAdmin=()=>new Promise(res=>{
+   const pm=modal(`<h3>直接設定新密碼</h3><p class="note">請設定 <b>${esc(a.name)}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。</p>
+    <div class="f" style="margin:8px 0"><label class="lab" for="rset_pw">新密碼</label><input id="rset_pw" type="password" autocomplete="new-password"></div>
+    <div class="err" id="rset_err" role="alert"></div>
+    <div class="row"><button type="button" class="btn gray" id="rset_back">返回</button><button type="button" class="btn" id="rset_go">設定密碼</button></div>`);
+   $("#rset_back",pm).onclick=()=>{pm.remove();res(false)};
+   $("#rset_go",pm).onclick=async e=>{const v=$("#rset_pw",pm).value;
+    if(v.length<6){$("#rset_err",pm).textContent="密碼至少要 6 個字。";return}
+    e.target.disabled=true;
+    try{
+     const F=$("#af",m);
+     const l=await call("saveAccount",{row:a.row,name:F.name.value,title:F.title.value,campus:F.campus.value,dept:F.dept.value,id:F.id.value,pw:v,role:F.role.value,titles:F.titles.value,email:F.email.value,on:F.on.checked});
+     pm.remove();m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});toast(`已設定 ${a.name} 的新密碼，舊密碼已失效`);res(true);
+    }catch(er){$("#rset_err",pm).textContent=errText(er);e.target.disabled=false}};
+  });
+  if($("#breset",m))$("#breset",m).onclick=async()=>{
+   const choice=await resetChoice();
+   if(choice==="admin"){await setByAdmin();return}
+   if(choice!=="self")return;
+   const ok=await askConfirm("讓同仁自己設定？",`<p>執行後：</p><ul class="probs"><li><b>${esc(a.name)}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。</li><li>系統會產生一組新的 4 位數首次登入代碼，<b>只顯示這一次</b>，請交給本人。</li><li>本人用代碼自行設定新密碼後即可登入。</li><li>待辦、已填紀錄與負責的表單<b>都不會變動</b>。</li></ul>`,"重設並產生代碼",true);
+   if(!ok)return;
+   try{const fc=await call("resetToFirstLogin",a.row);const l=await call("listAccounts");m.remove();admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc,"已重設密碼")}
+   catch(er){$("#aerr",m).textContent=errText(er)}};
   $("#af",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    try{
     const idv=F.id.value.trim().toLowerCase().split("@")[0],pwv=F.pw.value;
     const isNewNoPw=!a.row&&!pwv&&idv&&F.role.value&&F.on.checked;
+    if(a.row&&a.on&&!F.on.checked){
+     const ok=await askConfirm("設為離職？",`<p>執行後，<b>${esc(a.name)}</b> 會：</p><ul class="probs"><li>立即<b>無法登入</b>，已登入的裝置也會被登出。</li><li>待辦、已填紀錄、負責的表單與日曆參與者<b>全部保留</b>，不會刪除。</li><li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li></ul><p class="note">如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。</p>`,"設為離職",true);
+     if(!ok)return;
+    }
     let l=await call("saveAccount",{row:a.row,name:F.name.value,title:F.title.value,campus:F.campus.value,dept:F.dept.value,id:F.id.value,pw:pwv,role:F.role.value,titles:F.titles.value,email:F.email.value,on:F.on.checked});
-    m.remove();toast("已儲存");
+    m.remove();
+    toast(a.row&&a.on&&!F.on.checked?`${F.name.value} 已設為離職，無法登入；資料都保留`:"已儲存");
     if(isNewNoPw){
      const created=l.find(x=>x.id===idv&&!x.hasPw);
      if(created){try{const fc=await call("issueFirstCode",created.row);l=await call("listAccounts");admStaff(el,{list:l,campuses:camps,org:pg.org});showCode(fc);return}catch(er){toast(errText(er))}}

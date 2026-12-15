@@ -140,15 +140,45 @@ function issueFirstCode(rowOrId) {
   need_(LV.系統管理員);
   return withLock_(function () {
     MEMO_.staff = null;
-    var t = staffTable_(), list = staff_();
-    var a = typeof rowOrId === 'number' || /^\d+$/.test(String(rowOrId))
-      ? list.filter(function (x) { return x.row === Number(rowOrId); })[0]
-      : acctOf_(nid_(rowOrId));
+    var a = accountByRef_(rowOrId);
     if (!a) throw new Error('no_account');
     if (!a.id) throw new Error('need_id');
     if (!a.on) throw new Error('off_duty');
     if (!a.level) throw new Error('no_role');
     if (a.hash || a.plain) throw new Error('has_pw');
+    return issueCode_(a);
+  });
+}
+/** 系統管理員：重設一個已有密碼的帳號，回到「首次登入」：清掉舊密碼（舊登入立即失效），並產生新的 4 位代碼。 */
+function resetToFirstLogin(rowOrId) {
+  need_(LV.系統管理員);
+  return withLock_(function () {
+    MEMO_.staff = null;
+    var a = accountByRef_(rowOrId);
+    if (!a) throw new Error('no_account');
+    if (a.id === SESSION_.id) throw new Error('self_reset');
+    if (!a.id) throw new Error('need_id');
+    if (!a.on) throw new Error('off_duty');
+    if (!a.level) throw new Error('no_role');
+    var t = staffTable_();
+    ['密碼雜湊', '鹽', '密碼'].forEach(function (c) {
+      if (t.col[c]) t.sh.getRange(a.row, t.col[c]).setNumberFormat('@').setValue('');
+    });
+    MEMO_.staff = null;
+    log_('重設為首次登入', a.name, '帳號 ' + a.id + '（舊密碼與登入已失效）');
+    return issueCode_(accountByRef_(a.row));
+  });
+}
+/** 數字（列號）只當列號；字串一律當帳號。純數字帳號（例如 1234）不會被誤認成列號。 */
+function accountByRef_(rowOrId) {
+  return typeof rowOrId === 'number'
+    ? staff_().filter(function (x) { return x.row === rowOrId; })[0]
+    : acctOf_(nid_(rowOrId));
+}
+/** 寫入新代碼（呼叫端需已持有鎖）。回傳的 code 只給這一次。 */
+function issueCode_(a) {
+  {
+    var t = staffTable_();
     var code = gen4Code_(), salt = Utilities.getUuid().replace(/-/g, '');
     var expStr = fmtTs_(Date.now() + FIRST_CODE_DAYS * 86400e3);
     t.sh.getRange(a.row, t.col['首次代碼雜湊']).setNumberFormat('@').setValue(salt + '|' + hash_(code, salt));
@@ -169,7 +199,7 @@ function issueFirstCode(rowOrId) {
     }
     log_('首次代碼', a.name, '帳號 ' + a.id + '（7 天有效' + (emailed ? '，已寄信' : '') + '）');
     return { id: a.id, name: a.name, code: code, expires: expStr, emailed: emailed };
-  });
+  }
 }
 /** 公開：首次登入自行設定密碼（驗證 4 位一次性代碼，通過後直接回傳登入憑證；錯 5 次該組代碼作廢，並沿用 10 次鎖定）。 */
 function firstLogin(id, code, newPw) {
