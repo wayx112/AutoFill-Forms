@@ -219,7 +219,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--ink);margin:0 0 12px}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
-.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,300px);justify-content:start;gap:12px}
 .person{appearance:none;font:inherit;text-align:left;color:var(--ink);display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);border-radius:var(--r2);padding:14px 16px;cursor:pointer;transition:box-shadow .22s var(--ease),transform .22s var(--ease)}
 .person:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
 /* 人名格子 */
@@ -292,7 +292,7 @@ html{-webkit-tap-highlight-color:transparent}
 @media (min-width:601px) and (max-width:1024px){
  .adm{grid-template-columns:200px minmax(0,1fr);gap:24px}
  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
- .people{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+ .people{grid-template-columns:repeat(auto-fill,280px)}
 }
 /* 手機（≤600px） */
 @media (max-width:600px){
