@@ -415,3 +415,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - `apps-script/Index.html`：`AL(no)` 產生網址的表單代號，所有 `#form/`、`#new/`、`#fill/` 連結都改用它。
 - 試算表「表單序號」沒有改。期別（`#fill/…/<週期>/<期別>`）尚未改，需要待辦與期別清單也帶代號，下一個 PR。
 - 測試 30/30；`docs/index.html` 已重建。
+### 2026-12-15 — Claude：網址不放私密資料（分支 claude/url-privacy）
+- 改：`apps-script/Data.gs` 新增紀錄的 ID 改為 128 位亂數（32 位十六進位，不含時間）。舊紀錄 ID 不變。
+- 測試：新增紀錄 ID 格式斷言；`npm test` 29/29。
+- 檢查結果見 PR 說明。
