@@ -44,7 +44,7 @@ h2.sec:first-child{margin-top:0}
 .sub{color:var(--mute);margin:-8px 0 16px;font-size:16px}
 /* 數字摘要 */
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:12px;margin:0 0 24px}
-.todo2{display:grid;gap:0}.tside{display:grid;gap:12px;align-content:start;margin:0 0 20px}.tmain{min-width:0}.tsh{font-size:17px;margin:4px 0 0}.tattn{display:grid;gap:6px}.al{display:flex;align-items:baseline;gap:6px;padding:8px 10px;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);font-size:15px}.al b{font-size:18px;font-variant-numeric:tabular-nums}.al.w{background:var(--coralbg);color:var(--ink)}.al.w b{color:var(--coral)}.tattn .quiet{font-size:13px;color:var(--mute);padding:2px 2px 0}
+.todo2{display:grid;gap:0}.tside{display:grid;gap:12px;align-content:start;margin:0 0 20px}.tmain{min-width:0}.tsh{font-size:17px;margin:4px 0 0}.tattn{display:grid;gap:6px}.al{appearance:none;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:baseline;gap:6px;padding:8px 10px;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);font-size:15px}.al .go{margin-left:auto;color:var(--mute)}.al:hover{background:var(--soft)}.al b{font-size:18px;font-variant-numeric:tabular-nums}.al.w{background:var(--coralbg);color:var(--ink)}.al.w b{color:var(--coral)}.tattn .quiet{font-size:13px;color:var(--mute);padding:2px 2px 0}
 .qs{display:grid;gap:8px}.qs h3{margin:0 0 2px;font-size:17px}.qcard{appearance:none;text-align:left;border:1px solid var(--cardline);background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh1);padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-height:var(--tap)}.qcard b{font-size:17px;white-space:nowrap}.qcard span{font-size:14px;color:var(--mute)}
 @media(min-width:600px) and (max-width:899px){.qs{grid-template-columns:1fr 1fr;gap:10px}.qs h3{grid-column:1/-1}}
 @media(min-width:900px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
@@ -499,15 +499,19 @@ async function viewTodo(){
  const total=t.overdue.length+t.today.length+t.soon.length+t.later.length+t.back.length;
  const quick=`<div class="qs"><h3>快速入口</h3><button type="button" class="qcard" onclick="startQuick('new')"><b>新入住時</b><span>開始新入住的表單</span></button><button type="button" class="qcard" onclick="startQuick('need')"><b>有需要時</b><span>依需求隨時填寫</span></button></div>`;
  const attn=[];
- if(t.overdue.length)attn.push(`<div class="al w"><b>${t.overdue.length}</b>張已逾期</div>`);
- if(t.back.length)attn.push(`<div class="al w"><b>${t.back.length}</b>張被退回</div>`);
- if(t.reviews)attn.push(`<div class="al"><b>${t.reviews}</b>張等你審核</div>`);
- const figsHtml=`<div class="tattn">${attn.join("")||'<div class="quiet">目前沒有要處理的事</div>'}<div class="quiet">今天到期 ${t.today.length} 張，7 天內 ${t.soon.length} 張</div></div>`;
+ const jb=(k,n,txt,cls)=>`<button type="button" class="al ${cls}" data-jump="${k}"><b>${n}</b>${txt}<span class="go">›</span></button>`;
+ if(t.overdue.length)attn.push(jb("overdue",t.overdue.length,"張已逾期","w"));
+ if(t.back.length)attn.push(jb("back",t.back.length,"張被退回","w"));
+ if(t.reviews)attn.push(jb("review",t.reviews,"張等你審核",""));
+ if(t.today.length)attn.push(jb("today",t.today.length,"張今天到期",""));
+ if(t.soon.length)attn.push(jb("soon",t.soon.length,"張 7 天內到期",""));
+ const figsHtml=`<div class="tattn">${attn.join("")||'<div class="quiet">目前沒有要處理的事</div>'}</div>`;
  app.innerHTML=`<div class="todo2"><aside class="tside">${quick}${S.boot.can.review?`<h3 class="tsh">需要你處理</h3>${figsHtml}`:""}</aside><div class="tmain">
   ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="javascript:void 0" data-go="review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
   ${sec("被退回，請修改後再送審",t.back,true)}${sec("已逾期",t.overdue,true)}${sec("今天到期",t.today)}${sec("7 天內到期",t.soon)}${sec("草稿",t.draft)}${sec("本期其他",t.later)}
   ${!total&&!t.draft.length?`<div class="empty"><b>目前沒有待填的表單</b>週期表單到期前會出現在這裡。</div>`:""}
   ${t.events.length?`<h2 class="sec">事件型表單</h2><div class="cards">${t.events.map(e=>`<button type="button" class="card" onclick="go('new/${esc(e.no)}')"><h3>＋ ${esc(e.name)}</h3><div class="meta"><span>${esc(e.cycle)}</span>${e.item?`<span>${esc(e.item)}</span>`:""}</div></button>`).join("")}</div>`:""}</div></div>`;
+ $$("[data-jump]").forEach(b=>b.onclick=()=>{const k=b.dataset.jump;if(k==="review")return go("review");const H={overdue:"已逾期",back:"被退回，請修改後再送審",today:"今天到期",soon:"7 天內到期"}[k];const h=[...document.querySelectorAll("#app h2.sec")].find(x=>x.textContent.trim()===H);if(h)h.scrollIntoView({behavior:CALM.matches?"auto":"smooth",block:"start"})});
  });
 }
 
