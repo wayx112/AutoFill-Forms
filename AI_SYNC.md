@@ -176,3 +176,9 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 注意：改名是全機構一起改，不分院區；目前沒有只改某個院區的功能。
 - 部署版號：待 PR 合併後由 Claude 補上。
 - 追加修正：人員頁讀「對應總表職稱」時，若這格是空的會退回讀「（建議）」欄的舊值，所以改了職務人員頁還是顯示舊的。現在讀與寫都用同一欄（`dutyKeyOf_`／`dutyColOf_`，`Auth.gs`），並有回歸測試。
+
+### 2026-12-15 — Claude（Haiku 5.5）：凱琳已完整覆蓋的表單隱藏（分支 claude/project-thread-iryzmj）
+- 試算表「表單清單」新增欄「凱琳覆蓋（隱藏）」（公式：導入系統=ⅴ 且 凱琳系統=有 → 顯示「凱琳完整覆蓋」），共 85 筆；試算表已套用篩選隱藏，資料列未刪除。
+- `Data.gs`：`forms_()` 讀取該欄，標記 `covered`；covered 的表 `ready=false`，不進待辦、提醒、日曆；`listForms`（一般使用者）不列出。`listFormConfig` 回傳 `covered`。
+- `Index.html`：表單設定頁新增「也顯示凱琳已完整覆蓋的表單」切換（預設隱藏）；`docs/index.html` 已用 `node scripts/build-pages.js` 重產，測試 24/24 通過。
+- 未部署 Apps Script（需要時再跑 deploy）。剩下 21 筆（部分 17、沒有 4）保留可見。
