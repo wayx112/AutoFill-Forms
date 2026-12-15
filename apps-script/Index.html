@@ -1203,7 +1203,7 @@ function admDuties(el,pg){
  const edit=d=>{
   const sel=new Set(d.people);
   const groups={};pg.staff.forEach(a=>{const g=(a.campus?a.campus+"・":"")+(a.dept||"未分部門");(groups[g]=groups[g]||[]).push(a)});
-  const m=modal(`<h3>${esc(d.title)}</h3><p class="note">勾選負責這個職務的人，可以選多位。${d.resp?`他們會在「我的待辦」看到 ${d.resp} 張「負責單位」是${esc(d.title)}的表，也會收到提醒。`:""}</p>
+  const m=modal(`<h3>${esc(d.title)}</h3><p class="note">勾選負責這個職務的人，可以選多位。${d.resp?`他們會在「我的待辦」看到 ${esc(d.resp)} 張「負責單位」是${esc(d.title)}的表，也會收到提醒。`:""}</p>
    <div class="f" style="margin:8px 0"><label class="lab" for="dname">職務名稱</label><input id="dname" value="${esc(d.title)}"><span class="hint">改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。</span></div>
    <input type="search" id="dq" aria-label="搜尋同仁姓名或職稱" placeholder="搜尋姓名或職稱…" style="margin:8px 0">
    <div class="pick">${Object.keys(groups).sort((x,y)=>x.localeCompare(y,"zh-Hant")).map(g=>`<div class="pg"><h4>${esc(g)}</h4>${groups[g].map(a=>`<label data-n="${esc(a.name+" "+a.title)}"><input type="checkbox" value="${a.row}" ${sel.has(a.row)?"checked":""}><span><b>${esc(a.name)}</b> <span class="note">${esc(a.title)}</span></span></label>`).join("")}</div>`).join("")}</div>
