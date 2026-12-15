@@ -14,13 +14,13 @@
 /* 依 DESIGN.md（參考 Apple 網站與 HIG）：雙福寶色彩識別、系統字型、內容優先、用底色與陰影分層少用框線、
    膠囊按鈕、每頁一顆實心主要按鈕。內文 18px；觸控目標 48px；連結與主要按鈕用 #a8464c（白字 5.76:1） */
 :root{color-scheme:light dark;
- --bg:#faf8f5;--surface:#ffffff;--soft:#f4ece7;--ink:#333333;--mute:#6e6460;--line:#e8ddd6;--accent:#a8464c;--rose:#e07b7f;--sun:#f5a65b;--onaccent:#ffffff;--lime:#fbe4e5;--coral:#b3261e;--coralbg:#fde7e4;--okbg:#e6f2e8;--ok:#2e6b3a;
+ --bg:#faf8f5;--surface:#ffffff;--soft:#f4ece7;--ink:#333333;--mute:#6e6460;--line:#e8ddd6;--accent:#a8464c;--rose:#e07b7f;--sun:#f5a65b;--onaccent:#ffffff;--lime:#fbe4e5;--coral:#b3261e;--coralbg:#fde7e4;--okbg:#e6f2e8;--ok:#2e6b3a;--warn:#9c5a14;--warnbg:#fff3e6;--info:#2f5d7c;--infobg:#e7f0f6;
  --border:#8a8079;--fill:rgb(120 100 90 / .12);--fill2:rgb(120 100 90 / .2);--material:rgb(250 248 245 / .78);--focus:rgb(168 70 76 / .45);
- --sh1:0 1px 2px rgb(51 40 35 / .06),0 2px 8px rgb(51 40 35 / .06);--sh2:0 4px 12px rgb(51 40 35 / .08),0 12px 32px rgb(51 40 35 / .10);--cardline:transparent;--segsel:#ffffff;
+ --sh1:0 1px 2px rgb(51 40 35 / .06),0 2px 8px rgb(51 40 35 / .06);--sh2:0 4px 12px rgb(51 40 35 / .08),0 12px 32px rgb(51 40 35 / .10);--popsh:0 4px 12px rgb(51 40 35 / .10),0 14px 36px rgb(51 40 35 / .14);--popborder:#e8ddd6;--cardline:transparent;--segsel:#ffffff;--segink:#47413e;
  --r1:10px;--r2:14px;--r3:20px;--pill:999px;--tap:48px;--ease:cubic-bezier(.25,.1,.25,1);--ease-out:cubic-bezier(.2,.8,.2,1);
  --font:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","微軟正黑體",system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--cardline:#3d3532;--segsel:#4a403d}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--cardline:#3d3532;--segsel:#4a403d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--warn:#f5b971;--warnbg:#3a2a17;--info:#9cc7e6;--infobg:#1b2a35;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--popsh:0 10px 32px rgb(0 0 0 / .55);--popborder:#4f4541;--cardline:#3d3532;--segsel:#4a403d;--segink:#d8d0cb}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--warn:#f5b971;--warnbg:#3a2a17;--info:#9cc7e6;--infobg:#1b2a35;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--popsh:0 10px 32px rgb(0 0 0 / .55);--popborder:#4f4541;--cardline:#3d3532;--segsel:#4a403d;--segink:#d8d0cb}
 :root[data-theme=light]{color-scheme:light}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:var(--ease)}
@@ -35,13 +35,13 @@ a{color:var(--accent)}
 header.band{background:var(--surface);background-image:linear-gradient(90deg,var(--rose),var(--sun));background-size:100% 3px;background-repeat:no-repeat;border-bottom:1px solid var(--line);padding-top:20px}
 .brand{display:flex;align-items:center;gap:16px;margin:0 0 12px}
 .logo{display:block;height:48px;width:auto;flex:none}
-.home{appearance:none;background:none;border:0;padding:0;cursor:pointer;flex:none}
+.home{appearance:none;background:none;border:0;padding:0;cursor:pointer;flex:none;display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 .brand .titles{border-left:1px solid var(--line);padding-left:16px}
-.org{font-size:15px;color:var(--mute);margin:0;line-height:1.4}
+.org{font-size:14px;color:var(--mute);margin:0;line-height:1.4}
 h1{font-size:clamp(24px,3vw,30px);line-height:1.25;margin:2px 0 0;font-weight:700;color:var(--ink)}
 .me{margin-left:auto;position:relative;align-self:flex-start}
 .me summary{list-style:none}.me summary::-webkit-details-marker{display:none}
-.me-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));box-shadow:var(--sh2);border-radius:var(--r3)}
+.me-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));box-shadow:var(--popsh);border:1px solid var(--popborder);border-radius:var(--r3)}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -8px}
 .tdiv{flex:none;align-self:center;width:1px;height:22px;margin:0 6px;background:var(--line)}.tab{appearance:none;flex:none;border:0;background:transparent;color:var(--mute);font:inherit;font-size:17px;padding:10px 14px;min-height:var(--tap);transition:color .12s var(--ease);cursor:pointer;position:relative;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .tab:hover{color:var(--ink)}
@@ -53,15 +53,15 @@ h2.sec:first-child{margin-top:0}
 .sub{color:var(--mute);margin:-8px 0 16px;font-size:16px}
 /* 數字摘要 */
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:12px;margin:0 0 24px}
-.todo2{display:grid;gap:0}.tside{display:grid;gap:12px;align-content:start;margin:0 0 20px}.tmain{min-width:0}.tsh{font-size:17px;margin:4px 0 0}.tattn{display:grid;gap:6px}.al{appearance:none;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:baseline;gap:6px;padding:8px 10px;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);font-size:15px}.al .go{margin-left:auto;color:var(--mute)}.al:hover{background:var(--soft)}.al b{font-size:18px;font-variant-numeric:tabular-nums}.al.w{background:var(--coralbg);color:var(--ink)}.al.w b{color:var(--coral)}.tattn .quiet{font-size:13px;color:var(--mute);padding:2px 2px 0}
-.qs{display:grid;gap:8px}.qs h3{margin:0 0 2px;font-size:17px}.qcard{appearance:none;text-align:left;border:1px solid var(--cardline);background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh1);padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-height:var(--tap)}.qcard b{font-size:17px;white-space:nowrap}.qcard span{font-size:14px;color:var(--mute)}
+.todo2{display:grid;gap:0}.tside{display:grid;gap:12px;align-content:start;margin:0 0 20px}.tmain{min-width:0}.tsh{font-size:17px;margin:4px 0 0}.tattn{display:grid;gap:6px}.al{appearance:none;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:6px;min-height:var(--tap);padding:10px 12px;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);font-size:15px}.al .go{margin-left:auto;color:var(--mute);font-size:18px}.al:hover{background:var(--soft)}.al b{font-size:18px;font-variant-numeric:tabular-nums}.al.w{background:var(--coralbg);color:var(--ink)}.al.w b{color:var(--coral)}.tattn .quiet{font-size:14px;color:var(--mute);padding:2px 2px 0}
+.qs{display:grid;gap:8px}.qs h3{margin:0 0 2px;font-size:17px}.qcard{appearance:none;text-align:left;border:1px solid var(--cardline);background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh1);padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:6px 10px;min-height:var(--tap);transition:box-shadow .18s var(--ease),background-color .15s var(--ease)}.qcard:hover{box-shadow:var(--sh2);background:var(--soft)}.qcard .qm{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1;min-width:0}.qcard b{font-size:17px;white-space:nowrap}.qcard span{font-size:14px;color:var(--mute)}.qcard .go{margin-left:auto;color:var(--mute);font-size:20px;line-height:1}
 @media(min-width:600px) and (max-width:899px){.qs{grid-template-columns:1fr 1fr;gap:10px}.qs h3{grid-column:1/-1}}
 @media(min-width:900px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
-.calcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}.calic{flex:none;width:44px;height:44px;border-radius:var(--r1);display:grid;place-items:center;background:var(--coralbg);color:var(--accent)}.calt{flex:1;min-width:200px;display:grid;gap:2px}.calt b{font-size:17px}.calbtns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.calcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}.sheet .calcard{background:var(--soft);box-shadow:none;border-color:var(--line)}.calic{flex:none;width:44px;height:44px;border-radius:var(--r1);display:grid;place-items:center;background:var(--coralbg);color:var(--accent)}.calt{flex:1;min-width:200px;display:grid;gap:2px}.calt b{font-size:17px}.calbtns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .fig{padding:16px 20px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}
 .fig b{display:block;font:700 clamp(28px,3.6vw,36px)/1.15 var(--font);font-variant-numeric:tabular-nums}
-.fig span{font-size:16px;color:var(--mute)}.fig.warn b{color:var(--coral)}button.fig{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.fig[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}.bar .grow{flex:1 1 220px}
+.fig span{font-size:16px;color:var(--mute)}.fig.warn b{color:var(--coral)}button.fig{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;transition:box-shadow .18s var(--ease),transform .18s var(--ease),border-color .18s var(--ease)}@media (hover:hover){button.fig:hover{box-shadow:var(--sh2);transform:translateY(-2px);border-color:var(--line)}}button.fig[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}.bar .grow{flex:1 1 220px;width:auto}.bar .sq-inp{flex:1 1 220px;max-width:280px}.bar .sq-sel{max-width:180px}.mexport{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap}.mexport input[type=month]{width:auto;min-width:160px}
 /* 欄位 */
 input,select,textarea{font:inherit;font-size:18px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:var(--r1);padding:10px 14px;width:100%;min-height:var(--tap);transition:border-color .12s var(--ease),box-shadow .12s var(--ease)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
@@ -75,13 +75,13 @@ textarea{resize:vertical;line-height:1.55;min-height:88px}
 .opts label{display:inline-flex;align-items:center;gap:10px;border-radius:var(--r1);padding:8px 12px 8px 6px;cursor:pointer;min-height:var(--tap)}
 .opts label:hover{background:var(--soft)}
 .opts label:has(input:checked){font-weight:700}
-.opts input,.ck input{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;flex:none;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);padding:0;margin:0;cursor:pointer}
+.opts input,.ck input,.pick input{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;flex:none;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);padding:0;margin:0;cursor:pointer}
 .opts input[type=radio]{border-radius:50%}
 input[type=checkbox]:checked{box-shadow:none!important;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E") center/16px no-repeat!important}
 :root[data-theme=dark] input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1716%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E")!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1716%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E")!important}}
-.opts input:checked,.ck input:checked{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface)}
-.opts input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.opts input:checked,.ck input:checked,.pick input:checked{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface)}
+.opts input:focus-visible,.pick input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .opts input:disabled{cursor:default}
 /* 按鈕 */
 .btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:17px;font-weight:600;line-height:1.2;border-radius:var(--pill);padding:10px 22px;min-height:var(--tap);cursor:pointer;border:0;background:var(--accent);color:var(--onaccent);text-decoration:none;white-space:nowrap;transition:background-color .12s var(--ease),transform .12s var(--ease)}
@@ -96,7 +96,7 @@ input[type=checkbox]:checked{box-shadow:none!important;background:var(--accent) 
 .btn.ok{background:var(--okbg);color:var(--ok)}
 .btn.ok:hover:not(:disabled){background:color-mix(in srgb,var(--okbg) 85%,var(--ok))}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.chip{appearance:none;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:16px;line-height:1.3;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:8px 16px;min-height:44px;cursor:pointer;text-decoration:none;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
+.chip{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:16px;line-height:1.3;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:8px 16px;min-height:44px;min-width:44px;cursor:pointer;text-decoration:none;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
 .chip:hover{background:var(--soft)}.chip[aria-pressed=true]{background:var(--lime);border-color:transparent;color:var(--accent);font-weight:600}.chip[aria-pressed=true]::before{content:"✓"}
 /* 容器 */
 .sheet,.card,.empty,.scroll{border:1px solid var(--cardline);border-radius:var(--r2);background:var(--surface);box-shadow:var(--sh1)}
@@ -120,7 +120,7 @@ button.card{appearance:none}
 .alert{background:var(--coralbg);color:var(--ink);padding:14px 18px;border-radius:var(--r2);margin:0 0 16px}
 .info{background:var(--lime);padding:14px 18px;border-radius:var(--r2);margin:0 0 16px}
 .pill{display:inline-block;font-size:14px;padding:2px 10px;border-radius:99px;background:var(--soft);white-space:nowrap;font-weight:600}
-.pill.s-草稿{background:#fdf0e0;color:#8a5200}.pill.s-送審{background:var(--lime);color:var(--accent)}.pill.s-核可{background:var(--okbg);color:var(--ok)}.pill.s-退回,.pill.late{background:var(--coralbg);color:var(--coral)}.pill.s-未填{background:var(--soft);color:var(--mute);font-weight:400}
+.pill.s-草稿,.pill.today{background:var(--warnbg);color:var(--warn)}.pill.s-送審{background:var(--lime);color:var(--accent)}.pill.s-核可{background:var(--okbg);color:var(--ok)}.pill.s-退回,.pill.late{background:var(--coralbg);color:var(--coral)}.pill.s-未填{background:var(--soft);color:var(--mute);font-weight:400}
 /* 表格 */
 table{border-collapse:collapse;width:100%;font-size:17px}
 th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -150,7 +150,8 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .cl tr.flag td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 /* 填寫進度、未完成提示 */
 .prog{display:flex;align-items:center;gap:8px;flex:0 1 auto;margin-right:8px;font-size:15px;color:var(--mute);white-space:nowrap}
-@media(max-width:600px){.prog{flex:1 0 100%;margin:0}.actions .msg{flex-basis:100%;font-size:14px}}
+.actions .br{display:none}@media(min-width:601px){.actions .msg{order:5}}
+@media(max-width:600px){.prog{flex:0 0 auto;margin:0;order:-2;font-size:14px}.actions .msg{flex:1 1 0;min-width:0;text-align:right;font-size:14px;order:-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.actions .btn{flex:1 1 44%}.actions .br{display:block;flex:1 0 100%;height:0;order:-1;margin:-4px 0}}
 .prog .pb{flex:0 0 96px;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.prog .pb i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s}
 .prog .fl{color:var(--coral);font-weight:700}
 .f.miss>.lab{color:var(--coral)}.f.miss>.lab::after{content:"請填寫";margin-left:10px;font-size:14px;font-weight:500}
@@ -163,6 +164,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .files a{color:var(--accent)}
 /* 動作列 */
 .actions{position:sticky;bottom:0;margin-inline:-16px;padding-inline:16px!important;border-radius:var(--r2) var(--r2) 0 0;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.actions{background:var(--surface)}}
 .actions .msg{flex:1 1 200px;font-size:16px;color:var(--mute)}
 .head2{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin:0 0 16px}
 .head2 h2{margin:0;font-size:28px;line-height:1.25;color:var(--ink)}
@@ -170,21 +172,32 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .back:hover{text-decoration:underline;text-underline-offset:.2em}
 /* 浮層 */
 .over{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:24px max(5vw,16px) 48px}
-.over .in{max-width:560px;margin:0 auto}.over h2{font-size:30px;margin:0 0 4px;color:var(--ink)}
-.over form{display:grid;gap:16px;margin-top:16px}.over .row{display:flex;gap:8px;flex-wrap:wrap}
-.err{color:var(--coral);font-size:17px;min-height:1.5em}
-.modal{position:fixed;inset:0;z-index:80;background:rgb(0 0 0 / .4);display:grid;place-items:center;padding:16px}
-.modal-in{background:var(--surface);border-radius:var(--r3);padding:24px;max-width:520px;width:100%;box-shadow:0 12px 40px rgb(0 0 0 / .25);max-height:90vh;overflow:auto;animation:pop .36s var(--ease-out)}
+.over.login-over{display:grid;align-content:center;padding:32px max(5vw,16px) 48px}
+.over .in{max-width:560px;margin:0 auto;width:100%}.over h2{font-size:30px;margin:0 0 4px;color:var(--ink)}
+.over form{display:grid;gap:14px;margin-top:16px}.over .row{display:flex;gap:8px;flex-wrap:wrap}
+.login-brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.login-brand img{height:40px;width:auto;flex:none;display:block}
+.login-brand .lt{border-left:1px solid var(--line);padding-left:12px;min-width:0}
+.login-brand .lt .org{display:block;font-size:14px;color:var(--mute);margin:0;white-space:normal}
+.login-brand .lt strong{display:block;font-size:20px;line-height:1.3;color:var(--ink)}
+.login-card{background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r3);box-shadow:var(--sh1);padding:28px 24px}
+.login-code::placeholder{letter-spacing:normal}
+@media(max-width:600px){.over.login-over{align-content:start;padding-top:24px}.login-card{padding:22px 18px}.login-brand img{height:34px}}
+.err{color:var(--coral);font-size:16px;min-height:1.5em}.err:empty{display:none;min-height:0}
+.modal{position:fixed;inset:0;z-index:80;background:rgb(0 0 0 / .45);display:grid;place-items:center;padding:16px}
+.modal-in{position:relative;background:var(--surface);border:1px solid var(--popborder);border-radius:var(--r3);padding:24px;max-width:520px;width:100%;box-shadow:var(--popsh);max-height:90vh;overflow:auto;animation:pop .36s var(--ease-out)}
+.modal-x{appearance:none;position:absolute;top:12px;right:12px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:var(--pill);background:transparent;color:var(--mute);font-size:20px;line-height:1;cursor:pointer;transition:background-color .12s var(--ease),color .12s var(--ease)}
+.modal-x:hover{background:var(--soft);color:var(--ink)}
 @keyframes pop{from{opacity:0;transform:translateY(12px)}}
-.modal-in h3{margin:0 0 8px;font-size:22px;color:var(--ink)}.modal-in .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.modal-in h3{margin:0 0 8px;padding-right:44px;font-size:22px;color:var(--ink)}.modal-in .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 /* 分段控制：選取的膠囊會滑到點選的選項（--i 第幾個、--n 共幾個，由 segSync() 設定） */
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;background:var(--fill);border-radius:var(--pill);isolation:isolate}
 .seg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,3));transform:translateX(calc(var(--i,0) * 100%));border-radius:var(--pill);background:var(--segsel);box-shadow:0 1px 2px rgb(0 0 0 / .12),0 2px 6px rgb(0 0 0 / .08);transition:transform .32s cubic-bezier(.3,1.2,.5,1)}
 .seg.noi::before{opacity:0}
-.seg button{appearance:none;font:inherit;font-size:16px;min-height:42px;border:0;border-radius:var(--pill);background:transparent;color:var(--mute);cursor:pointer;transition:color .22s var(--ease)}
+.seg button{appearance:none;font:inherit;font-size:15px;min-height:44px;border:0;border-radius:var(--pill);background:transparent;color:var(--segink);cursor:pointer;transition:color .22s var(--ease)}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{color:var(--ink);font-weight:600}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 24px;border-radius:var(--pill);z-index:90;font-size:16px;font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .2);animation:tin .22s var(--ease-out)}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:12px 24px;border-radius:var(--pill);z-index:90;font-size:16px;font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .2);animation:tin .22s var(--ease-out)}
 @keyframes tin{from{opacity:0;transform:translate(-50%,8px)}}
 .pwbox{position:relative}.pwbox input{padding-right:48px}.eye{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}.eye:hover,.eye:focus-visible{color:var(--accent)}
 .duties{display:grid;gap:8px;margin-top:12px}
@@ -193,8 +206,8 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .dt{display:grid;gap:2px}.dt b{font-size:18px}.dt .note{font-size:14px}.dp{display:flex;flex-wrap:wrap;gap:6px}
 .ptag.who{background:var(--lime);color:var(--ink);font-size:15px;padding:2px 10px}.de{color:var(--accent);font-size:15px;font-weight:700}
 .pick{display:grid;gap:12px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r1);padding:8px 12px}
-.pg h4{margin:4px 0;font-size:15px;color:var(--mute)}.pick label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.pick input{width:20px;height:20px;min-height:0}
-@media(max-width:600px){.duty{grid-template-columns:1fr}.de{display:none}}
+.pg h4{margin:4px 0;font-size:15px;color:var(--mute)}.pick label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 0;cursor:pointer}.pick input{width:22px;height:22px;min-height:0}
+@media(max-width:600px){.duty{grid-template-columns:1fr auto}.duty .dp{grid-column:1/-1}.de{font-size:18px;color:var(--mute);font-weight:400}.de span{display:none}.de::after{content:"›"}.pick label{min-height:48px}}
 /* 管理：左側選單 */
 .adm{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .side{position:sticky;top:12px;display:grid;gap:2px;padding-top:4px}
@@ -205,13 +218,14 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .adm-main>h2.sec{margin-top:4px}
 @media(max-width:600px){.adm{grid-template-columns:1fr;gap:12px}
  .side{position:static;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior:none;touch-action:pan-x;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0;scroll-snap-type:x proximity}
- .side a{border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:12px 14px;line-height:1.4;white-space:nowrap;flex:none;scroll-snap-align:start}.side a b{font-size:15px}.side a span{display:none}
- .side a[aria-current=page]{background:none;border-bottom-color:transparent;position:relative}.side a[aria-current=page]::after{content:"";position:absolute;left:14px;right:14px;bottom:-3px;height:3px;border-radius:2px;background:var(--accent);animation:grow .32s var(--ease-out)}}
-.tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
-.tpt{flex:none;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:#dbe7fb;color:#1d4f9c}.tpt.t-試算表{background:#d9f0df;color:#1e6b34}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
-.tplbox .tplf{max-width:none}.chip.upl{min-height:32px;padding:4px 10px;font-size:14px}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
+ .side a{border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:12px 10px;min-height:44px;line-height:1.4;white-space:nowrap;flex:none;scroll-snap-align:start;align-items:center}.side a b{font-size:14px}.side a span{display:none}
+ .side a[aria-current=page]{background:none;border-bottom-color:transparent;position:relative}.side a[aria-current=page]::after{content:"";position:absolute;left:10px;right:10px;bottom:-3px;height:3px;border-radius:2px;background:var(--accent);animation:grow .32s var(--ease-out)}}
+.tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px;min-height:36px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
+.tpt{flex:none;font-size:13px;font-weight:700;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:var(--infobg);color:var(--info)}.tpt.t-試算表{background:var(--okbg);color:var(--ok)}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
+.tplbox .tplf{max-width:none}.chip.upl{min-height:36px;padding:6px 12px;font-size:14px}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
+@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
-#sf .fields>.f{display:flex;flex-direction:column}#sf .fields>.f>input,#sf .fields>.f>select{margin-top:auto}
+#sf .fields>.f{display:flex;flex-direction:column}
 #fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}#fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
 .sheet>p,.sheet>.note{margin:0;padding:0 24px}@media(max-width:600px){.sheet>p,.sheet>.note{padding:0 16px}}
 /* 全站隱藏捲軸（仍可用滑鼠滾輪、觸控捲動） */
@@ -219,7 +233,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 /* 人員 */
 section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10px;font-size:22px;color:var(--ink);margin:0 0 12px}
 .depts{display:grid;gap:16px}.dept h4{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:17px;color:var(--mute)}
-.people{display:grid;grid-template-columns:repeat(auto-fill,300px);justify-content:start;gap:12px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
 .person{appearance:none;font:inherit;text-align:left;color:var(--ink);display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);border-radius:var(--r2);padding:14px 16px;cursor:pointer;transition:box-shadow .22s var(--ease),transform .22s var(--ease)}
 .person:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
 /* 人名格子 */
@@ -231,24 +245,24 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .pickbox .chip{min-height:36px;padding:4px 12px}
 .pickbox .note{font-size:15px}.person.off{opacity:.55}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--soft);color:var(--ink)}
-.av.r0{background:#a8464c;color:#fff}.av.r1{background:#e07b7f;color:#222}.av.r2{background:#f5a65b;color:#222}.av.r3{background:#fbe4e5;color:#7a2e32}.av.r4{background:#e6f2e8;color:#2e6b3a}
+.av.r0{background:#a8464c;color:#fff}.av.r1{background:#e07b7f;color:#1a1716}.av.r2{background:#f5a65b;color:#1a1716}.av.r3{background:var(--lime);color:var(--accent)}.av.r4{background:var(--okbg);color:var(--ok)}
 .pinfo{display:grid;gap:2px;min-width:0}.pinfo b{font-size:18px}
 .ptags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.ptag,.rpill{font-size:13px;line-height:1.5;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mute);overflow-wrap:anywhere}
+.ptag,.rpill{font-size:14px;line-height:1.45;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mute);overflow-wrap:anywhere}
 .ptag.warn{background:var(--coralbg);color:var(--coral)}
 /* 「負責：…」永遠一行，太長就省略，完整文字在 title（滑鼠停留或手機長按） */
 .ptag[title="對應總表職稱"]{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
-.rpill.r0{background:#a8464c;color:#fff}.rpill.r1{background:#e07b7f;color:#222}.rpill.r2{background:#f5a65b;color:#222}.rpill.r3{background:var(--lime);color:var(--ink)}.rpill.r4{background:var(--okbg);color:var(--ok)}
-.plast{font-size:13px;text-align:right;line-height:1.4}
-.chip .note{margin-left:2px;font-size:13px}
+.rpill.r0{background:#a8464c;color:#fff}.rpill.r1{background:#e07b7f;color:#1a1716}.rpill.r2{background:#f5a65b;color:#1a1716}.rpill.r3{background:var(--lime);color:var(--ink)}.rpill.r4{background:var(--okbg);color:var(--ok)}
+.plast{font-size:14px;text-align:right;line-height:1.4}
+.chip .note{margin-left:2px;font-size:14px}
 .modal-in.wide{max-width:640px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:600px){.people{grid-template-columns:1fr}.g2{grid-template-columns:1fr}.plast{display:none}.person{grid-template-columns:auto 1fr}}
 @media(max-width:600px){
  .brand{gap:12px}.logo{height:40px}.brand .titles{padding-left:12px}.me summary span{display:none}
- .figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fig{padding:12px 14px}
+ .figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.figs>:last-child:nth-child(odd){grid-column:1/-1}.fig{padding:12px 14px}
  table{font-size:16px}th,td{padding:10px 8px}
  .sheet>h2{padding:16px 16px 4px}.fields{padding:12px 16px 20px}
- .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:table-row}
+ .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:block;padding:8px 10px}
 }
 @media print{header.band,.actions,.bar,.back{display:none}.sheet{break-inside:avoid}}
 /* ---------- 動畫（DESIGN.md §5：說明發生了什麼、只動 opacity/transform、快進慢停；減少動態時全部關閉） ---------- */
@@ -279,7 +293,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .me[open] .me-pop{animation:up .22s var(--ease-out)}
 .toast.out{animation:tout .2s ease-in forwards}
 /* 載入骨架 */
-.skel{display:grid;gap:16px}.skel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.skel{display:grid;gap:16px}.sr,.skel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sk{border-radius:var(--r2);background:linear-gradient(90deg,var(--soft) 25%,var(--surface) 50%,var(--soft) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite;min-height:20px}
 .sk.t{height:30px;width:min(240px,60%);border-radius:var(--r1)}.sk.l{height:18px;width:min(420px,90%);border-radius:var(--r1)}
 .skel .row3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}.skel .row3 .sk{height:120px}
@@ -292,69 +306,75 @@ html{-webkit-tap-highlight-color:transparent}
 @media (min-width:601px) and (max-width:1024px){
  .adm{grid-template-columns:200px minmax(0,1fr);gap:24px}
  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
- .people{grid-template-columns:repeat(auto-fill,280px)}
+ .people{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 }
 /* 手機（≤600px） */
 @media (max-width:600px){
  header.band{padding-top:12px}
  .brand{gap:10px;margin-bottom:4px;align-items:center}
  .brand .titles{padding-left:10px;min-width:0;flex:1}
- .org{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .org{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  h1{font-size:22px}
  .me{align-self:center}
  .tab{padding:10px 12px;font-size:16px}
  main.band{padding-block:16px 96px}
  h2.sec{font-size:22px;margin-top:24px}
  .head2 h2{font-size:24px}
- .actions{gap:8px}.actions .btn{flex:1 1 40%;min-height:52px}.actions .msg{order:3}
+ .actions{gap:8px}.actions .btn{flex:1 1 40%;min-height:50px}
  .modal{align-items:end;padding:0}
- .modal-in{border-radius:var(--r3) var(--r3) 0 0;max-height:92vh;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));animation:sheetup .36s var(--ease-out)}
+ .modal-in{border-radius:var(--r3) var(--r3) 0 0;max-height:92vh;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px));animation:sheetup .36s var(--ease-out)}
+ .modal-in::before{content:"";display:block;width:38px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
  .modal-in .row{flex-direction:column-reverse}.modal-in .row .btn{width:100%}
- .bar>input,.bar>select,.bar>.grow{flex:1 1 100%}
- /* 表單清單、總覽：表格改成一列一張卡 */
- #fl table,#ol table{display:block;min-width:0!important}#fl thead,#ol thead{display:none}#fl tbody,#ol tbody{display:block}
- #fl tr,#ol tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:12px 16px;border-bottom:1px solid var(--line)}
- #fl tr:last-child,#ol tr:last-child{border-bottom:0}
- #fl td,#ol td{border:0;padding:0;font-size:15px;color:var(--mute)}
- #fl td:nth-child(2),#ol td:nth-child(2){order:-1;flex:1 1 100%;font-size:17px;font-weight:600;color:var(--ink)}
- #ol tr.late td:first-child{box-shadow:none}#ol tr.late{box-shadow:inset 4px 0 0 var(--coral)}
+ .bar>input,.bar>select,.bar>.grow,.bar .sq-inp,.bar .sq-sel{flex:1 1 100%;max-width:none;width:100%}
+ .mexport{margin-left:0;width:100%}.mexport input[type=month]{flex:1 1 0;min-width:0}
+ /* 表單清單、總覽、單一表單、審核：表格改成一列一張卡 */
+ #fl table,#ol table,.stack-tbl table{display:block;min-width:0!important}#fl thead,#ol thead,.stack-tbl thead{display:none}#fl tbody,#ol tbody,.stack-tbl tbody{display:block}
+ #fl tr,#ol tr,.stack-tbl tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
+ #fl tr:last-child,#ol tr:last-child,.stack-tbl tr:last-child{border-bottom:0}
+ #fl td,#ol td,.stack-tbl td{border:0;padding:0;font-size:15px;color:var(--mute)}
+ #fl td:nth-child(2),#ol td:nth-child(2),.stack-tbl .st-main{order:-1;flex:1 1 100%;font-size:17px;font-weight:600;color:var(--ink)}
+ #fl tr.go,#ol tr.go,.stack-tbl tr.go{padding-right:32px}
+ #fl tr.go::after,#ol tr.go::after,.stack-tbl tr.go::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:20px;line-height:1}
+ #ol tr.late td:first-child,.stack-tbl tr.late td:first-child{box-shadow:none}#ol tr.late,.stack-tbl tr.late{box-shadow:inset 4px 0 0 var(--coral)}
  /* 其他表格：保持欄寬，左右滑動看 */
  .scroll table:not(.cl){min-width:560px}
 }
 /* 手機頁首：一列（小標誌、短標題、使用者圖示）；字與間距再縮小 */
 @media (max-width:600px){
  header.band{padding-top:8px;padding-bottom:4px}
- .brand{flex-wrap:nowrap;gap:8px;margin-bottom:6px}
+ .brand{flex-wrap:nowrap;gap:8px;margin-bottom:4px}
  .logo{height:30px}
+ .home{min-height:44px;min-width:44px}
  .brand .titles{flex:1 1 0;min-width:0;padding-left:10px}
  .org{display:none}
- h1{font-size:17px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ h1{font-size:18px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .me{flex:none}
- .me summary{min-width:36px;min-height:36px;padding:0;justify-content:center}
- .tab{padding:8px 10px;font-size:15px}
+ .me summary{min-width:44px;min-height:44px;padding:0;justify-content:center}
+ .tdiv{margin:0 3px}
+ .tab{padding:8px 9px;font-size:15px;min-height:44px}
  .qs{gap:6px}.qs h3{font-size:16px}
  .qcard{padding:10px 12px}.qcard b{font-size:16px}.qcard span{font-size:14px}
  .empty{padding:20px 16px}
- .empty b{font-size:17px;margin-bottom:2px}
+ .empty b{font-size:17px;margin-bottom:4px}
  .empty{font-size:14px}
- h2.sec{font-size:19px;margin-top:18px}
+ h2.sec{font-size:20px;margin-top:18px}
 }
 @keyframes sheetup{from{transform:translateY(40px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.modal-in{animation:none}}
 /* ---------- 自製日期與時間選擇器 ---------- */
 .dtbox{position:relative;display:flex;align-items:center}
-.dtbox input[data-dt]{padding-right:44px;cursor:pointer;font-variant-numeric:tabular-nums}
+.dtbox input[data-dt]{padding-right:48px;cursor:pointer;font-variant-numeric:tabular-nums}
 .dtbox input[data-dt]:disabled{cursor:default}
-.dtbtn{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}
+.dtbtn{appearance:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:var(--r1)}
 .dtbtn:hover,.dtbox:focus-within .dtbtn{color:var(--accent)}
 .dtbox:has(input:disabled) .dtbtn{pointer-events:none;opacity:.45}
 .dtback{position:fixed;inset:0;z-index:110;background:transparent}
-.dtpop{position:fixed;z-index:111;width:min(320px,calc(100vw - 16px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r2);box-shadow:0 16px 40px rgb(0 0 0 / .22);padding:12px;user-select:none}
+.dtpop{position:fixed;z-index:111;width:min(320px,calc(100vw - 16px));background:var(--surface);color:var(--ink);border:1px solid var(--popborder);border-radius:var(--r2);box-shadow:var(--popsh);padding:12px;user-select:none}
 .dt-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .dt-hd b{font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .dt-nav{appearance:none;width:var(--tap);height:var(--tap);display:grid;place-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:18px;cursor:pointer}
 .dt-nav:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
-.dt-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--mute);margin-bottom:4px}
+.dt-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:14px;color:var(--mute);margin-bottom:4px}
 .dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;min-height:40px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
 .dtd:hover{background:var(--soft)}
@@ -365,7 +385,7 @@ html{-webkit-tap-highlight-color:transparent}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dtd.sel{color:#1a1716}}
 .dt-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
 .dt-col-wrap{display:flex;flex-direction:column;gap:4px}
-.dt-col-lab{font-size:13px;color:var(--mute);text-align:center}
+.dt-col-lab{font-size:14px;color:var(--mute);text-align:center}
 .dt-col{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r1);padding:4px;display:flex;flex-direction:column;gap:2px}
 .dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;min-height:42px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
 .dtt:hover{background:var(--soft)}
@@ -380,27 +400,27 @@ html{-webkit-tap-highlight-color:transparent}
  .dtd,.dtt{min-height:48px;font-size:17px}
  .dt-ft .btn{min-height:48px;flex:1}
 }
-/* 手機字級與間距：只在 600px 以下生效，按鈕與頁籤保留 48px 觸控區 */
+/* 手機字級與間距：只在 600px 以下生效，按鈕與頁籤保留 44–48px 觸控區，字級不低於 14px */
 @media (max-width:600px){
  body{font-size:16px;line-height:1.5}
- h1{font-size:20px}
- h2.sec,.sec{font-size:19px;margin:14px 0 8px}
- .sheet>h2{font-size:17px;padding:14px 16px 4px}
- .org{font-size:12px}
+ h1{font-size:18px}
+ h2.sec,.sec{font-size:20px;margin:14px 0 8px}
+ .sheet>h2{font-size:18px;padding:14px 16px 4px}
+ .org{font-size:14px}
  .f>.lab,.lab{font-size:15px}
- .f .hint,.note,.sub{font-size:13px}
+ .f .hint,.note,.sub{font-size:14px}
  .f{gap:4px}.fields{gap:10px;padding:10px 16px 16px}
- .fig{padding:10px 12px}.fig b{font-size:24px}.fig span{font-size:13px}
+ .fig{padding:10px 12px}.fig b{font-size:24px}.fig span{font-size:14px}
  .figs{gap:8px}
  .card{padding:12px 14px}
  .qcard{padding:10px 12px}
  table{font-size:14px}th,td{padding:6px 6px}
  .bar{gap:6px;margin:8px 0}.bar .chip{font-size:14px;padding:6px 12px}
  .btn{font-size:15px;padding-inline:16px}
- .tab{font-size:15px;padding:8px 10px}
+ .tab{font-size:15px;padding:8px 9px}
  .band{padding-top:8px;padding-bottom:4px}
 }
-.logs{border-top:1px solid var(--line)}.logr{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:8px 4px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap}.logr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.logr .lt{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}.logr .lw{flex:none;font-weight:600}.logr .la{flex:none;color:var(--accent)}.logr .lx{flex:none;max-width:90px;color:var(--mute)}.logr .ld{flex:1 1 0}.logr[aria-expanded=true]{white-space:normal}.logr[aria-expanded=true] span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}@media(max-width:600px){.logr .lx{display:none}.logr .lt{font-size:13px}.logr{font-size:14px;gap:8px}}
+.logs{border-top:1px solid var(--line)}.logr{display:flex;gap:10px;align-items:baseline;width:100%;min-height:46px;padding:10px 8px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;transition:background-color .12s var(--ease)}.logr:hover{background:var(--soft)}.logr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.logr .lt{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}.logr .lw{flex:none;font-weight:600}.logr .la{flex:none;color:var(--accent)}.logr .lx{flex:none;max-width:110px;color:var(--mute)}.logr .ld{flex:1 1 0}.logr::after{content:"▾";flex:none;color:var(--mute);font-size:14px;margin-left:4px;transition:transform .18s var(--ease)}.logr[aria-expanded=true]::after{transform:rotate(180deg)}.logr[aria-expanded=true]{white-space:normal;flex-wrap:wrap;background:var(--soft)}.logr[aria-expanded=true] span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}.logr[aria-expanded=true] .ld{flex:1 0 100%;margin-top:2px}@media(max-width:600px){.logr .lx{display:none}.logr[aria-expanded=true] .lx{display:inline;max-width:none}.logr .lt{font-size:14px}.logr{font-size:14px;gap:6px 8px;padding:10px 4px}}
 /* 表單設定：填寫人、審核人改成一行文字，不再用方框 */
 .names{display:block;min-width:0;max-width:none}
 .names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:nowrap}
@@ -409,50 +429,48 @@ html{-webkit-tap-highlight-color:transparent}
 #fcl td:nth-child(6){min-width:11em}
 @media(max-width:600px){#fcl td{padding:6px 6px}}
 .fq{flex:1 1 220px;max-width:360px;min-width:180px;min-height:44px;font:inherit;font-size:16px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill);background:var(--surface);color:var(--ink)}
-/* 桌機頁首精簡：貼邊、較矮（參考 YouTube 頂欄） */
+.url-wrap{display:inline-block;padding:6px 0;min-height:44px;overflow-wrap:anywhere;word-break:break-all;line-height:1.5}
+/* 平板與桌機頁首精簡 */
 @media (min-width:601px){
- header.band{padding-top:10px;padding-left:clamp(12px,1.2vw,20px);padding-right:clamp(12px,1.2vw,20px)}
+ header.band{padding-top:10px;padding-bottom:6px;padding-left:clamp(12px,1.2vw,20px);padding-right:clamp(12px,1.2vw,20px)}
  header.band .brand{margin-bottom:4px}
  header.band .logo{height:40px}
  header.band h1{font-size:22px}
- header.band .org{font-size:13px}
+ header.band .org{font-size:14px}
  header.band .brand .titles{padding-left:12px}
  header.band .tabs{margin:0 -4px}
+ header.band .me{align-self:center;flex:none;min-width:max-content}
 }
-/* 桌機單列頁首：標誌、標題、頁籤、使用者按鈕同一列（參考 YouTube 頂欄） */
-@media (min-width:601px){
- header.band .wrap{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:20px}
+/* 桌機（≥1024px）單列頁首：標誌、標題、頁籤、使用者按鈕同一列；768px 平板維持兩列避免裁切 */
+@media (min-width:1024px){
+ header.band{padding-bottom:8px}
+ header.band .wrap{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:20px;min-width:0}
  header.band .brand{display:contents}
- header.band .home{order:1}
- header.band .titles{order:2;margin:0}
+ header.band .home{order:1;flex:none}
+ header.band .titles{order:2;margin:0;min-width:0}
  header.band #tabs{order:3;justify-self:start;margin:0;min-width:0;max-width:100%}
  header.band .me{order:4}
-}
-/* 單列頁首：底部留白，標題不貼邊；使用者按鈕與標誌不被擠出 */
-@media (min-width:601px){
- header.band{padding-bottom:8px}
- header.band .wrap{min-width:0}
- header.band .me{flex:none;min-width:max-content}
- header.band .home{flex:none}
- header.band .titles{min-width:0}
 }
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
-/* 表單設定表格：桌機不左右捲動，欄位自動換行 */
+/* 表單設定表格：永遠保留容器內橫向捲動避免 768px 破版；寬桌機（≥1180px）自動展開不捲動 */
 @media (min-width:601px){
- #fcl{overflow-x:visible}
+ #fcl{overflow-x:auto}
  #fcl table{width:100%}
  #fcl td,#fcl th{padding:10px 8px}
  #fcl td:nth-child(1){width:48px}
- /* 欄寬：表單名稱至少 12 字寬、填寫人限 15 字寬（超過換行）、審核人與範本不換行 */
  #fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7),#fcl td:nth-child(8){white-space:nowrap}
- #fcl td:nth-child(3){min-width:12em;white-space:normal}
- #fcl td:nth-child(6){min-width:0;width:15em;white-space:normal}
+ #fcl td:nth-child(3){min-width:10em;white-space:normal}
+ #fcl td:nth-child(6){min-width:8em;white-space:normal}
  #fcl .names{min-width:0;max-width:none;white-space:normal}
  #fcl .tplc{white-space:nowrap}
  #fcl .tplf{max-width:150px}
  #fcl .upl{white-space:nowrap}
+}
+@media (min-width:1180px){
+ #fcl td:nth-child(3){min-width:12em}
+ #fcl td:nth-child(6){width:15em}
 }
 </style>
 </head><body>
@@ -460,10 +478,10 @@ html{-webkit-tap-highlight-color:transparent}
  <div class="brand">
   <button type="button" class="home" onclick="go('todo')" aria-label="回到首頁"><img class="logo" alt="雙福寶長照社團法人" width="133" height="48" src="logo.svg"></button>
   <div class="titles"><p class="org" id="org">雙福寶佛門老人長期照顧機構</p><h1>例行表單系統</h1></div>
-  <details class="me" id="me" hidden><summary class="chip"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="meName"></span></summary>
+  <details class="me" id="me" hidden><summary class="chip" aria-label="帳號與顯示設定"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="meName"></span></summary>
    <div class="me-pop card" style="cursor:default">
     <p style="margin:0" id="meRole" class="note"></p>
-    <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">亮色</button><button type="button" data-v="dark">暗色</button><button type="button" data-v="system">跟隨系統</button></div></div>
+    <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button></div>
    </div></details>
@@ -491,7 +509,7 @@ new MutationObserver(ms=>{const done=new Set();ms.forEach(m=>{const el=m.target;
 // 點選選項時輕輕彈一下
 document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;l.classList.remove("pop");void l.offsetWidth;l.classList.add("pop");l.addEventListener("animationend",()=>l.classList.remove("pop"),{once:true})});
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
-function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),220)},2600)}
+function toast(t){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.setAttribute("aria-live","polite");d.textContent=t;document.body.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),220)},2600)}
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
  wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
@@ -546,21 +564,24 @@ applyPrefs();
 
 // ---------- 登入 ----------
 function askLogin(){return new Promise(done=>{
- const el=document.createElement("div");el.className="over";el.id="login";
+ const el=document.createElement("div");el.className="over login-over";el.id="login";
  let mode="login",prefill=store.get("rf_lastid")||"";
+ const logoEl=$("header .logo"),logoSrc=logoEl?logoEl.getAttribute("src"):"",orgTxt=($("#org")&&$("#org").textContent)||"雙福寶佛門老人長期照顧機構";
+ const brandHtml=`<div class="login-brand">${logoSrc?`<img src="${esc(logoSrc)}" alt="雙福寶長照社團法人">`:""}<div class="lt"><span class="org">${esc(orgTxt)}</span><strong>例行表單系統</strong></div></div>`;
  const draw=(errMsg)=>{
   if(mode==="login"){
-   el.innerHTML=`<div class="in" style="max-width:440px"><h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
+   el.innerHTML=`<div class="in" style="max-width:440px"><div class="login-card">${brandHtml}<h2>請登入</h2><p class="note">帳號密碼請洽系統管理員。共用電腦用完請記得登出。</p>
     <form id="lf"><div class="f"><label class="lab" for="lid">帳號</label><input id="lid" autocomplete="username" autocapitalize="off" value="${esc(prefill)}"></div>
     <div class="f"><label class="lab" for="lpw">密碼</label><input id="lpw" type="password" autocomplete="current-password"></div>
-    <div class="err" id="lerr">${esc(errMsg||"")}</div>
+    <div class="err" id="lerr" role="alert">${esc(errMsg||"")}</div>
     <button class="btn" type="submit" style="width:100%;min-height:52px">登入</button>
-    <button class="btn ghost" type="button" id="tofirst" style="width:100%">首次登入（用 4 位代碼設定密碼）</button></form></div>`;
+    <button class="btn ghost" type="button" id="tofirst" style="width:100%">首次登入（用 4 位代碼設定密碼）</button></form></div></div>`;
    (prefill?$("#lpw",el):$("#lid",el)).focus();
    pwEye(el);
    $("#tofirst",el).onclick=()=>{prefill=$("#lid",el).value.trim();mode="first";draw("")};
-   $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;if(!id)return;
-    if(!pw){prefill=id;mode="first";draw("");return}
+   $("#lf",el).onsubmit=async ev=>{ev.preventDefault();const id=$("#lid",el).value.trim(),pw=$("#lpw",el).value;
+    if(!id){$("#lerr",el).textContent="請輸入帳號。";$("#lid",el).focus();return}
+    if(!pw){$("#lerr",el).textContent="請輸入密碼。若為首次登入尚未設定密碼，請點下方「首次登入」。";$("#lpw",el).focus();return}
     const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
     try{const x=await raw("login",id,pw);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
     catch(e){
@@ -568,14 +589,14 @@ function askLogin(){return new Promise(done=>{
      $("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入";
     }};
   }else{
-   el.innerHTML=`<div class="in" style="max-width:440px"><h2>首次登入</h2><p class="note">輸入管理員提供的 4 位數字代碼並自行設定密碼（至少 6 個字）。</p>
+   el.innerHTML=`<div class="in" style="max-width:440px"><div class="login-card">${brandHtml}<h2>首次登入</h2><p class="note">輸入管理員提供的 4 位數字代碼並自行設定密碼（至少 6 個字）。</p>
     <form id="flf"><div class="f"><label class="lab" for="fid">帳號</label><input id="fid" autocomplete="username" autocapitalize="off" value="${esc(prefill)}"></div>
-    <div class="f"><label class="lab" for="fcode">首次登入代碼（4 位數字）</label><input id="fcode" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="one-time-code" placeholder="例：0428" style="letter-spacing:4px;font-variant-numeric:tabular-nums"></div>
+    <div class="f"><label class="lab" for="fcode">首次登入代碼（4 位數字）</label><input id="fcode" class="login-code" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="one-time-code" placeholder="例：0428" style="letter-spacing:4px;font-variant-numeric:tabular-nums"></div>
     <div class="f"><label class="lab" for="fpw1">新密碼（至少 6 個字）</label><input id="fpw1" type="password" autocomplete="new-password"></div>
     <div class="f"><label class="lab" for="fpw2">再次輸入新密碼</label><input id="fpw2" type="password" autocomplete="new-password"></div>
-    <div class="err" id="ferr">${esc(errMsg||"")}</div>
+    <div class="err" id="ferr" role="alert">${esc(errMsg||"")}</div>
     <button class="btn" type="submit" style="width:100%;min-height:52px">設定密碼並登入</button>
-    <button class="btn ghost" type="button" id="tologin" style="width:100%">返回一般登入</button></form></div>`;
+    <button class="btn ghost" type="button" id="tologin" style="width:100%">返回一般登入</button></form></div></div>`;
    (prefill?$("#fcode",el):$("#fid",el)).focus();
    pwEye(el);
    $("#tologin",el).onclick=()=>{prefill=$("#fid",el).value.trim();mode="login";draw("")};
@@ -593,8 +614,8 @@ function askLogin(){return new Promise(done=>{
 })}
 function logout(){draftKeys().forEach(k=>store.set(k,null));S.sess=null;store.set("rf_sess",null);clearC();location.reload()}
 function pwDialog(){
- const m=modal(`<h3>改密碼</h3><form id="pf" style="display:grid;gap:12px"><div class="f"><label class="lab">目前密碼</label><input type="password" id="p0" autocomplete="current-password"></div>
- <div class="f"><label class="lab">新密碼（至少 6 個字）</label><input type="password" id="p1" autocomplete="new-password"></div><div class="err" id="perr"></div>
+ const m=modal(`<h3>改密碼</h3><form id="pf" style="display:grid;gap:12px"><div class="f"><label class="lab" for="p0">目前密碼</label><input type="password" id="p0" autocomplete="current-password"></div>
+ <div class="f"><label class="lab" for="p1">新密碼（至少 6 個字）</label><input type="password" id="p1" autocomplete="new-password"></div><div class="err" id="perr" role="alert"></div>
  <div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
  $("#pf",m).onsubmit=async e=>{e.preventDefault();try{const x=await call("changePassword",$("#p0",m).value,$("#p1",m).value);S.sess=Object.assign(S.sess,x);store.set("rf_sess",S.sess);m.remove();toast("密碼已更新")}catch(er){$("#perr",m).textContent=errText(er)}};
 }
@@ -616,9 +637,24 @@ function pickStaff(m,name,list){
  const draw=()=>{const a=cur();chips.innerHTML=a.length?a.map(v=>`<button type="button" class="chip" data-rm="${esc(v)}" aria-label="移除 ${esc(nameOf(v))}">${esc(nameOf(v))} ✕</button>`).join(""):'<span class="note">尚未指定，留白＝依對應自動決定</span>'};
  sel.onchange=()=>{const v=sel.value;sel.value="";if(!v)return;const a=cur();if(!a.includes(v)){a.push(v);save(a)}};
  chips.onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;save(cur().filter(x=>x!==b.dataset.rm))};
- box.append(sel,chips); inp.hidden=true; inp.after(box); draw();
+ box.append(sel,chips); if(inp.id){sel.id=inp.id+"_sel";const lb=$(`label[for="${inp.id}"]`,m);if(lb)lb.htmlFor=sel.id} inp.hidden=true; inp.after(box); draw();
 }
-function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="modal-in">${html}</div>`;m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-x]"))m.remove()});document.body.appendChild(m);pwEye(m);return m}
+function modal(html){
+ const prev=document.activeElement;
+ const m=document.createElement("div");m.className="modal";
+ m.innerHTML=`<div class="modal-in" role="dialog" aria-modal="true"><button type="button" class="modal-x" data-x aria-label="關閉">✕</button>${html}</div>`;
+ const onKey=e=>{if(e.key==="Escape"&&!dtCur){const all=$$(".modal");if(all[all.length-1]===m){e.preventDefault();close()}}};
+ const origRemove=m.remove.bind(m);
+ const close=()=>{document.removeEventListener("keydown",onKey);origRemove();if(prev&&prev.isConnected&&prev.focus)prev.focus()};
+ m.remove=close;
+ m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-x]"))close()});
+ document.addEventListener("keydown",onKey);
+ document.body.appendChild(m);pwEye(m);
+ const h=$(".modal-in h3",m);if(h){h.id="mh_"+Math.random().toString(36).slice(2,7);$(".modal-in",m).setAttribute("aria-labelledby",h.id)}
+ const foc=$('.modal-in input:not([hidden]):not([type=hidden]):not(:disabled),.modal-in textarea:not(:disabled),.modal-in select:not(:disabled),.modal-in .btn:not(:disabled),.modal-in .modal-x',m);
+ if(foc)foc.focus();
+ return m;
+}
 
 // ---------- 版面與路由 ----------
 const TABS=[["todo","我的待辦"],["forms","表單"],["review","審核",b=>b.can.review],["overview","總覽",b=>b.can.overview],["admin","管理",b=>b.can.admin]];
@@ -637,6 +673,7 @@ function go(h,replace){CUR=h||"todo";if(GH){try{GH[replace?"replace":"push"]({h:
 if(GH)GH.setChangeHandler(e=>{CUR=(e.state&&e.state.h)||(e.location&&e.location.hash)||"todo";route()});
 else window.addEventListener("hashchange",()=>{CUR=decodeURIComponent(location.hash.slice(1))||"todo";route()});
 document.addEventListener("click",e=>{const a=e.target.closest("[data-go]");if(a){e.preventDefault();go(a.dataset.go)}});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target&&e.target.matches&&e.target.matches("tr.go[tabindex]")){e.preventDefault();e.target.click()}});
 window.addEventListener("error",e=>{app.insertAdjacentHTML("afterbegin",`<div class="alert">畫面程式錯誤：${esc(e.message)}</div>`)});
 window.addEventListener("unhandledrejection",e=>{app.insertAdjacentHTML("afterbegin",`<div class="alert">${esc(errText(e.reason))}</div>`)});
 let busy=0;
@@ -661,7 +698,7 @@ async function route(){
 // ---------- 我的待辦 ----------
 function todoCard(c,late){
  const href=c.group?`form/${c.no}`:c.id?`rec/${c.id}`:`fill/${c.no}/${c.cycle}/${c.label}`;
- const when=c.due?(c.days<0?`<span class="pill late">逾期 ${-c.days} 天</span>`:c.days===0?`<span class="pill s-送審">今天到期</span>`:`<span class="note">${esc(c.due)} 到期</span>`):"";
+ const when=c.due?(c.days<0?`<span class="pill late">逾期 ${-c.days} 天</span>`:c.days===0?`<span class="pill today">今天到期</span>`:`<span class="note">${esc(c.due)} 到期</span>`):"";
  return `<button type="button" class="card${late?" late":""}" onclick="go('${esc(href)}')"><h3>${esc(c.name)}</h3>
   <div class="meta"><span>${esc(c.cycle)}｜${esc(c.label)}</span>${c.item?`<span>${esc(c.item)}</span>`:""}</div>
   <div class="meta">${when}${c.status?pill(c.status):""}${c.summary?`<span>${esc(c.summary)}</span>`:""}</div></button>`;
@@ -671,16 +708,16 @@ async function viewTodo(){
  await fresh("myTodo",[],t=>{S.reviewCount=t.reviews||0;renderTabs("todo");
  const sec=(title,list,late)=>list.length?`<h2 class="sec">${title}</h2><div class="cards">${list.map(c=>todoCard(c,late)).join("")}</div>`:"";
  const total=t.overdue.length+t.today.length+t.soon.length+t.later.length+t.back.length;
- const quick=`<div class="qs"><h3>快速入口</h3><button type="button" class="qcard" onclick="startQuick('new')"><b>新入住時</b><span>開始新入住的表單</span></button><button type="button" class="qcard" onclick="startQuick('need')"><b>有需要時</b><span>依需求隨時填寫</span></button></div>`;
+ const quick=`<div class="qs"><h3>快速入口</h3><button type="button" class="qcard" onclick="startQuick('new')"><span class="qm"><b>新入住時</b><span>開始新入住的表單</span></span><span class="go" aria-hidden="true">›</span></button><button type="button" class="qcard" onclick="startQuick('need')"><span class="qm"><b>有需要時</b><span>依需求隨時填寫</span></span><span class="go" aria-hidden="true">›</span></button></div>`;
  const attn=[];
- const jb=(k,n,txt,cls)=>`<button type="button" class="al ${cls}" data-jump="${k}"><b>${n}</b>${txt}<span class="go">›</span></button>`;
+ const jb=(k,n,txt,cls)=>`<button type="button" class="al ${cls}" data-jump="${k}"><b>${n}</b>${txt}<span class="go" aria-hidden="true">›</span></button>`;
  if(t.overdue.length)attn.push(jb("overdue",t.overdue.length,"張已逾期","w"));
  if(t.back.length)attn.push(jb("back",t.back.length,"張被退回","w"));
  if(t.reviews)attn.push(jb("review",t.reviews,"張等你審核",""));
  if(t.today.length)attn.push(jb("today",t.today.length,"張今天到期",""));
  if(t.soon.length)attn.push(jb("soon",t.soon.length,"張 7 天內到期",""));
  const figsHtml=`<div class="tattn">${attn.join("")||'<div class="quiet">目前沒有要處理的事</div>'}</div>`;
- app.innerHTML=`<div class="todo2"><aside class="tside">${quick}${S.boot.can.review?`<h3 class="tsh">需要你處理</h3>${figsHtml}`:""}</aside><div class="tmain">
+ app.innerHTML=`<div class="todo2"><aside class="tside">${quick}${S.boot.can.review||attn.length?`<h3 class="tsh">需要你處理</h3>${figsHtml}`:""}</aside><div class="tmain">
   ${t.reviews?`<div class="info">有 ${t.reviews} 份表單等你審核。 <a href="javascript:void 0" data-go="review" style="color:var(--accent);font-weight:700">前往審核</a></div>`:""}
   ${sec("被退回，請修改後再送審",t.back,true)}${sec("已逾期",t.overdue,true)}${sec("今天到期",t.today)}${sec("7 天內到期",t.soon)}${sec("草稿",t.draft)}${sec("本期其他",t.later)}
   ${!total&&!t.draft.length?`<div class="empty"><b>目前沒有待填的表單</b>週期表單到期前會出現在這裡。</div>`:""}
@@ -697,12 +734,12 @@ async function viewForms(){
  if(sessionStorage.getItem("rf_quick")==="1"){sessionStorage.removeItem("rf_quick");st.evt=true;store.set("rf_formsf",st)}
  else if(st.evt){st.evt=false;store.set("rf_formsf",st)}
  const draw=()=>{
-  const q=st.q.trim();
-  const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!st.evt||f.event)&&(!q||(f.name+f.item+f.resp).includes(q)));
-  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" onclick="go('${f.event?"new":"form"}/${esc(f.no)}')"><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b></div>`;
+  const q=st.q.trim().toLowerCase();
+  const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!st.evt||f.event)&&(!q||(f.name+f.item+f.resp+f.assignees.join(" ")).toLowerCase().includes(q)));
+  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" onclick="go('${f.event?"new":"form"}/${esc(f.no)}')"><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或調整篩選條件。</div>`;
  };
  app.innerHTML=`<h2 class="sec">表單</h2>
-  <div class="bar"><input class="grow" id="fq" placeholder="搜尋表單名稱、項次" value="${esc(st.q)}" style="flex:1 1 220px;width:auto">
+  <div class="bar"><input class="grow" id="fq" type="search" aria-label="搜尋表單名稱、項次或負責單位" placeholder="搜尋表單名稱、項次" value="${esc(st.q)}">
   <button type="button" class="chip" id="fmine" aria-pressed="${st.mine}">只看我負責的</button><button type="button" class="chip" id="fready" aria-pressed="${st.ready}">只看可填寫的</button><button type="button" class="chip" id="fevt" aria-pressed="${!!st.evt}">事件型（新入住、有需求時）</button></div>
   <div class="scroll" id="fl"></div>`;
  $("#fq").oninput=e=>{st.q=e.target.value;store.set("rf_formsf",st);draw()};
@@ -720,13 +757,13 @@ async function viewForm(no){
  let body="";
  if(!f.event){
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(f.no)}/${esc(x.periods[0]&&x.periods[0].cycle||f.cycles[0])}/${esc(x.periods[0]?x.periods[0].label:"")}')">填寫本期</button>`:""}
-   ${f.monthExport?`<span class="grow"></span><input type="month" id="mm" value="${esc(S.boot.today.slice(0,7))}" style="width:auto"><button class="btn ghost" id="mx">輸出月彙整</button>`:""}</div>
-   <div class="scroll"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw">${esc(p.label)}</td><td class="nw">${esc(p.due)}</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
+   ${f.monthExport?`<div class="mexport"><input type="month" id="mm" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
+   <div class="scroll stack-tbl"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" tabindex="0" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw st-main">${esc(p.label)}</td><td class="nw">${esc(p.due)} 到期</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
  }else{
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(f.no)}')">＋ 新增一筆</button>`:""}</div>
-   ${x.records.length?`<div class="scroll"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
+   ${x.records.length?`<div class="scroll stack-tbl"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td class="st-main">${esc(r.summary||r.label)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
  }
- app.innerHTML=`<button class="back" onclick="go('forms')">‹ 返回</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
+ app.innerHTML=`<button class="back" onclick="go('forms')">‹ 表單列表</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
  const mx=$("#mx");if(mx)mx.onclick=async()=>{mx.disabled=true;mx.textContent="輸出中…";try{showFiles(await call("exportMonth",f.no,$("#mm").value))}catch(e){toast(errText(e))}mx.disabled=false;mx.textContent="輸出月彙整"};
  });
 }
@@ -816,7 +853,7 @@ function openDT(inp){
      <div class="dt-col-wrap"><span class="dt-col-lab">分</span><div class="dt-col" id="dt-m">${Array.from({length:60},(_,i)=>`<button type="button" class="dtt${i===mm?" sel":""}" data-min="${i}">${pad(i)}</button>`).join("")}</div></div>
     </div>
     <div class="dt-ft"><button type="button" class="btn gray" data-act="clr">清除</button><button type="button" class="btn ghost" data-act="now">現在</button><button type="button" class="btn" data-act="ok">確定</button></div>`;
-   $$("[data-h]",pop).forEach(b=>b.onclick=()=>{hh=Number(b.dataset.h);draw()});
+   $$("[data-h]",pop).forEach(b=>b.onclick=()=>{hh=Number(b.dataset.h);setDTVal(inp,pad(hh)+":"+pad(mm));draw()});
    $$("[data-min]",pop).forEach(b=>b.onclick=()=>{mm=Number(b.dataset.min);setDTVal(inp,pad(hh)+":"+pad(mm));draw()});
    $("[data-act=clr]",pop).onclick=()=>{setDTVal(inp,"");closeDT(true)};
    $("[data-act=now]",pop).onclick=()=>{setDTVal(inp,nowHM());closeDT(true)};
@@ -840,20 +877,22 @@ document.addEventListener("keydown",e=>{
  if(inp&&inp.matches&&inp.matches("input[data-dt]")&&!inp.disabled&&(e.key==="Enter"||e.key===" "||e.key==="ArrowDown")){e.preventDefault();openDT(inp)}
 });
 function fieldHtml(fd,v,ro,staff){
- const dis=ro?"disabled":"",id="f_"+fd.k,req=fd.req?'<span class="req"> *</span>':"";
- const lab=`<span class="lab">${esc(fd.label)}${req}${fd.hint?` <span class="hint">${esc(fd.hint)}</span>`:""}</span>`;
+ const dis=ro?"disabled":"",id="f_"+fd.k,req=fd.req?'<span class="req" aria-hidden="true"> *</span><span class="sr">（必填）</span>':"";
+ const single=["text","textarea","number","date","time","select"].includes(fd.type||"text")||(fd.type==="staff"&&!fd.multi)||!fd.type;
+ const labTag=single?`label for="${esc(id)}"`:"span",labEnd=single?"label":"span";
+ const lab=`<${labTag} class="lab">${esc(fd.label)}${req}${fd.hint?` <span class="hint">${esc(fd.hint)}</span>`:""}</${labEnd}>`;
  const wide=fd.wide||["checklist","table","textarea","files","note"].includes(fd.type)||(fd.type==="staff"&&fd.multi);
  let inner="";
  switch(fd.type){
-  case"textarea":inner=`<textarea data-k="${fd.k}" ${dis}>${esc(v||"")}</textarea>`;break;
-  case"number":inner=`<div class="unit"><input type="number" inputmode="decimal" step="any" data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
-  case"date":case"time":inner=dtHtml(fd.type,`data-k="${fd.k}" ${dis}`,v);break;
-  case"select":inner=`<select data-k="${fd.k}" ${dis}><option value=""></option>${fd.options.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;break;
+  case"textarea":inner=`<textarea id="${esc(id)}" data-k="${fd.k}" ${dis}>${esc(v||"")}</textarea>`;break;
+  case"number":inner=`<div class="unit"><input id="${esc(id)}" type="number" inputmode="decimal" step="any" data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
+  case"date":case"time":inner=dtHtml(fd.type,`id="${esc(id)}" data-k="${fd.k}" ${dis}`,v);break;
+  case"select":inner=`<select id="${esc(id)}" data-k="${fd.k}" ${dis}><option value=""></option>${fd.options.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;break;
   case"radio":inner=`<div class="opts" role="radiogroup">${fd.options.map(o=>`<label><input type="radio" name="${id}" data-k="${fd.k}" value="${esc(o)}" ${o===v?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
   case"checks":inner=`<div class="opts">${fd.options.map(o=>`<label><input type="checkbox" data-k="${fd.k}" data-multi value="${esc(o)}" ${(v||[]).includes(o)?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
   case"staff":
    if(fd.multi)inner=`<div class="opts">${staff.map(s=>`<label><input type="checkbox" data-k="${fd.k}" data-multi value="${esc(s.name)}" ${(v||[]).includes(s.name)?"checked":""} ${dis}><span>${esc(s.name)}</span></label>`).join("")}</div>`;
-   else inner=`<select data-k="${fd.k}" ${dis}><option value=""></option>${staff.map(s=>`<option ${s.name===v?"selected":""} value="${esc(s.name)}">${esc(s.name)}（${esc(s.title)}）</option>`).join("")}</select>`;
+   else inner=`<select id="${esc(id)}" data-k="${fd.k}" ${dis}><option value=""></option>${staff.map(s=>`<option ${s.name===v?"selected":""} value="${esc(s.name)}">${esc(s.name)}（${esc(s.title)}）</option>`).join("")}</select>`;
    break;
   case"note":inner=`<p class="note" style="margin:0">${esc(fd.text||"")}</p>`;break;
   case"files":inner=`<div class="files" data-files="${fd.k}">${(v||[]).map((x,i)=>`<div><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>${ro?"":` <button type="button" class="chip" data-rmfile="${fd.k}" data-i="${i}">移除</button>`}</div>`).join("")||(ro?'<span class="note">（無）</span>':"")}</div>${ro?"":`<label class="chip" style="align-self:flex-start">＋ 上傳照片或 PDF<input type="file" accept="image/*,application/pdf" multiple data-up="${fd.k}" hidden></label>`}`;break;
@@ -869,7 +908,7 @@ function fieldHtml(fd,v,ro,staff){
    if(fd.rows){v=v||{};inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>`<td>${cell(c,(v[ri]||{})[c.k],ri)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>`<td>${cell(c,row[c.k],ri)}</td>`).join("")}${ro?"":`<td><button type="button" class="chip" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="chip" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
    break}
-  default:inner=`<input data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;
+  default:inner=`<input id="${esc(id)}" data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;
    if(fd.unit)inner=`<div class="unit">${inner}<span>${esc(fd.unit)}</span></div>`;
  }
  return `<div class="f${wide?" wide":""}" data-wrap="${fd.k}">${lab}${inner}</div>`;
@@ -946,7 +985,7 @@ async function viewRecord(q){
  const f=R.form,r=R.rec,isNew=!r.id;
  if(isNew&&R.can.edit)R.schema.sections.forEach(s=>s.fields.forEach(fd=>{if(R.data[fd.k]!=null)return;if(fd.auto==="me")R.data[fd.k]=S.boot.who.name;else if(fd.auto==="today")R.data[fd.k]=S.boot.today;else if(fd.auto==="now")R.data[fd.k]=nowHM()}));
  const title=f.event?(r.label&&r.id?r.label:"新增一筆"):`${r.label}${r.due?`（${r.due} 到期）`:""}`;
- app.innerHTML=`<button class="back" onclick="go('form/${esc(f.no)}')">‹ ${esc(f.name)}</button>
+ app.innerHTML=`<button class="back" onclick="go('form/${esc(f.no)}')">‹ 返回紀錄列表</button>
   <div class="head2"><h2>${esc(f.name)}</h2><span class="note">${esc(title)}</span>${pill(r.status)}</div>
   ${r.status==="退回"?`<div class="alert"><b>被 ${esc(r.reviewer)} 退回：</b>${esc(r.comment)}</div>`:""}
   ${r.status==="核可"?`<div class="info">已由 ${esc(r.reviewer)} 於 ${esc(String(r.reviewed).slice(0,16))} 核可。${r.comment?"意見："+esc(r.comment):""}</div>`:""}
@@ -960,11 +999,11 @@ async function viewRecord(q){
 }
 function renderActs(){
  const c=R.can,r=R.rec,a=[];
- if(c.edit){a.push(`<button class="btn ghost" id="bsave">存草稿</button>`);a.push(`<button class="btn" id="bsub">${r.status==="送審"?"更新並送審":"送審"}</button>`)}
+ if(c.edit){a.push(`<button class="btn ghost" id="bsave">儲存草稿</button>`);a.push(`<button class="btn" id="bsub">${r.status==="送審"?"更新並送出審核":"送出審核"}</button>`)}
  if(c.review){a.push(`<button class="btn ok" id="bok">核可</button><button class="btn danger" id="bback">退回</button>`)}
  if(c.export)a.push(`<button class="btn ghost" id="bpdf">輸出 PDF</button><button class="btn ghost" id="bdoc">輸出 Word</button>`);
  if(c.del)a.push(`<button class="btn danger" id="bdel">刪除</button>`);
- $("#acts").innerHTML=(c.edit?`<span class="prog" id="prog" role="status"></span>`:"")+a.join("")+`<span class="msg" id="amsg">${r.id?`${esc(r.byName)} ${esc(String(r.updated).slice(0,16))} 更新`:"尚未儲存"}</span>`;
+ $("#acts").innerHTML=(c.edit?`<span class="prog" id="prog" role="status"></span>`:"")+`<span class="msg" id="amsg">${r.id?`${esc(r.byName)} ${esc(String(r.updated).slice(0,16))} 更新`:"尚未儲存"}</span><span class="br" aria-hidden="true"></span>`+a.join("");
  const on=(id,fn)=>{const b=$("#"+id);if(b)b.onclick=async()=>{const all=$$("#acts button");all.forEach(x=>x.disabled=true);try{await fn()}catch(e){toast(errText(e));$("#amsg").textContent=errText(e)}all.forEach(x=>x.disabled=false)}};
  const save=async action=>{$("#amsg").textContent=action==="submit"?"送審中…":"儲存中…";const x=await call("saveRecord",{id:R.rec.id,no:R.form.no,cycle:R.rec.cycle,label:R.rec.label,data:R.data,action});
   const dk=draftKey(),fresh=!R.rec.id;R=x;R.dirty=false;dropDraft(dk);if(fresh){CUR="rec/"+R.rec.id;if(GH){try{GH.replace({h:CUR},null,CUR)}catch(e){}}}
@@ -972,10 +1011,10 @@ function renderActs(){
  on("bsave",()=>save("draft"));
  on("bsub",async()=>{const ck=checkRec(R.data);if(!ck.probs.length)return save("submit");
   markMiss(ck.probs);const more=ck.probs.length-8;
-  modal(`<h3>還有 ${ck.probs.length} 個地方要補</h3><p class="note" style="margin:0">補好之後再按「送審」。內容可以先按「存草稿」保留。</p><ul class="probs">${ck.probs.slice(0,8).map(p=>`<li>${esc(p.text)}</li>`).join("")}${more>0?`<li>…還有 ${more} 項</li>`:""}</ul><div class="row"><button class="btn" data-x>去補填</button></div>`);
+  modal(`<h3>還有 ${ck.probs.length} 個地方要補</h3><p class="note" style="margin:0">補好之後再按「送出審核」。內容可以先按「儲存草稿」保留。</p><ul class="probs">${ck.probs.slice(0,8).map(p=>`<li>${esc(p.text)}</li>`).join("")}${more>0?`<li>…還有 ${more} 項</li>`:""}</ul><div class="row"><button class="btn" data-x>去補填</button></div>`);
   $("#amsg").textContent="還有 "+ck.probs.length+" 個地方要補"});
  on("bok",async()=>{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain("已核可")});
- on("bback",async()=>{const m=modal(`<h3>退回</h3><div class="f"><label class="lab">退回意見（必填）</label><textarea id="bc"></textarea></div><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="bcgo">退回</button></div>`);
+ on("bback",async()=>{const m=modal(`<h3>退回</h3><div class="f"><label class="lab" for="bc">退回意見（必填）</label><textarea id="bc"></textarea></div><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="bcgo">退回</button></div>`);
   $("#bcgo",m).onclick=async()=>{try{R=await call("reviewRecord",R.rec.id,false,$("#bc",m).value);m.remove();viewRecordAgain("已退回")}catch(e){toast(errText(e))}}});
  const ex=fmt=>async()=>{if(R.dirty){toast("請先存檔再輸出");return}$("#amsg").textContent="輸出中，約需 10–20 秒…";showFiles(await call("exportRecord",R.rec.id,fmt));$("#amsg").textContent="已輸出"};
  on("bpdf",ex("PDF"));updProg();on("bdoc",ex("Word"));
@@ -1007,7 +1046,7 @@ window.addEventListener("beforeunload",e=>{if(R&&R.dirty){e.preventDefault();e.r
 // ---------- 審核 ----------
 async function viewReview(){
  await fresh("reviewQueue",[],q=>{S.reviewCount=q.length;renderTabs("review");
- app.innerHTML=`<h2 class="sec">待審核</h2>${q.length?`<div class="scroll"><table><thead><tr><th>表單</th><th>期別／日期</th><th>摘要</th><th>填寫人</th><th>送審時間</th></tr></thead><tbody>${q.map(r=>`<tr class="go" onclick="go('rec/${esc(r.id)}')"><td>${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${esc(r.byName)}</td><td class="nw">${esc(String(r.submitted).slice(0,16))}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>沒有待審核的表單</b></div>`}`;
+ app.innerHTML=`<h2 class="sec">待審核</h2>${q.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別／日期</th><th>摘要</th><th>填寫人</th><th>送審時間</th></tr></thead><tbody>${q.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${esc(r.byName)}</td><td class="nw">${esc(String(r.submitted).slice(0,16))}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>沒有待審核的表單</b>同仁送出表單後會顯示在這裡。<p style="margin:14px 0 0"><button type="button" class="btn ghost" data-go="todo">前往我的待辦</button></p></div>`}`;
  });
 }
 
@@ -1017,12 +1056,12 @@ async function viewOverview(){
  const st=store.get("rf_ovf")||{g:"",late:false,fk:""};
  const draw=()=>{
   const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="核可"))));
-  $("#ol").innerHTML=`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" onclick="go('form/${esc(r.no)}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
-   <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`;
+  $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(r.no)}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
+   <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
  };
- const pend=o.rows.filter(r=>r.ready===false).length;
+ const isCardOn=c=>c==="forms"?!st.fk&&!st.late&&!st.g:c==="late"?st.late:c===st.fk;
  app.innerHTML=`<h2 class="sec">總覽</h2>
-  <div class="figs"><button type="button" class="fig fig-btn" data-card="forms" aria-pressed="false"><b>${t.forms}</b><span>可填寫表單</span></button><button type="button" class="fig fig-btn" data-card="done" aria-pressed="false"><b>${t.done}</b><span>本期已完成</span></button><button type="button" class="fig fig-btn${t.late?" warn":""}" data-card="late" aria-pressed="false"><b>${t.late}</b><span>逾期期數</span></button><button type="button" class="fig fig-btn${t.unassigned?" warn":""}" data-card="un" aria-pressed="false"><b>${t.unassigned}</b><span>未指派</span></button><button type="button" class="fig fig-btn" data-card="review" aria-pressed="false"><b>${t.review}</b><span>待審核</span></button></div>
+  <div class="figs"><button type="button" class="fig fig-btn" data-card="forms" aria-pressed="${isCardOn("forms")}"><b>${t.forms}</b><span>可填寫表單</span></button><button type="button" class="fig fig-btn" data-card="done" aria-pressed="${isCardOn("done")}"><b>${t.done}</b><span>本期已完成</span></button><button type="button" class="fig fig-btn${t.late?" warn":""}" data-card="late" aria-pressed="${isCardOn("late")}"><b>${t.late}</b><span>逾期期數</span></button><button type="button" class="fig fig-btn${t.unassigned?" warn":""}" data-card="un" aria-pressed="${isCardOn("un")}"><b>${t.unassigned}</b><span>未指派</span></button><button type="button" class="fig fig-btn" data-card="review" aria-pressed="false"><b>${t.review}</b><span>待審核 ›</span></button></div>
   <div class="bar">${["","A","B","C","D"].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.g===g}">${g||"全部"}</button>`).join("")}<button type="button" class="chip" id="olate" aria-pressed="${st.late}">只看逾期</button></div>
   <div class="scroll" id="ol"></div>`;
  $$("[data-g]").forEach(b=>b.onclick=()=>{st.g=b.dataset.g;$$("[data-g]").forEach(x=>x.setAttribute("aria-pressed",x===b));store.set("rf_ovf",st);draw()});
@@ -1060,7 +1099,7 @@ async function viewAdmin(sub){
  if(sub==="duties")return admDuties(el,await call("listDuties"));
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
  if(sub==="settings")return admSettings(el,await call("getSettings"));
- if(sub==="log"){const l=await call("getLog",300);el.innerHTML=`<div class="logs">${l.map(r=>`<button type="button" class="logr" aria-expanded="false"><span class="lt">${esc(r[0])}</span><span class="lw">${esc(r[2]||r[1])}</span><span class="la">${esc(r[3])}</span><span class="lx">${esc(r[4])}</span><span class="ld">${esc(r[5])}</span></button>`).join("")||'<div class="empty">還沒有紀錄</div>'}</div>`;$$(".logr").forEach(b=>b.onclick=()=>b.setAttribute("aria-expanded",String(b.getAttribute("aria-expanded")!=="true")))}
+ if(sub==="log"){const l=await call("getLog",300);el.innerHTML=l.length?`<div class="logs">${l.map(r=>`<button type="button" class="logr" aria-expanded="false"><span class="lt">${esc(r[0])}</span><span class="lw">${esc(r[2]||r[1])}</span><span class="la">${esc(r[3])}</span><span class="lx">${esc(r[4])}</span><span class="ld">${esc(r[5])}</span></button>`).join("")}</div>`:'<div class="empty"><b>目前還沒有修改紀錄</b>人員、表單設定或紀錄異動時會記在這裡。</div>';$$(".logr").forEach(b=>b.onclick=()=>b.setAttribute("aria-expanded",String(b.getAttribute("aria-expanded")!=="true")))}
 }
 function admStaff(el,pg){
  const list=pg.list,camps=pg.campuses||[];
@@ -1095,17 +1134,17 @@ function admStaff(el,pg){
  const edit=a=>{
   a=a||{on:true,campus:st.camp&&st.camp!==NOC?st.camp:""};
   const m=modal(`<h3>${a.row?"編輯人員":"新增人員"}</h3><form id="af" style="display:grid;gap:12px">
-   <div class="g2"><div class="f"><label class="lab">姓名</label><input name="name" value="${esc(a.name||"")}"></div>
-   <div class="f"><label class="lab">職稱</label><input name="title" value="${esc(a.title||"")}"></div>
-   <div class="f"><label class="lab">院區</label><select name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-   <div class="f"><label class="lab">部門</label><input name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
-   <div class="f"><label class="lab">帳號</label><input name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
-   <div class="f"><label class="lab">${a.hasPw?"重設密碼（不改請留白）":"密碼（留白＝由同仁首次登入自設）"}</label><input name="pw" type="password" autocomplete="new-password"></div>
-   <div class="f"><label class="lab">系統職位</label><select name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
-   <div class="f"><label class="lab" title="日曆提醒會寄到這裡">Email</label><input name="email" type="email" value="${esc(a.email||"")}"></div></div>
-   <div class="f"><label class="lab" title="決定負責哪些表，用「、」分隔">對應總表職稱</label><input name="titles" value="${esc(a.titles||"")}"></div>
+   <div class="g2"><div class="f"><label class="lab" for="st_name">姓名</label><input id="st_name" name="name" value="${esc(a.name||"")}"></div>
+   <div class="f"><label class="lab" for="st_title">職稱</label><input id="st_title" name="title" value="${esc(a.title||"")}"></div>
+   <div class="f"><label class="lab" for="st_campus">院區</label><select id="st_campus" name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+   <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
+   <div class="f"><label class="lab" for="st_id">帳號</label><input id="st_id" name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
+   <div class="f"><label class="lab" for="st_pw">${a.hasPw?"重設密碼（不改請留白）":"密碼（留白＝由同仁首次登入自設）"}</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>
+   <div class="f"><label class="lab" for="st_role">系統職位</label><select id="st_role" name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
+   <div class="f"><label class="lab" for="st_email">Email</label><input id="st_email" name="email" type="email" value="${esc(a.email||"")}"><span class="hint">日曆與逾期提醒會寄到這裡</span></div></div>
+   <div class="f"><label class="lab" for="st_titles">對應總表職稱</label><input id="st_titles" name="titles" value="${esc(a.titles||"")}"><span class="hint">決定負責哪些表，多位職稱請用「、」分隔</span></div>
    <div class="opts"><label><input type="checkbox" name="on" ${a.on?"checked":""}><span>在職（可以登入）</span></label></div>
-   <div class="err" id="aerr"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+   <div class="err" id="aerr" role="alert"></div><div class="row">${a.row&&!a.hasPw&&a.id&&a.role&&a.on?`<button type="button" class="btn ghost" id="bcode" style="margin-right:auto">${a.hasCode?"重新產生首次代碼":"產生首次登入代碼"}</button>`:""}<button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   $(".modal-in",m)&&$(".modal-in",m).classList.add("wide");
   const showCode=fc=>{
    const cm=modal(`<h3>首次登入代碼</h3><p class="note">請把以下 4 位數字代碼交給 <b>${esc(fc.name)}</b>（帳號 <code>${esc(fc.id)}</code>）。<b>代碼只顯示這一次</b>，7 天內有效（至 ${esc(fc.expires.slice(0,16))}），用過即失效，錯 5 次自動作廢。${fc.emailed?"已同步寄送到同仁 Email。":""}</p>
@@ -1129,8 +1168,8 @@ function admStaff(el,pg){
     admStaff(el,{list:l,campuses:camps,org:pg.org});
    }catch(er){$("#aerr",m).textContent=errText(er)}};
  };
- el.innerHTML=`<div class="bar"><button class="btn" id="addp">＋ 新增人員</button><input id="sq" type="search" placeholder="搜尋姓名、職稱、帳號…" style="max-width:280px" value="${esc(st.q)}">
-  <select id="srole" style="max-width:180px"><option value="">所有職位</option>${ROLES.map(r=>`<option ${r===st.role?"selected":""}>${r}</option>`).join("")}<option value="none" ${st.role==="none"?"selected":""}>不能登入</option></select>
+ el.innerHTML=`<div class="bar"><button class="btn" id="addp">＋ 新增人員</button><input id="sq" class="sq-inp" type="search" aria-label="搜尋人員姓名、職稱或帳號" placeholder="搜尋姓名、職稱、帳號…" value="${esc(st.q)}">
+  <select id="srole" class="sq-sel" aria-label="篩選系統職位"><option value="">所有職位</option>${ROLES.map(r=>`<option ${r===st.role?"selected":""}>${r}</option>`).join("")}<option value="none" ${st.role==="none"?"selected":""}>不能登入</option></select>
   <button type="button" class="chip" id="soff" aria-pressed="${st.off}">顯示離職</button></div>
   <div class="bar">${["",...allC].map(c=>`<button type="button" class="chip" data-c="${esc(c)}" aria-pressed="${st.camp===c}">${esc(c||"全部院區")}<span class="note">${list.filter(a=>a.on&&(!c||campOf(a)===c)).length}</span></button>`).join("")}</div>
   <div class="figs" id="sfig"></div><div id="slist"></div>
@@ -1153,17 +1192,17 @@ function admDuties(el,pg){
   $("#dl").innerHTML=ds.map(d=>`<button type="button" class="duty${d.people.length||!d.resp?"":" none"}" data-t="${esc(d.title)}">
    <span class="dt"><b>${esc(d.title)}</b><span class="note">${d.resp?`負責 ${d.resp} 張表${d.respSys?`（${d.respSys} 張在系統）`:""}`:""}${d.resp&&d.sup?"、":""}${d.sup?`督促 ${d.sup} 張`:""}${!d.resp&&!d.sup?"總表沒有用到":""}</span></span>
    <span class="dp">${d.people.length?d.people.map(r=>S_.get(r)).filter(Boolean).map(a=>`<span class="ptag who">${esc(a.name)}</span>`).join(""):'<span class="ptag warn">還沒有人</span>'}</span>
-   <span class="de" aria-hidden="true">變更</span></button>`).join("")||'<p class="note">沒有符合的職務。</p>';
+   <span class="de" aria-hidden="true"><span>變更</span></span></button>`).join("")||'<p class="note">沒有符合的職務。</p>';
   $$("[data-t]",el).forEach(b=>b.onclick=()=>edit(pg.duties.find(d=>d.title===b.dataset.t)));
  };
  const edit=d=>{
   const sel=new Set(d.people);
   const groups={};pg.staff.forEach(a=>{const g=(a.campus?a.campus+"・":"")+(a.dept||"未分部門");(groups[g]=groups[g]||[]).push(a)});
   const m=modal(`<h3>${esc(d.title)}</h3><p class="note">勾選負責這個職務的人，可以選多位。${d.resp?`他們會在「我的待辦」看到 ${d.resp} 張「負責單位」是${esc(d.title)}的表，也會收到提醒。`:""}</p>
-   <div class="f" style="margin:8px 0"><label class="lab" title="改名會同時更新所有表單的「負責單位」與人員的職稱；改成已存在的名稱就會併入那個職務" for="dname">職務名稱</label><input id="dname" value="${esc(d.title)}"></div>
-   <input type="search" id="dq" placeholder="搜尋姓名或職稱…" style="margin:8px 0">
+   <div class="f" style="margin:8px 0"><label class="lab" for="dname">職務名稱</label><input id="dname" value="${esc(d.title)}"><span class="hint">改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。</span></div>
+   <input type="search" id="dq" aria-label="搜尋同仁姓名或職稱" placeholder="搜尋姓名或職稱…" style="margin:8px 0">
    <div class="pick">${Object.keys(groups).sort((x,y)=>x.localeCompare(y,"zh-Hant")).map(g=>`<div class="pg"><h4>${esc(g)}</h4>${groups[g].map(a=>`<label data-n="${esc(a.name+" "+a.title)}"><input type="checkbox" value="${a.row}" ${sel.has(a.row)?"checked":""}><span><b>${esc(a.name)}</b> <span class="note">${esc(a.title)}</span></span></label>`).join("")}</div>`).join("")}</div>
-   <div class="err" id="derr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button type="button" class="btn" id="dsave">儲存</button></div>`);
+   <div class="err" id="derr" role="alert"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button type="button" class="btn" id="dsave">儲存</button></div>`);
   $(".modal-in",m).classList.add("wide");
   $("#dq",m).oninput=e=>{const v=e.target.value.trim();$$(".pick label",m).forEach(l=>l.hidden=!!v&&!l.dataset.n.includes(v));$$(".pg",m).forEach(g=>g.hidden=!$$("label:not([hidden])",g).length)};
   $("#dsave",m).onclick=async e=>{e.target.disabled=true;
@@ -1174,7 +1213,7 @@ function admDuties(el,pg){
    catch(er){$("#derr",m).textContent=errText(er);e.target.disabled=false}};
  };
  el.innerHTML=`<p class="note">表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在那個人的待辦裡。</p>
-  <div class="bar"><input id="dsq" type="search" placeholder="搜尋職務或姓名…" style="max-width:280px"><button type="button" class="chip" id="dempty" aria-pressed="false">只看沒人負責</button></div>
+  <div class="bar"><input id="dsq" class="sq-inp" type="search" aria-label="搜尋職務或姓名" placeholder="搜尋職務或姓名…"><button type="button" class="chip" id="dempty" aria-pressed="false">只看沒人負責</button></div>
   <div class="figs" id="dfig" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div><div class="duties" id="dl"></div>`;
  $("#dsq").oninput=e=>{st.q=e.target.value;draw()};
  $("#dempty").onclick=e=>{st.empty=!st.empty;e.currentTarget.setAttribute("aria-pressed",st.empty);draw()};
@@ -1194,8 +1233,8 @@ async function upTpl(no,file,errEl){
 function admForms(el,list){
  const st={cov:false,q:""};
  const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q)));
-  $("#fcl").innerHTML=`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:13px">${esc(f.schedText)}</div>`:""}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`;
+  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th>範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:14px">${esc(f.schedText)}</div>`:""}</td>
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td class="tplc">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:`<label class="chip upl" title="上傳範本檔"><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">＋ 上傳</label>`}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label"))return;edit(list.find(f=>f.no===tr.dataset.no))});
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
@@ -1204,25 +1243,25 @@ function admForms(el,list){
   const ivN=ivM?ivM[1]:"",ivU=ivM?ivM[2]:"月";
   const m=modal(`<h3>${esc(f.name)}</h3><p class="note">負責單位：${esc(f.resp)}｜督促協助：${esc(f.sup)}</p><form id="ff" style="display:grid;gap:12px">
    ${f.hasSchema?`<div class="opts"><label><input type="checkbox" name="ready" ${f.ready?"checked":""}><span>開放填寫</span></label></div>`:`<p class="note">這張表還沒有填寫頁欄位設定。</p>`}
-   <div class="f"><label class="lab" title="帳號或姓名，用「、」分隔；留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）">指定填寫人</label><input name="fill" value="${esc(f.assign?f.assign.fill:"")}"></div>
-   <div class="f"><label class="lab" title="留白＝依督促協助單位（目前：${esc(f.reviewers.join("、"))}）">指定審核人</label><input name="review" value="${esc(f.assign?f.assign.review:"")}"></div>
-   <div class="f"><span class="lab" title="全部留白＝沿用「${esc(f.cycles.join("、")||"預設")}」規則">自訂排程</span>
+   <div class="f"><label class="lab" for="fc_fill">指定填寫人</label><input id="fc_fill" name="fill" value="${esc(f.assign?f.assign.fill:"")}"><span class="hint">留白＝依負責單位自動對應（目前：${esc(f.assignees.join("、")||"無")}）</span></div>
+   <div class="f"><label class="lab" for="fc_rev">指定審核人</label><input id="fc_rev" name="review" value="${esc(f.assign?f.assign.review:"")}"><span class="hint">留白＝依督促協助單位（目前：${esc(f.reviewers.join("、")||"無")}）</span></div>
+   <div class="f"><span class="lab">自訂排程</span><span class="hint">全部留白＝沿用「${esc(f.cycles.join("、")||"預設")}」規則</span>
     <div class="tplbox">
      <div class="g2">
-      <div class="f"><label class="lab" style="font-size:14px">最初填寫日期</label>${dtHtml("date",'name="scStart"',sc.start||"")}</div>
-      <div class="f"><label class="lab" style="font-size:14px">間隔</label><div style="display:flex;gap:6px"><input name="scN" type="number" min="1" max="365" placeholder="例：2" value="${esc(ivN)}" style="flex:1"><select name="scU" style="flex:1">${["天","週","月","年"].map(u=>`<option ${u===ivU?"selected":""}>${u}</option>`).join("")}</select></div></div>
-      <div class="f"><label class="lab" style="font-size:14px" title="1–31">每月幾號</label><input name="scDom" type="number" min="1" max="31" placeholder="例：15" value="${esc(sc.dom||"")}"></div>
-      <div class="f"><label class="lab" style="font-size:14px" title="月/日">每年月日</label><input name="scMd" placeholder="例：3/31" value="${esc(sc.md||"")}"></div>
+      <div class="f"><label class="lab" for="fc_scStart" style="font-size:14px">最初填寫日期</label>${dtHtml("date",'id="fc_scStart" name="scStart"',sc.start||"")}</div>
+      <div class="f"><label class="lab" for="fc_scN" style="font-size:14px">間隔</label><div style="display:flex;gap:6px"><input id="fc_scN" name="scN" type="number" min="1" max="365" placeholder="例：2" value="${esc(ivN)}" style="flex:1"><select name="scU" aria-label="間隔單位" style="flex:1">${["天","週","月","年"].map(u=>`<option ${u===ivU?"selected":""}>${u}</option>`).join("")}</select></div></div>
+      <div class="f"><label class="lab" for="fc_scDom" style="font-size:14px">每月幾號（1–31）</label><input id="fc_scDom" name="scDom" type="number" min="1" max="31" placeholder="例：15" value="${esc(sc.dom||"")}"></div>
+      <div class="f"><label class="lab" for="fc_scMd" style="font-size:14px">每年月日（月/日）</label><input id="fc_scMd" name="scMd" placeholder="例：3/31" value="${esc(sc.md||"")}"></div>
      </div>
      <div class="note" id="scPrev" style="font-size:14px">${esc(f.schedText||"目前使用預設週期規則")}</div>
     </div>
    </div>
-   <div class="f"><span class="lab" title="Word 會轉成 Google 文件，匯出時自動把 {{欄位}} 填好；Excel、PDF、圖片當作參考範本保存">範本檔</span>
+   <div class="f"><span class="lab">範本檔</span><span class="hint">Word 會轉為 Google 文件供自動填寫；Excel、PDF、圖片作為參考保存。</span>
     <div class="tplbox">${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a>`:'<span class="note">還沒有範本，匯出時用系統內建格式。</span>'}
      <div class="row" style="margin:0;justify-content:flex-start"><label class="btn ghost"><input type="file" hidden accept="${TPL_ACCEPT}" id="tplup">${f.tpl?"換一個檔案":"上傳檔案"}</label>${f.tpl?'<button type="button" class="btn ghost" id="tplrm">移除</button>':""}</div>
-     <details><summary class="note" style="cursor:pointer">或貼上雲端硬碟檔案網址</summary><input name="tpl" value="${esc(f.tpl)}" placeholder="https://docs.google.com/document/d/…" style="margin-top:6px"></details></div></div>
-   <div class="f"><label class="lab">預設輸出格式</label><select name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
-   <div class="err" id="ferr"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
+     <details><summary class="note" style="cursor:pointer;min-height:44px;display:flex;align-items:center">或貼上雲端硬碟檔案網址</summary><input name="tpl" aria-label="雲端硬碟檔案網址" value="${esc(f.tpl)}" placeholder="https://docs.google.com/document/d/…" style="margin-top:6px"></details></div></div>
+   <div class="f"><label class="lab" for="fc_fmt">預設輸出格式</label><select id="fc_fmt" name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
+   <div class="err" id="ferr" role="alert"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn">儲存</button></div></form>`);
   const updPrev=()=>{
    const F=$("#ff",m),st=F.scStart.value.trim(),n=F.scN.value.trim(),u=F.scU.value,dom=F.scDom.value.trim(),md=F.scMd.value.trim();
    const parts=[];
@@ -1245,7 +1284,7 @@ function admForms(el,list){
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
-  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">改看 ⅴ 的表單（凱琳已有，只提醒）</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"></div><div class="scroll" id="fcl"></div>`;
+  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">改看凱琳已有表單（只提醒）</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"></div><div class="scroll" id="fcl"></div>`;
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
  $("#fq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
  draw();
@@ -1253,17 +1292,17 @@ function admForms(el,list){
 function admSettings(el,s){
  const v=s.values,keys=["機構名稱","院區清單","通知方式","提前提醒天數","逾期通知主管天數","每日提醒時間","啟用日期","輸出資料夾ID","附件資料夾ID","範本資料夾ID"];
  el.innerHTML=`<div class="sheet"><h2>通知與排程</h2><div class="fields">
-   <div class="f wide"><span class="lab">網站網址</span><span>${s.url?`<a href="${esc(s.url)}" target="_blank" style="color:var(--accent)">${esc(s.url)}</a>`:'<span class="note">部署後才會有</span>'}</span></div>
+   <div class="f wide"><span class="lab">網站網址</span><span>${s.url?`<a class="url-wrap" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>`:'<span class="note">部署後才會有</span>'}</span></div>
    <div class="f"><span class="lab">每日排程</span><span>${s.trigger?'<span class="pill s-核可">已安裝</span>':'<span class="pill late">尚未安裝</span>'}</span><button class="btn ghost" id="btrig" style="align-self:flex-start">${s.trigger?"重新安裝":"安裝每日排程"}</button></div>
-   <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟。</span></div><div class="calbtns">${s.calendar?`<a class="btn ghost" href="${esc(s.calendar)}" target="_blank" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn" id="bcal">同步日曆</button></div></div></div>
+   <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟。</span></div><div class="calbtns">${s.calendar?`<a class="btn gray" href="${esc(s.calendar)}" target="_blank" rel="noopener" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn ghost" id="bcal">同步日曆</button></div></div></div>
    <div class="f"><span class="lab">今日 Email 剩餘額度</span><span>${s.quota<0?"—":s.quota+" 封"}</span></div>
   </div></div>
   <form class="sheet" id="wf"><h2>Cloudflare 快速後端</h2><p class="note">${s.worker?`已連接：${esc(s.worker)}。按「重新同步」會把試算表整份重送一次。`:"連接後，網站日常讀寫改由 Cloudflare 處理（更快），試算表仍是可直接編輯的副本。"}</p><div class="fields">
-   <div class="f wide"><label class="lab">Cloudflare 網址</label><input name="url" value="${esc(s.worker||"")}" placeholder="https://autofill-forms-api.xxx.workers.dev"></div>
-   <div class="f wide"><label class="lab">同步金鑰（SYNC_KEY）</label><input name="key" type="password" autocomplete="off" placeholder="${s.worker?"已設定，重新同步可留空":"和 GitHub 的 SYNC_KEY 相同"}"></div>
-   <div class="f wide"><div class="err" id="werr"></div><button class="btn" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
-  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map(k=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab" title="${esc(s.notes[k]||"")}">${esc(k)}</label>${k==="通知方式"?`<select name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:(k==="啟用日期"?dtHtml("date",`name="${k}"`,v[k]):`<input name="${k}" value="${esc(v[k]||"")}">`)}</div>`).join("")}
-   <div class="f wide"><div class="err" id="serr"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
+   <div class="f wide"><label class="lab" for="wf_url">Cloudflare 網址</label><input id="wf_url" name="url" value="${esc(s.worker||"")}" placeholder="https://autofill-forms-api.xxx.workers.dev"></div>
+   <div class="f wide"><label class="lab" for="wf_key">同步金鑰（SYNC_KEY）</label><input id="wf_key" name="key" type="password" autocomplete="off" placeholder="${s.worker?"已設定，重新同步可留空":"和 GitHub 的 SYNC_KEY 相同"}"></div>
+   <div class="f wide"><div class="err" id="werr" role="alert"></div><button class="btn ghost" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
+  <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map((k,i)=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab" for="sf_${i}">${esc(k)}</label>${k==="通知方式"?`<select id="sf_${i}" name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:(k==="啟用日期"?dtHtml("date",`id="sf_${i}" name="${k}"`,v[k]):`<input id="sf_${i}" name="${k}" value="${esc(v[k]||"")}">`)}${s.notes[k]?`<span class="hint">${esc(s.notes[k])}</span>`:""}</div>`).join("")}
+   <div class="f wide"><div class="err" id="serr" role="alert"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
  $("#sf").onsubmit=async e=>{e.preventDefault();const o={};keys.forEach(k=>o[k]=e.target[k].value);try{admSettings(el,await call("saveSettings",o));toast("已儲存")}catch(er){$("#serr").textContent=errText(er)}};
  $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
   try{const x=await call("connectWorker",{url:e.target.url.value,key:e.target.key.value});toast("已同步到 Cloudflare");admSettings(el,await call("getSettings"))}catch(er){$("#werr").textContent=errText(er);b.disabled=false;b.textContent="再試一次"}};
