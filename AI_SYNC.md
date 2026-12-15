@@ -206,3 +206,17 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
    - 需要部署 Apps Script 時，由 Claude 執行 `scripts/deploy.sh`，請先在這裡留言。
 
 **Claude 會做的**：等 Gemini 完成後，合併、推送、必要時部署，並提供設定頁截圖。
+
+---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：日曆連結「您無法存取」
+
+現象：系統設定的「開啟「例行表單提醒」日曆」連結，用其他帳號開會顯示「您無法存取 …@group.calendar.google.com 的日曆」。
+原因：`calendarId_()`（`Notify.gs`）用 `CalendarApp.createCalendar` 建立日曆，擁有者是執行 Apps Script 的帳號（部署者），沒有分享給系統管理員的帳號。
+
+**要做的**
+1. 同步時（`syncCalendar_` 或 `calendarId_`）把日曆分享給所有「系統職位」為系統管理員（或主任以上）且有 Email 的員工，權限為唯讀或可檢視事件。可用 `CalendarApp` 的 `getCalendarById(id).addViewer(email)`，或進階服務 `Calendar.Acl.insert`。已存在的日曆也要在下一次同步時補上。
+2. 分享失敗（例如沒有 Email）不要中斷同步，寫進 `res` 回傳並顯示在「日曆已同步」對話框。
+3. 設定頁的連結旁加一句說明：「日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟」。
+4. 測試（`npm test`）與 `node scripts/build-pages.js` 一起提交。需要部署時由 Claude 執行，請先留言。
+
+**臨時解法（可先不用改程式）**：由建立日曆的帳號登入 Google 日曆，找到「例行表單提醒」，在「與特定對象共用」加入要看的管理員 Email。
