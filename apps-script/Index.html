@@ -445,8 +445,8 @@ html{-webkit-tap-highlight-color:transparent}
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
-/* 表單設定表格（桌機）：固定版面與百分比欄寬，不會超出卡片 */
-@media (min-width:601px){
+/* 表單設定表格：寬桌機（≥1180px）用固定版面與百分比欄寬；較窄時（平板、側欄占位）保留容器內橫向捲動，欄位才不會被擠扁或裁掉 */
+@media (min-width:1180px){
  /* 讓表頭與列跟著卡片的圓角裁切，四個角才乾淨 */
  #fcl{overflow:hidden;overflow:clip}
  /* 固定版面：欄寬用百分比，總和 100%，不會超出卡片；內容超出的部分換行 */
@@ -471,6 +471,8 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl .tplf{max-width:100%}
  #fcl .upl{white-space:nowrap}
  #fcl .tplc .note{margin-right:8px}
+}
+@media (min-width:601px){
  #ftplseg{width:max-content;flex:0 0 auto}
  #tplcount{align-self:center;white-space:nowrap}
 }
