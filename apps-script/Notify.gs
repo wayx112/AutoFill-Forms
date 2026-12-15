@@ -102,7 +102,7 @@ function syncCalendar_() {
   var want = {};
   if (useCal_()) {
     forms_().forEach(function (f) {
-      if (!f.ready) return;
+      if (!f.remind) return;
       fixedCycles_(f).forEach(function (c) { want[f.no + '|' + c] = { f: f, c: c }; });
     });
   }
@@ -190,7 +190,7 @@ function dailyJob() {
   var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
   forms_().forEach(function (f) {
-    if (!f.ready) return;
+    if (!f.remind) return;
     fixedCycles_(f).forEach(function (c) {
       var daily = CYCLE_DEF[c].kind === 'day', from = start;
       if (daily) { var lb = ymd_(addDays_(parseYmd_(today), -7)); if (lb > from) from = lb; }

@@ -40,7 +40,7 @@ test('角色：填寫者只看到自己的表，系統管理員看全部', () =>
   const lee = h.login('lee', 'pass1234').token, admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
   const lf = h.api(lee, 'listForms').map(f => f.name);
   assert.deepStrictEqual(lf, ['生命徵象表']);
-  assert.strictEqual(h.api(admin, 'listForms').length, 6);
+  assert.strictEqual(h.api(admin, 'listForms').length, 5, '未標 ⅴ 的表單在本系統填寫；ⅴ（凱琳已有）只提醒');
   assert.throws(() => h.api(lee, 'overview'), /forbidden/);
   assert.throws(() => h.api(lee, 'listAccounts'), /forbidden/);
   const wf = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name);
@@ -121,7 +121,7 @@ test('總覽、表單設定、人員管理、設定', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token;
   const o = h.api(admin, 'overview');
-  assert.strictEqual(o.tot.forms, 5, '5 張範例表單可填寫（生命徵象表還沒有填寫頁）');
+  assert.strictEqual(o.tot.forms, 4, '4 張範例表單可填寫（生命徵象表還沒有填寫頁）');
   const vital = o.rows.find(r => r.no === '65');
   assert.strictEqual(vital.ready, false);
   // 指定填寫人
@@ -143,7 +143,7 @@ test('日曆同步：每張固定週期表一個重複事件，參與者是負�
   const h = setup();
   const admin = h.login('admin', 'pass1234').token;
   const r = h.api(admin, 'syncCalendar');
-  assert.strictEqual(r.created, 4, '日常火源、廚房、發電機、品質會議（事件型不建）');
+  assert.strictEqual(r.created, 6, '所有固定週期表都提醒（ⅴ 也提醒），事件型不建');
   const ins = h.calls.filter(c => c[0] === 'cal.insert');
   const fire = ins.find(c => /日常火源/.test(c[1]));
   assert.strictEqual(fire[2], 'RRULE:FREQ=DAILY');
