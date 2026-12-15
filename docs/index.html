@@ -410,6 +410,14 @@ html{-webkit-tap-highlight-color:transparent}
  header.band #tabs{order:3;justify-self:start;margin:0;min-width:0;max-width:100%}
  header.band .me{order:4}
 }
+/* 單列頁首：底部留白，標題不貼邊；使用者按鈕與標誌不被擠出 */
+@media (min-width:601px){
+ header.band{padding-bottom:8px}
+ header.band .wrap{min-width:0}
+ header.band .me{flex:none;min-width:max-content}
+ header.band .home{flex:none}
+ header.band .titles{min-width:0}
+}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
