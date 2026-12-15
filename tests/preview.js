@@ -49,7 +49,7 @@ http.createServer((req, res) => {
     if (!fs.existsSync(fp)) { res.statusCode = 404; return res.end(); }
     let body = fs.readFileSync(fp);
     if (f === 'index.html') body = body.toString().replace(/window\.API_URL=[^;]+;/, 'window.API_URL="/api";');
-    res.setHeader('content-type', f.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8');
+    res.setHeader('content-type', f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'text/html; charset=utf-8');
     return res.end(body);
   }
   const logo = h.run('LOGO_B64');

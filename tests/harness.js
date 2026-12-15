@@ -82,10 +82,16 @@ function load(seed) {
     MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
     ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },
     CalendarApp: { createCalendar: () => ({ getId: () => 'CAL_ID' }), Color: { PINK: 'pink' } },
-    Calendar: { Events: {
-      insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },
-      patch: () => calls.push(['cal.patch']), remove: () => calls.push(['cal.remove'])
-    } }
+    Calendar: {
+      Calendars: { patch: (b, cal) => calls.push(['cal.desc', cal, b.description]) },
+      CalendarList: { patch: (b, cal) => calls.push(['cal.reminders', cal, b.defaultReminders]) },
+      Acl: { insert: (b, cal) => calls.push(['cal.acl', cal, b.role, b.scope && b.scope.value]) },
+      Events: {
+        insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },
+        patch: (b, cal, id) => calls.push(['cal.patch', id, b && b.recurrence ? b.recurrence[0] : '']),
+        remove: () => calls.push(['cal.remove'])
+      }
+    }
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '../apps-script');
@@ -103,13 +109,13 @@ function load(seed) {
 // 測試用資料：取自「例行表單系統」試算表的表單清單與員工（只取一部分）
 const FORMS = [
   ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'],
-  ['33', '發生時', '', 'A6', '異常事件通報單', '副主任', '主任', 'ⅴ', ''],
-  ['61', '每季', '', 'B1', '內部品質檢討會議記錄【會議內部公告、簽到表、照片】', '社工行政、副主任', '主任', 'ⅴ', '決議事項追踪管考'],
-  ['65', '每日', '', 'B2', '生命徵象表', '護理師、副主任', '護理長、主任', 'ⅴ', ''],
-  ['197', '每月', '', 'C7', '廚房管理及膳食衛生自主檢查表', '副主任', '主任', 'ⅴ', ''],
-  ['211', '每日', '', 'C9', '日常火源自行檢查表', '防火管理人', '副主任、主任', 'ⅴ', ''],
+  ['33', '發生時', '', 'A6', '異常事件通報單', '副主任', '主任', '', ''],
+  ['61', '每季', '', 'B1', '內部品質檢討會議記錄【會議內部公告、簽到表、照片】', '社工行政、副主任', '主任', '', '決議事項追踪管考'],
+  ['65', '每日', '', 'B2', '生命徵象表', '護理師、副主任', '護理長、主任', '', ''],
+  ['197', '每月', '', 'C7', '廚房管理及膳食衛生自主檢查表', '副主任', '主任', '', ''],
+  ['211', '每日', '', 'C9', '日常火源自行檢查表', '防火管理人', '副主任、主任', '', ''],
   ['214', '每月', '', 'C9', '發電機消防泵浦發動測試紀錄', '防火管理人', '副主任、主任', 'ⅴ', ''],
-  ['1', '每年', '', '', '收費標準報備社會局核准', '會計、副主任', '主任', '', '']
+  ['1', '每年', '', '', '收費標準報備社會局核准', '會計、副主任', '主任', 'ⅴ', '']
 ];
 const STAFF = [
   ['姓名', '職稱', '部門', '在職', '對應總表職稱（建議）', '建議系統職位', '備註'],

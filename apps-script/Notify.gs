@@ -7,7 +7,7 @@
  *  3. 每天早上的排程（dailyJob）會做逾期檢查並重新同步日曆參與者。
  */
 var CAL_SHEET = '日曆事件';
-var CAL_HEAD = ['表單序號', '表單名稱', '週期', '事件ID', '參與者', '更新時間'];
+var CAL_HEAD = ['表單序號', '表單名稱', '週期', '事件ID', '參與者', '更新時間', '規則'];
 var NOTE_SHEET = '提醒紀錄';
 var NOTE_HEAD = ['時間', '方式', '對象', '內容'];
 
@@ -23,6 +23,7 @@ function noteLog_(how, to, what) {
 }
 
 // ---------- 日曆 ----------
+var CAL_DESC = '本日曆由例行表單系統自動產生與同步，請勿手動修改事件。';
 function calendarId_() {
   var id = setting_('日曆ID');
   if (id) return id;
@@ -30,8 +31,53 @@ function calendarId_() {
   saveSetting_('日曆ID', cal.getId());
   return cal.getId();
 }
+/** 自動設定日曆說明、清空日曆層級預設提醒、補上系統管理員的唯讀共用（不移除既有共用；失敗不中斷同步）。 */
+function configureCalendar_(calId) {
+  var out = { shared: [], shareNoEmail: [], shareErrors: [] };
+  if (!calId) return out;
+  try {
+    if (Calendar && Calendar.Calendars && Calendar.Calendars.patch) {
+      Calendar.Calendars.patch({ description: CAL_DESC }, calId);
+    } else if (CalendarApp && CalendarApp.getCalendarById) {
+      var c0 = CalendarApp.getCalendarById(calId);
+      if (c0) c0.setDescription(CAL_DESC);
+    }
+  } catch (e) {
+    out.shareErrors.push('設定說明失敗');
+    noteLog_('日曆設定', '說明', e.message || String(e));
+  }
+  try {
+    if (Calendar && Calendar.CalendarList && Calendar.CalendarList.patch) {
+      Calendar.CalendarList.patch({ defaultReminders: [] }, calId);
+    }
+  } catch (e) {
+    out.shareErrors.push('清空預設提醒失敗');
+    noteLog_('日曆設定', '預設提醒', e.message || String(e));
+  }
+  var seen = {};
+  staff_().forEach(function (a) {
+    if (!a.on || a.level < LV.系統管理員) return;
+    if (!a.email) { out.shareNoEmail.push(a.name); return; }
+    var em = a.email.toLowerCase();
+    if (seen[em]) return;
+    seen[em] = 1;
+    try {
+      if (Calendar && Calendar.Acl && Calendar.Acl.insert) {
+        Calendar.Acl.insert({ role: 'reader', scope: { type: 'user', value: a.email } }, calId);
+      } else if (CalendarApp && CalendarApp.getCalendarById) {
+        var c1 = CalendarApp.getCalendarById(calId);
+        if (c1 && c1.addViewer) c1.addViewer(a.email);
+      }
+      out.shared.push(a.name);
+    } catch (e) {
+      out.shareErrors.push(a.name);
+      noteLog_('日曆設定', a.name, e.message || String(e));
+    }
+  });
+  return out;
+}
 function eventBody_(f, cycle, emails) {
-  var rr = rruleOf_(cycle, today_()), daily = CYCLE_DEF[cycle].kind === 'day';
+  var rr = scheduleRruleOf_(f, cycle, today_()), daily = CYCLE_DEF[cycle].kind === 'day' && !hasCustomSchedule_(f, cycle);
   var t0 = daily ? '08:00:00' : '08:30:00', t1 = daily ? '08:15:00' : '09:00:00';
   var who = assignees_(f).map(function (p) { return p.name; }).join('、') || '（未指派）';
   return {
@@ -56,32 +102,38 @@ function syncCalendar_() {
   var want = {};
   if (useCal_()) {
     forms_().forEach(function (f) {
-      if (!f.ready) return;
+      if (!f.remind) return;
       fixedCycles_(f).forEach(function (c) { want[f.no + '|' + c] = { f: f, c: c }; });
     });
   }
   var calId = Object.keys(want).length || Object.keys(have).length ? calendarId_() : '';
   res.calendar = calId;
+  var cfg = configureCalendar_(calId);
+  res.shared = cfg.shared;
+  res.shareNoEmail = cfg.shareNoEmail;
+  res.shareErrors = cfg.shareErrors;
   Object.keys(want).forEach(function (k) {
     var f = want[k].f, c = want[k].c;
     var ppl = assignees_(f);
     ppl.forEach(function (p) { if (!p.email) res.noEmail[p.name] = 1; });
     var emails = ppl.map(function (p) { return p.email; }).filter(function (e) { return e; });
     var sig = emails.slice().sort().join(',');
+    var rr = scheduleRruleOf_(f, c, today_()), ruleSig = rr ? (rr.first + '|' + rr.rule) : '';
     var cur = have[k];
     if (cur && str_(cur['事件ID'])) {
-      if (str_(cur['參與者']) === sig) return;
+      if (str_(cur['參與者']) === sig && str_(cur['規則']) === ruleSig) return;
       try {
-        Calendar.Events.patch({ attendees: emails.map(function (e) { return { email: e }; }), description: eventBody_(f, c, emails).description },
+        var body = eventBody_(f, c, emails);
+        Calendar.Events.patch({ attendees: body.attendees, description: body.description, start: body.start, end: body.end, recurrence: body.recurrence },
           calId, str_(cur['事件ID']), { sendUpdates: 'all' });
-        t.sh.getRange(cur._row, 5, 1, 2).setValues([[sig, now_()]]);
+        t.sh.getRange(cur._row, 5, 1, 3).setNumberFormat('@').setValues([[sig, now_(), ruleSig]]);
         res.updated++;
         return;
       } catch (e) { /* 事件被刪掉了：重建 */ }
     }
     var ev = Calendar.Events.insert(eventBody_(f, c, emails), calId, { sendUpdates: 'all' });
     var row = cur ? cur._row : Math.max(t.sh.getLastRow(), 1) + 1;
-    t.sh.getRange(row, 1, 1, 6).setNumberFormat('@').setValues([[f.no, f.name, c, ev.id, sig, now_()]]);
+    t.sh.getRange(row, 1, 1, 7).setNumberFormat('@').setValues([[f.no, f.name, c, ev.id, sig, now_(), ruleSig]]);
     res.created++;
   });
   // 不再需要的事件
@@ -91,6 +143,8 @@ function syncCalendar_() {
     t.sh.deleteRow(r._row);
     res.removed++;
   });
+  // 所有在職人員沒有 Email 的都列出（不只目前有提醒的表）
+  staff_().forEach(function (p) { if (p.on && !p.email) res.noEmail[p.name] = 1; });
   res.noEmail = Object.keys(res.noEmail);
   noteLog_('日曆同步', '', JSON.stringify({ created: res.created, updated: res.updated, removed: res.removed }));
   return res;
@@ -136,13 +190,13 @@ function dailyJob() {
   var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
   forms_().forEach(function (f) {
-    if (!f.ready) return;
+    if (!f.remind) return;
     fixedCycles_(f).forEach(function (c) {
       var daily = CYCLE_DEF[c].kind === 'day', from = start;
       if (daily) { var lb = ymd_(addDays_(parseYmd_(today), -7)); if (lb > from) from = lb; }
       // 含下一期：才能提前提醒
       var ahead = ymd_(addDays_(parseYmd_(today), before));
-      periodsBetween_(c, from, ahead, 400).forEach(function (p) {
+      schedulePeriodsBetween_(f, c, from, ahead, 400).forEach(function (p) {
         var r = recFor_(f.no, c, p.label);
         if (isDone_(r)) return;
         var d = daysBetween_(today, p.due), kind = '';

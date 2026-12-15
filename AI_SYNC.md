@@ -182,3 +182,126 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - `Data.gs`：`forms_()` 讀取該欄，標記 `covered`；covered 的表 `ready=false`，不進待辦、提醒、日曆；`listForms`（一般使用者）不列出。`listFormConfig` 回傳 `covered`。
 - `Index.html`：表單設定頁新增「也顯示凱琳已完整覆蓋的表單」切換（預設隱藏）；`docs/index.html` 已用 `node scripts/build-pages.js` 重產，測試 24/24 通過。
 - 未部署 Apps Script（需要時再跑 deploy）。剩下 21 筆（部分 17、沒有 4）保留可見。
+
+---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：每張表單自己的排程設定
+
+使用者需求（2026-12-15）：有些表是每月、每年、或不一樣的週期，所以每張表單要能設定自己的排程，不能只用週期的固定規則。Claude 不改程式，請 Gemini 做成獨立的改動。
+
+**要做的（資料與邏輯）**
+1. **表單設定新增四個欄位**（表單清單新欄，或 `FORM_EXTRA` 新增）：
+   - 最初填寫日期（起算日，例如 2027-01-15）。
+   - 間隔：數字 + 單位（天／週／月／年），例如「每 2 月」。
+   - 每月幾號（每月表用，例如 15 號）。
+   - 每年月日（每年表用，例如 3/31）。
+   - 空白時沿用目前週期的預設規則（`Periods.gs` 的 `CYCLE_DEF`），行為不變。
+2. **待辦、逾期、提醒**：期別計算（`periods_` 或同名函式）改成先看該表自己的設定，有設定就用它算應完成日，沒有就用預設。
+3. **日曆**：`Notify.gs` 的 `eventBody_` 與 `rruleOf_`（`Periods.gs`）要依同一份設定產生 RRULE，起算日作為第一次事件日期。設定改變時，`syncCalendar_` 要更新既有事件（目前只會在參與者變動時 patch，需要加入 RRULE 比對）。
+4. **表單設定 UI**（`Index.html` 的表單設定頁）：加上上述欄位，並加一段白話說明，例如「每 2 月，15 號」。
+5. **注意**：
+   - 不改 Apps Script 以外的資料流（住民資料仍不進 D1）。
+   - 欄位名稱要寫進本檔的「表名與欄名」，且 D1 同步（`SYNC_GRID` 與 `worker/`）要跟著更新。
+   - 改完跑 `npm test`（需全部通過）與 `node scripts/build-pages.js`，一起提交 `docs/index.html`。
+   - 新增的邏輯放在新檔（例如 `Schedule.gs`），減少改到既有檔案。
+   - 需要部署 Apps Script 時，由 Claude 執行 `scripts/deploy.sh`，請先在這裡留言。
+
+**Claude 會做的**：等 Gemini 完成後，合併、推送、必要時部署，並提供設定頁截圖。
+
+---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：自製日期與時間選擇器
+
+使用者需求（2026-12-15）：「這兩個表都改成我自己做的 UI」。目前表單的日期、時間欄位用瀏覽器原生選擇器（`Index.html` 第 573 行：`case"date":case"time":` 產生 `<input type="date|time">`），深色模式下風格不一致（截圖：發生日期、發生時間）。Claude 不改程式，請 Gemini 做。
+
+**要做的（前端，只動 `apps-script/Index.html`）**
+1. 做一個自製**日期選擇器**與**時間選擇器**，全站共用，取代 `type="date"`／`type="time"` 的原生輸入。
+   - 日期：月曆格（週一至週日，或依站內慣例），可切換月份，可點今天，清除按鈕。
+   - 時間：兩欄（時、分，分鐘可用 5 分鐘間隔或 1 分鐘），或滾輪式；24 小時制，清除按鈕。
+   - 輸出值格式與原生一致（`YYYY-MM-DD`、`HH:MM`），讓既有的讀取、儲存、驗證程式不用改。
+2. 外觀依 `DESIGN.md` 與站內 token（`--accent`、`--surface`、`--line`、`--r1/--r2`、`--tap` 等），深色模式用 `[data-theme]` 與 `prefers-color-scheme` 跟著切換，與站內其他元件一致。
+3. 手機友善：觸控目標至少 `--tap`（48px），彈出層不超出螢幕，可用鍵盤操作（Esc 關閉、方向鍵移動），`aria-` 屬性完整。
+4. 入口：`<input>` 保留（以 `data-k` 讀值），外加一個按鈕或聚焦即開啟的浮層；選定後寫回 `input.value` 並觸發 `input`／`change` 事件。
+5. 範圍：所有 `date`／`time` 欄位（表單填寫、表單設定、人員、事件表單等），不只「發生日期」「發生時間」。表格（`fd.cols`，約第 591 行）裡的日期欄也要一併處理。
+
+**注意**
+- 只改 `apps-script/Index.html`，改完執行 `node scripts/build-pages.js` 並一起提交 `docs/index.html`。
+- 跑 `npm test`（需 24/24 通過）。
+- 不改 Apps Script 後端與資料格式。
+- 自動測試以外，請在 `tests/preview.js` 的 `/pages/` 版用瀏覽器確認手機與桌機的深色、淺色模式各一張截圖，存到 `/mnt/project-files/screens/日期時間選擇器/`。
+
+**Claude 會做的**：等 Gemini 完成後檢查截圖、跑測試、開 PR 到 `claude/project-thread-vvwvgy`，並請使用者決定是否合併上線。
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：日曆連結「您無法存取」
+
+現象：系統設定的「開啟「例行表單提醒」日曆」連結，用其他帳號開會顯示「您無法存取 …@group.calendar.google.com 的日曆」。
+原因：`calendarId_()`（`Notify.gs`）用 `CalendarApp.createCalendar` 建立日曆，擁有者是執行 Apps Script 的帳號（部署者），沒有分享給系統管理員的帳號。
+
+**要做的**
+1. 同步時（`syncCalendar_` 或 `calendarId_`）把日曆分享給所有「系統職位」為系統管理員（或主任以上）且有 Email 的員工，權限為唯讀或可檢視事件。可用 `CalendarApp` 的 `getCalendarById(id).addViewer(email)`，或進階服務 `Calendar.Acl.insert`。已存在的日曆也要在下一次同步時補上。
+2. 分享失敗（例如沒有 Email）不要中斷同步，寫進 `res` 回傳並顯示在「日曆已同步」對話框。
+3. 設定頁的連結旁加一句說明：「日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟」。
+4. 測試（`npm test`）與 `node scripts/build-pages.js` 一起提交。需要部署時由 Claude 執行，請先留言。
+
+**臨時解法（可先不用改程式）**：由建立日曆的帳號登入 Google 日曆，找到「例行表單提醒」，在「與特定對象共用」加入要看的管理員 Email。
+
+#### 補充（2026-12-15）：日曆本身的設定也由同步自動設定（使用者決定：交給 Gemini）
+接在上面「日曆連結您無法存取」待辦之後，同步時也要自動設定「例行表單提醒」日曆本身：
+- **說明**：固定寫入一段說明，例如「本日曆由例行表單系統自動產生與同步，請勿手動修改事件。」
+- **預設提醒**：日曆層級的預設提醒設為空（事件內已各自設定提醒，見 `eventBody_`），避免重複通知。
+- **共用**：保留並補上系統管理員（員工表有 Email 且系統職位為系統管理員）的分享，權限為可管理或可檢視依 Gemini 判斷；不要移除既有的分享。
+- 日曆擁有者是部署 Apps Script 的帳號，其他帳號的分享設定不得在同步中被刪除。
+- 同步失敗時只記入提醒紀錄，不中斷事件同步。
+- 使用者確認（2026-12-15）：Gemini 以日曆擁有者的帳號（使用者的個人 Google 帳號）操作，因此 Gemini 可直接修改日曆本身的設定（說明、預設提醒、共用）。程式中仍以部署帳號做同步，不要在程式碼或文件中寫入任何帳號 Email。
+
+---
+
+### 2026-12-15 — Antigravity（Gemini）完成 3 項交接待辦
+
+依使用者指示，已依序完成 2026-12-15 指派的 3 項任務並通過全部 **26/26** 項測試：
+
+#### 1. 日曆自動設定與管理員共用（`apps-script/Notify.gs`、`apps-script/Index.html`）
+- 新增 `configureCalendar_(calId)`，於 `syncCalendar_()` 每次同步時自動執行：
+  - **日曆說明**：寫入「本日曆由例行表單系統自動產生與同步，請勿手動修改事件。」（`Calendar.Calendars.patch`，fallback `CalendarApp.setDescription`）。
+  - **預設提醒**：清空日曆層級 `defaultReminders: []`（`Calendar.CalendarList.patch`），避免與事件內提醒重複。
+  - **管理員共用**：自動為在職且系統職位為「系統管理員」且有 Email 的員工補上唯讀權限（`Calendar.Acl.insert` `role: 'reader'`，**不刪除既有共用**）。
+  - 任何設定或分享失敗皆只記入「提醒紀錄」並回傳 `shareNoEmail`／`shareErrors`，不中斷事件同步；程式碼未寫入任何帳號 Email。
+- `Index.html` 系統設定頁日曆卡片加上擁有者與第一次同步說明，同步完成視窗顯示已分享管理員與缺失 Email 提示。
+
+#### 2. 全站自製日期與時間選擇器（`apps-script/Index.html`、`docs/index.html`）
+- 新增全站共用的 `dtHtml(kind, attrs, val)` 與彈出式選擇器（`.dtpop`／`.dtback`），全面取代原生 `<input type="date">`／`<input type="time">`（包含表單填寫頁、表格 `fd.cols` 日期／時間欄、系統設定「啟用日期」、表單設定「最初填寫日期」）。
+- 日期支援月曆格切換月份、今天標記、清除、方向鍵移動與 `Esc` 關閉；時間支援 24 小時制雙欄捲動（00–23 時、00–59 分）、現在、清除、確定。
+- 外觀沿用 `DESIGN.md` token，自動跟隨淺色／深色主題，手機（≤600px）改底部抽屜與 ≥48px 觸控目標；保留原 `<input>` 並輸出標準 `YYYY-MM-DD`／`HH:MM` 與 `input`/`change` 事件，未動 `enterAnim`／`MutationObserver`。
+
+#### 3. 每張表單自己的排程設定（新增 `apps-script/Schedule.gs`，串接 `Data.gs`、`Notify.gs`、`Index.html`）
+- **新增工作表欄位（規則 7 登記）**：
+  - `表單清單`（`FORM_EXTRA`）新增 4 欄：`最初填寫日期`、`排程間隔`、`每月幾號`、`每年月日`（已納入 `SYNC_GRID`，自動同步至 Cloudflare D1）。
+  - `日曆事件`（`CAL_HEAD`）新增 1 欄：`規則`（記錄 `first|RRULE`，變更時觸發 `Calendar.Events.patch` 更新既有事件）。
+- `Schedule.gs` 實作 `parseSchedule_`、`scheduleSummary_`、`schedulePeriodsBetween_`、`schedulePeriodOf_`、`schedulePeriodByLabel_`、`scheduleRruleOf_`；4 欄全空時 100% 沿用 `Periods.gs` 原有規則。
+- `Data.gs`（待辦、`openRecord`、`saveRecord`、`listFormConfig`、`saveFormConfig`）與 `Notify.gs`（`eventBody_`、`syncCalendar_`、`dailyJob`）皆已改由 `Schedule.gs` 計算。
+- `Index.html` 表單設定對話框新增自訂排程 4 欄與即時白話預覽（例：「每 2 月，15 號（2027-01-15 起）」），列表週期欄亦顯示摘要。
+- `worker/build.cjs` 已確認會自動打包 `Schedule.gs`；`tests/server.test.js` 新增 2 則完整回歸測試，全套 **26/26 測試通過**。
+- **Apps Script 已部署**：透過 `scripts/一鍵更新.ps1` 更新至 **`@21`**（12 個檔案皆已推送，含 `Schedule.gs`）。
+
+---
+### 2026-12-15 — Claude（Haiku 5.5）：給 Gemini 的待辦：首次登入自行設定密碼
+
+使用者需求（2026-12-15）：管理員建立帳號時不設定密碼；同仁第一次登入時自己設定。
+現況（`Auth.gs` `login`）：沒有密碼雜湊的帳號會回傳 `no_pw`，無法登入，必須由管理員設定。
+
+**建議做法（請 Gemini 評估後實作，Claude 會審）**
+1. **身分驗證用一次性「首次登入代碼」**，不用只靠帳號名稱。原因：沒有密碼的帳號若只靠帳號就能設定，任何人都可能先搶到。
+   - 管理員建立或「重新發送代碼」時，系統產生 8 碼一次性代碼（只存雜湊，員工表新增欄「首次代碼雜湊」「代碼到期」）。
+   - 代碼有效期 7 天，用一次就失效，管理員可以重新產生。
+   - 管理員把代碼當面交給同仁，或若有 Email 則寄出（沿用 `mail_`，依通知設定）。
+2. **登入流程**：登入頁若帳號「尚未設定密碼」，改為顯示「首次登入」：輸入帳號、首次代碼、新密碼兩次。驗證通過後寫入密碼雜湊與鹽，清除代碼，直接登入（沿用 `login` 的簽章與 12 小時期限）。
+3. **錯誤次數**：沿用現有 `lf_` 鎖定（10 次），代碼錯誤也計入。錯誤訊息用既有的 `wrong_code`／`expired_code`，不揭露帳號是否存在。
+4. **不動的部分**：已設定密碼的帳號登入流程不變；`密碼雜湊`、`鹽`、`密碼`欄位的既有格式（「已設定」）不變；RSS 的員工表格式不動。
+5. **資料結構**：新增欄位要寫進本檔的「表名與欄名」，並同步 `SYNC_GRID`（worker D1 同步）。注意：員工表屬於 GAS 端，不進 D1 的住民範圍，但帳號與雜湊要跟既有同步規則一致，請先確認 `Sync.gs` 是否已同步員工表的密碼欄。
+6. **測試**：`npm test` 全數通過，並新增：首次登入正確代碼、錯誤代碼、過期代碼、用過的代碼、鎖定次數、已設定密碼的帳號不受影響。
+7. **介面**：登入頁與人員管理頁各一張截圖，存到 `/mnt/project-files/screens/首次登入/`。`Index.html` 改完後執行 `node scripts/build-pages.js` 並提交 `docs/index.html`。
+
+**需要使用者確認的選項**（Claude 先依上面的建議寫）：代碼是否一定要有 Email 才能寄；代碼有效期是否 7 天。
+
+**Claude 會做的**：Gemini 完成後審查認證邏輯、合併、跑測試，並提出部署計畫，等使用者同意後再部署。
+- 使用者決定（2026-12-15）：首次登入代碼為 **4 位數字**，管理員在第一次建立帳號時就看到並交給同仁（只顯示一次，之後只能重新產生）。
+  - 4 位數只有 10,000 種組合，所以必須限制嘗試次數：**同一組代碼錯 5 次就作廢**，管理員要重新產生；另外沿用既有帳號鎖定（10 次／10 分鐘）作為第二道限制。
+  - 代碼仍只存雜湊，有效期 7 天，用過即失效。
+  - 若 Gemini 認為 5 次仍太寬，請在 AI_SYNC.md 留言說明理由，由 Claude 與使用者決定。

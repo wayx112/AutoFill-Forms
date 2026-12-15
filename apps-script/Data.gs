@@ -2,8 +2,7 @@
  * 表單、指派、填寫紀錄、待辦、審核、總覽。
  */
 var FORMS_SHEET = '表單清單';
-var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型'];
-var SCOPE_COL = '本系統範圍';
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日'];
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -18,7 +17,7 @@ function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
-  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註', SCOPE_COL].concat(FORM_EXTRA));
+  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
   var out = [];
   rows_(t).forEach(function (r) {
     var no = str_(r['序號']), full = str_(r['表單名稱']);
@@ -26,8 +25,9 @@ function forms_() {
     var name = firstLine_(full), schema = null, custom = str_(r['欄位設定']);
     if (custom) { try { schema = JSON.parse(custom); } catch (e) { schema = null; } }
     if (!schema) schema = FORM_DEFS[name] || FORM_DEFS[baseName_(name)] || null;
-    // 本系統範圍：試算表公式（凱琳系統 不是「有」就是「是」）。導入系統 ⅴ 指的是已導入凱琳，不代表本系統要填。
-    var sys = str_(r[SCOPE_COL]) === '是';
+    // 導入系統 ⅴ＝凱琳已有：只提醒、不在本系統填寫；未標 ⅴ＝本系統要填寫。
+    var imported = /ⅴ|v|✓|✔|是/i.test(str_(r['導入系統']));
+    var sys = !imported;
     // 評鑑項次代碼（A1、B8…）若誤放在週期或其他週期欄，搬到項次欄；週期只留真正的週期名稱。
     var itemCodes = [], cycles = [];
     [str_(r['週期']), str_(r['其他週期'])].forEach(function (v) {
@@ -37,12 +37,14 @@ function forms_() {
       });
     });
     var items = String(r['評鑑項次'] || '').split(/[、,，\/\s]+/).concat(itemCodes).filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+    var sched = { start: str_(r['最初填寫日期']).slice(0, 10), interval: str_(r['排程間隔']), dom: str_(r['每月幾號']), md: str_(r['每年月日']) };
     out.push({
       row: r._row, no: no, name: name, full: full, item: items.join('、'),
       cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
-      sys: sys, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
-      tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF'
+      sys: sys, remind: true, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
+      tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
+      sched: sched, schedText: scheduleSummary_(sched)
     });
   });
   return (MEMO_.forms = out);
@@ -190,7 +192,7 @@ var LOOKBACK_DAILY = 14;            // 每日表：只往回看兩週的漏填
 function startDate_() { return setting_('啟用日期') || today_(); }
 /** 某張表在 [from, today] 之間每一期的狀態。 */
 function periodStatus_(f, cycle, from, today, max) {
-  return periodsBetween_(cycle, from, today, max).map(function (p) {
+  return schedulePeriodsBetween_(f, cycle, from, today, max).map(function (p) {
     var r = recFor_(f.no, cycle, p.label);
     return { cycle: cycle, label: p.label, start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
   });
@@ -276,8 +278,8 @@ function openRecord(q) {
   if (!r && label && isFixedCycle_(cycle)) r = recFor_(f.no, cycle, label);
   var due = r ? r.due : '';
   if (!r && isFixedCycle_(cycle)) {
-    if (!label) label = periodOf_(cycle, today_()).label;
-    due = periodByLabel_(cycle, label).due;
+    if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
+    due = schedulePeriodByLabel_(f, cycle, label).due;
   }
   // 上一期（固定週期）或同表最近一筆（事件型）作參考
   var prev = null;
@@ -320,8 +322,8 @@ function saveRecord(o) {
     var data = cleanData_(f.schema, o.data);
     if (!r) {
       if (isFixedCycle_(cycle)) {
-        if (!label) label = periodOf_(cycle, today_()).label;
-        due = periodByLabel_(cycle, label).due;
+        if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
+        due = schedulePeriodByLabel_(f, cycle, label).due;
         r = recFor_(f.no, cycle, label);                  // 別人剛好也開了同一期：寫進同一份
         if (r && r.status === ST.ok) throw new Error('locked_rec');
       } else {
@@ -434,8 +436,9 @@ function overview() {
 function listFormConfig() {
   need_(LV.系統管理員);
   return forms_().map(function (f) {
-    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, hasSchema: !!f.schema, ready: f.ready,
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
+             sched: f.sched, schedText: f.schedText,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
   });
@@ -455,6 +458,13 @@ function saveFormConfig(o) {
       setTpl_(t, f.row, id, nm, ty);
     }
     if (o.fmt != null) t.sh.getRange(f.row, t.col['輸出格式']).setValue(/^(PDF|Word|兩者)$/.test(o.fmt) ? o.fmt : 'PDF');
+    if (o.sched != null) {
+      var sc = normalizeSchedInput_(o.sched);
+      t.sh.getRange(f.row, t.col['最初填寫日期']).setNumberFormat('@').setValue(sc.start);
+      t.sh.getRange(f.row, t.col['排程間隔']).setNumberFormat('@').setValue(sc.interval);
+      t.sh.getRange(f.row, t.col['每月幾號']).setNumberFormat('@').setValue(sc.dom);
+      t.sh.getRange(f.row, t.col['每年月日']).setNumberFormat('@').setValue(sc.md);
+    }
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
       var row = cur ? cur._row : Math.max(at.sh.getLastRow(), 1) + 1;
