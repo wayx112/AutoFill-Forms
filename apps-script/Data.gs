@@ -3,6 +3,7 @@
  */
 var FORMS_SHEET = '表單清單';
 var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型'];
+var SCOPE_COL = '本系統範圍';
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -17,7 +18,7 @@ function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
-  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
+  var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註', SCOPE_COL].concat(FORM_EXTRA));
   var out = [];
   rows_(t).forEach(function (r) {
     var no = str_(r['序號']), full = str_(r['表單名稱']);
@@ -25,7 +26,8 @@ function forms_() {
     var name = firstLine_(full), schema = null, custom = str_(r['欄位設定']);
     if (custom) { try { schema = JSON.parse(custom); } catch (e) { schema = null; } }
     if (!schema) schema = FORM_DEFS[name] || FORM_DEFS[baseName_(name)] || null;
-    var sys = /ⅴ|v|✓|✔|是/i.test(str_(r['導入系統']));
+    // 本系統範圍：試算表公式（凱琳系統 不是「有」就是「是」）。導入系統 ⅴ 指的是已導入凱琳，不代表本系統要填。
+    var sys = str_(r[SCOPE_COL]) === '是';
     // 評鑑項次代碼（A1、B8…）若誤放在週期或其他週期欄，搬到項次欄；週期只留真正的週期名稱。
     var itemCodes = [], cycles = [];
     [str_(r['週期']), str_(r['其他週期'])].forEach(function (v) {
