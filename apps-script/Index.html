@@ -441,18 +441,21 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl td:nth-child(8),#fcl th:nth-child(8){padding-right:18px}
  #fcl th:nth-child(1),#fcl td:nth-child(1){width:5%}
  #fcl th:nth-child(2),#fcl td:nth-child(2){width:6%}
- #fcl th:nth-child(3),#fcl td:nth-child(3){width:26%}
+ #fcl th:nth-child(3),#fcl td:nth-child(3){width:22%}
  #fcl th:nth-child(4),#fcl td:nth-child(4){width:6%}
  #fcl th:nth-child(5),#fcl td:nth-child(5){width:8%}
- #fcl th:nth-child(6),#fcl td:nth-child(6){width:18%}
+ #fcl th:nth-child(6),#fcl td:nth-child(6){width:26%}
  #fcl th:nth-child(7),#fcl td:nth-child(7){width:12%;white-space:normal}
- #fcl th:nth-child(8),#fcl td:nth-child(8){width:19%}
+ #fcl th:nth-child(8),#fcl td:nth-child(8){width:15%}
  #fcl td:nth-child(7){white-space:normal}
  #fcl .names{min-width:0;max-width:none;white-space:normal}
+ #fcl .names .nm{white-space:nowrap}
+ #fcl .names .nm+.nm::before{content:none}
+ #fcl .names .nm:not(:last-child)::after{content:"、";color:var(--mute)}
  #fcl .tplc{white-space:normal}
  #fcl .tplf{max-width:100%}
  #fcl .upl{white-space:nowrap}
- #fcl .upl+.upl{margin-left:4px}
+ #fcl .tplc .note{margin-right:8px}
  #ftpl{width:auto;max-width:200px;flex:0 0 auto}
 }
 </style>
