@@ -755,18 +755,38 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 .dd-opt[aria-selected=true]{background:var(--lime);color:var(--accent);font-weight:600}
 .dd-opt[aria-selected=true]::after{content:"✓";font-weight:700}
 .dd-opt[aria-disabled=true]{opacity:.4;cursor:default}
-select[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
 @media (prefers-reduced-motion:reduce){.dd-menu{animation:none}}
 </style>
 <script>
-/* 下拉選單 JS：用事件委派處理頁面上（包括之後才畫出來的）所有 select。
-   原生 select 仍在畫面上、值與 change 事件照舊，只是點開時改由面板選；鍵盤、螢幕閱讀器都保留。 */
+/* 下拉選單 JS：用事件委派處理頁面上（包括之後才畫出來的）所有 select，以及有 datalist 的文字輸入框（例：部門）。
+   select：原生 select 仍在畫面上、值與 change 事件照舊，點開改由面板選。
+   datalist 輸入框：可以打字（允許新的名稱），面板列出清單並依打的字過濾；原生的小提示框會被關掉，改用同一個面板。 */
 (function(){
-  var cur=null,menu=null,opts=[],hl=-1,uid=0,buf="",bufT=0;
+  var cur=null,menu=null,items=[],els=[],hl=-1,uid=0,buf="",bufT=0,quiet=false;
+  function isInp(el){return el&&el.tagName==="INPUT"}
+  /* 把 datalist 的 list 屬性先收起來，瀏覽器就不會再畫它自己的提示框 */
+  function dl(el){
+    if(!el.dataset.dl&&el.hasAttribute("list")){el.dataset.dl=el.getAttribute("list");el.removeAttribute("list")}
+    return el.dataset.dl?document.getElementById(el.dataset.dl):null;
+  }
+  function getItems(el,filter){
+    var out=[];
+    if(el.tagName==="SELECT"){
+      Array.prototype.forEach.call(el.options,function(o,i){out.push({i:i,t:o.text,dis:o.disabled,sel:i===el.selectedIndex})});
+    }else{
+      var list=dl(el);if(!list)return out;
+      var q=(filter||"").toLowerCase();
+      Array.prototype.forEach.call(list.options,function(o,i){
+        var v=o.value;if(!q||v.toLowerCase().indexOf(q)>=0)out.push({i:i,t:v,dis:false,sel:v===el.value});
+      });
+    }
+    return out;
+  }
   function paint(){
-    opts.forEach(function(el,i){el.classList.toggle("hl",i===hl)});
-    if(cur&&opts[hl]){cur.setAttribute("aria-activedescendant",opts[hl].id)}
-    if(opts[hl]&&opts[hl].scrollIntoView)opts[hl].scrollIntoView({block:"nearest"});
+    els.forEach(function(el,k){el.classList.toggle("hl",k===hl)});
+    if(cur&&els[hl])cur.setAttribute("aria-activedescendant",els[hl].id);else if(cur)cur.removeAttribute("aria-activedescendant");
+    if(els[hl]&&els[hl].scrollIntoView)els[hl].scrollIntoView({block:"nearest"});
   }
   function place(){
     var r=cur.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
@@ -782,54 +802,61 @@ select[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(-
     if(!cur)return;
     var s=cur;cur=null;
     if(menu){menu.remove();menu=null}
-    opts=[];hl=-1;
+    els=[];items=[];hl=-1;
     s.removeAttribute("aria-expanded");s.removeAttribute("aria-activedescendant");s.removeAttribute("aria-controls");
     if(focus)s.focus({preventScroll:true});
   }
-  function choose(i){
-    var s=cur;if(!s)return;
-    var o=s.options[i];if(!o||o.disabled)return;
-    var changed=s.selectedIndex!==i;
-    if(changed){
-      s.selectedIndex=i;
-      s.dispatchEvent(new Event("input",{bubbles:true}));
-      s.dispatchEvent(new Event("change",{bubbles:true}));
-    }
-    close(true);
+  function fire(el){
+    quiet=true;
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+    el.dispatchEvent(new Event("change",{bubbles:true}));
+    quiet=false;
   }
-  function open(s){
-    if(cur===s||s.disabled||!s.options.length)return;
-    close(false);
-    cur=s;
-    menu=document.createElement("div");
-    menu.className="dd-menu";menu.setAttribute("role","listbox");
-    menu.id="dd-"+(++uid);
-    opts=[];
-    Array.prototype.forEach.call(s.options,function(o,i){
+  function choose(k){
+    var it=items[k],el=cur;
+    if(!it||it.dis||!el)return;
+    close(true);
+    if(el.tagName==="SELECT"){
+      if(el.selectedIndex!==it.i){el.selectedIndex=it.i;fire(el)}
+    }else if(el.value!==it.t){el.value=it.t;fire(el)}
+  }
+  function open(el,filter){
+    if(el.disabled||el.readOnly)return;
+    if(cur!==el){
+      close(false);
+      cur=el;
+      menu=document.createElement("div");
+      menu.className="dd-menu";menu.setAttribute("role","listbox");
+      menu.id="dd-"+(++uid);
+      document.body.appendChild(menu);
+      el.setAttribute("aria-expanded","true");el.setAttribute("aria-haspopup","listbox");el.setAttribute("aria-controls",menu.id);
+    }
+    items=getItems(el,filter);
+    if(!items.length){close(false);return}
+    menu.innerHTML="";els=[];
+    items.forEach(function(it,k){
       var d=document.createElement("div");
-      d.className="dd-opt";d.id=menu.id+"-"+i;d.setAttribute("role","option");
-      d.setAttribute("aria-selected",i===s.selectedIndex?"true":"false");
-      if(o.disabled)d.setAttribute("aria-disabled","true");
-      d.dataset.i=String(i);
-      d.textContent=o.text||" ";
-      opts.push(d);menu.appendChild(d);
+      d.className="dd-opt";d.id=menu.id+"-"+k;d.setAttribute("role","option");
+      d.setAttribute("aria-selected",it.sel?"true":"false");
+      if(it.dis)d.setAttribute("aria-disabled","true");
+      d.dataset.k=String(k);d.textContent=it.t||" ";
+      els.push(d);menu.appendChild(d);
     });
-    document.body.appendChild(menu);
-    s.setAttribute("aria-expanded","true");s.setAttribute("aria-haspopup","listbox");s.setAttribute("aria-controls",menu.id);
-    hl=s.selectedIndex>=0?s.selectedIndex:0;
+    hl=isInp(el)?-1:Math.max(0,items.findIndex(function(it){return it.sel}));
     place();paint();
   }
   function step(dir){
-    var n=opts.length;if(!n)return;
-    for(var k=0;k<n;k++){hl=(hl+dir+n)%n;if(opts[hl].getAttribute("aria-disabled")!=="true")break}
+    var n=els.length;if(!n)return;
+    if(hl<0){hl=dir>0?0:n-1}else{hl=(hl+dir+n)%n}
+    for(var k=0;k<n;k++){if(els[hl].getAttribute("aria-disabled")!=="true")break;hl=(hl+dir+n)%n}
   }
-  /* 滑鼠／手指：點選單外面就收起；點 select 切換開合。mousedown 擋掉瀏覽器原生的清單。 */
+  /* 滑鼠／手指：點選單裡的項目就選；點 select 開合；點 datalist 輸入框就開清單（不擋游標）；點其他地方就收起。 */
   document.addEventListener("mousedown",function(e){
     var t=e.target;
     if(menu&&menu.contains(t)){
       e.preventDefault();
       var d=t.closest&&t.closest(".dd-opt");
-      if(d&&d.getAttribute("aria-disabled")!=="true")choose(+d.dataset.i);
+      if(d&&d.getAttribute("aria-disabled")!=="true")choose(+d.dataset.k);
       return;
     }
     var s=t.closest&&t.closest("select");
@@ -839,35 +866,49 @@ select[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(-
       if(cur===s)close(true);else{open(s);s.focus({preventScroll:true})}
       return;
     }
+    if(isInp(t)&&dl(t)){
+      if(cur!==t)open(t,"");
+      return;
+    }
     if(cur)close(false);
   },true);
+  document.addEventListener("input",function(e){
+    var t=e.target;
+    if(quiet||!isInp(t)||!dl(t))return;
+    open(t,t.value);
+  });
+  document.addEventListener("focusin",function(e){if(isInp(e.target))dl(e.target)},true);
   document.addEventListener("mouseover",function(e){
     if(!menu)return;
     var d=e.target.closest&&e.target.closest(".dd-opt");
-    if(d&&+d.dataset.i!==hl&&d.getAttribute("aria-disabled")!=="true"){hl=+d.dataset.i;paint()}
+    if(d&&+d.dataset.k!==hl&&d.getAttribute("aria-disabled")!=="true"){hl=+d.dataset.k;paint()}
   });
-  /* 鍵盤：select 獲得焦點時 ↑↓ 或 Enter／空白鍵開啟；開著時 ↑↓ Home End 移動、Enter／空白鍵選取、Esc 收起（不關閉外層的視窗）。 */
+  /* 鍵盤：select 獲得焦點時 ↑↓ 或 Enter／空白鍵開啟；datalist 輸入框按 ↓ 開啟。開著時 ↑↓ 移動、Enter 選取、Esc 收起（不關外層視窗）。輸入框裡打字照常。 */
   window.addEventListener("keydown",function(e){
     var k=e.key;
     if(cur){
-      var n=opts.length;
+      var n=els.length,isI=isInp(cur);
       if(k==="ArrowDown"||k==="ArrowUp"){step(k==="ArrowDown"?1:-1);paint()}
-      else if(k==="Home"){hl=0;step(1);paint()}
-      else if(k==="End"){hl=n-1;step(-1);paint()}
-      else if(k==="Enter"||k===" "){choose(hl)}
+      else if(!isI&&k==="Home"){hl=0;step(1);paint()}
+      else if(!isI&&k==="End"){hl=n-1;step(-1);paint()}
+      else if(k==="Enter"){if(hl>=0){choose(hl)}else{close(false);return}}
+      else if(!isI&&k===" "){choose(hl)}
       else if(k==="Escape"){close(true)}
       else if(k==="Tab"){close(false);return}
-      else if(k.length===1&&n){
+      else if(!isI&&k.length===1&&n){
         clearTimeout(bufT);buf+=k.toLowerCase();bufT=setTimeout(function(){buf=""},600);
-        for(var i=0;i<n;i++){if(opts[i].textContent.toLowerCase().indexOf(buf)===0&&opts[i].getAttribute("aria-disabled")!=="true"){hl=i;paint();break}}
+        for(var i=0;i<n;i++){if(els[i].textContent.toLowerCase().indexOf(buf)===0&&els[i].getAttribute("aria-disabled")!=="true"){hl=i;paint();break}}
       }
       else return;
       e.preventDefault();e.stopPropagation();
       return;
     }
     var t=e.target;
-    if(t&&t.tagName==="SELECT"&&!t.disabled&&(k==="ArrowDown"||k==="ArrowUp"||k===" "||k==="Enter")){
+    if(!t)return;
+    if(t.tagName==="SELECT"&&!t.disabled&&(k==="ArrowDown"||k==="ArrowUp"||k===" "||k==="Enter")){
       e.preventDefault();e.stopPropagation();open(t);
+    }else if(isInp(t)&&dl(t)&&(k==="ArrowDown"||k==="ArrowUp")){
+      e.preventDefault();e.stopPropagation();open(t,t.value);
     }
   },true);
   window.addEventListener("resize",function(){close(false)});
@@ -885,7 +926,7 @@ select[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(-
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.6.3</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.6.4</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
