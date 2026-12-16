@@ -127,3 +127,13 @@ window.tickPop=function(el){
  .gt td input,.gt td select{width:100%;min-width:0!important}
 }
 </style>
+<style>
+/* 選項按鈕統一用全站膠囊按鈕（同「重新載入」.btn.ghost）：無框、--pill 圓角、半粗體。
+   未選＝灰底（.btn.gray）；選中＝品牌淡底（.btn.ghost）；正常／✓＝綠（.btn.ok）；異常／×＝紅（.btn.danger）。 */
+.optb,.opts.big label,.cl .ck label,.tick{border:0!important;border-radius:var(--pill)!important;background:var(--fill)!important;color:var(--ink);font-weight:600}
+.optb:hover:not(:disabled),.opts.big label:hover,.cl .ck label:hover,.tick:hover:not(:disabled){background:var(--fill2)!important}
+.optb[aria-pressed=true],.opts.big label:has(input:checked),.cl .ck label:has(input:checked),.tick.txt.on{background:var(--lime)!important;color:var(--accent)}
+.cl .ck label.good:has(input:checked),.tick.ok{background:var(--okbg)!important;color:var(--ok)}
+.cl .ck label.bad:has(input:checked),.tick.bad{background:var(--coralbg)!important;color:var(--coral)}
+.optb:active:not(:disabled),.tick:active:not(:disabled){transform:scale(.98)}
+</style>
