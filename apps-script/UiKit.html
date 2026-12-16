@@ -67,3 +67,21 @@ window.addEventListener("unhandledrejection",function(e){
   };
 })();
 </script>
+<style>
+/* 打勾格（tick）：表格裡一點就換 空白 → ✓ → × → 空白。顏色、圓角、點擊大小都用 DESIGN.md 的變數；手機版小一級（同 PR 68 的按鈕規則）。 */
+.tick{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:44px;padding:0;border-radius:var(--r1);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(22px*var(--k,1));font-weight:700;line-height:1;cursor:pointer;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
+.tick:hover:not(:disabled){background:var(--soft)}
+.tick:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.tick.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.tick.bad{background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.tick:disabled{cursor:default}
+.gt:has(.tick) th,.gt:has(.tick) td{text-align:center}.gt:has(.tick) td:first-child{text-align:left}
+@media(max-width:600px){.tick{width:40px;height:40px;font-size:calc(20px*var(--k,1))}.gt:has(.tick) td{padding:4px 2px}.gt:has(.tick) th{font-size:calc(13px*var(--k,1));padding:4px 2px}.gt:has(.tick) input{min-width:5em}}
+</style>
+<script>
+/* 打勾格點下去的小彈跳（anime.js）；系統開啟「減少動態效果」時不動。 */
+window.tickPop=function(el){
+  if(!el||typeof anime==="undefined"||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))return;
+  anime({targets:el,scale:[0.82,1],duration:300,easing:"easeOutBack",complete:function(){el.style.transform=""}});
+};
+</script>

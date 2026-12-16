@@ -913,8 +913,9 @@ function fieldHtml(fd,v,ro,staff){
      <td class="nt"><input data-cln="${fd.k}" data-it="${it.k}" value="${esc(x.note||"")}" placeholder="${fd.noteOn?esc(fd.noteOn)+"時請說明":""}" ${dis}></td></tr>`}).join("")}</tbody></table></div>`;
    break}
   case"table":{
-   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
-   if(fd.rows){v=v||{};inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>`<td>${cell(c,(v[ri]||{})[c.k],ri)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(c.type==="select"&&c.tap)return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
+   const tapAll=!ro&&cols.some(c=>c.tap)?`<div class="bar" style="margin:0 0 4px"><button type="button" class="chip" data-tickall="${fd.k}">空白的全部打 ${esc(cols.find(c=>c.tap).options[0])}</button></div>`:"";
+   if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>`<td>${cell(c,(v[ri]||{})[c.k],ri)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>`<td>${cell(c,row[c.k],ri)}</td>`).join("")}${ro?"":`<td><button type="button" class="chip" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="chip" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
    break}
   default:inner=`<input id="${esc(id)}" data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;
@@ -922,6 +923,8 @@ function fieldHtml(fd,v,ro,staff){
  }
  return `<div class="f${wide?" wide":""}" data-wrap="${fd.k}">${lab}${inner}</div>`;
 }
+// 點一下打勾：空 → 第一個選項（✓）→ 第二個（×）→ 空
+function tickBtn(c,val,attrs){const i=(c.options||[]).indexOf(val);return `<button type="button" class="tick${i===0?" ok":i>0?" bad":""}" data-val="${esc(val||"")}" aria-label="${esc(c.label)}：${esc(val||"未填")}" ${attrs}>${esc(val||"")}</button>`}
 function renderFields(){
  const ro=!R.can.edit,d=R.data;
  $("#secs").innerHTML=R.schema.sections.map(s=>`<section class="sheet"><h2>${esc(s.title)}</h2><div class="fields">${s.fields.map(fd=>fieldHtml(fd,d[fd.k],ro,R.staff)).join("")}</div></section>`).join("");
@@ -977,6 +980,13 @@ function bindForm(){
   if(t.dataset.addrow){const k=t.dataset.addrow;d[k]=(d[k]&&d[k].length?d[k]:[{}]).concat([{}]);renderFields();changed()}
   else if(t.dataset.rmrow){const k=t.dataset.rmrow;(d[k]=d[k]||[{}]).splice(Number(t.dataset.r),1);renderFields();changed()}
   else if(t.dataset.allok){const fd=fieldDef(t.dataset.allok),o=d[fd.k]=d[fd.k]||{};fd.items.forEach(it=>{(o[it.k]=o[it.k]||{}).v=fd.options[0]});renderFields();changed()}
+  else if(t.dataset.tick){const fd=fieldDef(t.dataset.tick),c=fd.cols.find(x=>x.k===t.dataset.c),ri=Number(t.dataset.r),opts=c.options||[];
+   const cur=opts.indexOf(t.dataset.val),nv=cur+1<opts.length?opts[cur+1]:"";
+   if(fd.rows){const o=d[fd.k]=d[fd.k]||{};(o[ri]=o[ri]||{})[c.k]=nv}else{const a=d[fd.k]=d[fd.k]||[{}];(a[ri]=a[ri]||{})[c.k]=nv}
+   const tmp=document.createElement("template");tmp.innerHTML=tickBtn(c,nv,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}"`);const nb=tmp.content.firstChild;t.replaceWith(nb);nb.focus({preventScroll:true});if(window.tickPop)tickPop(nb);changed()}
+  else if(t.dataset.tickall){const fd=fieldDef(t.dataset.tickall),n=fd.rows?fd.rows.length:(d[fd.k]||[{}]).length;
+   for(let ri=0;ri<n;ri++)fd.cols.filter(c=>c.tap).forEach(c=>{const box=fd.rows?(d[fd.k]=d[fd.k]||{}):(d[fd.k]=d[fd.k]||[{}]);const row=box[ri]=box[ri]||{};if(!row[c.k])row[c.k]=c.options[0]});
+   renderFields();changed()}
   else if(t.dataset.rmfile){d[t.dataset.rmfile].splice(Number(t.dataset.i),1);renderFields();changed()}
  });
  root.addEventListener("change",async e=>{const t=e.target;if(!t.dataset.up)return;const k=t.dataset.up;
