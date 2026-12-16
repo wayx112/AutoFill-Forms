@@ -38,3 +38,32 @@ test('送審時擋下不符規定的內容，並只在送審時', () => {
   assert.strictEqual(JSON.stringify(h.run(`rules_(${JSON.stringify(sch)}, {n: 9})`)), JSON.stringify(["「數量」不能大於 5"]));
   assert.strictEqual(JSON.stringify(h.run(`rules_(${JSON.stringify(sch)}, {n: 4})`)), "[]");
 });
+
+// 管理者在畫面上設定填寫限制：寫進欄位設定，只有系統管理員能改，不合規的值不寫入。
+test('管理者設定填寫限制：寫入欄位設定、只有系統管理員能改、不合規擋下', () => {
+  const h = load({ '表單清單': FORMS, '員工': STAFF });
+  const sh = h.sheets['員工'], head = sh.d[0];
+  h.run('staffTable_()');
+  const row = n => sh.d.findIndex(r => r[0] === n) + 1, col = n => head.indexOf(n) + 1;
+  [['許泰彬', 'admin'], ['王又生', 'wang']].forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
+  h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
+  const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const got = h.api(admin, 'getFieldRules', '211');
+  const who = got.fields.find(x => x.k === 'who');
+  assert.ok(who, '文字欄位可以設定');
+  assert.ok(!got.fields.some(x => x.type === 'radio'), '選項欄位不列在這裡');
+  const rules = { who: { digits: true, maxLen: 4 } };
+  got.fields.forEach(x => { if (x.type === 'number') rules[x.k] = { min: 0 }; });
+  const after = h.api(admin, 'saveFieldRules', { no: '211', rules });
+  assert.strictEqual(after.fields.find(x => x.k === 'who').rules.digits, true);
+  assert.strictEqual(after.fields.find(x => x.k === 'who').rules.maxLen, 4);
+  // 寫進欄位設定，填寫頁讀到的 schema 會帶著規則
+  const opened = h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: h.run('today_()') });
+  const fwho = opened.schema.sections.flatMap(s => s.fields).find(f => f.k === 'who');
+  assert.strictEqual(fwho.maxLen, 4);
+  // 不合規的值不寫入
+  assert.throws(() => h.api(admin, 'saveFieldRules', { no: '211', rules: { who: { maxLen: 0 } } }), /字數上限至少 1/);
+  assert.throws(() => h.api(admin, 'saveFieldRules', { no: '211', rules: { who: { pattern: '([' } } }), /格式的正規表示式寫錯了/);
+  // 一般填寫者不能改
+  assert.throws(() => h.api(wang, 'saveFieldRules', { no: '211', rules: {} }), /forbidden/);
+});
