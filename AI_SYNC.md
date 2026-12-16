@@ -424,3 +424,14 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 改：`apps-script/Data.gs` 新增紀錄的 ID 改為 128 位亂數（32 位十六進位，不含時間）。舊紀錄 ID 不變。
 - 測試：新增紀錄 ID 格式斷言；`npm test` 29/29。
 - 檢查結果見 PR 說明。
+
+### 2026-12-16 — Antigravity（Gemini）：平板（768px）與手機（390px）版面重新設計（分支 claude/tablet-phone-layout-redesign，v2.5.2）
+- **做了什麼**：
+  - 依 `DESIGN.md` 斷點（`600px`、`1024px`）與 `--gutter` token 改採手機先寫（mobile-first）重新整理版面，完整保留 PR 77 按鈕 `nowrap` 與 PR 80 平板 `.gt` 卡片排法，不動後端 `.gs` 與資料結構。
+  - **管理頁架構與次導覽（`.adm` / `.side`）**：`<600px` 改為 3×2 格狀全顯示（解決原本橫向裁切隱藏「系統設定」「修改紀錄」的問題）；`600–1023px` 平板改為頂部單列膠囊導覽，釋放完整主內容寬度（約 720px）；`≥1024px` 維持左側欄。
+  - **管理頁表格與工具列**：`#fcl`（表單設定）在 `<1024px` 改為卡片列（免左右捲動、範本上傳鈕固定於卡片右上不裁切），`≥1024px` 即啟用固定百分比欄寬表格並將審核人改用 `.names` 避免拆字；`#tl`（範本上傳）修正手機強制 `min-width:560px` 溢出並改用 `.tl-row` 三欄對齊；移除 `#tcov`「看凱琳的表單」硬寫 `width:220px` 與搜尋欄行內寬度限制，解決按鈕被拉長與工具列擠成兩行以上；`viewForms`、`admStaff`、`admTemplates`、`admForms`、`admDuties` 工具列皆改為依斷點分組換行。
+  - **控制項位置與細節**：修正 `viewRecord` 手機底部 `.actions` 因規則順序被蓋掉導致狀態字掉成第二行的問題，平板／桌機改為進度與狀態靠左、主要按鈕靠右；`viewForm` 與 `admStaff` 手機主按鈕滿寬方便拇指點擊；`viewTodo` 平板 `.tattn` 改兩欄對齊 `.qs`；`admSettings` 縮小手機 `.sw.ios` 寬度並提高觸控高度至 44px；平板檢查表 `.cl` 微調按鈕內距與說明欄最小寬度；`#fl`／`#ol` 負責人員與期別改用不拆字包裝；`.roomy` 排除純圖示按鈕並於 `<1024px` 適度縮減留白。
+  - **版本與建置**：依 `VERSIONING.md` 僅為樣式與版面調整，將 `VERSION` 由 `2.5.1` 升至 `2.5.2`（Z 位），已執行 `node scripts/build-pages.js` 更新 `docs/index.html` 與 `apps-script/Version.gs`。
+- **未完成事項**：
+  - 僅於本機分支 `claude/tablet-phone-layout-redesign` 提交，尚未 push、合併 PR，亦未重新部署 Apps Script（需部署時再跑 `scripts/一鍵更新.ps1`）。
+  - 目前以本機預覽假資料驗證 390 / 768 / 1024px；合併前建議於實際試算表資料（多表單、多院區、特大字級與「按鈕留白」開啟狀態）於實機 iPad／手機再目視確認一次。
