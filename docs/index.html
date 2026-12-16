@@ -629,6 +629,15 @@ window.tickPop=function(el){
 .cl .ck label.bad:has(input:checked),.tick.bad{background:var(--coralbg)!important;color:var(--coral)}
 .optb:active:not(:disabled),.tick:active:not(:disabled){transform:scale(.98)}
 </style>
+<style>
+/* 輸入框（使用者指定，同 Claude 對話輸入列）：圓膠囊、淡框、淡陰影；多行文字用大圓角。全站共用。 */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]),select{border-radius:var(--pill);border:1px solid var(--line);background-color:var(--surface);box-shadow:0 1px 2px rgb(0 0 0 / .04),0 4px 14px rgb(0 0 0 / .05);padding-left:20px;padding-right:20px}
+select{padding-right:44px}
+textarea{border-radius:var(--r3);border:1px solid var(--line);box-shadow:0 1px 2px rgb(0 0 0 / .04),0 4px 14px rgb(0 0 0 / .05);padding:12px 20px}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+input:disabled,select:disabled,textarea:disabled{box-shadow:none}
+@media(max-width:600px){input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select{padding-left:16px;padding-right:16px}select{padding-right:40px}textarea{padding:10px 16px}}
+</style>
 </head><body>
 <header class="band"><div class="wrap">
  <div class="brand">
