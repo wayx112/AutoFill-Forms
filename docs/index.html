@@ -628,6 +628,10 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 /* 7. 檢查表說明欄：選了好的結果（正常／符合）或還沒選時收起來，選了其他結果才出現；已經寫了字的不收。 */
 .cl tr:not(.g):not(:has(.ck label:not(.good) input:checked)) td.nt:not(:has(input:not(:placeholder-shown))) input{visibility:hidden}
 @media(max-width:600px){.cl tr:not(.g):not(:has(.ck label:not(.good) input:checked)) td.nt:not(:has(input:not(:placeholder-shown))){display:none}}
+/* 8. 表格前後留白（使用者 2026-12-16：每個表前面都要空一格）：第一欄左邊、最後一欄右邊留 16px，列名與輸入框垂直置中。 */
+.scroll > table th:first-child,.scroll > table td:first-child{padding-left:16px}
+.scroll > table th:last-child,.scroll > table td:last-child{padding-right:16px}
+.gt td,.gt th{vertical-align:middle}
 </style>
 </head><body>
 <header class="band"><div class="wrap">
