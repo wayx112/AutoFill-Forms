@@ -269,7 +269,7 @@ function myTodo() {
 // ---------- 表單列表、開表單 ----------
 /** 填寫頁的全站選項（管理 › 系統設定 › 表單填寫選項）。 */
 function fillOpts_() {
-  return { showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是' };
+  return { showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
 }
 function listForms() {
   var opts = fillOpts_();
