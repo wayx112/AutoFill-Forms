@@ -1064,7 +1064,7 @@ const lim=fd=>(fd.maxLen?` maxlength="${fd.maxLen}"`:"")+(fd.digits?' inputmode=
 const CELL_RULE_KEYS=["min","max","int","maxLen","digits","pattern"];
 function tableRuleMsgs(fd,d){const out=[],v=d[fd.k];if(!v||typeof v!=="object"||!fd.cols)return out;
  const rows=fd.rows?fd.rows.map((n,i)=>[n,v[i]||{}]):(Array.isArray(v)?v:[]).map((r,i)=>[`第 ${i+1} 列`,r||{}]);
- rows.forEach(([name,row])=>fd.cols.forEach(c=>{if(!CELL_RULE_KEYS.some(k=>c[k]!=null&&c[k]!==false)||isTap(c)||isSeg(c)||c.type==="select"||c.type==="date"||c.type==="time")return;
+ rows.forEach(([name,row])=>fd.cols.forEach(c=>{if(c.req&&isEmpty(row[c.k])){out.push(`「${fd.label}・${name}・${c.label}」必填`);return}if(!CELL_RULE_KEYS.some(k=>c[k]!=null&&c[k]!==false)||isTap(c)||isSeg(c)||c.type==="select"||c.type==="date"||c.type==="time")return;
   const m=ruleMsg({...c,type:c.type==="number"?"number":"text",label:`${fd.label}・${name}・${c.label}`},row[c.k]);if(m)out.push(m)}));
  return out}
 /* 每個欄位底下顯示規則錯誤（打字當下就提示，不用等送審） */
@@ -1501,6 +1501,7 @@ const RULE_FMT=[["","不限"],["mobile","手機（09 開頭 10 碼）"],["phone"
 const RULE_PAT={mobile:["^09\\d{8}$","手機請填 09 開頭 10 碼"],phone:["^0\\d{1,2}-?\\d{6,8}$","電話請填區碼加號碼，例如 04-12345678"],id:["^[A-Z][12]\\d{8}$","身分證字號格式不對（1 個英文字母加 9 碼數字）"]};
 function ruleHtml(x){
  const r=x.rules||{},nm=(p)=>`name="${p}_${esc(x.k)}"`,v=n=>r[n]==null?"":esc(r[n]),lab=t=>`<label class="lab" style="font-size:calc(14px*var(--k,1))">${t}</label>`;
+ if(!["number","date","textarea","text"].includes(x.type))return"";
  if(x.type==="number")return `<div class="g2"><div class="f">${lab("最小值")}<input ${nm("min")} inputmode="decimal" value="${v("min")}"></div><div class="f">${lab("最大值")}<input ${nm("max")} inputmode="decimal" value="${v("max")}"></div></div><div class="opts"><label><input type="checkbox" ${nm("int")} ${r.int?"checked":""}><span>只能填整數</span></label></div>`;
  if(x.type==="date"){const sel=(p,val)=>{const cur=val==="today"?"today":val?"date":"";
    return `<div class="f">${lab(p==="mn"?"最早可選":"最晚可選")}<select ${nm(p)}>${[["","不限"],["today","今天"],["date","指定日期"]].map(([a,t])=>`<option value="${a}" ${a===cur?"selected":""}>${t}</option>`).join("")}</select>${dtHtml("date",`${nm(p+"d")} aria-label="指定日期"`,val&&val!=="today"?val:"")}</div>`};
@@ -1513,11 +1514,11 @@ function ruleHtml(x){
 }
 async function admRules(f){
  let d;try{d=await call("getFieldRules",f.no)}catch(er){toast(errText(er),"err");return}
- const rows=d.fields.map(x=>`<div class="f"><span class="lab">${esc(x.label)} <span class="hint">${esc(x.section)}</span></span>${ruleHtml(x)}</div>`).join("");
+ const rows=d.fields.map(x=>`<div class="f"><span class="lab">${esc(x.label)} <span class="hint">${esc(x.section)}</span></span><div class="opts"><label><input type="checkbox" name="req_${esc(x.k)}" ${x.rules.req?"checked":""}><span>必填</span></label></div>${ruleHtml(x)}</div>`).join("");
  const m=modal(`<h3>填寫限制：${esc(d.name)}</h3><p class="note">設定之後，填寫時會即時提示，送審時會擋下。沒設定的欄位就不限制。</p><form id="rf" style="display:grid;gap:14px">${rows||'<p class="note">這張表沒有可以設定限制的欄位（數字、文字、多行文字、日期）。</p>'}<div class="err" id="rerr" role="alert"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button>${rows?'<button class="btn">儲存限制</button>':""}</div></form>`);
  $("#rf",m).onsubmit=async e=>{e.preventDefault();const F=e.target,g=(p,k)=>F.querySelector(`[name="${p}_${k}"]`),tv=(p,k)=>(g(p,k)?.value||"").trim();
   const rules={};
-  d.fields.forEach(x=>{const k=x.k,r={};
+  d.fields.forEach(x=>{const k=x.k,r={};r.req=!!g("req",k)?.checked;
    if(x.type==="number"){if(tv("min",k))r.min=tv("min",k);if(tv("max",k))r.max=tv("max",k);r.int=!!g("int",k)?.checked}
    else if(x.type==="date"){const pick=p=>{const s=tv(p,k);return s==="today"?"today":s==="date"?tv(p+"d",k):""};r.min=pick("mn");r.max=pick("mx")}
    else{if(tv("max",k))r.maxLen=tv("max",k);

@@ -225,6 +225,8 @@ function tableRuleMsgs_(fd, v) {
     : (v instanceof Array ? v : []).map(function (r, i) { return ['第 ' + (i + 1) + ' 列', r || {}]; });
   rows.forEach(function (rw) {
     fd.cols.forEach(function (c) {
+      var cv = rw[1][c.k];
+      if (c.req && (cv == null || cv === '' || (cv instanceof Array && !cv.length))) { out.push('「' + fd.label + '・' + rw[0] + '・' + c.label + '」必填'); return; }
       var has = ['min', 'max', 'int', 'maxLen', 'digits', 'pattern'].some(function (k) { return c[k] != null && c[k] !== false; });
       if (!has || c.type === 'select' || c.type === 'date' || c.type === 'time' || c.tap) return;
       var cf = { type: c.type === 'number' ? 'number' : 'text', label: fd.label + '・' + rw[0] + '・' + c.label,
@@ -574,12 +576,12 @@ function saveFormConfig(o) {
 }
 
 /** 填寫限制可以設定的欄位類型，與可用的規則。 */
-var RULE_KEYS_ = ['min', 'max', 'int', 'maxLen', 'digits', 'pattern', 'patternMsg'];
+var RULE_KEYS_ = ['req', 'min', 'max', 'int', 'maxLen', 'digits', 'pattern', 'patternMsg'];
 function ruleFieldsOf_(schema) {
   var out = [];
   (schema.sections || []).forEach(function (s) {
     (s.fields || []).forEach(function (fd) {
-      if (['number', 'text', 'textarea', 'date'].indexOf(fd.type || 'text') < 0) return;
+      if (fd.type === 'note' || fd.type === 'files') return;
       var r = {};
       RULE_KEYS_.forEach(function (k) { if (fd[k] != null) r[k] = fd[k]; });
       out.push({ k: fd.k, label: fd.label, type: fd.type || 'text', section: s.title || '', unit: fd.unit || '', rules: r });
@@ -598,6 +600,7 @@ function getFieldRules(no) {
 function cleanRule_(fd, r) {
   var out = {}, bad = function (m) { throw new Error('rule_bad:' + fd.label + '：' + m); };
   r = r || {};
+  if (r.req) out.req = true;
   var num = function (v) { return v === '' || v == null ? null : Number(v); };
   if (fd.type === 'number') {
     if (num(r.min) != null) { if (!isFinite(num(r.min))) bad('最小值要是數字'); out.min = num(r.min); }
@@ -634,7 +637,7 @@ function saveFieldRules(o) {
     schema.sections.forEach(function (s) {
       (s.fields || []).forEach(function (fd) {
         if (!Object.prototype.hasOwnProperty.call(rules, fd.k)) return;
-        if (['number', 'text', 'textarea', 'date'].indexOf(fd.type || 'text') < 0) return;
+        if (fd.type === 'note' || fd.type === 'files') return;
         RULE_KEYS_.forEach(function (k) { delete fd[k]; });
         var clean = cleanRule_(fd, rules[fd.k]);
         Object.keys(clean).forEach(function (k) { fd[k] = clean[k]; });
