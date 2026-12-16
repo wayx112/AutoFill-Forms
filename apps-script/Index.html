@@ -8,8 +8,10 @@
  --bg:#faf8f5;--surface:#ffffff;--soft:#f4ece7;--ink:#333333;--mute:#6e6460;--line:#e8ddd6;--accent:#a8464c;--rose:#e07b7f;--sun:#f5a65b;--onaccent:#ffffff;--lime:#fbe4e5;--coral:#b3261e;--coralbg:#fde7e4;--okbg:#e6f2e8;--ok:#2e6b3a;--warn:#9c5a14;--warnbg:#fff3e6;--info:#2f5d7c;--infobg:#e7f0f6;
  --border:#8a8079;--fill:rgb(120 100 90 / .12);--fill2:rgb(120 100 90 / .2);--material:rgb(250 248 245 / .78);--focus:rgb(168 70 76 / .45);
  --sh1:0 1px 2px rgb(51 40 35 / .06),0 2px 8px rgb(51 40 35 / .06);--sh2:0 4px 12px rgb(51 40 35 / .08),0 12px 32px rgb(51 40 35 / .10);--popsh:0 4px 12px rgb(51 40 35 / .10),0 14px 36px rgb(51 40 35 / .14);--popborder:#e8ddd6;--cardline:transparent;--segsel:#ffffff;--segink:#47413e;
- --r1:10px;--r2:14px;--r3:20px;--pill:999px;--tap:48px;--ease:cubic-bezier(.25,.1,.25,1);--ease-out:cubic-bezier(.2,.8,.2,1);
+ --r1:10px;--r2:14px;--r3:20px;--pill:999px;--tap:48px;--gutter:16px;--ease:cubic-bezier(.25,.1,.25,1);--ease-out:cubic-bezier(.2,.8,.2,1);
  --font:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","微軟正黑體",system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (min-width:600px){:root{--gutter:24px}}
+@media (min-width:1024px){:root{--gutter:32px}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--warn:#f5b971;--warnbg:#3a2a17;--info:#9cc7e6;--infobg:#1b2a35;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--popsh:0 10px 32px rgb(0 0 0 / .55);--popborder:#4f4541;--cardline:#3d3532;--segsel:#4a403d;--segink:#d8d0cb}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1a1716;--surface:#221d1c;--soft:#2a2422;--ink:#efe9e5;--mute:#b3a9a4;--line:#3d3532;--accent:#f2a7aa;--onaccent:#1a1716;--lime:#4a2c2e;--coral:#ff8a80;--coralbg:#3d1f1c;--okbg:#1f3324;--ok:#8fd19e;--warn:#f5b971;--warnbg:#3a2a17;--info:#9cc7e6;--infobg:#1b2a35;--fill:rgb(239 233 229 / .12);--fill2:rgb(239 233 229 / .2);--material:rgb(26 23 22 / .78);--focus:rgb(242 167 170 / .5);--sh1:none;--sh2:none;--popsh:0 10px 32px rgb(0 0 0 / .55);--popborder:#4f4541;--cardline:#3d3532;--segsel:#4a403d;--segink:#d8d0cb}
 :root[data-theme=light]{color-scheme:light}
@@ -46,8 +48,8 @@ h2.sec:first-child{margin-top:0}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:12px;margin:0 0 24px}
 .todo2{display:grid;gap:0}.tside{display:grid;gap:12px;align-content:start;margin:0 0 20px}.tmain{min-width:0}.tsh{font-size:calc(17px*var(--k,1));margin:4px 0 0}.tattn{display:grid;gap:6px}.al{appearance:none;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:6px;min-height:var(--tap);padding:10px 12px;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);font-size:calc(15px*var(--k,1))}.al .go{margin-left:auto;color:var(--mute);font-size:calc(18px*var(--k,1))}.al:hover{background:var(--soft)}.al b{font-size:calc(18px*var(--k,1));font-variant-numeric:tabular-nums}.al.w{background:var(--coralbg);color:var(--ink)}.al.w b{color:var(--coral)}.tattn .quiet{font-size:calc(14px*var(--k,1));color:var(--mute);padding:2px 2px 0}
 .qs{display:grid;gap:8px}.qs h3{margin:0 0 2px;font-size:calc(17px*var(--k,1))}.qcard{appearance:none;text-align:left;border:1px solid var(--cardline);background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh1);padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:6px 10px;min-height:var(--tap);transition:box-shadow .18s var(--ease),background-color .15s var(--ease)}.qcard:hover{box-shadow:var(--sh2);background:var(--soft)}.qcard .qm{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1;min-width:0}.qcard b{font-size:calc(17px*var(--k,1));white-space:nowrap}.qcard span{font-size:calc(14px*var(--k,1));color:var(--mute)}.qcard .go{margin-left:auto;color:var(--mute);font-size:calc(20px*var(--k,1));line-height:1}
-@media(min-width:600px) and (max-width:899px){.qs{grid-template-columns:1fr 1fr;gap:10px}.qs h3{grid-column:1/-1}}
-@media(min-width:900px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
+@media(min-width:600px) and (max-width:1023px){.qs,.tattn{grid-template-columns:1fr 1fr;gap:10px}.qs h3{grid-column:1/-1}.tattn .quiet{grid-column:1/-1}}
+@media(min-width:1024px){.todo2{grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.tside{margin:0}}
 .calcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}.sheet .calcard{background:var(--soft);box-shadow:none;border-color:var(--line)}.calic{flex:none;width:44px;height:44px;border-radius:var(--r1);display:grid;place-items:center;background:var(--coralbg);color:var(--accent)}.calt{flex:1;min-width:200px;display:grid;gap:2px}.calt b{font-size:calc(17px*var(--k,1))}.calbtns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .fig{padding:16px 20px;background:var(--surface);border:1px solid var(--cardline);border-radius:var(--r2);box-shadow:var(--sh1)}
 .fig b{display:block;font:700 clamp(28px,3.6vw,36px)/1.15 var(--font);font-variant-numeric:tabular-nums}
@@ -126,11 +128,9 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 @media(min-width:601px){.cl .ck{flex-wrap:nowrap}}
 .cl tr:has(label.bad input:checked) td.nt input:placeholder-shown:enabled{border-color:var(--coral);background:var(--coralbg)}
 .cl tr.flag td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
-/* 填寫進度、未完成提示 */
-.prog{display:flex;align-items:center;gap:8px;flex:0 1 auto;margin-right:8px;font-size:calc(15px*var(--k,1));color:var(--mute);white-space:nowrap}
-.actions .br{display:none}@media(min-width:601px){.actions .msg{order:5}}
-@media(max-width:600px){.prog{flex:0 0 auto;margin:0;order:-2;font-size:calc(14px*var(--k,1))}.actions .msg{flex:1 1 0;min-width:0;text-align:right;font-size:calc(14px*var(--k,1));order:-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.actions .btn{flex:1 1 44%}.actions .br{display:block;flex:1 0 100%;height:0;order:-1;margin:-4px 0}}
-.prog .pb{flex:0 0 96px;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.prog .pb i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s}
+/* 填寫進度、未完成提示（手機先寫，600px 以上改為左右對齊：進度與狀態在左、主要按鈕在右） */
+.prog{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin:0;order:-2;font-size:calc(14px*var(--k,1));color:var(--mute);white-space:nowrap}
+.prog .pb{flex:0 0 80px;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.prog .pb i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s}
 .prog .fl{color:var(--coral);font-weight:700}
 .f.miss>.lab{color:var(--coral)}.f.miss>.lab::after{content:"請填寫";margin-left:10px;font-size:calc(14px*var(--k,1));font-weight:500}
 .cl tr.miss td:first-child{box-shadow:inset 4px 0 0 var(--coral);color:var(--coral)}
@@ -140,10 +140,20 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .gt td{padding:6px}.gt input,.gt select{min-width:7em}
 .files{display:flex;flex-direction:column;gap:6px}
 .files a{color:var(--accent)}
-/* 動作列 */
-.actions{position:sticky;bottom:0;margin-inline:-16px;padding-inline:16px!important;border-radius:var(--r2) var(--r2) 0 0;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
+/* 動作列（手機先寫：上列進度＋狀態單行、下列大按鈕並排於拇指範圍） */
+.actions{position:sticky;bottom:0;margin-inline:calc(var(--gutter) * -1);padding:10px var(--gutter) calc(12px + env(safe-area-inset-bottom,0px))!important;border-radius:var(--r2) var(--r2) 0 0;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.actions{background:var(--surface)}}
-.actions .msg{flex:1 1 200px;font-size:calc(16px*var(--k,1));color:var(--mute)}
+.actions .msg{flex:1 1 0;min-width:0;text-align:right;font-size:calc(14px*var(--k,1));color:var(--mute);order:-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions .br{display:block;flex:1 0 100%;height:0;order:-1;margin:-4px 0}
+.actions .btn{flex:1 1 44%;min-height:50px}
+@media(min-width:600px){
+ .prog{order:0;margin-right:4px;font-size:calc(15px*var(--k,1))}
+ .prog .pb{flex:0 0 96px}
+ .actions{padding-top:12px!important;gap:8px 10px}
+ .actions .msg{order:0;flex:1 1 140px;text-align:left;font-size:calc(15px*var(--k,1));white-space:normal;overflow:visible;text-overflow:clip}
+ .actions .br{display:none}
+ .actions .btn{flex:0 0 auto;min-height:var(--tap)}
+}
 .head2{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin:0 0 16px}
 .head2 h2{margin:0;font-size:calc(28px*var(--k,1));line-height:1.25;color:var(--ink)}
 .back{appearance:none;border:0;background:none;color:var(--accent);font:inherit;font-size:calc(16px*var(--k,1));cursor:pointer;padding:8px 0;margin:0 0 4px;min-height:var(--tap-min,44px)}
@@ -185,18 +195,27 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .pick{display:grid;gap:12px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r1);padding:8px 12px}
 .pg h4{margin:4px 0;font-size:calc(15px*var(--k,1));color:var(--mute)}.pick label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 0;cursor:pointer}.pick input{width:22px;height:22px;min-height:0}
 @media(max-width:600px){.duty{grid-template-columns:1fr auto}.duty .dp{grid-column:1/-1}.de{font-size:calc(18px*var(--k,1));color:var(--mute);font-weight:400}.de span{display:none}.de::after{content:"›"}.pick label{min-height:48px}}
-/* 管理：左側選單 */
-.adm{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
-.side{position:sticky;top:12px;display:grid;gap:2px;padding-top:4px}
-.side a{display:grid;gap:1px;padding:10px 14px;color:var(--ink);text-decoration:none;border-radius:var(--r1)}
-.side a b{font-size:calc(17px*var(--k,1));font-weight:600}.side a span{display:none}
+/* 管理：手機先寫（600px 以下 3×2 格狀全顯示不裁切；600–1023px 平板頂部單列讓主區滿寬；1024px 以上左側欄） */
+.adm{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.side a{display:flex;align-items:center;justify-content:center;padding:8px 6px;min-height:44px;color:var(--ink);text-decoration:none;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);white-space:nowrap;text-align:center;transition:background-color .12s var(--ease),color .12s var(--ease)}
+.side a b{font-size:calc(14px*var(--k,1));font-weight:600;line-height:1.2}.side a span{display:none}
 .side a:hover{background:var(--soft)}
-.side a[aria-current=page]{background:var(--lime)}.side a[aria-current=page] b{color:var(--accent);font-weight:700}
+.side a[aria-current=page]{background:var(--lime);border-color:transparent;box-shadow:none}.side a[aria-current=page] b{color:var(--accent);font-weight:700}
 .adm-main>h2.sec{margin-top:4px}
-@media(max-width:600px){.adm{grid-template-columns:1fr;gap:12px}
- .side{position:static;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior:none;touch-action:pan-x;scrollbar-width:none;border-left:0;border-bottom:1px solid var(--line);padding:0;gap:0;scroll-snap-type:x proximity}
- .side a{border-bottom:3px solid transparent;margin:0 0 -1px;border-radius:0;padding:12px 10px;min-height:44px;line-height:1.4;white-space:nowrap;flex:none;scroll-snap-align:start;align-items:center}.side a b{font-size:calc(14px*var(--k,1))}.side a span{display:none}
- .side a[aria-current=page]{background:none;border-bottom-color:transparent;position:relative}.side a[aria-current=page]::after{content:"";position:absolute;left:10px;right:10px;bottom:-3px;height:3px;border-radius:2px;background:var(--accent);animation:grow .32s var(--ease-out)}}
+@media(min-width:600px){
+ .adm{gap:16px}
+ .side{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+ .side a{flex:0 0 auto;padding:8px 16px;border-radius:var(--pill);background:transparent;border-color:transparent;box-shadow:none}
+ .side a b{font-size:calc(16px*var(--k,1))}
+}
+@media(min-width:1024px){
+ .adm{grid-template-columns:196px minmax(0,1fr);gap:28px}
+ .side{position:sticky;top:12px;display:grid;grid-template-columns:1fr;gap:2px;padding:4px 0 0;border-bottom:0}
+ .side a{justify-content:flex-start;text-align:left;padding:10px 14px;border-radius:var(--r1)}
+ .side a b{font-size:calc(17px*var(--k,1))}
+}
+@media(min-width:1200px){.adm{grid-template-columns:220px minmax(0,1fr);gap:32px}}
 .tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px;min-height:36px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
 .tpt{flex:none;font-size:calc(13px*var(--k,1));font-weight:700;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:var(--infobg);color:var(--info)}.tpt.t-試算表{background:var(--okbg);color:var(--ok)}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
 .tplbox .tplf{max-width:none}.chip.upl{min-height:36px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
@@ -276,17 +295,21 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .skel .row3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}.skel .row3 .sk{height:120px}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}.enter>*,.enter .cards>*,.enter .figs>*,.enter .people>*,.enter .duties>*{animation:none}}
 @media print{.enter>*,.enter *{animation:none!important}}
-/* ---------- 平板與手機比例 ---------- */
+/* ---------- 平板與手機比例（依 DESIGN.md 斷點 600px、1024px，手機先寫、往上加欄） ---------- */
 html{-webkit-tap-highlight-color:transparent}
-.band{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
-/* 平板直向（iPad 768–1024） */
-@media (min-width:601px) and (max-width:1024px){
- .adm{grid-template-columns:200px minmax(0,1fr);gap:24px}
+.band{padding-left:max(var(--gutter),env(safe-area-inset-left));padding-right:max(var(--gutter),env(safe-area-inset-right))}
+/* 平板（600–1023px） */
+@media (min-width:600px) and (max-width:1023px){
  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .people{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+ .cl td.nt{min-width:8.5em}
+ /* 工具列在平板上保持單行整齊，長搜尋欄自動換組，按鈕與標籤不換兩行、不拉長 */
+ .bar .grow{flex:1 1 100%;max-width:none}
+ .bar .sq-inp{flex:1 1 200px;max-width:none}
+ .bar .sq-sel{flex:0 0 auto;width:auto;max-width:168px}
 }
-/* 手機（≤600px） */
-@media (max-width:600px){
+/* 手機（<600px） */
+@media (max-width:599px){
  header.band{padding-top:12px}
  .brand{gap:10px;margin-bottom:4px;align-items:center}
  .brand .titles{padding-left:10px;min-width:0;flex:1}
@@ -297,13 +320,18 @@ html{-webkit-tap-highlight-color:transparent}
  main.band{padding-block:16px 96px}
  h2.sec{font-size:calc(22px*var(--k,1));margin-top:24px}
  .head2 h2{font-size:calc(24px*var(--k,1))}
- .actions{gap:8px}.actions .btn{flex:1 1 40%;min-height:50px}
  .modal{align-items:end;padding:0}
  .modal-in{border-radius:var(--r3) var(--r3) 0 0;max-height:92vh;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px));animation:sheetup .36s var(--ease-out)}
  .modal-in::before{content:"";display:block;width:38px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
  .modal-in .row{flex-direction:column-reverse}.modal-in .row .btn{width:100%}
- .bar>input,.bar>select,.bar>.grow,.bar .sq-inp,.bar .sq-sel{flex:1 1 100%;max-width:none;width:100%}
+ .bar>input,.bar>.grow,.bar .sq-inp,.bar>.seg{flex:1 1 100%;max-width:none;width:100%}
+ .bar>.btn:not(.ghost):not(.gray):not(.danger){flex:1 1 100%;min-height:var(--tap)}
+ .bar .sq-sel{flex:1 1 150px;max-width:none;width:auto}
+ .bar #fq,.bar #tq{order:-2}
+ .bar #ttplseg{order:-1}
+ .bar #tplcount{margin-left:auto;font-size:calc(14px*var(--k,1))}
  .mexport{margin-left:0;width:100%}.mexport input[type=month]{flex:1 1 0;min-width:0}
+ .calbtns{margin-left:0;width:100%}.calbtns>*{flex:1 1 0}
  /* 表單清單、總覽、單一表單、審核：表格改成一列一張卡 */
  #fl table,#ol table,.stack-tbl table{display:block;min-width:0!important}#fl thead,#ol thead,.stack-tbl thead{display:none}#fl tbody,#ol tbody,.stack-tbl tbody{display:block}
  #fl tr,#ol tr,.stack-tbl tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
@@ -317,7 +345,7 @@ html{-webkit-tap-highlight-color:transparent}
  .scroll table:not(.cl):not(.gt){min-width:560px}
 }
 /* 手機頁首：一列（小標誌、短標題、使用者圖示）；字與間距再縮小 */
-@media (max-width:600px){
+@media (max-width:599px){
  header.band{padding-top:8px;padding-bottom:4px}
  .brand{flex-wrap:nowrap;gap:8px;margin-bottom:4px}
  .logo{height:30px}
@@ -400,16 +428,16 @@ html{-webkit-tap-highlight-color:transparent}
 .logs{border-top:1px solid var(--line)}.logr{display:flex;gap:10px;align-items:baseline;width:100%;min-height:46px;padding:10px 8px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:calc(15px*var(--k,1));color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;transition:background-color .12s var(--ease)}.logr:hover{background:var(--soft)}.logr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.logr .lt{flex:none;color:var(--mute);font-variant-numeric:tabular-nums}.logr .lw{flex:none;font-weight:600}.logr .la{flex:none;color:var(--accent)}.logr .lx{flex:none;max-width:110px;color:var(--mute)}.logr .ld{flex:1 1 0}.logr::after{content:"▾";flex:none;color:var(--mute);font-size:calc(14px*var(--k,1));margin-left:4px;transition:transform .18s var(--ease)}.logr[aria-expanded=true]::after{transform:rotate(180deg)}.logr[aria-expanded=true]{white-space:normal;flex-wrap:wrap;background:var(--soft)}.logr[aria-expanded=true] span{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}.logr[aria-expanded=true] .ld{flex:1 0 100%;margin-top:2px}@media(max-width:600px){.logr .lx{display:none}.logr[aria-expanded=true] .lx{display:inline;max-width:none}.logr .lt{font-size:calc(14px*var(--k,1))}.logr{font-size:calc(14px*var(--k,1));gap:6px 8px;padding:10px 4px}}
 /* 表單設定：填寫人、審核人改成一行文字，不再用方框 */
 .names{display:block;min-width:0;max-width:none}
-.names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:nowrap}
+.names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:normal}
 .names .nm+.nm::before{content:"、";color:var(--mute)}
 #fcl .names{max-width:none}
 #fcl td:nth-child(6){min-width:11em}
 @media(max-width:600px){#fcl td{padding:6px 6px}}
 .fq{flex:1 1 220px;max-width:360px;min-width:180px;min-height:44px;font:inherit;font-size:calc(16px*var(--k,1));padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill);background:var(--surface);color:var(--ink)}
 .url-wrap{display:inline-block;padding:6px 0;min-height:44px;overflow-wrap:anywhere;word-break:break-all;line-height:1.5}
-/* 平板與桌機頁首精簡 */
-@media (min-width:601px){
- header.band{padding-top:10px;padding-bottom:6px;padding-left:clamp(12px,1.2vw,20px);padding-right:clamp(12px,1.2vw,20px)}
+/* 平板與桌機頁首精簡（DESIGN.md 斷點 600px、1024px） */
+@media (min-width:600px){
+ header.band{padding-top:10px;padding-bottom:6px}
  header.band .brand{margin-bottom:4px}
  header.band .logo{height:40px}
  header.band h1{font-size:calc(22px*var(--k,1))}
@@ -431,26 +459,51 @@ html{-webkit-tap-highlight-color:transparent}
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
-/* 表單設定表格：寬桌機（≥1180px）用固定版面與百分比欄寬；較窄時（平板、側欄占位）保留容器內橫向捲動，欄位才不會被擠扁或裁掉 */
+/* 表單設定（#fcl）：手機先寫，1024px 以下改卡片列、免左右捲動；1024px 以上固定欄寬表格全顯示 */
+#fcl{overflow:hidden;overflow:clip}
+#fcl table,#fcl tbody{display:block;width:100%;min-width:0!important}
+#fcl thead{display:none}
+#fcl tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:14px 66px 14px 16px;border-bottom:1px solid var(--line);position:relative}
+#fcl tr:last-child{border-bottom:0}
+#fcl td{border:0;padding:0!important;min-width:0!important;white-space:normal!important;font-size:calc(14px*var(--k,1));color:var(--mute)}
+#fcl td:nth-child(3){order:-3;flex:1 1 100%;font-size:calc(17px*var(--k,1));font-weight:600;color:var(--ink);line-height:1.35}
+#fcl td:nth-child(2){order:-2;font-weight:600}
+#fcl td:nth-child(1){order:-2}#fcl td:nth-child(1)::before{content:"#"}
+#fcl td:nth-child(4){order:-2}#fcl td:nth-child(4) .note{display:inline;margin-left:6px}
+#fcl td:nth-child(5){order:-2}
+#fcl td:nth-child(6){order:1;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
+#fcl td:nth-child(6)::before{content:"填寫人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(6) .names{display:inline}
+#fcl td:nth-child(7){order:2;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
+#fcl td:nth-child(7)::before{content:"審核人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(7) .names{display:inline}
+#fcl td:nth-child(7):empty{display:none}
+#fcl td:nth-child(8){position:absolute;right:12px;top:12px;width:auto!important;text-align:center}
+@media (min-width:600px) and (max-width:1023px){
+ #fcl tr{padding:14px 72px 14px 20px;gap:6px 14px}
+ #fcl td:nth-child(6),#fcl td:nth-child(7){flex:0 1 auto}
+}
 @media (min-width:1180px){
- /* 讓表頭與列跟著卡片的圓角裁切，四個角才乾淨 */
- #fcl{overflow:hidden;overflow:clip}
- /* 固定版面：欄寬用百分比，總和 100%，不會超出卡片；內容超出的部分換行 */
- #fcl table{width:100%;table-layout:fixed}
- #fcl td,#fcl th{padding:12px 12px;min-width:0;overflow-wrap:anywhere;white-space:normal;vertical-align:top}
- #fcl td:nth-child(1),#fcl th:nth-child(1){padding-left:18px}
- #fcl td:nth-child(8),#fcl th:nth-child(8){padding-right:18px}
- #fcl th:nth-child(1),#fcl td:nth-child(1){width:5%}
- #fcl th:nth-child(2),#fcl td:nth-child(2){width:6%}
- #fcl th:nth-child(3),#fcl td:nth-child(3){width:22%}
- #fcl th:nth-child(4),#fcl td:nth-child(4){width:6%}
- #fcl th:nth-child(5),#fcl td:nth-child(5){width:8%}
- #fcl th:nth-child(6),#fcl td:nth-child(6){width:26%}
- #fcl th:nth-child(7),#fcl td:nth-child(7){width:12%;white-space:normal}
- #fcl th:nth-child(8),#fcl td:nth-child(8){width:15%}
- #fcl td:nth-child(7){white-space:normal}
- #fcl .names{min-width:0;max-width:none;white-space:normal}
- #fcl .names .nm{white-space:nowrap}
+ #fcl table{display:table;width:100%;table-layout:fixed}
+ #fcl thead{display:table-header-group}
+ #fcl tbody{display:table-row-group}
+ #fcl tr{display:table-row;padding:0;position:static}
+ #fcl td,#fcl th{display:table-cell;padding:12px 8px!important;min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;vertical-align:top;font-size:calc(16px*var(--k,1));color:var(--ink)}
+ #fcl th{font-size:calc(15px*var(--k,1));color:var(--mute);white-space:nowrap!important}
+ #fcl td{border-bottom:1px solid var(--line)}
+ #fcl tr:last-child td{border-bottom:0}
+ #fcl td:nth-child(1)::before,#fcl td:nth-child(6)::before,#fcl td:nth-child(7)::before{content:none}
+ #fcl td:nth-child(1),#fcl th:nth-child(1){width:7%;padding-left:14px!important;white-space:nowrap!important}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:6%;white-space:nowrap!important}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:23%;font-size:inherit;font-weight:400}
+ #fcl td:nth-child(4),#fcl th:nth-child(4){width:8%;white-space:nowrap!important}
+ #fcl td:nth-child(4) .note{display:block;margin-left:0;white-space:normal}
+ #fcl td:nth-child(5),#fcl th:nth-child(5){width:12%;white-space:nowrap!important}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){width:21%}
+ #fcl td:nth-child(6) .names,#fcl td:nth-child(7) .names{display:block;min-width:0;max-width:none;white-space:normal}
+ #fcl td:nth-child(7),#fcl th:nth-child(7){width:14%;display:table-cell!important}
+ #fcl td:nth-child(8),#fcl th:nth-child(8){position:static;width:9%!important;padding-right:14px!important;text-align:center}
+ #fcl .names .nm{white-space:normal}
  #fcl .names .nm+.nm::before{content:none}
  #fcl .names .nm:not(:last-child)::after{content:"、";color:var(--mute)}
  #fcl .tplc{white-space:normal}
@@ -463,18 +516,37 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl .tplrow .tplf{min-width:0;max-width:100%;font-size:calc(14px*var(--k,1));color:var(--mute)}
  #fcl .tplrow .tplf span:last-child{min-width:0}
 }
-@media (min-width:601px){
+@media (min-width:1200px){
+ #fcl td,#fcl th{padding:12px 12px!important;font-size:calc(17px*var(--k,1))}
+ #fcl td:nth-child(1),#fcl th:nth-child(1){width:6%;padding-left:18px!important}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:6%}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:24%}
+ #fcl td:nth-child(4),#fcl th:nth-child(4){width:8%}
+ #fcl td:nth-child(5),#fcl th:nth-child(5){width:11%}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){width:22%}
+ #fcl td:nth-child(7),#fcl th:nth-child(7){width:14%}
+ #fcl td:nth-child(8),#fcl th:nth-child(8){width:9%!important;padding-right:18px!important}
+}
+/* 範本上傳（#tl）：全寬不左右捲動，手機與平板皆整齊對齊 */
+#tl table{min-width:0!important;width:100%}
+#tl td{padding:12px 16px}
+.tl-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px}
+.tl-info{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.tl-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
+@media (min-width:600px){
+ #tl td{padding:12px 20px}
  #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
-#tl table{min-width:0!important}
- #tplcount{align-self:center;white-space:nowrap}
+ #tplcount{align-self:center;white-space:nowrap;margin-left:auto}
 }
 .sw.ios{background:var(--fill)!important}.sw.ios::before{background:var(--surface,#fff)!important;box-shadow:0 1px 3px rgb(0 0 0/.18)!important}.sw.ios > label{color:var(--mute)!important}.sw.ios > label:has(input:checked){color:#1c1c1e!important}
-.roomy .btn,.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}
+.roomy .btn:not(.tpljump):not(.upl-ico),.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1em!important;padding-right:1em!important}
+@media (min-width:1024px){.roomy .btn:not(.tpljump):not(.upl-ico),.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}}
 
 #tl .tplf{max-width:100%;min-width:0;align-items:flex-start}#tl .tplf span:last-child{font-size:calc(13px*var(--k,1));line-height:1.3;font-weight:600;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 
-.fo-row{flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}.fo-txt{display:grid;gap:2px;min-width:0;flex:1 1 auto}.fo-txt .hint{display:block}.sw.ios{width:168px!important;flex:0 0 auto}.sw.ios>label{min-height:34px!important;padding:2px 0!important}.sw.ios>label:has(input:checked){color:var(--ink)!important;opacity:1}.sw.ios>label{color:var(--ink)!important;opacity:.78}
-.btn,.chip{white-space:nowrap}
+.fo-row{flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}.fo-txt{display:grid;gap:2px;min-width:0;flex:1 1 auto}.fo-txt .hint{display:block}.sw.ios{width:116px!important;flex:0 0 auto}.sw.ios>label{min-height:44px!important;padding:4px 0!important}.sw.ios>label:has(input:checked){color:var(--ink)!important;opacity:1}.sw.ios>label{color:var(--ink)!important;opacity:.78}
+@media (min-width:600px){.sw.ios{width:144px!important}.sw.ios>label{min-height:38px!important;padding:2px 0!important}}
+.btn,.chip,.pill,.seg button,.tab{white-space:nowrap}
 </style>
 <?!= include('UiKit') ?>
 </head><body>
@@ -740,7 +812,7 @@ async function viewForms(){
  const draw=()=>{
   const q=st.q.trim().toLowerCase();
   const rows=list.filter(f=>(!st.mine||f.mine)&&(!st.ready||f.ready)&&(!st.evt||f.event)&&(!q||(f.name+f.item+f.resp+f.assignees.join(" ")).toLowerCase().includes(q)));
-  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr ${f.sys===false?'class="ro"':`class="go" tabindex="0" onclick="go('${f.event?"new":"form"}/${esc(f.no)}')"`}><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys===false?' <span class="note">（凱琳已有，只提醒）</span>':""}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${esc(f.assignees.join("、")||f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或調整篩選條件。</div>`;
+  $("#fl").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單名稱</th><th>週期</th><th>負責</th><th>狀態</th></tr></thead><tbody>${rows.map(f=>`<tr ${f.sys===false?'class="ro"':`class="go" tabindex="0" onclick="go('${f.event?"new":"form"}/${esc(f.no)}')"`}><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys===false?' <span class="note">（凱琳已有，只提醒）</span>':""}</td><td class="nw">${esc(f.cycles.join("、"))}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:esc(f.resp)}</td><td>${f.ready?'<span class="pill s-核可">可填寫</span>':'<span class="pill s-未填">尚未建立填寫頁</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或調整篩選條件。</div>`;
  };
  app.innerHTML=`<h2 class="sec">表單</h2>
   <div class="bar"><input class="grow" id="fq" type="search" aria-label="搜尋表單名稱、項次或負責單位" placeholder="搜尋表單名稱、項次" value="${esc(st.q)}">
@@ -1118,7 +1190,7 @@ async function viewOverview(){
  const draw=()=>{
   const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="核可"))));
   $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(AL(r.no))}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
-   <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`${esc(c.label)} ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?esc(r.assignees.join("、")):'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
+   <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`<span class="nw">${esc(c.label)}</span> ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?`<div class="names">${r.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
  };
  const isCardOn=c=>c==="forms"?!st.fk&&!st.late&&!st.g:c==="late"?st.late:c===st.fk;
  app.innerHTML=`<h2 class="sec">總覽</h2>
@@ -1374,7 +1446,7 @@ function admForms(el,list){
  const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q)));
  const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:center">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td style="text-align:center;width:1%;white-space:nowrap"><button type="button" class="btn ghost tpljump" data-jump-tpl="${esc(f.no)}" aria-label="上傳範本" title="上傳範本" style="width:44px;min-height:44px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td><td style="text-align:center;width:1%;white-space:nowrap"><button type="button" class="btn ghost tpljump" data-jump-tpl="${esc(f.no)}" aria-label="上傳範本" title="上傳範本" style="width:44px;min-height:44px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
   $$("[data-jump-tpl]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();window.tplFocus=b.dataset.jumpTpl;go("admin/templates")});
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label,button"))return;edit(list.find(f=>f.no===tr.dataset.no))});
  };
@@ -1430,10 +1502,10 @@ function admTemplates(el,list){
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.assignees.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
   $("#tplcount").textContent=`範本已上傳 ${scope.filter(f=>f.tpl).length} ／ 共 ${scope.length} 張`;
-  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td style="padding-left:24px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px"><span class="note">${esc(f.item)}・${esc(f.no)}</span><span style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</span><span class="pill ${f.tpl?"s-核可":"s-未填"}" style="font-size:calc(14px*var(--k,1))">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:44px;min-height:44px;padding:0;justify-content:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
+  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td><div class="tl-row"><div class="tl-info"><span class="note nw">${esc(f.item)}・${esc(f.no)}</span><span class="tl-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</span></div><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:44px;min-height:44px;padding:0;justify-content:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
- el.innerHTML=`<div class="bar" style="align-items:center"><button type="button" class="chip" id="tcov" aria-pressed="false" style="width:220px;justify-content:center">看凱琳的表單</button><input type="search" id="tq" class="fq" placeholder="搜尋表單" aria-label="搜尋範本" value="${esc(st.q)}" style="flex:1 1 160px;max-width:240px;min-height:40px"><div class="seg" id="ttplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="tl"></div>`;
+ el.innerHTML=`<div class="bar"><button type="button" class="chip" id="tcov" aria-pressed="false">看凱琳的表單</button><input type="search" id="tq" class="fq" placeholder="搜尋表單" aria-label="搜尋範本" value="${esc(st.q)}"><div class="seg" id="ttplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="tl"></div>`;
  $("#tcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
  $("#tq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
  $$("#ttplseg button").forEach(b=>b.onclick=()=>{st.tpl=b.dataset.v;$$("#ttplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()});
