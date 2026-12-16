@@ -88,11 +88,11 @@ function assignRows_() {
 }
 function peopleFrom_(s) {
   return String(s || '').split(/[、,，\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x; })
-    .map(function (x) { return acctOf_(nid_(x)) || staffByName_(x); }).filter(function (a) { return a && a.on; });
+    .map(function (x) { return acctOf_(nid_(x)) || staffByName_(x); }).filter(function (a) { return a && a.on && !hiddenAcct_(a); });
 }
 function byTitles_(text) {
   var want = splitTitles_(text);
-  return staff_().filter(function (a) { return a.on && a.titles.some(function (t) { return want.indexOf(t) >= 0; }); });
+  return pickable_().filter(function (a) { return a.titles.some(function (t) { return want.indexOf(t) >= 0; }); });
 }
 /** 負責填寫的人：「指派」工作表優先，否則依「負責單位」對應員工的「對應總表職稱」。 */
 function assignees_(f) {
@@ -107,7 +107,7 @@ function reviewers_(f) {
   if (MEMO_[key]) return MEMO_[key];
   var a = assignRows_()[f.no], list = a && str_(a['審核人']) ? peopleFrom_(a['審核人']) : byTitles_(f.sup);
   list = list.filter(function (p) { return p.level >= LV.副主任; });
-  if (!list.length) list = staff_().filter(function (p) { return p.on && p.level === LV.主任; });
+  if (!list.length) list = pickable_().filter(function (p) { return p.level === LV.主任; });
   return (MEMO_[key] = list);
 }
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
@@ -403,7 +403,7 @@ function periodByLabel_(cycle, label) {
   if (!p) throw new Error('bad_period');
   return p;
 }
-function staffNames_() { return staff_().filter(function (a) { return a.on; }).map(function (a) { return { name: a.name, title: a.title }; }); }
+function staffNames_() { return pickable_().map(function (a) { return { name: a.name, title: a.title }; }); }
 function newRecord(no) { return openRecord({ no: no, isNew: true }); }
 
 /** 存檔：action = 'draft'（存草稿）或 'submit'（送審）。 */
