@@ -177,4 +177,8 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
  .gt:is(:has(.dtbox),:has(td.rm)) td input,.gt:is(:has(.dtbox),:has(td.rm)) td select{padding-left:16px;padding-right:16px;font-size:calc(16px*var(--k,1))}
  .gt:is(:has(.dtbox),:has(td.rm)) .dtbox input[data-dt]{padding-right:44px}.gt:is(:has(.dtbox),:has(td.rm)) .dtbtn{width:40px}
 }
+/* 12. 表格裡的並排選項（例：意識 清醒／混亂／嗜睡／昏迷）在卡片排法時獨佔一整行，太窄時自動換行，不會要左右滑。 */
+.optrow{flex-wrap:wrap}.optrow .optb{min-width:4em}
+@media(max-width:600px){.gt td:has(.optrow){grid-column:1/-1}}
+@media(min-width:601px) and (max-width:1100px){.gt:is(:has(.dtbox),:has(td.rm)) td:has(.optrow){grid-column:1/-1}.gt:is(:has(.dtbox),:has(td.rm)) td:not(.tc){text-align:left}}
 </style>
