@@ -148,4 +148,35 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 .scroll > table th:first-child,.scroll > table td:first-child{padding-left:16px}
 .scroll > table th:last-child,.scroll > table td:last-child{padding-right:16px}
 .gt td,.gt th{vertical-align:middle}
+/* 10. 平板（601～1100px）表格不卡：欄寬平均分、不超出卡片；輸入框留白縮小、日期時間圖示縮小；列名欄固定 9em。 */
+@media(min-width:601px) and (max-width:1100px){
+ .gt{table-layout:fixed;width:100%}
+ .gt:has(td.nw) th:first-child{width:9em}
+ .gt td,.gt th{padding:6px 4px}
+ .scroll > .gt th:first-child,.scroll > .gt td:first-child{padding-left:12px}.scroll > .gt th:last-child,.scroll > .gt td:last-child{padding-right:12px}
+ .gt td input,.gt td select{min-width:0!important;width:100%;padding-left:12px;padding-right:12px;font-size:calc(15px*var(--k,1))}
+ .gt td select{padding-right:32px;background-position:right 10px center}
+ .gt .dtbox input[data-dt]{padding-right:34px}.gt .dtbtn{width:32px;right:2px}
+ .gt:has(td.rm) th:last-child{width:60px}
+ .gt .tick{width:100%;max-width:var(--tap)}
+}
+/* 11. 平板上「有日期／時間或可加列」的表格欄位太多，改成一列一張卡，欄位兩三個並排，不會被切掉。 */
+@media(min-width:601px) and (max-width:1100px){
+ .scroll:has(> .gt .dtbox),.scroll:has(> .gt td.rm){padding:0 16px}
+ .gt:is(:has(.dtbox),:has(td.rm)){table-layout:auto}
+ .gt:is(:has(.dtbox),:has(td.rm)) thead{display:none}
+ .gt:is(:has(.dtbox),:has(td.rm)),.gt:is(:has(.dtbox),:has(td.rm)) tbody{display:block;width:100%}
+ .gt:is(:has(.dtbox),:has(td.rm)) tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+ .gt:is(:has(.dtbox),:has(td.rm)) tr:last-child{border-bottom:0}
+ .gt:is(:has(.dtbox),:has(td.rm)) td{display:block;padding:0!important;border:0}
+ .gt:is(:has(.dtbox),:has(td.rm)) td.nw{grid-column:1/-1}
+ .gt:is(:has(.dtbox),:has(td.rm)) td.rm{grid-column:-2/-1;align-self:end;text-align:right}
+ .gt:is(:has(.dtbox),:has(td.rm)) td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;color:var(--mute);font-size:calc(14px*var(--k,1));font-weight:600}
+ .gt:is(:has(.dtbox),:has(td.rm)) td input,.gt:is(:has(.dtbox),:has(td.rm)) td select{padding-left:16px;padding-right:16px;font-size:calc(16px*var(--k,1))}
+ .gt:is(:has(.dtbox),:has(td.rm)) .dtbox input[data-dt]{padding-right:44px}.gt:is(:has(.dtbox),:has(td.rm)) .dtbtn{width:40px}
+}
+/* 12. 表格裡的並排選項（例：意識 清醒／混亂／嗜睡／昏迷）在卡片排法時獨佔一整行，太窄時自動換行，不會要左右滑。 */
+.optrow{flex-wrap:wrap}.optrow .optb{min-width:4em}
+@media(max-width:600px){.gt td:has(.optrow){grid-column:1/-1}}
+@media(min-width:601px) and (max-width:1100px){.gt:is(:has(.dtbox),:has(td.rm)) td:has(.optrow){grid-column:1/-1}.gt:is(:has(.dtbox),:has(td.rm)) td:not(.tc){text-align:left}}
 </style>
