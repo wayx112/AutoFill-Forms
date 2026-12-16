@@ -130,4 +130,17 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
  .gt td.tc{text-align:center!important}.gt td.tc .tick{width:100%}
  .gt td input,.gt td select{width:100%;min-width:0!important}
 }
+/* 6. 兩個選項＝滑動切換鈕（switch）：灰色膠囊底，選中的那一邊有一塊滑過去的色塊。
+      一般選項色塊是品牌淡色，正常綠、異常紅；還沒選時不顯示色塊。純 CSS，減少動態效果時不滑。 */
+.sw{position:relative;display:grid!important;grid-template-columns:1fr 1fr;gap:0!important;padding:3px;background:var(--fill);border-radius:var(--pill);isolation:isolate;flex-wrap:nowrap}
+.sw::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--pill);background:var(--lime);box-shadow:0 1px 2px rgb(0 0 0 / .12),0 2px 6px rgb(0 0 0 / .08);transition:transform .32s cubic-bezier(.3,1.2,.5,1),background-color .2s var(--ease),opacity .15s}
+.sw:has(> :nth-child(2) input:checked)::before,.sw:has(> .optb:nth-child(2)[aria-pressed=true])::before{transform:translateX(100%)}
+.sw:not(:has(input:checked)):not(:has([aria-pressed=true]))::before{opacity:0}
+.sw:has(label.good input:checked)::before{background:var(--okbg)}
+.sw:has(label.bad input:checked)::before{background:var(--coralbg)}
+.sw > label,.cl .ck.sw > label,.sw > .optb{background:transparent!important;min-width:0;color:var(--mute)}
+.sw > label:has(input:checked),.sw > .optb[aria-pressed=true]{color:var(--accent)}
+.sw > label.good:has(input:checked){color:var(--ok)}.sw > label.bad:has(input:checked){color:var(--coral)}
+.sw > label:active,.sw > .optb:active{transform:none}
+@media (prefers-reduced-motion:reduce){.sw::before{transition:none}}
 </style>
