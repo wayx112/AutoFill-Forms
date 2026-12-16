@@ -184,11 +184,17 @@ function cleanData_(schema, data) {
   });
   return out;
 }
+/** 欄位是否必填：欄位本身設 req，或管理設定「全部欄位必填」＝是（備註、說明、附件不算）。 */
+function isReq_(f) {
+  if (f.req) return true;
+  if (setting_('全部欄位必填') !== '是') return false;
+  return f.type !== 'note' && f.type !== 'files' && !/備[註注]/.test(f.label || '');
+}
 function missing_(schema, data) {
   var miss = [];
   (schema.sections || []).forEach(function (s) {
     (s.fields || []).forEach(function (f) {
-      if (!f.req || !shown_(f, data)) return;
+      if (!isReq_(f) || !shown_(f, data)) return;
       var v = data[f.k];
       var empty = v == null || v === '' || (v instanceof Array && !v.length) || (typeof v === 'object' && !(v instanceof Array) && !Object.keys(v).length);
       if (empty) miss.push(f.label);
@@ -261,9 +267,14 @@ function myTodo() {
 }
 
 // ---------- 表單列表、開表單 ----------
+/** 填寫頁的全站選項（管理 › 系統設定 › 表單填寫選項）。 */
+function fillOpts_() {
+  return { showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
+}
 function listForms() {
-  return forms_().filter(function (f) { return f.sys && canSee_(f); }).map(function (f) {
-    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, event: isEventForm_(f),
+  var opts = fillOpts_();
+  return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, event: isEventForm_(f),
              mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
   });
 }
