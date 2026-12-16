@@ -62,18 +62,12 @@ textarea{resize:vertical;line-height:1.55;min-height:88px}
 .f>.lab{font-size:calc(17px*var(--k,1));font-weight:600}.f .req{color:var(--coral)}
 .f .hint{font-size:calc(15px*var(--k,1));color:var(--mute);font-weight:400}
 .unit{display:flex;align-items:center;gap:8px}.unit span{white-space:nowrap;color:var(--mute);font-size:calc(16px*var(--k,1))}
-.opts{display:flex;flex-wrap:wrap;gap:4px 8px}
-.opts label{display:inline-flex;align-items:center;gap:10px;border-radius:var(--r1);padding:8px 12px 8px 6px;cursor:pointer;min-height:var(--tap)}
-.opts label:hover{background:var(--soft)}
-.opts label:has(input:checked){font-weight:700}
-.opts input,.ck input,.pick input{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;flex:none;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);padding:0;margin:0;cursor:pointer}
-.opts input[type=radio]{border-radius:50%}
+.pick input{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;flex:none;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);padding:0;margin:0;cursor:pointer}
 input[type=checkbox]:checked{box-shadow:none!important;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E") center/16px no-repeat!important}
 :root[data-theme=dark] input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1716%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E")!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1716%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E")!important}}
-.opts input:checked,.ck input:checked,.pick input:checked{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface)}
-.opts input:focus-visible,.pick input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.opts input:disabled{cursor:default}
+.pick input:checked{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface)}
+.pick input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 /* 按鈕 */
 .btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:calc(17px*var(--k,1));font-weight:600;line-height:1.2;border-radius:var(--pill);padding:10px 22px;min-height:var(--tap);cursor:pointer;border:0;background:var(--accent);color:var(--onaccent);text-decoration:none;white-space:nowrap;transition:background-color .12s var(--ease),transform .12s var(--ease)}
 .btn:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 86%,#000)}
@@ -123,20 +117,9 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .nw{white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 檢查表、表格欄位 */
 .cl td,.cl th{padding:8px 8px;vertical-align:middle}
-.cl .g td{background:var(--soft);font-weight:700;font-size:calc(15px*var(--k,1));color:var(--ink)}
 .cl .ck{display:flex;gap:4px;flex-wrap:wrap}
-/* 檢查結果改成大按鈕（參考 SafetyCulture／Lumiform：一指點選、好壞用顏色區分） */
-.cl .ck{gap:6px}
-.cl .ck label{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);cursor:pointer;min-height:var(--tap);min-width:4.5em;white-space:nowrap;font-size:calc(16px*var(--k,1))}
-.cl .ck label:hover{border-color:var(--accent)}
 .cl .ck input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.cl .ck label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.cl .ck label:has(input:checked){font-weight:700;background:var(--soft);border-color:var(--ink)}
-.cl .ck label.good:has(input:checked){background:var(--okbg);color:var(--ok);border-color:var(--ok)}
-.cl .ck label.bad:has(input:checked){background:var(--coralbg);color:var(--coral);border-color:var(--coral)}
-.cl .ck label.good:has(input:checked)::before{content:"✓"}.cl .ck label.bad:has(input:checked)::before{content:"✕"}
 @media(min-width:601px){.cl .ck{flex-wrap:nowrap}}
-.cl .ck label:has(input:disabled){cursor:default}
 .cl tr:has(label.bad input:checked) td.nt input:placeholder-shown:enabled{border-color:var(--coral);background:var(--coralbg)}
 .cl tr.flag td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 /* 填寫進度、未完成提示 */
@@ -275,8 +258,8 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 .tab::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:2px;background:var(--accent);transform:scaleX(0);transition:transform .22s var(--ease-out)}
 .tab:hover::after{transform:scaleX(.3);opacity:.5}
 .tab[aria-current=page]::after{transform:none;animation:grow .32s var(--ease-out)}
-.chip:active:not(:disabled),.card:active,.person:active,.duty:active,.cl .ck label:active,.opts label:active{transform:scale(.97)}
-.chip,.cl .ck label,.opts label{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+.chip:active:not(:disabled),.card:active,.person:active,.duty:active {transform:scale(.97)}
+.chip{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
 .pop{animation:pop2 .28s var(--ease-out)}
 .opts input,.ck input{transition:background-color .15s var(--ease),box-shadow .15s var(--ease),border-color .15s var(--ease)}
 .modal{animation:fade .22s var(--ease)}
@@ -516,7 +499,7 @@ function enterAnim(el){el.classList.remove("enter");void el.offsetWidth;el.class
   const step=t=>{const k=Math.min(1,(t-t0)/d);b.textContent=String(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
 new MutationObserver(ms=>{const done=new Set();ms.forEach(m=>{const el=m.target;if((el===app||el.id==="adm")&&!done.has(el)&&[...m.removedNodes].some(n=>n.classList&&n.classList.contains("skel"))&&!el.querySelector(":scope>.skel")){done.add(el);enterAnim(el)}})}).observe(app,{childList:true,subtree:true});
 // 點選選項時輕輕彈一下
-document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;l.classList.remove("pop");void l.offsetWidth;l.classList.add("pop");l.addEventListener("animationend",()=>l.classList.remove("pop"),{once:true})});
+document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;if(window.tickPop)tickPop(l)});
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
  off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
