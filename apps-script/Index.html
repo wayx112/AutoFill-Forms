@@ -460,7 +460,7 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl .tplrow .tplf span:last-child{min-width:0}
 }
 @media (min-width:601px){
- #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}
+ #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
  #tplcount{align-self:center;white-space:nowrap}
 }
 </style>
@@ -1349,7 +1349,7 @@ function admTemplates(el,list){
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.assignees.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
   $("#tplcount").textContent=`範本已上傳 ${scope.filter(f=>f.tpl).length} ／ 共 ${scope.length} 張`;
-  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單與範本</th></tr></thead><tbody>${rows.map(f=>`<tr><td><span class="note">${esc(f.item)}・${esc(f.no)}</span><br>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}<div class="tplc" style="margin-top:8px"><div class="tplrow" style="gap:8px;align-items:center">${f.tpl?'<span class="pill s-核可">✓ 已上傳</span>':'<span class="note">未上傳</span>'}${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a><label class="chip upl">重新上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`:`<label class="chip upl">＋ 上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`}</div></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
+  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單與範本</th></tr></thead><tbody>${rows.map(f=>`<tr><td><span class="note">${esc(f.item)}・${esc(f.no)}</span><br>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}<div class="tplc" style="margin-top:8px"><div class="tplrow" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center">${f.tpl?'<span class="pill s-核可">✓ 已上傳</span>':'<span class="note">未上傳</span>'}${f.tpl?`<a href="${tplUrl(f.tpl)}" target="_blank" rel="noopener" class="tplf" title="${esc(f.tplName||"範本")}">${tplIcon(f)}<span>${esc(f.tplName||"已綁定範本")}</span></a><label class="chip upl" style="width:112px">重新上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`:`<label class="chip upl" style="width:112px">＋ 上傳<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`}</div></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
  el.innerHTML=`<p class="note">表單匯出時會使用這裡上傳的範本（Word 會轉為 Google 文件）。沒有範本的表單，匯出時用系統內建格式。</p>
