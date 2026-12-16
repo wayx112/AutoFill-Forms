@@ -60,6 +60,7 @@ input:disabled,select:disabled,textarea:disabled{background:var(--soft);color:va
 textarea{resize:vertical;line-height:1.55;min-height:88px}
 .f{display:flex;flex-direction:column;gap:6px}.f.wide{grid-column:1/-1}
 .f>.lab{font-size:calc(17px*var(--k,1));font-weight:600}.f .req{color:var(--coral)}
+.f .ferr{color:var(--coral);font-size:calc(15px*var(--k,1));line-height:1.4}
 .f .hint{font-size:calc(15px*var(--k,1));color:var(--mute);font-weight:400}
 .unit{display:flex;align-items:center;gap:8px}.unit span{white-space:nowrap;color:var(--mute);font-size:calc(16px*var(--k,1))}
 .pick input{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;flex:none;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);padding:0;margin:0;cursor:pointer}
@@ -517,7 +518,7 @@ const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次�
  no_form:"找不到這張表單。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
-function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
+function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);if(/^rule:/.test(m))return"有內容不符規定，請修正後再送出："+m.slice(5);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 // 呼叫後端：網頁放在 GitHub Pages 時（有 API_URL）用 fetch 直接打 Apps Script 的 doPost；
 // 從 Apps Script 網址開啟時沿用 google.script.run。Content-Type 用 text/plain，瀏覽器不會先發 CORS 預檢。
 const API_URL=window.API_URL||"";
@@ -878,6 +879,32 @@ document.addEventListener("keydown",e=>{
  const inp=e.target;
  if(inp&&inp.matches&&inp.matches("input[data-dt]")&&!inp.disabled&&(e.key==="Enter"||e.key===" "||e.key==="ArrowDown")){e.preventDefault();openDT(inp)}
 });
+/* 欄位填寫規則（寫在欄位設定裡）：min／max 數字範圍（日期可寫 "today"）、int 只能整數、maxLen 最多字數、digits 只能數字、pattern（＋ patternMsg）格式。回傳錯誤文字，沒錯回傳空字串。 */
+function ruleMsg(fd,v){
+ if(isEmpty(v)||fd.type==="note"||fd.type==="files")return"";
+ const lab=`「${fd.label}」`;
+ if(fd.type==="number"){const n=Number(v);
+  if(!isFinite(n))return lab+"要填數字";
+  if(fd.int&&!Number.isInteger(n))return lab+"只能填整數";
+  if(fd.min!=null&&n<fd.min)return lab+"不能小於 "+fd.min;
+  if(fd.max!=null&&n>fd.max)return lab+"不能大於 "+fd.max;
+  return""}
+ if(fd.type==="date"&&typeof v==="string"){const lo=fd.min==="today"?S.boot.today:fd.min,hi=fd.max==="today"?S.boot.today:fd.max;
+  if(lo&&v<lo)return lab+"不能早於 "+lo;
+  if(hi&&v>hi)return lab+"不能晚於 "+hi;
+  return""}
+ if(typeof v!=="string")return"";
+ if(fd.maxLen&&[...v].length>fd.maxLen)return lab+"最多 "+fd.maxLen+" 字";
+ if(fd.digits&&!/^\d+$/.test(v))return lab+"只能填數字";
+ if(fd.pattern&&!new RegExp(fd.pattern).test(v))return fd.patternMsg||lab+"格式不對";
+ return"";
+}
+const lim=fd=>(fd.maxLen?` maxlength="${fd.maxLen}"`:"")+(fd.digits?' inputmode="numeric"':"");
+/* 每個欄位底下顯示規則錯誤（打字當下就提示，不用等送審） */
+function updRules(){if(!R||!R.schema)return;R.schema.sections.forEach(s=>s.fields.forEach(fd=>{const w=$(`[data-wrap="${fd.k}"]`);if(!w)return;
+ const m=shown(fd,R.data)?ruleMsg(fd,R.data[fd.k]):"";let e=$(".ferr",w);
+ if(m){if(!e){e=document.createElement("div");e.className="ferr";e.setAttribute("role","alert");w.appendChild(e)}e.textContent=m}else if(e)e.remove();
+ w.classList.toggle("bad",!!m)}))}
 function fieldHtml(fd,v,ro,staff){
  const dis=ro?"disabled":"",id="f_"+fd.k,req=reqOf(fd)?'<span class="req" aria-hidden="true"> *</span><span class="sr">（必填）</span>':"";
  const single=["text","textarea","number","date","time","select"].includes(fd.type||"text")||(fd.type==="staff"&&!fd.multi)||!fd.type;
@@ -886,8 +913,8 @@ function fieldHtml(fd,v,ro,staff){
  const wide=fd.wide||["checklist","table","textarea","files","note"].includes(fd.type)||(fd.type==="staff"&&fd.multi);
  let inner="";
  switch(fd.type){
-  case"textarea":inner=`<textarea id="${esc(id)}" data-k="${fd.k}" ${dis}>${esc(v||"")}</textarea>`;break;
-  case"number":inner=`<div class="unit"><input id="${esc(id)}" type="number" inputmode="decimal" step="any" data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
+  case"textarea":inner=`<textarea id="${esc(id)}" data-k="${fd.k}"${lim(fd)} ${dis}>${esc(v||"")}</textarea>`;break;
+  case"number":inner=`<div class="unit"><input id="${esc(id)}" type="number" inputmode="${fd.int?"numeric":"decimal"}" step="${fd.int?"1":"any"}"${fd.min!=null?` min="${esc(fd.min)}"`:""}${fd.max!=null?` max="${esc(fd.max)}"`:""} data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
   case"date":case"time":inner=dtHtml(fd.type,`id="${esc(id)}" data-k="${fd.k}" ${dis}`,v);break;
   case"select":inner=`<select id="${esc(id)}" data-k="${fd.k}" ${dis}><option value=""></option>${fd.options.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;break;
   case"radio":inner=`<div class="opts${fd.options.length===2?" sw":fd.options.length<=5?" big":""}" role="radiogroup">${fd.options.map(o=>`<label><input type="radio" name="${id}" data-k="${fd.k}" value="${esc(o)}" ${o===v?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
@@ -911,7 +938,7 @@ function fieldHtml(fd,v,ro,staff){
    if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>tdOf(c,cell(c,(v[ri]||{})[c.k],ri))).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>tdOf(c,cell(c,row[c.k],ri))).join("")}${ro?"":`<td class="rm"><button type="button" class="btn gray" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="btn ghost" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
    break}
-  default:inner=`<input id="${esc(id)}" data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;
+  default:inner=`<input id="${esc(id)}" data-k="${fd.k}"${lim(fd)} value="${esc(v||"")}" ${dis}>`;
    if(fd.unit)inner=`<div class="unit">${inner}<span>${esc(fd.unit)}</span></div>`;
  }
  return `<div class="f${wide?" wide":""}" data-wrap="${fd.k}">${lab}${inner}</div>`;
@@ -930,7 +957,7 @@ function renderFields(){
  $("#secs").innerHTML=R.schema.sections.map(s=>`<section class="sheet"><h2>${esc(s.title)}</h2><div class="fields">${s.fields.map(fd=>fieldHtml(fd,d[fd.k],ro,R.staff)).join("")}</div></section>`).join("");
  applyShow();
 }
-function applyShow(){R.schema.sections.forEach(s=>s.fields.forEach(fd=>{const w=$(`[data-wrap="${fd.k}"]`);if(w)w.hidden=!shown(fd,R.data)}));$$("#secs .sheet").forEach(s=>s.hidden=$$("[data-wrap]",s).every(w=>w.hidden))}
+function applyShow(){R.schema.sections.forEach(s=>s.fields.forEach(fd=>{const w=$(`[data-wrap="${fd.k}"]`);if(w)w.hidden=!shown(fd,R.data)}));$$("#secs .sheet").forEach(s=>s.hidden=$$("[data-wrap]",s).every(w=>w.hidden));updRules()}
 // 「異常」選項：有 noteOn 用 noteOn，否則第二個選項（例：符合／不符合／不適用 → 不符合）
 const badOpt=fd=>fd.noteOn||fd.options[1];
 const badWord=()=>{const c=R.schema.sections.flatMap(s=>s.fields).find(f=>f.type==="checklist");return c?badOpt(c):"異常"};
@@ -949,6 +976,7 @@ function checkRec(d){
     if(!x.v)probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」還沒選結果`});
     else{done++;if(fd.noteOn&&x.v===fd.noteOn&&!String(x.note||"").trim())probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」選了${fd.noteOn}，請寫說明`})}
    });return}
+  const rm=ruleMsg(fd,d[fd.k]);if(rm)probs.push({k:fd.k,text:rm});
   if(!reqOf(fd))return;total++;
   if(isEmpty(d[fd.k]))probs.push({k:fd.k,text:`「${fd.label}」必填`});else done++;
  }));

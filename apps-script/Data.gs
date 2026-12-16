@@ -190,6 +190,44 @@ function isReq_(f) {
   if (setting_('全部欄位必填') !== '是') return false;
   return f.type !== 'note' && f.type !== 'files' && !/備[註注]/.test(f.label || '');
 }
+/**
+ * 欄位填寫規則（與 Index.html 的 ruleMsg 相同）：min／max、int、maxLen、digits、pattern＋patternMsg、date 的 min／max 可寫 "today"。
+ * 回傳錯誤文字，沒錯回傳空字串。送審時檢查；存草稿不擋。
+ */
+function ruleMsg_(f, v) {
+  if (v == null || v === '' || f.type === 'note' || f.type === 'files') return '';
+  var lab = '「' + f.label + '」';
+  if (f.type === 'number') {
+    var n = Number(v);
+    if (!isFinite(n)) return lab + '要填數字';
+    if (f.int && Math.floor(n) !== n) return lab + '只能填整數';
+    if (f.min != null && n < f.min) return lab + '不能小於 ' + f.min;
+    if (f.max != null && n > f.max) return lab + '不能大於 ' + f.max;
+    return '';
+  }
+  if (f.type === 'date' && typeof v === 'string') {
+    var lo = f.min === 'today' ? today_() : f.min, hi = f.max === 'today' ? today_() : f.max;
+    if (lo && v < lo) return lab + '不能早於 ' + lo;
+    if (hi && v > hi) return lab + '不能晚於 ' + hi;
+    return '';
+  }
+  if (typeof v !== 'string') return '';
+  if (f.maxLen && Array.from(v).length > f.maxLen) return lab + '最多 ' + f.maxLen + ' 字';
+  if (f.digits && !/^\d+$/.test(v)) return lab + '只能填數字';
+  if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMsg || lab + '格式不對';
+  return '';
+}
+function rules_(schema, data) {
+  var out = [];
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (f) {
+      if (!shown_(f, data)) return;
+      var m = ruleMsg_(f, data[f.k]);
+      if (m) out.push(m);
+    });
+  });
+  return out;
+}
 function missing_(schema, data) {
   var miss = [];
   (schema.sections || []).forEach(function (s) {
@@ -375,6 +413,8 @@ function saveRecord(o) {
     if (submit) {
       var miss = missing_(f.schema, data);
       if (miss.length) throw new Error('missing:' + miss.join('、'));
+      var bad = rules_(f.schema, data);
+      if (bad.length) throw new Error('rule:' + bad.join('、'));
     }
     var json = JSON.stringify(data), now = now_();
     var status = submit ? ST.sub : (r && r.status === ST.sub ? ST.sub : (r && r.status === ST.ok ? ST.ok : ST.draft));
