@@ -101,7 +101,7 @@ FORM_DEFS['發電機消防泵浦發動測試紀錄'] = {
     { title: '緊急發電機', fields: [
       { k: 'gStart', label: '啟動方式', type: 'radio', options: ['自動', '手動'], req: true },
       { k: 'gResult', label: '啟動情形', type: 'radio', options: ['正常', '異常'], req: true },
-      { k: 'gMin', label: '運轉時間', type: 'number', unit: '分鐘', req: true },
+      { k: 'gMin', label: '運轉時間', type: 'number', unit: '分鐘', req: true, min: 0 },
       { k: 'gVolt', label: '輸出電壓', type: 'number', unit: 'V' },
       { k: 'gHz', label: '頻率', type: 'number', unit: 'Hz' },
       { k: 'gOil', label: '燃油存量', type: 'radio', options: ['充足', '需補充'] },

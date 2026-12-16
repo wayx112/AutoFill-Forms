@@ -1078,7 +1078,9 @@
        "k": "resCount",
        "label": "參與住民人數",
        "type": "number",
-       "unit": "人"
+       "unit": "人",
+       "int": true,
+       "min": 0
       }
      ]
     },
@@ -1130,13 +1132,17 @@
        "k": "sent",
        "label": "發出份數",
        "type": "number",
-       "unit": "份"
+       "unit": "份",
+       "int": true,
+       "min": 0
       },
       {
        "k": "back",
        "label": "回收份數",
        "type": "number",
-       "unit": "份"
+       "unit": "份",
+       "int": true,
+       "min": 0
       }
      ]
     },
@@ -1159,23 +1165,38 @@
        "cols": [
         {
          "k": "a",
-         "label": "非常滿意"
+         "label": "非常滿意",
+         "type": "number",
+         "int": true,
+         "min": 0
         },
         {
          "k": "b",
-         "label": "滿意"
+         "label": "滿意",
+         "type": "number",
+         "int": true,
+         "min": 0
         },
         {
          "k": "c",
-         "label": "普通"
+         "label": "普通",
+         "type": "number",
+         "int": true,
+         "min": 0
         },
         {
          "k": "d",
-         "label": "不滿意"
+         "label": "不滿意",
+         "type": "number",
+         "int": true,
+         "min": 0
         },
         {
          "k": "e",
-         "label": "非常不滿意"
+         "label": "非常不滿意",
+         "type": "number",
+         "int": true,
+         "min": 0
         }
        ]
       }

@@ -646,7 +646,7 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.4.1</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.5.0</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1060,9 +1060,16 @@ function ruleMsg(fd,v){
  return"";
 }
 const lim=fd=>(fd.maxLen?` maxlength="${fd.maxLen}"`:"")+(fd.digits?' inputmode="numeric"':"");
+/* 表格欄位的填寫限制（cols 上寫 min／max／int 等）：每一格照欄位規則檢查，回傳錯誤文字陣列 */
+const CELL_RULE_KEYS=["min","max","int","maxLen","digits","pattern"];
+function tableRuleMsgs(fd,d){const out=[],v=d[fd.k];if(!v||typeof v!=="object"||!fd.cols)return out;
+ const rows=fd.rows?fd.rows.map((n,i)=>[n,v[i]||{}]):(Array.isArray(v)?v:[]).map((r,i)=>[`第 ${i+1} 列`,r||{}]);
+ rows.forEach(([name,row])=>fd.cols.forEach(c=>{if(!CELL_RULE_KEYS.some(k=>c[k]!=null&&c[k]!==false)||isTap(c)||isSeg(c)||c.type==="select"||c.type==="date"||c.type==="time")return;
+  const m=ruleMsg({...c,type:c.type==="number"?"number":"text",label:`${fd.label}・${name}・${c.label}`},row[c.k]);if(m)out.push(m)}));
+ return out}
 /* 每個欄位底下顯示規則錯誤（打字當下就提示，不用等送審） */
 function updRules(){if(!R||!R.schema)return;R.schema.sections.forEach(s=>s.fields.forEach(fd=>{const w=$(`[data-wrap="${fd.k}"]`);if(!w)return;
- const m=shown(fd,R.data)?ruleMsg(fd,R.data[fd.k]):"";let e=$(".ferr",w);
+ const m=shown(fd,R.data)?(fd.type==="table"?(tableRuleMsgs(fd,R.data)[0]||""):ruleMsg(fd,R.data[fd.k])):"";let e=$(".ferr",w);
  if(m){if(!e){e=document.createElement("div");e.className="ferr";e.setAttribute("role","alert");w.appendChild(e)}e.textContent=m}else if(e)e.remove();
  w.classList.toggle("bad",!!m)}))}
 function fieldHtml(fd,v,ro,staff){
@@ -1093,7 +1100,7 @@ function fieldHtml(fd,v,ro,staff){
      <td class="nt"><input data-cln="${fd.k}" data-it="${it.k}" value="${esc(x.note||"")}" placeholder="${fd.noteOn?esc(fd.noteOn)+"時請說明":""}" ${dis}></td></tr>`}).join("")}</tbody></table></div>`;
    break}
   case"table":{
-   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(isTap(c))return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);if(isSeg(c))return `<div class="optrow${c.options.length===2?" sw":""}" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o=>`<button type="button" class="optb" aria-pressed="${o===val}" data-seg="${fd.k}" data-r="${ri}" data-c="${c.k}" data-val="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
+   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(isTap(c))return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);if(isSeg(c))return `<div class="optrow${c.options.length===2?" sw":""}" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o=>`<button type="button" class="optb" aria-pressed="${o===val}" data-seg="${fd.k}" data-r="${ri}" data-c="${c.k}" data-val="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="${c.type==="number"?"number":"text"}"${c.type==="number"?` inputmode="${c.int?"numeric":"decimal"}" step="${c.int?"1":"any"}"${c.min!=null?` min="${esc(c.min)}"`:""}${c.max!=null?` max="${esc(c.max)}"`:""}`:""}${lim(c)} value="${esc(val==null?"":val)}" ${a}>`)};
    const tapAll=!ro&&tickOn()&&cols.some(isSym)?`<div class="bar" style="margin:0 0 4px"><button type="button" class="btn ghost" data-tickall="${fd.k}">空白的全部打 ${esc(cols.find(isSym).options[0])}</button></div>`:"";
    if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>tdOf(c,cell(c,(v[ri]||{})[c.k],ri))).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>tdOf(c,cell(c,row[c.k],ri))).join("")}${ro?"":`<td class="rm"><button type="button" class="btn gray" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="btn ghost" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
@@ -1136,6 +1143,7 @@ function checkRec(d){
     if(!x.v)probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」還沒選結果`});
     else{done++;if(fd.noteOn&&x.v===fd.noteOn&&!String(x.note||"").trim())probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」選了${fd.noteOn}，請寫說明`})}
    });return}
+  if(fd.type==="table")tableRuleMsgs(fd,d).forEach(m=>probs.push({k:fd.k,text:m}));
   const rm=ruleMsg(fd,d[fd.k]);if(rm)probs.push({k:fd.k,text:rm});
   if(!reqOf(fd))return;total++;
   if(isEmpty(d[fd.k]))probs.push({k:fd.k,text:`「${fd.label}」必填`});else done++;

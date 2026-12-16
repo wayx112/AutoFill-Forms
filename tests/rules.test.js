@@ -67,3 +67,13 @@ test('管理者設定填寫限制：寫入欄位設定、只有系統管理員�
   // 一般填寫者不能改
   assert.throws(() => h.api(wang, 'saveFieldRules', { no: '211', rules: {} }), /forbidden/);
 });
+
+// 表格的數字格（例如各面向填人數）：每一格照欄位規則檢查，錯誤訊息點出是哪一列哪一欄。
+test('表格數字格：只能填非負整數', () => {
+  const fd = { k: 'stat', label: '滿意度', type: 'table', rows: ['伙食', '員工服務'],
+    cols: [{ k: 'a', label: '非常滿意', type: 'number', int: true, min: 0 }, { k: 'b', label: '滿意', type: 'number', int: true, min: 0 }] };
+  const sch = { sections: [{ fields: [fd] }] };
+  assert.strictEqual(JSON.stringify(h.run(`rules_(${JSON.stringify(sch)}, {stat: {0: {a: '3', b: '0'}, 1: {a: '-1', b: '1.5'}}})`)),
+    JSON.stringify(['「滿意度・員工服務・非常滿意」不能小於 0', '「滿意度・員工服務・滿意」只能填整數']));
+  assert.strictEqual(JSON.stringify(h.run(`rules_(${JSON.stringify(sch)}, {stat: {0: {a: '3'}}})`)), '[]');
+});

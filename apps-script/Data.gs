@@ -217,11 +217,30 @@ function ruleMsg_(f, v) {
   if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMsg || lab + '格式不對';
   return '';
 }
+/** 表格欄位的每一格照 cols 上的規則檢查（與 Index.html 的 tableRuleMsgs 相同）。 */
+function tableRuleMsgs_(fd, v) {
+  var out = [];
+  if (!v || typeof v !== 'object' || !fd.cols) return out;
+  var rows = fd.rows ? fd.rows.map(function (n, i) { return [n, v[i] || {}]; })
+    : (v instanceof Array ? v : []).map(function (r, i) { return ['第 ' + (i + 1) + ' 列', r || {}]; });
+  rows.forEach(function (rw) {
+    fd.cols.forEach(function (c) {
+      var has = ['min', 'max', 'int', 'maxLen', 'digits', 'pattern'].some(function (k) { return c[k] != null && c[k] !== false; });
+      if (!has || c.type === 'select' || c.type === 'date' || c.type === 'time' || c.tap) return;
+      var cf = { type: c.type === 'number' ? 'number' : 'text', label: fd.label + '・' + rw[0] + '・' + c.label,
+                 min: c.min, max: c.max, int: c.int, maxLen: c.maxLen, digits: c.digits, pattern: c.pattern, patternMsg: c.patternMsg };
+      var m = ruleMsg_(cf, rw[1][c.k]);
+      if (m) out.push(m);
+    });
+  });
+  return out;
+}
 function rules_(schema, data) {
   var out = [];
   (schema.sections || []).forEach(function (s) {
     (s.fields || []).forEach(function (f) {
       if (!shown_(f, data)) return;
+      if (f.type === 'table') { tableRuleMsgs_(f, data[f.k]).forEach(function (x) { out.push(x); }); return; }
       var m = ruleMsg_(f, data[f.k]);
       if (m) out.push(m);
     });
