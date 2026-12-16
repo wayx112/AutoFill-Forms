@@ -23,6 +23,7 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
   t.logo = LOGO_B64;
+  t.appVersion = APP_VERSION_;
   return t.evaluate()
     .setTitle(APP_TITLE)
     .setFaviconUrl('https://wayx112.github.io/AutoFill-Forms/favicon.png')
@@ -285,6 +286,7 @@ function api(tok, fn, args) {
 function boot(withTodo) {
   var s = SESSION_;
   var out = {
+    ver: APP_VERSION_,
     who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
     org: setting_('機構名稱'),
     opts: fillOpts_(),
