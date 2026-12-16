@@ -401,3 +401,26 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 | **管理 › 系統設定（`admSettings`）** | 手機 `390px` 長「網站網址」直接被 `.sheet { overflow:hidden }` 裁切無法閱讀；單頁出現 3 顆實心主要按鈕（違反每頁一顆原則）且 `.calcard` 卡片套在 `.sheet` 卡片內；12 個設定欄位全缺 `for` 關聯，且 `s.notes[k]` 說明藏在 `title` 手機看不到。 | 高 | 網站網址加 `overflow-wrap:anywhere; word-break:break-all`；全頁保留「儲存設定」為唯一實心主要按鈕，其餘改次要 `.btn.ghost`；`.calcard` 改用 `--soft` 次底色去陰影；12 欄位補 `for`/`id` 並直接顯示 `s.notes[k]` 提示。 |
 | **管理 › 修改紀錄（`admLog`）** | 空狀態上方因 `.logs { border-top }` 多出一條孤立橫線，且未用 `<b>` 與全站空狀態統一；紀錄列缺乏 hover 回饋與展開箭頭，看不出可點開；手機版展開後仍隱藏 `.lx`（對象欄）導致看不到完整資料；手機時間字級 13px 偏小。 | 中 | 空狀態移出 `.logs` 並統一標題＋副標格式；紀錄列加上 hover 背景與展開指示箭頭；手機展開時顯示完整 `.lx` 與換行細節，字級調至 ≥ 14px。 |
 
+
+### 2026-12-15 — Claude：人員管理「重設密碼」與「設為離職」確認（分支 claude/project-thread-240x9d）
+- 改的檔案：`apps-script/Auth.gs`（新增 `resetToFirstLogin`、`issueCode_`、`accountByRef_`，`issueFirstCode` 改用同一段發碼邏輯）、`apps-script/Code.gs`（註冊 `resetToFirstLogin`，寫入型）、`apps-script/Index.html`（人員編輯視窗：「重設密碼（讓同仁自行設定）」按鈕、確認框、代碼視窗）、`docs/index.html`（重產）、`tests/server.test.js`（新增一則）。
+- 沒有新增 Google 服務呼叫，所以不需要加進 `Sync.gs` 的 `GAS_ONLY`；新 API 會經由 D1 同步的員工表寫回。
+- 後端實際行為：「在職」取消勾選只把 `在職` 改成「否」，登入立即失效（session 驗證會失敗）；待辦、填寫紀錄、負責職務、日曆參與者都保留。系統沒有「刪除帳號」的功能。
+- 代碼只存雜湊，無法再查看；忘了代碼就按「重新產生首次代碼」，舊代碼立即失效。
+- 部署：Apps Script 需由 wayde 在電腦上執行 `scripts/一鍵更新.ps1` 才會上線；版號待補。
+
+### 2026-12-15 — Claude：網址的表單代號改成金鑰雜湊（分支 claude/url-alias）
+- `apps-script/Data.gs`：`formAlias_(no)` 用 sessSecret 做 HMAC，取 12 碼；`formOf_` 同時接受序號與代號（舊連結仍可開，權限仍由 `canSee_` 檢查）。
+- `apps-script/Code.gs`：`boot` 回傳 `aliases`（序號→代號，只含這個人看得到的表）。
+- `apps-script/Index.html`：`AL(no)` 產生網址的表單代號，所有 `#form/`、`#new/`、`#fill/` 連結都改用它。
+- 試算表「表單序號」沒有改。期別（`#fill/…/<週期>/<期別>`）尚未改，需要待辦與期別清單也帶代號，下一個 PR。
+- 測試 30/30；`docs/index.html` 已重建。
+
+### 2026-12-15 — Claude：網址的期別改成代號（分支 claude/period-alias）
+- `apps-script/Data.gs`：`pAlias_(no, cycle, label)` 用金鑰雜湊取 12 碼；待辦卡與 `periodStatus_` 帶 `pa`；`periodOfAlias_` 在過去 400 天到未來 60 天的固定週期中找回（週期、期別）；`openRecord({no, pa})` 可直接開。
+- `apps-script/Index.html`：待辦與「填寫本期」改成 `#fill/<表單代號>/<期別代號>`；舊的 `#fill/<no>/<週期>/<期別>` 仍可開。
+- 測試 31/31；`docs/index.html` 已重建。
+### 2026-12-15 — Claude：網址不放私密資料（分支 claude/url-privacy）
+- 改：`apps-script/Data.gs` 新增紀錄的 ID 改為 128 位亂數（32 位十六進位，不含時間）。舊紀錄 ID 不變。
+- 測試：新增紀錄 ID 格式斷言；`npm test` 29/29。
+- 檢查結果見 PR 說明。

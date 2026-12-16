@@ -67,6 +67,7 @@ test('待辦、填寫、送審、退回、再送審、核可', () => {
   const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常', junk: 'x' };
   const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'submit' });
   assert.strictEqual(saved.rec.status, '送審');
+  assert.match(saved.rec.id, /^[0-9a-f]{32}$/, '紀錄ID 是 128 位亂數，網址 #rec/ 不含時間或可猜的部分');
   assert.strictEqual(saved.data.junk, undefined, '只存表單有的欄位');
   // 同一期再開還是同一份
   assert.strictEqual(h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: cur.rec.label }).rec.id, saved.rec.id);
@@ -415,4 +416,66 @@ test('首次登入代碼：正確設定密碼、用過失效、錯 5 次作廢�
   // 6) 不存在的帳號也回 wrong_code（不揭露帳號是否存在），且錯滿 10 次鎖定
   for (let i = 0; i < 10; i++) assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /wrong_code/);
   assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /locked/);
+});
+
+test('重設為首次登入：舊密碼與登入立即失效、顯示新代碼、不能重設自己、離職帳號不行', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const list = h.api(admin, 'saveAccount', { name: '黃重設', title: '照服員', dept: '照服組', campus: '民雄', id: 'hwang', pw: 'oldpass11', role: '填寫者', on: true });
+  const hw = list.find(x => x.id === 'hwang');
+  assert.ok(hw.hasPw);
+  assert.ok(h.login('hwang', 'oldpass11').token);
+  // 系統管理員不能把自己重設
+  const me = list.find(x => x.id === 'admin');
+  assert.throws(() => h.api(admin, 'resetToFirstLogin', me.row), /self_reset/);
+  // 重設：回傳 4 位代碼，舊密碼登入失效
+  const fc = h.api(admin, 'resetToFirstLogin', hw.row);
+  assert.match(fc.code, /^\d{4}$/);
+  assert.throws(() => h.login('hwang', 'oldpass11'), /bad_login|no_pw|wrong_code|bad/);
+  // 同仁用新代碼自行設定密碼
+  const sess = h.run(`firstLogin('hwang', '${fc.code}', 'brandnew99')`);
+  assert.ok(sess && sess.token);
+  assert.ok(h.login('hwang', 'brandnew99').token);
+  // 離職帳號不能重設
+  h.api(admin, 'saveAccount', { row: hw.row, name: '黃重設', id: 'hwang', role: '填寫者', on: false });
+  assert.throws(() => h.api(admin, 'resetToFirstLogin', hw.row), /off_duty/);
+});
+
+test('重設：純數字帳號用帳號找人，不會被當成列號（避免重設到別人）', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  const list = h.api(admin, 'saveAccount', { name: '數字帳號', title: '照服員', dept: '照服組', campus: '民雄', id: '99', pw: 'oldpass11', role: '填寫者', on: true });
+  const num = list.find(x => x.id === '99');
+  const fc = h.api(admin, 'resetToFirstLogin', '99');
+  assert.strictEqual(fc.id, '99');
+  assert.strictEqual(fc.name, '數字帳號');
+  assert.ok(num.row >= 2);
+});
+
+test('網址代號：表單用金鑰雜湊的代號，舊序號仍可開，代號不等於序號', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const b = h.api(wang, 'boot');
+  const alias = b.aliases['211'];
+  assert.ok(alias && alias !== '211', '網址不應該直接出現表單序號');
+  assert.match(alias, /^[A-Za-z0-9_-]{12}$/);
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', '211').form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.alias, alias);
+  assert.throws(() => h.api(wang, 'openForm', 'nope-nope-x'), /no_form/);
+});
+
+test('網址期別代號：待辦與表單帶期別代號，用代號開同一期，舊的週期＋期別仍可開，亂碼找不到回 no_period', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const t = h.api(wang, 'myTodo');
+  const card = t.overdue.concat(t.today, t.soon, t.later).find(c => c.no === '211' && c.pa);
+  assert.ok(card, '待辦卡要有期別代號');
+  assert.match(card.pa, /^[A-Za-z0-9_-]{12}$/);
+  assert.ok(!String(card.pa).includes(card.label), '代號不含期別文字');
+  const byAlias = h.api(wang, 'openRecord', { no: h.api(wang, 'boot').aliases['211'], pa: card.pa });
+  const byLabel = h.api(wang, 'openRecord', { no: '211', cycle: card.cycle, label: card.label });
+  assert.strictEqual(byAlias.rec.label, byLabel.rec.label);
+  assert.strictEqual(byAlias.rec.cycle, card.cycle);
+  assert.throws(() => h.api(wang, 'openRecord', { no: '211', pa: 'zzzzzzzzzzzz' }), /no_period/);
 });

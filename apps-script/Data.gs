@@ -49,8 +49,30 @@ function forms_() {
   });
   return (MEMO_.forms = out);
 }
+/** 網址用的表單代號：表單序號經伺服器金鑰雜湊後取 12 碼（不可猜、不改試算表的序號）。 */
+function formAlias_(no) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('form|' + String(no), secret_())).slice(0, 12);
+}
+/** 網址用的期別代號：表單、週期、期別經金鑰雜湊後取 12 碼。 */
+function pAlias_(no, cycle, label) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('period|' + String(no) + '|' + String(cycle) + '|' + String(label), secret_())).slice(0, 12);
+}
+/** 由期別代號找回（週期、期別）：只找固定週期，範圍是過去 400 天到未來 60 天。 */
+function periodOfAlias_(f, pa) {
+  var today = today_(), from = ymd_(addDays_(parseYmd_(today), -400)), to = ymd_(addDays_(parseYmd_(today), 60));
+  var hit = null;
+  fixedCycles_(f).forEach(function (c) {
+    if (hit) return;
+    schedulePeriodsBetween_(f, c, from, to, 600).forEach(function (p) {
+      if (!hit && pAlias_(f.no, c, p.label) === String(pa)) hit = { cycle: c, label: p.label };
+    });
+  });
+  return hit;
+}
+/** 接受表單序號，也接受網址代號（舊連結用序號，仍然可以開）。權限仍由 canSee_ 檢查。 */
 function formOf_(no) {
-  var f = forms_().filter(function (x) { return x.no === String(no); })[0];
+  var s = String(no), all = forms_();
+  var f = all.filter(function (x) { return x.no === s; })[0] || all.filter(function (x) { return formAlias_(x.no) === s; })[0];
   if (!f) throw new Error('no_form');
   return f;
 }
@@ -194,7 +216,7 @@ function startDate_() { return setting_('啟用日期') || today_(); }
 function periodStatus_(f, cycle, from, today, max) {
   return schedulePeriodsBetween_(f, cycle, from, today, max).map(function (p) {
     var r = recFor_(f.no, cycle, p.label);
-    return { cycle: cycle, label: p.label, start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
+    return { cycle: cycle, label: p.label, pa: pAlias_(f.no, cycle, p.label), start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
   });
 }
 function myTodo() {
@@ -208,7 +230,7 @@ function myTodo() {
       var daily = CYCLE_DEF[c].kind === 'day', late = [];
       periodStatus_(f, c, from, today, 60).forEach(function (p) {
         if (p.status === ST.sub || p.status === ST.ok) return;
-        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
+        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: pAlias_(f.no, c, p.label), due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
         if (p.status === ST.back) out.back.push(card);
         else if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
         else if (p.due < today) out.overdue.push(card);
@@ -246,7 +268,7 @@ function listForms() {
   });
 }
 function formMeta_(f) {
-  return { no: f.no, name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
+  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
            assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
 }
@@ -274,6 +296,11 @@ function openRecord(q) {
   var f = formOf_(r ? r.no : q.no);
   if (!canSee_(f)) throw new Error('forbidden');
   if (!f.schema) throw new Error('no_schema');
+  if (!r && q.pa && !q.label) {
+    var hit = periodOfAlias_(f, q.pa);
+    if (!hit) throw new Error('no_period');
+    q = { no: f.no, cycle: hit.cycle, label: hit.label };
+  }
   var cycle = r ? r.cycle : (q.cycle || f.cycles[0] || ''), label = r ? r.label : String(q.label || '');
   if (!r && label && isFixedCycle_(cycle)) r = recFor_(f.no, cycle, label);
   var due = r ? r.due : '';
@@ -348,7 +375,7 @@ function saveRecord(o) {
       writeRec_(r.row, fields);
     } else {
       var t = recTable_();
-      id = Utilities.getUuid().slice(0, 8) + Date.now().toString(36);
+      id = Utilities.getUuid().replace(/-/g, '');   // 128 位亂數，網址 #rec/ 不含時間或可猜的部分
       var row = Math.max(t.sh.getLastRow(), 1) + 1;
       fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
       writeRec_(row, fields);

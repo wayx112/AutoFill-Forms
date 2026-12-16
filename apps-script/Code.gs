@@ -17,6 +17,9 @@
 var APP_TITLE = '例行表單系統';
 var CHUNK = 45000;                 // 儲存格上限 50,000 字，JSON 分段存
 
+// 共用元件檔（UiKit.html）嵌入頁面用；Index.html 寫 <?!= include('UiKit') ?>
+function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
+
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
   t.logo = LOGO_B64;
@@ -253,7 +256,7 @@ function apiTable_() { return {
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
   listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
   exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
-  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, changePassword: changePassword,
+  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, resetToFirstLogin: resetToFirstLogin, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker
 }; }
@@ -279,6 +282,8 @@ function boot(withTodo) {
     can: { review: s.level >= LV.副主任, overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
     today: today_()
   };
+  out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
+  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
   if (withTodo) out.todo = myTodo();
   return out;
 }
