@@ -57,6 +57,11 @@ function staff_() {
 }
 function acctOf_(id) { return staff_().filter(function (a) { return a.id && a.id === id; })[0] || null; }
 function staffByName_(name) { return staff_().filter(function (a) { return a.name === name; })[0] || null; }
+/** 部門「管理員」：只用來登入與管理，不出現在任何可以選人的地方（填寫人、審核人、職務、待辦指派、日曆邀請…）。 */
+var ADMIN_DEPT_ = '管理員';
+function hiddenAcct_(a) { return a.dept === ADMIN_DEPT_; }
+/** 可以被選、被指派、被通知的人：在職、且不在隱藏部門。 */
+function pickable_() { return staff_().filter(function (a) { return a.on && !hiddenAcct_(a); }); }
 
 function hash_(pw, salt) {
   var h = salt + '|' + pw;
@@ -357,8 +362,8 @@ function listDuties() {
     splitTitles_(f.resp).forEach(function (t) { add(t, f, 'resp'); });
     splitTitles_(f.sup).forEach(function (t) { if (splitTitles_(f.resp).indexOf(t) < 0) add(t, f, 'sup'); });
   });
-  var staff = staff_();
-  staff.forEach(function (a) { a.titles.forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; }); });
+  var staff = pickable_(), all = staff_();
+  all.forEach(function (a) { a.titles.forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; }); });
   var duties = Object.keys(map).map(function (k) {
     var d = map[k];
     d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
@@ -366,7 +371,7 @@ function listDuties() {
   }).sort(function (x, y) { return y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
   return {
     duties: duties,
-    staff: staff.filter(function (a) { return a.on; }).map(function (a) {
+    staff: staff.map(function (a) {
       return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus };
     })
   };
