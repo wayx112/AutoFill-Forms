@@ -677,7 +677,7 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.4.1</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.5.0</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1091,9 +1091,16 @@ function ruleMsg(fd,v){
  return"";
 }
 const lim=fd=>(fd.maxLen?` maxlength="${fd.maxLen}"`:"")+(fd.digits?' inputmode="numeric"':"");
+/* 表格欄位的填寫限制（cols 上寫 min／max／int 等）：每一格照欄位規則檢查，回傳錯誤文字陣列 */
+const CELL_RULE_KEYS=["min","max","int","maxLen","digits","pattern"];
+function tableRuleMsgs(fd,d){const out=[],v=d[fd.k];if(!v||typeof v!=="object"||!fd.cols)return out;
+ const rows=fd.rows?fd.rows.map((n,i)=>[n,v[i]||{}]):(Array.isArray(v)?v:[]).map((r,i)=>[`第 ${i+1} 列`,r||{}]);
+ rows.forEach(([name,row])=>fd.cols.forEach(c=>{if(c.req&&isEmpty(row[c.k])){out.push(`「${fd.label}・${name}・${c.label}」必填`);return}if(!CELL_RULE_KEYS.some(k=>c[k]!=null&&c[k]!==false)||isTap(c)||isSeg(c)||c.type==="select"||c.type==="date"||c.type==="time")return;
+  const m=ruleMsg({...c,type:c.type==="number"?"number":"text",label:`${fd.label}・${name}・${c.label}`},row[c.k]);if(m)out.push(m)}));
+ return out}
 /* 每個欄位底下顯示規則錯誤（打字當下就提示，不用等送審） */
 function updRules(){if(!R||!R.schema)return;R.schema.sections.forEach(s=>s.fields.forEach(fd=>{const w=$(`[data-wrap="${fd.k}"]`);if(!w)return;
- const m=shown(fd,R.data)?ruleMsg(fd,R.data[fd.k]):"";let e=$(".ferr",w);
+ const m=shown(fd,R.data)?(fd.type==="table"?(tableRuleMsgs(fd,R.data)[0]||""):ruleMsg(fd,R.data[fd.k])):"";let e=$(".ferr",w);
  if(m){if(!e){e=document.createElement("div");e.className="ferr";e.setAttribute("role","alert");w.appendChild(e)}e.textContent=m}else if(e)e.remove();
  w.classList.toggle("bad",!!m)}))}
 function fieldHtml(fd,v,ro,staff){
@@ -1124,7 +1131,7 @@ function fieldHtml(fd,v,ro,staff){
      <td class="nt"><input data-cln="${fd.k}" data-it="${it.k}" value="${esc(x.note||"")}" placeholder="${fd.noteOn?esc(fd.noteOn)+"時請說明":""}" ${dis}></td></tr>`}).join("")}</tbody></table></div>`;
    break}
   case"table":{
-   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(isTap(c))return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);if(isSeg(c))return `<div class="optrow${c.options.length===2?" sw":""}" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o=>`<button type="button" class="optb" aria-pressed="${o===val}" data-seg="${fd.k}" data-r="${ri}" data-c="${c.k}" data-val="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
+   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(isTap(c))return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);if(isSeg(c))return `<div class="optrow${c.options.length===2?" sw":""}" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o=>`<button type="button" class="optb" aria-pressed="${o===val}" data-seg="${fd.k}" data-r="${ri}" data-c="${c.k}" data-val="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="${c.type==="number"?"number":"text"}"${c.type==="number"?` inputmode="${c.int?"numeric":"decimal"}" step="${c.int?"1":"any"}"${c.min!=null?` min="${esc(c.min)}"`:""}${c.max!=null?` max="${esc(c.max)}"`:""}`:""}${lim(c)} value="${esc(val==null?"":val)}" ${a}>`)};
    const tapAll=!ro&&tickOn()&&cols.some(isSym)?`<div class="bar" style="margin:0 0 4px"><button type="button" class="btn ghost" data-tickall="${fd.k}">空白的全部打 ${esc(cols.find(isSym).options[0])}</button></div>`:"";
    if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>tdOf(c,cell(c,(v[ri]||{})[c.k],ri))).join("")}</tr>`).join("")}</tbody></table></div>`}
    else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>tdOf(c,cell(c,row[c.k],ri))).join("")}${ro?"":`<td class="rm"><button type="button" class="btn gray" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="btn ghost" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
@@ -1167,6 +1174,7 @@ function checkRec(d){
     if(!x.v)probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」還沒選結果`});
     else{done++;if(fd.noteOn&&x.v===fd.noteOn&&!String(x.note||"").trim())probs.push({k:fd.k,row:fd.k+":"+it.k,text:`「${it.label}」選了${fd.noteOn}，請寫說明`})}
    });return}
+  if(fd.type==="table")tableRuleMsgs(fd,d).forEach(m=>probs.push({k:fd.k,text:m}));
   const rm=ruleMsg(fd,d[fd.k]);if(rm)probs.push({k:fd.k,text:rm});
   if(!reqOf(fd))return;total++;
   if(isEmpty(d[fd.k]))probs.push({k:fd.k,text:`「${fd.label}」必填`});else done++;
@@ -1524,6 +1532,7 @@ const RULE_FMT=[["","不限"],["mobile","手機（09 開頭 10 碼）"],["phone"
 const RULE_PAT={mobile:["^09\\d{8}$","手機請填 09 開頭 10 碼"],phone:["^0\\d{1,2}-?\\d{6,8}$","電話請填區碼加號碼，例如 04-12345678"],id:["^[A-Z][12]\\d{8}$","身分證字號格式不對（1 個英文字母加 9 碼數字）"]};
 function ruleHtml(x){
  const r=x.rules||{},nm=(p)=>`name="${p}_${esc(x.k)}"`,v=n=>r[n]==null?"":esc(r[n]),lab=t=>`<label class="lab" style="font-size:calc(14px*var(--k,1))">${t}</label>`;
+ if(!["number","date","textarea","text"].includes(x.type))return"";
  if(x.type==="number")return `<div class="g2"><div class="f">${lab("最小值")}<input ${nm("min")} inputmode="decimal" value="${v("min")}"></div><div class="f">${lab("最大值")}<input ${nm("max")} inputmode="decimal" value="${v("max")}"></div></div><div class="opts"><label><input type="checkbox" ${nm("int")} ${r.int?"checked":""}><span>只能填整數</span></label></div>`;
  if(x.type==="date"){const sel=(p,val)=>{const cur=val==="today"?"today":val?"date":"";
    return `<div class="f">${lab(p==="mn"?"最早可選":"最晚可選")}<select ${nm(p)}>${[["","不限"],["today","今天"],["date","指定日期"]].map(([a,t])=>`<option value="${a}" ${a===cur?"selected":""}>${t}</option>`).join("")}</select>${dtHtml("date",`${nm(p+"d")} aria-label="指定日期"`,val&&val!=="today"?val:"")}</div>`};
@@ -1536,11 +1545,11 @@ function ruleHtml(x){
 }
 async function admRules(f){
  let d;try{d=await call("getFieldRules",f.no)}catch(er){toast(errText(er),"err");return}
- const rows=d.fields.map(x=>`<div class="f"><span class="lab">${esc(x.label)} <span class="hint">${esc(x.section)}</span></span>${ruleHtml(x)}</div>`).join("");
+ const rows=d.fields.map(x=>`<div class="f"><span class="lab">${esc(x.label)} <span class="hint">${esc(x.section)}</span></span><div class="opts"><label><input type="checkbox" name="req_${esc(x.k)}" ${x.rules.req?"checked":""}><span>必填</span></label></div>${ruleHtml(x)}</div>`).join("");
  const m=modal(`<h3>填寫限制：${esc(d.name)}</h3><p class="note">設定之後，填寫時會即時提示，送審時會擋下。沒設定的欄位就不限制。</p><form id="rf" style="display:grid;gap:14px">${rows||'<p class="note">這張表沒有可以設定限制的欄位（數字、文字、多行文字、日期）。</p>'}<div class="err" id="rerr" role="alert"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button>${rows?'<button class="btn">儲存限制</button>':""}</div></form>`);
  $("#rf",m).onsubmit=async e=>{e.preventDefault();const F=e.target,g=(p,k)=>F.querySelector(`[name="${p}_${k}"]`),tv=(p,k)=>(g(p,k)?.value||"").trim();
   const rules={};
-  d.fields.forEach(x=>{const k=x.k,r={};
+  d.fields.forEach(x=>{const k=x.k,r={};r.req=!!g("req",k)?.checked;
    if(x.type==="number"){if(tv("min",k))r.min=tv("min",k);if(tv("max",k))r.max=tv("max",k);r.int=!!g("int",k)?.checked}
    else if(x.type==="date"){const pick=p=>{const s=tv(p,k);return s==="today"?"today":s==="date"?tv(p+"d",k):""};r.min=pick("mn");r.max=pick("mx")}
    else{if(tv("max",k))r.maxLen=tv("max",k);
@@ -1554,8 +1563,8 @@ function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
  const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q)));
  const scope=list.filter(f=>st.cov?!f.sys:f.sys);
-  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:right">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td style="text-align:right;width:1%;white-space:nowrap"><button type="button" class="btn ghost tpljump" data-jump-tpl="${esc(f.no)}" aria-label="上傳範本" title="上傳範本" style="width:44px;min-height:44px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
+  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:center">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="note">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${esc(f.reviewers.join("、"))}</td><td style="text-align:center;width:1%;white-space:nowrap"><button type="button" class="btn ghost tpljump" data-jump-tpl="${esc(f.no)}" aria-label="上傳範本" title="上傳範本" style="width:44px;min-height:44px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
   $$("[data-jump-tpl]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();window.tplFocus=b.dataset.jumpTpl;go("admin/templates")});
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label,button"))return;edit(list.find(f=>f.no===tr.dataset.no))});
  };
