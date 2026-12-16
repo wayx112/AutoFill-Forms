@@ -336,7 +336,7 @@ html{-webkit-tap-highlight-color:transparent}
  #fl tr.go::after,#ol tr.go::after,.stack-tbl tr.go::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:calc(20px*var(--k,1));line-height:1}
  #ol tr.late td:first-child,.stack-tbl tr.late td:first-child{box-shadow:none}#ol tr.late,.stack-tbl tr.late{box-shadow:inset 4px 0 0 var(--coral)}
  /* 其他表格：保持欄寬，左右滑動看 */
- .scroll table:not(.cl){min-width:560px}
+ .scroll table:not(.cl):not(.gt){min-width:560px}
 }
 /* 手機頁首：一列（小標誌、短標題、使用者圖示）；字與間距再縮小 */
 @media (max-width:600px){
@@ -560,15 +560,17 @@ window.addEventListener("unhandledrejection",function(e){
 })();
 </script>
 <style>
-/* 打勾格（tick）：表格裡一點就換 空白 → ✓ → × → 空白。顏色、圓角、點擊大小都用 DESIGN.md 的變數；手機版小一級（同 PR 68 的按鈕規則）。 */
+/* 打勾格（tick）：表格裡一點就換 空白 → ✓ → × → 空白；文字選項（如 上午／下午）同樣一點就換，選中用中性色。顏色、圓角、點擊大小都用 DESIGN.md 的變數；手機版小一級（同 PR 68 的按鈕規則）。 */
 .tick{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:44px;padding:0;border-radius:var(--r1);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(22px*var(--k,1));font-weight:700;line-height:1;cursor:pointer;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
 .tick:hover:not(:disabled){background:var(--soft)}
 .tick:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .tick.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
 .tick.bad{background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.tick.txt{width:auto;min-width:var(--tap);padding:0 12px;font-size:calc(15px*var(--k,1));font-weight:400;white-space:nowrap;color:var(--mute)}
+.tick.txt.on{background:var(--soft);border-color:var(--ink);color:var(--ink);font-weight:700}
 .tick:disabled{cursor:default}
 .gt:has(.tick) th,.gt:has(.tick) td{text-align:center}.gt:has(.tick) td:first-child{text-align:left}
-@media(max-width:600px){.tick{width:40px;height:40px;font-size:calc(20px*var(--k,1))}.gt:has(.tick) td{padding:4px 2px}.gt:has(.tick) th{font-size:calc(13px*var(--k,1));padding:4px 2px}.gt:has(.tick) input{min-width:5em}}
+@media(max-width:600px){.tick{width:40px;height:40px;font-size:calc(20px*var(--k,1))}.tick.txt{width:auto;min-width:40px;padding:0 10px;font-size:calc(14px*var(--k,1))}.gt:has(.tick) td{padding:4px 2px}.gt:has(.tick) th{font-size:calc(13px*var(--k,1));padding:4px 2px}.gt:has(.tick) input{min-width:5em}}
 </style>
 <script>
 /* 打勾格點下去的小彈跳（anime.js）；系統開啟「減少動態效果」時不動。 */
@@ -577,6 +579,46 @@ window.tickPop=function(el){
   anime({targets:el,scale:[0.82,1],duration:300,easing:"easeOutBack",complete:function(){el.style.transform=""}});
 };
 </script>
+<style>
+/* 選項按鈕（DESIGN.md §6.7、§11.4 .choice）：選項 ≤ 5 個用並排大按鈕，平均分寬、--r1 圓角、半粗體；
+   選中：一般用品牌色淡底、正常用綠、異常用紅並加 ✓／✕。手機版小一級。 */
+.optrow{display:flex;gap:8px;flex-wrap:wrap}
+.optb{appearance:none;flex:1 1 0;min-width:4.5em;min-height:var(--tap);padding:8px 12px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.optb:hover:not(:disabled){border-color:var(--accent)}
+.optb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.optb[aria-pressed=true]{background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.optb:disabled{cursor:default}
+.opts.big{gap:8px}
+.opts.big label{flex:1 1 0;min-width:5em;justify-content:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);font-weight:600}
+.opts.big label:hover{background:var(--surface);border-color:var(--accent)}
+.opts.big input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.opts.big label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.opts.big label:has(input:checked){background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.opts.big label:has(input:checked)::before{content:"✓"}
+/* 檢查表（正常／異常、符合／不符合／不適用）：並排大按鈕、平均分寬、半粗體 */
+.cl .ck{display:flex;gap:8px;flex-wrap:nowrap}
+.cl .ck label{flex:1 1 0;border-radius:var(--r1);font-weight:600;min-width:4.5em}
+/* 組標題（例：冷氣機）：DESIGN §6.6，放在組上方、小字、次要色，不用灰色色塊 */
+.cl tr.g td{background:none;color:var(--mute);font-size:calc(14px*var(--k,1));font-weight:600;letter-spacing:.02em;padding:16px 8px 4px}
+@media(max-width:600px){
+ .optrow{gap:6px}.optb{min-height:40px;padding:6px 10px;font-size:calc(15px*var(--k,1))}
+ .opts.big label{min-height:44px;font-size:calc(15px*var(--k,1))}
+ .cl .ck label{min-height:44px;padding:6px 10px;font-size:calc(15px*var(--k,1))}
+ .cl tr{gap:8px;padding:12px 0}.cl td{padding:0}.cl td.nt{min-width:0}.cl td.nt input{width:100%}
+ .cl tr.g{padding:16px 0 0;border-bottom:0}.cl tr.g td{padding:0}
+ /* 手機表格改成每列一張卡（DESIGN §6.8：不要左右捲動） */
+ .scroll:has(> .cl),.scroll:has(> .gt){padding:0 14px}
+ .gt thead{display:none}.gt,.gt tbody{display:block;width:100%}
+ .gt tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .gt td{display:block;padding:0!important;border:0;text-align:left!important}
+ .gt td.nw,.gt td.wc,.gt td.rm{grid-column:1/-1}.gt td.rm{text-align:right!important}
+ .gt td.nw b{font-size:calc(16px*var(--k,1))}
+ .gt td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;color:var(--mute);font-size:calc(13px*var(--k,1));font-weight:600}
+ .gt td.tc{text-align:center!important}.gt td.tc::before{text-align:center}
+ .gt td.tc .tick{width:100%}
+ .gt td input,.gt td select{width:100%;min-width:0!important}
+}
+</style>
 </head><body>
 <header class="band"><div class="wrap">
  <div class="brand">
@@ -992,7 +1034,7 @@ function fieldHtml(fd,v,ro,staff){
   case"number":inner=`<div class="unit"><input id="${esc(id)}" type="number" inputmode="decimal" step="any" data-k="${fd.k}" value="${esc(v==null?"":v)}" ${dis}>${fd.unit?`<span>${esc(fd.unit)}</span>`:""}</div>`;break;
   case"date":case"time":inner=dtHtml(fd.type,`id="${esc(id)}" data-k="${fd.k}" ${dis}`,v);break;
   case"select":inner=`<select id="${esc(id)}" data-k="${fd.k}" ${dis}><option value=""></option>${fd.options.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;break;
-  case"radio":inner=`<div class="opts" role="radiogroup">${fd.options.map(o=>`<label><input type="radio" name="${id}" data-k="${fd.k}" value="${esc(o)}" ${o===v?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
+  case"radio":inner=`<div class="opts${fd.options.length<=5?" big":""}" role="radiogroup">${fd.options.map(o=>`<label><input type="radio" name="${id}" data-k="${fd.k}" value="${esc(o)}" ${o===v?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
   case"checks":inner=`<div class="opts">${fd.options.map(o=>`<label><input type="checkbox" data-k="${fd.k}" data-multi value="${esc(o)}" ${(v||[]).includes(o)?"checked":""} ${dis}><span>${esc(o)}</span></label>`).join("")}</div>`;break;
   case"staff":
    if(fd.multi)inner=`<div class="opts">${staff.map(s=>`<label><input type="checkbox" data-k="${fd.k}" data-multi value="${esc(s.name)}" ${(v||[]).includes(s.name)?"checked":""} ${dis}><span>${esc(s.name)}</span></label>`).join("")}</div>`;
@@ -1008,10 +1050,10 @@ function fieldHtml(fd,v,ro,staff){
      <td class="nt"><input data-cln="${fd.k}" data-it="${it.k}" value="${esc(x.note||"")}" placeholder="${fd.noteOn?esc(fd.noteOn)+"時請說明":""}" ${dis}></td></tr>`}).join("")}</tbody></table></div>`;
    break}
   case"table":{
-   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(c.type==="select"&&c.tap)return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
-   const tapAll=!ro&&cols.some(c=>c.tap)?`<div class="bar" style="margin:0 0 4px"><button type="button" class="chip" data-tickall="${fd.k}">空白的全部打 ${esc(cols.find(c=>c.tap).options[0])}</button></div>`:"";
-   if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>`<td>${cell(c,(v[ri]||{})[c.k],ri)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
-   else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>`<td>${cell(c,row[c.k],ri)}</td>`).join("")}${ro?"":`<td><button type="button" class="chip" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="chip" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
+   const cols=fd.cols,cell=(c,val,ri)=>{const a=`data-tb="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`;if(isTap(c))return tickBtn(c,val,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}" ${dis}`);if(isSeg(c))return `<div class="optrow" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o=>`<button type="button" class="optb" aria-pressed="${o===val}" data-seg="${fd.k}" data-r="${ri}" data-c="${c.k}" data-val="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`;return c.type==="select"?`<select ${a}><option value=""></option>${c.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select>`:(c.type==="date"||c.type==="time"?dtHtml(c.type,a,val):`<input type="text" value="${esc(val||"")}" ${a}>`)};
+   const tapAll=!ro&&cols.some(isSym)?`<div class="bar" style="margin:0 0 4px"><button type="button" class="chip" data-tickall="${fd.k}">空白的全部打 ${esc(cols.find(isSym).options[0])}</button></div>`:"";
+   if(fd.rows){v=v||{};inner=tapAll+`<div class="scroll" style="margin:0"><table class="gt"><thead><tr><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${fd.rows.map((rn,ri)=>`<tr><td class="nw"><b>${esc(rn)}</b></td>${cols.map(c=>tdOf(c,cell(c,(v[ri]||{})[c.k],ri))).join("")}</tr>`).join("")}</tbody></table></div>`}
+   else{v=v&&v.length?v:[{}];inner=`<div class="scroll" style="margin:0"><table class="gt"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>${v.map((row,ri)=>`<tr>${cols.map(c=>tdOf(c,cell(c,row[c.k],ri))).join("")}${ro?"":`<td class="rm"><button type="button" class="chip" data-rmrow="${fd.k}" data-r="${ri}" aria-label="刪除這列">✕</button></td>`}</tr>`).join("")}</tbody></table></div>${ro?"":`<button type="button" class="chip" data-addrow="${fd.k}" style="align-self:flex-start">＋ 加一列</button>`}`}
    break}
   default:inner=`<input id="${esc(id)}" data-k="${fd.k}" value="${esc(v||"")}" ${dis}>`;
    if(fd.unit)inner=`<div class="unit">${inner}<span>${esc(fd.unit)}</span></div>`;
@@ -1019,7 +1061,14 @@ function fieldHtml(fd,v,ro,staff){
  return `<div class="f${wide?" wide":""}" data-wrap="${fd.k}">${lab}${inner}</div>`;
 }
 // 點一下打勾：空 → 第一個選項（✓）→ 第二個（×）→ 空
-function tickBtn(c,val,attrs){const i=(c.options||[]).indexOf(val);return `<button type="button" class="tick${i===0?" ok":i>0?" bad":""}" data-val="${esc(val||"")}" aria-label="${esc(c.label)}：${esc(val||"未填")}" ${attrs}>${esc(val||"")}</button>`}
+/* 表格裡的選項：✓／× 這類符號，或只有 2～3 個選項的，都改成一點就換的按鈕；選項多的才留下拉。 */
+const SYM=/^[✓✔○◯×✕✗XVv△－-]$/;
+function isSym(c){return c.type==="select"&&(c.options||[]).length>0&&c.options.every(o=>SYM.test(o))}
+function isTap(c){return c.type==="select"&&(c.tap||isSym(c))}
+/* DESIGN.md §6.7：選項 ≤ 5 個用並排大按鈕，> 5 個才用下拉 */
+function isSeg(c){return c.type==="select"&&!isTap(c)&&(c.options||[]).length<=5}
+function tdOf(c,html){return `<td class="${isTap(c)?"tc":"wc"}" data-l="${esc(c.label)}">${html}</td>`}
+function tickBtn(c,val,attrs){const i=(c.options||[]).indexOf(val),sym=isSym(c);return `<button type="button" class="tick${sym?"":" txt"}${i<0?"":sym?(i===0?" ok":" bad"):" on"}" data-val="${esc(val||"")}" aria-label="${esc(c.label)}：${esc(val||"未填")}" ${attrs}>${esc(val||"")}</button>`}
 function renderFields(){
  const ro=!R.can.edit,d=R.data;
  $("#secs").innerHTML=R.schema.sections.map(s=>`<section class="sheet"><h2>${esc(s.title)}</h2><div class="fields">${s.fields.map(fd=>fieldHtml(fd,d[fd.k],ro,R.staff)).join("")}</div></section>`).join("");
@@ -1079,8 +1128,11 @@ function bindForm(){
    const cur=opts.indexOf(t.dataset.val),nv=cur+1<opts.length?opts[cur+1]:"";
    if(fd.rows){const o=d[fd.k]=d[fd.k]||{};(o[ri]=o[ri]||{})[c.k]=nv}else{const a=d[fd.k]=d[fd.k]||[{}];(a[ri]=a[ri]||{})[c.k]=nv}
    const tmp=document.createElement("template");tmp.innerHTML=tickBtn(c,nv,`data-tick="${fd.k}" data-r="${ri}" data-c="${c.k}"`);const nb=tmp.content.firstChild;t.replaceWith(nb);nb.focus({preventScroll:true});if(window.tickPop)tickPop(nb);changed()}
+  else if(t.dataset.seg){const fd=fieldDef(t.dataset.seg),ri=Number(t.dataset.r),ck=t.dataset.c,on=t.getAttribute("aria-pressed")==="true",nv=on?"":t.dataset.val;
+   const box=fd.rows?(d[fd.k]=d[fd.k]||{}):(d[fd.k]=d[fd.k]||[{}]);(box[ri]=box[ri]||{})[ck]=nv;
+   t.parentNode.querySelectorAll(".optb").forEach(b=>b.setAttribute("aria-pressed",String(b===t&&!on)));if(window.tickPop)tickPop(t);changed()}
   else if(t.dataset.tickall){const fd=fieldDef(t.dataset.tickall),n=fd.rows?fd.rows.length:(d[fd.k]||[{}]).length;
-   for(let ri=0;ri<n;ri++)fd.cols.filter(c=>c.tap).forEach(c=>{const box=fd.rows?(d[fd.k]=d[fd.k]||{}):(d[fd.k]=d[fd.k]||[{}]);const row=box[ri]=box[ri]||{};if(!row[c.k])row[c.k]=c.options[0]});
+   for(let ri=0;ri<n;ri++)fd.cols.filter(isSym).forEach(c=>{const box=fd.rows?(d[fd.k]=d[fd.k]||{}):(d[fd.k]=d[fd.k]||[{}]);const row=box[ri]=box[ri]||{};if(!row[c.k])row[c.k]=c.options[0]});
    renderFields();changed()}
   else if(t.dataset.rmfile){d[t.dataset.rmfile].splice(Number(t.dataset.i),1);renderFields();changed()}
  });

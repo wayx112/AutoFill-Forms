@@ -68,15 +68,17 @@ window.addEventListener("unhandledrejection",function(e){
 })();
 </script>
 <style>
-/* 打勾格（tick）：表格裡一點就換 空白 → ✓ → × → 空白。顏色、圓角、點擊大小都用 DESIGN.md 的變數；手機版小一級（同 PR 68 的按鈕規則）。 */
+/* 打勾格（tick）：表格裡一點就換 空白 → ✓ → × → 空白；文字選項（如 上午／下午）同樣一點就換，選中用中性色。顏色、圓角、點擊大小都用 DESIGN.md 的變數；手機版小一級（同 PR 68 的按鈕規則）。 */
 .tick{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:44px;padding:0;border-radius:var(--r1);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(22px*var(--k,1));font-weight:700;line-height:1;cursor:pointer;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
 .tick:hover:not(:disabled){background:var(--soft)}
 .tick:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .tick.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
 .tick.bad{background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.tick.txt{width:auto;min-width:var(--tap);padding:0 12px;font-size:calc(15px*var(--k,1));font-weight:400;white-space:nowrap;color:var(--mute)}
+.tick.txt.on{background:var(--soft);border-color:var(--ink);color:var(--ink);font-weight:700}
 .tick:disabled{cursor:default}
 .gt:has(.tick) th,.gt:has(.tick) td{text-align:center}.gt:has(.tick) td:first-child{text-align:left}
-@media(max-width:600px){.tick{width:40px;height:40px;font-size:calc(20px*var(--k,1))}.gt:has(.tick) td{padding:4px 2px}.gt:has(.tick) th{font-size:calc(13px*var(--k,1));padding:4px 2px}.gt:has(.tick) input{min-width:5em}}
+@media(max-width:600px){.tick{width:40px;height:40px;font-size:calc(20px*var(--k,1))}.tick.txt{width:auto;min-width:40px;padding:0 10px;font-size:calc(14px*var(--k,1))}.gt:has(.tick) td{padding:4px 2px}.gt:has(.tick) th{font-size:calc(13px*var(--k,1));padding:4px 2px}.gt:has(.tick) input{min-width:5em}}
 </style>
 <script>
 /* 打勾格點下去的小彈跳（anime.js）；系統開啟「減少動態效果」時不動。 */
@@ -85,3 +87,43 @@ window.tickPop=function(el){
   anime({targets:el,scale:[0.82,1],duration:300,easing:"easeOutBack",complete:function(){el.style.transform=""}});
 };
 </script>
+<style>
+/* 選項按鈕（DESIGN.md §6.7、§11.4 .choice）：選項 ≤ 5 個用並排大按鈕，平均分寬、--r1 圓角、半粗體；
+   選中：一般用品牌色淡底、正常用綠、異常用紅並加 ✓／✕。手機版小一級。 */
+.optrow{display:flex;gap:8px;flex-wrap:wrap}
+.optb{appearance:none;flex:1 1 0;min-width:4.5em;min-height:var(--tap);padding:8px 12px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.optb:hover:not(:disabled){border-color:var(--accent)}
+.optb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.optb[aria-pressed=true]{background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.optb:disabled{cursor:default}
+.opts.big{gap:8px}
+.opts.big label{flex:1 1 0;min-width:5em;justify-content:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);font-weight:600}
+.opts.big label:hover{background:var(--surface);border-color:var(--accent)}
+.opts.big input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.opts.big label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.opts.big label:has(input:checked){background:var(--lime);border-color:var(--accent);color:var(--accent)}
+.opts.big label:has(input:checked)::before{content:"✓"}
+/* 檢查表（正常／異常、符合／不符合／不適用）：並排大按鈕、平均分寬、半粗體 */
+.cl .ck{display:flex;gap:8px;flex-wrap:nowrap}
+.cl .ck label{flex:1 1 0;border-radius:var(--r1);font-weight:600;min-width:4.5em}
+/* 組標題（例：冷氣機）：DESIGN §6.6，放在組上方、小字、次要色，不用灰色色塊 */
+.cl tr.g td{background:none;color:var(--mute);font-size:calc(14px*var(--k,1));font-weight:600;letter-spacing:.02em;padding:16px 8px 4px}
+@media(max-width:600px){
+ .optrow{gap:6px}.optb{min-height:40px;padding:6px 10px;font-size:calc(15px*var(--k,1))}
+ .opts.big label{min-height:44px;font-size:calc(15px*var(--k,1))}
+ .cl .ck label{min-height:44px;padding:6px 10px;font-size:calc(15px*var(--k,1))}
+ .cl tr{gap:8px;padding:12px 0}.cl td{padding:0}.cl td.nt{min-width:0}.cl td.nt input{width:100%}
+ .cl tr.g{padding:16px 0 0;border-bottom:0}.cl tr.g td{padding:0}
+ /* 手機表格改成每列一張卡（DESIGN §6.8：不要左右捲動） */
+ .scroll:has(> .cl),.scroll:has(> .gt){padding:0 14px}
+ .gt thead{display:none}.gt,.gt tbody{display:block;width:100%}
+ .gt tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .gt td{display:block;padding:0!important;border:0;text-align:left!important}
+ .gt td.nw,.gt td.wc,.gt td.rm{grid-column:1/-1}.gt td.rm{text-align:right!important}
+ .gt td.nw b{font-size:calc(16px*var(--k,1))}
+ .gt td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;color:var(--mute);font-size:calc(13px*var(--k,1));font-weight:600}
+ .gt td.tc{text-align:center!important}.gt td.tc::before{text-align:center}
+ .gt td.tc .tick{width:100%}
+ .gt td input,.gt td select{width:100%;min-width:0!important}
+}
+</style>
