@@ -94,6 +94,7 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 .opts label:has(input:focus-visible),.cl .ck label:has(input:focus-visible),.optb:focus-visible,.tick:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .opts label:has(input:checked),.cl .ck label:has(input:checked),.optb[aria-pressed=true],.tick.txt.on{background:var(--lime);color:var(--accent)}
 .opts label:has(input:checked)::before{content:"✓"}
+.sw > label::before,.sw > label:has(input:checked)::before,.cl .ck.sw > label::before{content:none!important;display:none!important}
 .cl .ck label.good:has(input:checked),.tick.ok{background:var(--okbg);color:var(--ok)}
 .cl .ck label.bad:has(input:checked),.tick.bad{background:var(--coralbg);color:var(--coral)}
 .cl .ck label.good:has(input:checked)::before{content:"✓"}.cl .ck label.bad:has(input:checked)::before{content:"✕"}
