@@ -465,9 +465,10 @@ html{-webkit-tap-highlight-color:transparent}
 @media (min-width:601px){
  #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
 #tl table{min-width:0!important}
-.roomy .btn,.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}
  #tplcount{align-self:center;white-space:nowrap}
 }
+.sw.ios{background:#e9e9ea!important}.sw.ios::before{background:#fff!important;box-shadow:0 2px 6px rgb(0 0 0/.25)!important}.sw.ios:has(> :first-child input:checked){background:#34c759!important}.sw.ios > label{color:#6b6b70!important}.sw.ios > label:first-child:has(input:checked){color:#fff!important}
+.roomy .btn,.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}
 </style>
 <?!= include('UiKit') ?>
 </head><body>
@@ -1366,7 +1367,7 @@ function admTemplates(el,list){
 const FILL_OPTS=[["按鈕留白","按鈕文字與邊緣留空白","是＝每個按鈕、選項的文字兩側都留空間（全站）"],["表單頁顯示凱琳表單","表單頁顯示凱琳的表單","是＝表單頁也列出凱琳已有的表（只提醒，不能在這裡填）"],["顯示全部打勾按鈕","顯示快速勾選按鈕","是＝檢查表上顯示「全部正常」，打勾表格上顯示「空白的全部打 ✓」"],["全部欄位必填","全部欄位必填（備註除外）","是＝送審時，除了備註欄，其他欄位都要填"]];
 const FILL_PROP={"按鈕留白":"roomy","表單頁顯示凱琳表單":"showSys","顯示全部打勾按鈕":"tickAll","全部欄位必填":"allReq"};
 function fillOptsHtml(v){
- return `<div class="sheet"><h2>表單填寫選項</h2><p class="note">全站統一套用，會影響所有表單的填寫頁。</p><div class="fields">${FILL_OPTS.map(([k,l,n],i)=>`<div class="f wide"><span class="lab" id="fo_${i}">${esc(l)}</span><div class="opts sw" role="radiogroup" aria-labelledby="fo_${i}">${["是","否"].map(o=>`<label><input type="radio" name="${esc(k)}" data-opt="${esc(k)}" value="${o}" ${(v[k]||"否")===o?"checked":""}><span>${o}</span></label>`).join("")}</div><span class="hint">${esc(n)}</span></div>`).join("")}</div></div>`;
+ return `<div class="sheet"><h2>表單填寫選項</h2><p class="note">全站統一套用，會影響所有表單的填寫頁。</p><div class="fields">${FILL_OPTS.map(([k,l,n],i)=>`<div class="f wide"><span class="lab" id="fo_${i}">${esc(l)}</span><div class="opts sw ios" role="radiogroup" aria-labelledby="fo_${i}">${["是","否"].map(o=>`<label><input type="radio" name="${esc(k)}" data-opt="${esc(k)}" value="${o}" ${(v[k]||"否")===o?"checked":""}><span>${o}</span></label>`).join("")}</div><span class="hint">${esc(n)}</span></div>`).join("")}</div></div>`;
 }
 function admSettings(el,s){
  const v=s.values,keys=["機構名稱","院區清單","通知方式","提前提醒天數","逾期通知主管天數","每日提醒時間","啟用日期","輸出資料夾ID","附件資料夾ID","範本資料夾ID"];
