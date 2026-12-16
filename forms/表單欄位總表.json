@@ -1,0 +1,1198 @@
+{
+ "說明": "所有表單的填寫欄位統一寫在這一個檔。新增表單：在「表單」加一筆（以表單清單序號為鍵），sections 裡可直接寫欄位，或用「@共用區塊名」引用下方共用區塊。範本佔位符：{{欄位代碼}}、{{欄位代碼:框}}、{{檢查代碼.項目代碼.選項}}、{{檢查代碼.項目代碼.說明}}、表格樣板列 {{表格代碼.欄代碼}}；另有 {{填寫人}} {{填寫日期}} {{審核人}} {{審核日期}} {{期別}} {{機構名稱}}。",
+ "設計規則": [
+  "所有表單的畫面一律照 DESIGN.md 與共用元件 apps-script/UiKit.html。按鈕、選項、打勾格、輸入框、手機表格卡片的樣子只寫在 UiKit 的「表單控制項：全站唯一定義」一段，要改就改那裡，不在別處另寫樣式；顏色、圓角、間距只用設計變數（品牌色 --accent #a8464c、--ok／--okbg、--pill、--tap 等）。",
+  "手機版（600px 以下）按鈕、膠囊、打勾格小一級；所有選項按鈕點下去都用同一個 anime.js 小彈跳（tickPop），系統開「減少動態效果」時不動。",
+  "按鈕一律用全站膠囊按鈕（同「重新載入」）：無框、圓膠囊、半粗體。未選灰底，選中品牌淡底，正常／✓ 綠底，異常／× 紅底；「全部正常」「＋ 加一列」等動作用淡品牌色膠囊（btn ghost）。",
+  "輸入框一律圓膠囊（同 Claude 對話輸入列）：淡框 --line、淡陰影、左右留白 20px（手機 16px）；多行文字用 --r3 大圓角；聚焦時品牌色框加光暈。",
+  "只有兩個選項的（正常／異常、上午／下午、全部正常／有異常）一律做成滑動切換鈕（switch），會自動套用；3～5 個選項用並排大按鈕；> 5 個才用下拉。",
+  "打勾類（✓／×、○、V）的表格欄：type 寫 select、options 寫符號、加 \"tap\": true，畫面是一點就換的打勾格，表格上方自動有「空白的全部打 ✓」。",
+  "逐項檢查（正常／異常、符合／不符合／不適用）用 type checklist，選項放 options，第一個是好的結果，noteOn 寫要說明的那個；要分組在項目寫 g（組標題用小字次要色）。",
+  "表格在手機上自動變成每列一張卡，不會左右捲動；欄名會顯示在每格上方，所以 label 要寫清楚。",
+  "新增或修改表單後，用 tests/preview.js 在手機尺寸看過再上線。"
+ ],
+ "共用": {
+  "@填寫資料": {
+   "title": "填寫資料",
+   "fields": [
+    {
+     "k": "date",
+     "label": "日期",
+     "type": "date",
+     "auto": "today",
+     "req": true
+    },
+    {
+     "k": "who",
+     "label": "填寫人",
+     "type": "text",
+     "auto": "me",
+     "req": true
+    }
+   ]
+  },
+  "@附件": {
+   "title": "附件",
+   "fields": [
+    {
+     "k": "files",
+     "label": "照片、掃描檔",
+     "type": "files",
+     "wide": true
+    }
+   ]
+  },
+  "@備註": {
+   "title": "備註",
+   "fields": [
+    {
+     "k": "note",
+     "label": "備註",
+     "type": "textarea",
+     "wide": true
+    }
+   ]
+  }
+ },
+ "表單": {
+  "9": {
+   "name": "住民危險物品保管定期檢查表",
+   "summary": [
+    "result"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "各房檢查（正常 ✓／異常 ×）",
+     "fields": [
+      {
+       "k": "rooms",
+       "label": "檢查結果",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "鳳梨房",
+        "蘋果房",
+        "香蕉房",
+        "草莓房",
+        "番茄房",
+        "西瓜房",
+        "橘子房",
+        "楊桃房",
+        "隔離房"
+       ],
+       "cols": [
+        {
+         "k": "lighter",
+         "label": "打火機",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "knife",
+         "label": "刀子",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "scissors",
+         "label": "剪刀",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "cleaner",
+         "label": "清潔劑",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "rope",
+         "label": "繩子",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "needle",
+         "label": "縫紉針",
+         "type": "select",
+         "options": [
+          "✓",
+          "×"
+         ],
+         "tap": true
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      },
+      {
+       "k": "result",
+       "label": "本次結果",
+       "type": "radio",
+       "options": [
+        "全部正常",
+        "有異常"
+       ],
+       "req": true
+      },
+      {
+       "k": "handle",
+       "label": "異常處理紀錄",
+       "type": "textarea",
+       "wide": true,
+       "show": {
+        "k": "result",
+        "in": [
+         "有異常"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "10": {
+   "name": "常用電器設備及瓦斯管路定期檢查表",
+   "summary": [
+    "items"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "檢查項目",
+     "fields": [
+      {
+       "k": "items",
+       "label": "檢查結果",
+       "type": "checklist",
+       "options": [
+        "正常",
+        "異常"
+       ],
+       "noteOn": "異常",
+       "req": true,
+       "hint": "異常要寫原因，並立即通報現場主管",
+       "items": [
+        {
+         "k": "ac",
+         "g": "冷氣機",
+         "label": "電源線無老化、插頭無破裂、排水管路未阻塞、濾網定期清潔"
+        },
+        {
+         "k": "heater",
+         "g": "電暖器",
+         "label": "電源線無老化、插頭無破裂、表面灰塵已清潔"
+        },
+        {
+         "k": "cooker",
+         "g": "電鍋／電子鍋",
+         "label": "電源線無老化、插頭無破裂、內鍋無過多積水"
+        },
+        {
+         "k": "ext",
+         "g": "延長線",
+         "label": "電源線無老化、插頭無破裂、插頭內無過多污垢、無綑綁及凹折使用"
+        },
+        {
+         "k": "gas",
+         "g": "瓦斯管線",
+         "label": "管線無龜裂、接頭無鬆脫"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "55": {
+   "name": "員工外派研習訓練心得報告",
+   "periodKey": "trainDate",
+   "summary": [
+    "course"
+   ],
+   "sections": [
+    {
+     "title": "報告者",
+     "fields": [
+      {
+       "k": "who",
+       "label": "報告者姓名",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "title",
+       "label": "職稱",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "研習資料",
+     "fields": [
+      {
+       "k": "trainDate",
+       "label": "研習訓練日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "org",
+       "label": "主辦單位",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "place",
+       "label": "地點",
+       "type": "text"
+      },
+      {
+       "k": "course",
+       "label": "課程",
+       "type": "text",
+       "req": true,
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "內容",
+     "fields": [
+      {
+       "k": "summary",
+       "label": "研習課程摘要",
+       "type": "textarea",
+       "req": true
+      },
+      {
+       "k": "reflect",
+       "label": "研習人員心得報告",
+       "type": "textarea",
+       "req": true
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "88": {
+   "name": "年度住民活動總表",
+   "summary": [
+    "acts"
+   ],
+   "sections": [
+    {
+     "title": "活動清單",
+     "fields": [
+      {
+       "k": "acts",
+       "label": "活動",
+       "type": "table",
+       "add": true,
+       "wide": true,
+       "cols": [
+        {
+         "k": "date",
+         "label": "活動日期",
+         "type": "date"
+        },
+        {
+         "k": "kind",
+         "label": "活動類型",
+         "type": "text"
+        },
+        {
+         "k": "topic",
+         "label": "活動主題",
+         "type": "text"
+        },
+        {
+         "k": "where",
+         "label": "資料放置處",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "117": {
+   "name": "藥師服務簽到記錄",
+   "summary": [
+    "visits"
+   ],
+   "sections": [
+    {
+     "title": "簽到記錄",
+     "fields": [
+      {
+       "k": "visits",
+       "label": "藥師到訪",
+       "type": "table",
+       "add": true,
+       "wide": true,
+       "cols": [
+        {
+         "k": "date",
+         "label": "日期",
+         "type": "date"
+        },
+        {
+         "k": "name",
+         "label": "姓名",
+         "type": "text"
+        },
+        {
+         "k": "in",
+         "label": "簽到時間",
+         "type": "time"
+        },
+        {
+         "k": "out",
+         "label": "簽退時間",
+         "type": "time"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "134": {
+   "name": "身體約束評估及約束同意書",
+   "summary": [
+    "resident",
+    "reason"
+   ],
+   "sections": [
+    {
+     "title": "住民",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "評估日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "評估者",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "評估內容",
+     "fields": [
+      {
+       "k": "prevent",
+       "label": "一、約束前已施行的防範措施",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "增加陪伴",
+        "使用枕頭或靠床傍椅的保護措施",
+        "協助下床坐輪椅",
+        "主動滿足需求",
+        "有意義的活動以分散注意力"
+       ]
+      },
+      {
+       "k": "reason",
+       "label": "二、身體約束理由",
+       "type": "checks",
+       "wide": true,
+       "req": true,
+       "options": [
+        "預防跌倒",
+        "預防自拔管路",
+        "預防自我傷害",
+        "行為紊亂",
+        "協助治療（短期）",
+        "認知障礙",
+        "其他"
+       ]
+      },
+      {
+       "k": "device",
+       "label": "三、約束設備種類",
+       "type": "checks",
+       "options": [
+        "約束帶",
+        "約束背心",
+        "手套",
+        "餐板",
+        "其他"
+       ]
+      },
+      {
+       "k": "part",
+       "label": "四、約束部位",
+       "type": "checks",
+       "options": [
+        "軀幹",
+        "腰部",
+        "足踝",
+        "骨盆",
+        "手腕",
+        "膝部",
+        "其他"
+       ]
+      },
+      {
+       "k": "time",
+       "label": "五、約束時間",
+       "type": "checks",
+       "options": [
+        "下床時",
+        "床上時間",
+        "協助治療時"
+       ]
+      },
+      {
+       "k": "care",
+       "label": "六、護理措施",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "使用約束前已試過其他防範措施",
+        "評估約束理由、必要性及可能合併症",
+        "與工作人員協商",
+        "向住民解釋",
+        "與家屬討論並經同意"
+       ]
+      },
+      {
+       "k": "other",
+       "label": "其他說明",
+       "type": "text",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "家屬同意（紙本請家屬簽名蓋章）",
+     "fields": [
+      {
+       "k": "famName",
+       "label": "同意人姓名",
+       "type": "text"
+      },
+      {
+       "k": "famRel",
+       "label": "與住民關係",
+       "type": "text"
+      },
+      {
+       "k": "famDate",
+       "label": "簽立日期",
+       "type": "date"
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "170": {
+   "name": "不適宜下床活動評估紀錄單",
+   "periodKey": "start",
+   "summary": [
+    "resident",
+    "cause"
+   ],
+   "sections": [
+    {
+     "title": "評估",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "start",
+       "label": "起始日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "cause",
+       "label": "導因",
+       "type": "checks",
+       "wide": true,
+       "req": true,
+       "options": [
+        "骨折",
+        "生命徵象不穩",
+        "胸痛",
+        "呼吸困難",
+        "痛風",
+        "腰椎間盤突出保守治療者",
+        "虛弱無力",
+        "急性下肢靜脈血栓",
+        "其他"
+       ]
+      },
+      {
+       "k": "causeOther",
+       "label": "其他導因",
+       "type": "text",
+       "show": {
+        "k": "cause",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "end",
+       "label": "結束日期",
+       "type": "date"
+      },
+      {
+       "k": "who",
+       "label": "評估者",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    }
+   ]
+  },
+  "173": {
+   "name": "提供感官刺激及認知功能訓練紀錄",
+   "monthExport": true,
+   "summary": [
+    "rows"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "今日執行",
+     "fields": [
+      {
+       "k": "rows",
+       "label": "住民與執行項目",
+       "type": "table",
+       "add": true,
+       "wide": true,
+       "cols": [
+        {
+         "k": "resident",
+         "label": "住民姓名",
+         "type": "text"
+        },
+        {
+         "k": "item",
+         "label": "執行項目",
+         "type": "select",
+         "options": [
+          "被動關節",
+          "認知刺激",
+          "視覺刺激",
+          "聽覺刺激（懷舊音樂）",
+          "觸覺刺激",
+          "嗅覺刺激（芳香精油）",
+          "日光浴"
+         ]
+        },
+        {
+         "k": "time",
+         "label": "時段",
+         "type": "select",
+         "options": [
+          "上午",
+          "下午"
+         ]
+        },
+        {
+         "k": "memo",
+         "label": "反應／備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "174": {
+   "name": "有需求之服務對象功能訓練活動計畫",
+   "summary": [
+    "list"
+   ],
+   "sections": [
+    {
+     "title": "實施期程",
+     "fields": [
+      {
+       "k": "from",
+       "label": "開始日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "to",
+       "label": "結束日期",
+       "type": "date",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "有需求之服務對象統計名冊",
+     "fields": [
+      {
+       "k": "list",
+       "label": "服務對象",
+       "type": "table",
+       "add": true,
+       "wide": true,
+       "cols": [
+        {
+         "k": "name",
+         "label": "姓名",
+         "type": "text"
+        },
+        {
+         "k": "con",
+         "label": "意識",
+         "type": "select",
+         "options": [
+          "清醒",
+          "混亂",
+          "嗜睡",
+          "昏迷"
+         ]
+        },
+        {
+         "k": "rom",
+         "label": "被動關節",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "hear",
+         "label": "聽覺",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "touch",
+         "label": "觸覺",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "smell",
+         "label": "嗅覺",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "see",
+         "label": "視覺",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "cog",
+         "label": "認知刺激",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "183": {
+   "name": "休閒娛樂／體能活動設施設備使用紀錄",
+   "monthExport": true,
+   "summary": [
+    "rows"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "今日使用",
+     "fields": [
+      {
+       "k": "rows",
+       "label": "使用紀錄",
+       "type": "table",
+       "add": true,
+       "wide": true,
+       "cols": [
+        {
+         "k": "resident",
+         "label": "住民姓名",
+         "type": "text"
+        },
+        {
+         "k": "item",
+         "label": "項目",
+         "type": "select",
+         "options": [
+          "腳踏器",
+          "手足復健機",
+          "手拉架",
+          "平衡桿",
+          "助步車",
+          "腳底按摩機",
+          "撲克牌",
+          "象棋",
+          "疊疊樂",
+          "敲敲樂",
+          "穿線配對卡",
+          "套圈圈",
+          "捏捏樂",
+          "美勞類",
+          "書報類"
+         ]
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "199": {
+   "name": "機構內外環境清潔／消毒紀錄",
+   "monthExport": true,
+   "summary": [
+    "items"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "清潔消毒項目",
+     "fields": [
+      {
+       "k": "items",
+       "label": "執行情形",
+       "type": "checklist",
+       "options": [
+        "已完成",
+        "未完成"
+       ],
+       "noteOn": "未完成",
+       "req": true,
+       "hint": "高架床每二天消毒一次；室內地板、浴室每天消毒一次",
+       "items": [
+        {
+         "k": "r1",
+         "g": "室內",
+         "label": "1樓寢室"
+        },
+        {
+         "k": "r2",
+         "g": "室內",
+         "label": "2樓寢室"
+        },
+        {
+         "k": "wc",
+         "g": "室內",
+         "label": "廁所"
+        },
+        {
+         "k": "bath",
+         "g": "室內",
+         "label": "浴室"
+        },
+        {
+         "k": "hall",
+         "g": "室內",
+         "label": "走廊＆扶手"
+        },
+        {
+         "k": "ns1",
+         "g": "室內",
+         "label": "1樓護理站"
+        },
+        {
+         "k": "ns2",
+         "g": "室內",
+         "label": "2樓護理站"
+        },
+        {
+         "k": "kit",
+         "g": "室內",
+         "label": "廚房及配膳區"
+        },
+        {
+         "k": "rec",
+         "g": "室內",
+         "label": "休閒育樂區"
+        },
+        {
+         "k": "faith",
+         "g": "室內",
+         "label": "心靈信仰區"
+        },
+        {
+         "k": "store",
+         "g": "室內",
+         "label": "儲藏室"
+        },
+        {
+         "k": "read",
+         "g": "室內",
+         "label": "閱讀區"
+        },
+        {
+         "k": "dirty",
+         "g": "室外",
+         "label": "汙物間"
+        },
+        {
+         "k": "recycle",
+         "g": "室外",
+         "label": "資源回收區"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "223": {
+   "name": "防汛前整備檢核表（淹水災害）",
+   "periodKey": "date",
+   "summary": [
+    "items"
+   ],
+   "sections": [
+    {
+     "title": "檢核資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "檢核日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "檢視注意要點",
+     "fields": [
+      {
+       "k": "items",
+       "label": "檢查結果",
+       "type": "checklist",
+       "options": [
+        "已完備",
+        "需補強"
+       ],
+       "noteOn": "需補強",
+       "req": true,
+       "hint": "選「需補強」時，在說明寫完成補強之內容",
+       "items": [
+        {
+         "k": "i1",
+         "g": "門、窗",
+         "label": "破損或無法關閉者立即維修補強"
+        },
+        {
+         "k": "i2",
+         "g": "緊急照明",
+         "label": "將不堪使用之電池更新"
+        },
+        {
+         "k": "i3",
+         "g": "緊急照明",
+         "label": "已故障立即維修"
+        },
+        {
+         "k": "i4",
+         "g": "貴重物品",
+         "label": "將電子、電器製品、貴重器具及不耐浸水的物品(如貴重儀器)等放置在高處"
+        },
+        {
+         "k": "i5",
+         "g": "屋頂上或高處設施",
+         "label": "鐵製或坡離纖維製之水塔，事前裝滿水，藉以增加重量，避免強風吹倒"
+        },
+        {
+         "k": "i6",
+         "g": "屋頂上或高處設施",
+         "label": "其他設施(如天線、擴音器等)，加強固定設施或先行拆卸"
+        },
+        {
+         "k": "i7",
+         "g": "排水溝",
+         "label": "清除水溝、排水設施之堵塞物"
+        },
+        {
+         "k": "i8",
+         "g": "排水溝",
+         "label": "若有抽、排水設備，應發動檢查是否保持良好可用狀態，若否則立即維修"
+        },
+        {
+         "k": "i9",
+         "g": "擋土設施",
+         "label": "機構內、外之擋土牆斜(山)坡地情況，如有危險之虞，應立即通知相關單位採取必要措施"
+        },
+        {
+         "k": "i10",
+         "g": "樹木",
+         "label": "先行修剪"
+        },
+        {
+         "k": "i11",
+         "g": "樹木",
+         "label": "加強樹木支撐固定工作"
+        },
+        {
+         "k": "i12",
+         "g": "施工工地",
+         "label": "要求承包商做好防颱措施(例如鷹架、帆布、圍籬固定等)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "226": {
+   "name": "緊急避難演練成果報告書",
+   "summary": [
+    "shift"
+   ],
+   "sections": [
+    {
+     "title": "演練資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "演練日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "shift",
+       "label": "時段",
+       "type": "radio",
+       "options": [
+        "日間",
+        "夜間"
+       ],
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "開始時間",
+       "type": "time"
+      },
+      {
+       "k": "to",
+       "label": "結束時間",
+       "type": "time"
+      },
+      {
+       "k": "scenario",
+       "label": "演練情境",
+       "type": "text",
+       "wide": true
+      },
+      {
+       "k": "staff",
+       "label": "參與工作人員",
+       "type": "staff",
+       "multi": true,
+       "wide": true
+      },
+      {
+       "k": "resCount",
+       "label": "參與住民人數",
+       "type": "number",
+       "unit": "人"
+      }
+     ]
+    },
+    {
+     "title": "成果",
+     "fields": [
+      {
+       "k": "process",
+       "label": "演練過程",
+       "type": "textarea",
+       "req": true
+      },
+      {
+       "k": "review",
+       "label": "檢討",
+       "type": "textarea"
+      },
+      {
+       "k": "improve",
+       "label": "改善措施",
+       "type": "textarea"
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "262": {
+   "name": "家屬與住民滿意度調查",
+   "summary": [
+    "back"
+   ],
+   "sections": [
+    {
+     "title": "調查資料",
+     "fields": [
+      {
+       "k": "from",
+       "label": "調查開始",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "to",
+       "label": "調查結束",
+       "type": "date"
+      },
+      {
+       "k": "sent",
+       "label": "發出份數",
+       "type": "number",
+       "unit": "份"
+      },
+      {
+       "k": "back",
+       "label": "回收份數",
+       "type": "number",
+       "unit": "份"
+      }
+     ]
+    },
+    {
+     "title": "各面向統計（填人數）",
+     "fields": [
+      {
+       "k": "stat",
+       "label": "滿意度",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "伙食",
+        "日常生活設施設備",
+        "醫療保健或復健服務",
+        "休閒、活動、關懷",
+        "生活管理及輔導服務",
+        "員工服務"
+       ],
+       "cols": [
+        {
+         "k": "a",
+         "label": "非常滿意"
+        },
+        {
+         "k": "b",
+         "label": "滿意"
+        },
+        {
+         "k": "c",
+         "label": "普通"
+        },
+        {
+         "k": "d",
+         "label": "不滿意"
+        },
+        {
+         "k": "e",
+         "label": "非常不滿意"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "建議彙整",
+     "fields": [
+      {
+       "k": "advice",
+       "label": "其他建議事項",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    "@附件"
+   ]
+  }
+ }
+}

@@ -67,3 +67,83 @@ window.addEventListener("unhandledrejection",function(e){
   };
 })();
 </script>
+<script>
+/* 所有選項按鈕（打勾格、檢查表、單選複選、表格選項）點下去的同一種小彈跳（anime.js）；系統開啟「減少動態效果」時不動。 */
+window.tickPop=function(el){
+  if(!el||typeof anime==="undefined"||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))return;
+  anime({targets:el,scale:[0.82,1],duration:300,easing:"easeOutBack",complete:function(){el.style.transform=""}});
+};
+</script>
+<style>
+/* ===== 表單控制項：全站唯一定義（DESIGN.md §6.7、使用者 2026-12-16 指定）=====
+   要改按鈕、選項、輸入框的樣子只改這裡。 */
+
+/* 1. 輸入框：圓膠囊、淡框、淡陰影（同 Claude 對話輸入列）；多行文字用大圓角 */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]),select{border-radius:var(--pill);border:1px solid var(--line);background-color:var(--surface);box-shadow:0 1px 2px rgb(0 0 0 / .04),0 4px 14px rgb(0 0 0 / .05);padding-left:20px;padding-right:20px}
+select{padding-right:44px}
+textarea{border-radius:var(--r3);border:1px solid var(--line);box-shadow:0 1px 2px rgb(0 0 0 / .04),0 4px 14px rgb(0 0 0 / .05);padding:12px 20px}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+input:disabled,select:disabled,textarea:disabled{box-shadow:none}
+
+/* 2. 選項按鈕：同「重新載入」的膠囊按鈕，無框、半粗體。
+      用在：單選／複選（.opts）、檢查表（.cl .ck）、表格選項（.optb）、打勾格（.tick）。
+      未選＝灰底；選中＝品牌淡底；正常／✓＝綠底；異常／×＝紅底。 */
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.optrow,.cl .ck{display:flex;gap:8px}
+.opts label,.cl .ck label,.optb,.tick{appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:8px 16px;border:0;border-radius:var(--pill);background:var(--fill);color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+.opts label:hover,.cl .ck label:hover,.optb:hover:not(:disabled),.tick:hover:not(:disabled){background:var(--fill2)}
+.opts label:active,.cl .ck label:active,.optb:active:not(:disabled),.tick:active:not(:disabled){transform:scale(.98)}
+.opts input,.cl .ck input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.opts label:has(input:focus-visible),.cl .ck label:has(input:focus-visible),.optb:focus-visible,.tick:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.opts label:has(input:checked),.cl .ck label:has(input:checked),.optb[aria-pressed=true],.tick.txt.on{background:var(--lime);color:var(--accent)}
+.opts label:has(input:checked)::before{content:"✓"}
+.cl .ck label.good:has(input:checked),.tick.ok{background:var(--okbg);color:var(--ok)}
+.cl .ck label.bad:has(input:checked),.tick.bad{background:var(--coralbg);color:var(--coral)}
+.cl .ck label.good:has(input:checked)::before{content:"✓"}.cl .ck label.bad:has(input:checked)::before{content:"✕"}
+.opts label:has(input:disabled),.cl .ck label:has(input:disabled),.optb:disabled,.tick:disabled{cursor:default}
+/* 選項 ≤ 5 個：平均分寬並排；檢查表、表格選項也一樣 */
+.opts.big label,.cl .ck label,.optb{flex:1 1 0;min-width:4.5em}
+
+/* 3. 打勾格：一點就換 空白 → ✓ → × → 空白 */
+.tick{width:var(--tap);padding:0;font-size:calc(22px*var(--k,1))}
+.tick.txt{width:auto;padding:0 14px;font-size:calc(15px*var(--k,1))}
+.gt:has(.tick) th,.gt:has(.tick) td{text-align:center}.gt:has(.tick) td:first-child{text-align:left}
+
+/* 4. 檢查表組標題（例：冷氣機）：DESIGN §6.6，小字、次要色、不用色塊 */
+.cl tr.g td{background:none;color:var(--mute);font-size:calc(14px*var(--k,1));font-weight:600;letter-spacing:.02em;padding:16px 8px 4px}
+
+/* 5. 手機（600px 以下）：全部小一級；表格改成一列一張卡，不左右捲動（DESIGN §6.8） */
+@media(max-width:600px){
+ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select{padding-left:16px;padding-right:16px}select{padding-right:40px}textarea{padding:10px 16px}
+ .opts label,.cl .ck label,.optb{min-height:44px;padding:6px 12px;font-size:calc(15px*var(--k,1))}
+ .optrow,.cl .ck,.opts{gap:6px}
+ .tick{width:40px;height:40px;min-height:40px;font-size:calc(20px*var(--k,1))}.tick.txt{width:auto;padding:0 10px;font-size:calc(14px*var(--k,1))}
+ .scroll:has(> .cl),.scroll:has(> .gt){padding:0 14px}
+ .cl tr{gap:8px;padding:12px 0}.cl td{padding:0}.cl td.nt{min-width:0}.cl td.nt input{width:100%}
+ .cl tr.g{padding:16px 0 0;border-bottom:0}.cl tr.g td{padding:0}
+ .gt thead{display:none}.gt,.gt tbody{display:block;width:100%}
+ .gt tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .gt td{display:block;padding:0!important;border:0;text-align:left!important}
+ .gt td.nw,.gt td.wc,.gt td.rm{grid-column:1/-1}.gt td.rm{text-align:right!important}
+ .gt td.nw b{font-size:calc(16px*var(--k,1))}
+ .gt td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;color:var(--mute);font-size:calc(13px*var(--k,1));font-weight:600}
+ .gt td.tc{text-align:center!important}.gt td.tc .tick{width:100%}
+ .gt td input,.gt td select{width:100%;min-width:0!important}
+}
+/* 6. 兩個選項＝滑動切換鈕（switch）：灰色膠囊底，選中的那一邊有一塊滑過去的色塊。
+      一般選項色塊是品牌淡色，正常綠、異常紅；還沒選時不顯示色塊。純 CSS，減少動態效果時不滑。 */
+.sw{position:relative;display:grid!important;grid-template-columns:1fr 1fr;gap:0!important;padding:3px;background:var(--fill);border-radius:var(--pill);isolation:isolate;flex-wrap:nowrap}
+.sw::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:var(--pill);background:var(--lime);box-shadow:0 1px 2px rgb(0 0 0 / .12),0 2px 6px rgb(0 0 0 / .08);transition:transform .32s cubic-bezier(.3,1.2,.5,1),background-color .2s var(--ease),opacity .15s}
+.sw:has(> :nth-child(2) input:checked)::before,.sw:has(> .optb:nth-child(2)[aria-pressed=true])::before{transform:translateX(100%)}
+.sw:not(:has(input:checked)):not(:has([aria-pressed=true]))::before{opacity:0}
+.sw:has(label.good input:checked)::before{background:var(--okbg)}
+.sw:has(label.bad input:checked)::before{background:var(--coralbg)}
+.sw > label,.cl .ck.sw > label,.sw > .optb{background:transparent!important;min-width:0;color:var(--mute)}
+.sw > label:has(input:checked),.sw > .optb[aria-pressed=true]{color:var(--accent)}
+.sw > label.good:has(input:checked){color:var(--ok)}.sw > label.bad:has(input:checked){color:var(--coral)}
+.sw > label:active,.sw > .optb:active{transform:none}
+@media (prefers-reduced-motion:reduce){.sw::before{transition:none}}
+/* 7. 檢查表說明欄：選了好的結果（正常／符合）或還沒選時收起來，選了其他結果才出現；已經寫了字的不收。 */
+.cl tr:not(.g):not(:has(.ck label:not(.good) input:checked)) td.nt:not(:has(input:not(:placeholder-shown))) input{visibility:hidden}
+@media(max-width:600px){.cl tr:not(.g):not(:has(.ck label:not(.good) input:checked)) td.nt:not(:has(input:not(:placeholder-shown))){display:none}}
+</style>
