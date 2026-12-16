@@ -23,6 +23,7 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
   t.logo = LOGO_B64;
+  t.appVersion = APP_VERSION_;
   return t.evaluate()
     .setTitle(APP_TITLE)
     .setFaviconUrl('https://wayx112.github.io/AutoFill-Forms/favicon.png')

@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 
+const VERSION = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
+
 function build() {
   const workerPath = path.join(root, 'scripts/.worker-url');
   const workerUrl = fs.existsSync(workerPath) ? fs.readFileSync(workerPath, 'utf8').trim().replace(/\/+$/, '') : '';
@@ -28,13 +30,19 @@ function build() {
   const rep = (a, b) => { if (!html.includes(a)) throw new Error('找不到：' + a); html = html.replace(a, b); };
   rep('<base target="_top">', '');
   rep('src="data:image/png;base64,<?= logo ?>"', 'src="logo.svg"');
+  rep('<?= appVersion ?>', VERSION);
   rep("<?!= include('UiKit') ?>", fs.readFileSync(path.join(root, 'apps-script/UiKit.html'), 'utf8').trim());
   rep('<meta charset="utf-8">', '<meta charset="utf-8">' + eol + head);
   if (/<\?/.test(html)) throw new Error('Index.html 還有 Apps Script 樣板語法，GitHub Pages 版無法處理');
   return html;
 }
-module.exports = { build };
+/** 後端（Apps Script、Worker 打包）用的版本號；一鍵更新推上去之前會先產生。 */
+function versionGs() {
+  return `// 由 scripts/build-pages.js 從 VERSION 產生，請勿手改\nvar APP_VERSION_ = '${VERSION}';\n`;
+}
+module.exports = { build, versionGs, VERSION };
 if (require.main === module) {
   fs.writeFileSync(path.join(root, 'docs/index.html'), build());
-  console.log('已產生 docs/index.html');
+  fs.writeFileSync(path.join(root, 'apps-script/Version.gs'), versionGs());
+  console.log('已產生 docs/index.html 與 apps-script/Version.gs（v' + VERSION + '）');
 }
