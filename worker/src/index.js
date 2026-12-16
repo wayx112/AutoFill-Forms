@@ -6,7 +6,7 @@ import { makeGas } from './gas.js';
 import { Book, applyOps, mirrorOps } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'syncCalendar', 'installTriggers',
-  'getSettings', 'saveSettings', 'saveFormConfig', 'connectWorker']);
+  'getSettings', 'saveSettings', 'saveFormConfig', 'saveFieldRules', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord']);
 
 function cors(env, req) {
