@@ -513,9 +513,8 @@ new MutationObserver(ms=>{const done=new Set();ms.forEach(m=>{const el=m.target;
 // 點選選項時輕輕彈一下
 document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closest(".ck label,.opts label");if(!l||CALM.matches)return;if(window.tickPop)tickPop(l)});
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
-const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。",no_account:"找不到這個帳號。請確認「員工」表的「帳號」欄有填，大小寫不拘，@ 後面可省略。",
- off_duty:"這個帳號的「在職」不是「是」，不能登入。",no_pw:"這個帳號尚未設定密碼，請改用「首次登入」輸入管理員提供的 4 位數代碼自行設定密碼。",
- wrong_pw:"密碼不正確。忘記密碼請系統管理員在「員工」表的「密碼」欄重新填一次。",wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
+const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。第一次登入請按「首次登入」，輸入管理員提供的 4 位數代碼自行設定密碼；忘記密碼請洽系統管理員。",off_duty:"這個帳號的「在職」不是「是」，不能登入。",
+wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
@@ -588,7 +587,6 @@ function askLogin(){return new Promise(done=>{
     const b=$("[type=submit]",el);b.disabled=true;b.textContent="登入中…";$("#lerr",el).textContent="";
     try{const x=await raw("login",id,pw);clearC();S.sess=x;store.set("rf_sess",x);store.set("rf_lastid",id);el.remove();done(x)}
     catch(e){
-     if(/\bno_pw\b/.test(String(e&&e.message||e))){prefill=id;mode="first";draw("這個帳號尚未設定密碼，請輸入 4 位首次登入代碼並設定新密碼。");return}
      $("#lerr",el).textContent=errText(e);b.disabled=false;b.textContent="登入";
     }};
   }else{

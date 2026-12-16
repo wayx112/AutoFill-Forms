@@ -108,15 +108,16 @@ function login(id, pw) {
   id = nid_(id);
   pw = String(pw || '');
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
-  if (fails >= 10 || all >= 200) throw new Error('locked');
+  if (fails >= 10 || all >= 1000) throw new Error('locked');
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
-  // 依原因回報（內部系統，方便同仁與管理員排除問題）
   var why = !a ? 'no_account' : !a.on ? 'off_duty' : !a.salt || !a.hash ? 'no_pw' : !pw || hash_(pw, a.salt) !== a.hash ? 'wrong_pw' : '';
   if (why) {
     c.put(fk, String(fails + 1), 600);
     c.put('lf_all', String(all + 1), 600);
-    throw new Error(why);
+    // 對外一律回 bad_login，不揭露帳號是否存在、是否在職、有無密碼；真正原因只寫入修改紀錄
+    log_('登入失敗', id, why);
+    throw new Error('bad_login');
   }
   if (!a.level) throw new Error('no_role');
   c.remove(fk);
@@ -212,7 +213,7 @@ function firstLogin(id, code, newPw) {
   code = String(code || '').trim();
   newPw = String(newPw || '');
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
-  if (fails >= 10 || all >= 200) throw new Error('locked');
+  if (fails >= 10 || all >= 1000) throw new Error('locked');
   var bumpLf = function () { c.put(fk, String(fails + 1), 600); c.put('lf_all', String(all + 1), 600); };
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
