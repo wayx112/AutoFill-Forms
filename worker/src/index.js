@@ -120,11 +120,9 @@ export default {
     const h = cors(env, req), url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
+      // 公開端點：只回傳必要資訊，不揭露人數、同步錯誤或金鑰設定狀態
       const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '員工'").first().catch(() => null);
-      const s = await env.DB.prepare("SELECT k, v FROM kv WHERE k IN ('seedAt', 'seedErr')").all().catch(() => ({ results: [] }));
-      const m = Object.fromEntries(s.results.map(x => [x.k, x.v]));
-      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', staffRows: c ? c.n : 0,
-        seedAt: m.seedAt ? new Date(Number(m.seedAt)).toISOString() : '', seedErr: m.seedErr || '', keySet: String(env.SYNC_KEY || '').length >= 20 }, h);
+      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas' }, h);
     }
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
     if (url.pathname === '/sync') return handleSync(req, env, h);
