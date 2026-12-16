@@ -78,7 +78,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "knife",
@@ -87,7 +88,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "scissors",
@@ -96,7 +98,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "cleaner",
@@ -105,7 +108,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "rope",
@@ -114,7 +118,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "needle",
@@ -123,7 +128,8 @@
          "options": [
           "✓",
           "×"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "memo",
@@ -699,7 +705,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "hear",
@@ -707,7 +714,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "touch",
@@ -715,7 +723,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "smell",
@@ -723,7 +732,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "see",
@@ -731,7 +741,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         },
         {
          "k": "cog",
@@ -739,7 +750,8 @@
          "type": "select",
          "options": [
           "✓"
-         ]
+         ],
+         "tap": true
         }
        ]
       }
