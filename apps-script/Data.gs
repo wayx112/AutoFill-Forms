@@ -190,6 +190,44 @@ function isReq_(f) {
   if (setting_('全部欄位必填') !== '是') return false;
   return f.type !== 'note' && f.type !== 'files' && !/備[註注]/.test(f.label || '');
 }
+/**
+ * 欄位填寫規則（與 Index.html 的 ruleMsg 相同）：min／max、int、maxLen、digits、pattern＋patternMsg、date 的 min／max 可寫 "today"。
+ * 回傳錯誤文字，沒錯回傳空字串。送審時檢查；存草稿不擋。
+ */
+function ruleMsg_(f, v) {
+  if (v == null || v === '' || f.type === 'note' || f.type === 'files') return '';
+  var lab = '「' + f.label + '」';
+  if (f.type === 'number') {
+    var n = Number(v);
+    if (!isFinite(n)) return lab + '要填數字';
+    if (f.int && Math.floor(n) !== n) return lab + '只能填整數';
+    if (f.min != null && n < f.min) return lab + '不能小於 ' + f.min;
+    if (f.max != null && n > f.max) return lab + '不能大於 ' + f.max;
+    return '';
+  }
+  if (f.type === 'date' && typeof v === 'string') {
+    var lo = f.min === 'today' ? today_() : f.min, hi = f.max === 'today' ? today_() : f.max;
+    if (lo && v < lo) return lab + '不能早於 ' + lo;
+    if (hi && v > hi) return lab + '不能晚於 ' + hi;
+    return '';
+  }
+  if (typeof v !== 'string') return '';
+  if (f.maxLen && Array.from(v).length > f.maxLen) return lab + '最多 ' + f.maxLen + ' 字';
+  if (f.digits && !/^\d+$/.test(v)) return lab + '只能填數字';
+  if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMsg || lab + '格式不對';
+  return '';
+}
+function rules_(schema, data) {
+  var out = [];
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (f) {
+      if (!shown_(f, data)) return;
+      var m = ruleMsg_(f, data[f.k]);
+      if (m) out.push(m);
+    });
+  });
+  return out;
+}
 function missing_(schema, data) {
   var miss = [];
   (schema.sections || []).forEach(function (s) {
@@ -375,6 +413,8 @@ function saveRecord(o) {
     if (submit) {
       var miss = missing_(f.schema, data);
       if (miss.length) throw new Error('missing:' + miss.join('、'));
+      var bad = rules_(f.schema, data);
+      if (bad.length) throw new Error('rule:' + bad.join('、'));
     }
     var json = JSON.stringify(data), now = now_();
     var status = submit ? ST.sub : (r && r.status === ST.sub ? ST.sub : (r && r.status === ST.ok ? ST.ok : ST.draft));
@@ -511,6 +551,82 @@ function saveFormConfig(o) {
     log_('表單設定', f.name, JSON.stringify(o));
     MEMO_ = {};
     return listFormConfig();
+  });
+}
+
+/** 填寫限制可以設定的欄位類型，與可用的規則。 */
+var RULE_KEYS_ = ['min', 'max', 'int', 'maxLen', 'digits', 'pattern', 'patternMsg'];
+function ruleFieldsOf_(schema) {
+  var out = [];
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (fd) {
+      if (['number', 'text', 'textarea', 'date'].indexOf(fd.type || 'text') < 0) return;
+      var r = {};
+      RULE_KEYS_.forEach(function (k) { if (fd[k] != null) r[k] = fd[k]; });
+      out.push({ k: fd.k, label: fd.label, type: fd.type || 'text', section: s.title || '', unit: fd.unit || '', rules: r });
+    });
+  });
+  return out;
+}
+/** 管理者看到的填寫限制：每個可設定的欄位與目前的規則。 */
+function getFieldRules(no) {
+  need_(LV.系統管理員);
+  var f = formOf_(no);
+  if (!f.schema) throw new Error('no_schema');
+  return { no: f.no, name: f.name, fields: ruleFieldsOf_(f.schema) };
+}
+/** 把一個欄位的規則整理成安全的值；不合規的丟錯，不寫進試算表。 */
+function cleanRule_(fd, r) {
+  var out = {}, bad = function (m) { throw new Error('rule_bad:' + fd.label + '：' + m); };
+  r = r || {};
+  var num = function (v) { return v === '' || v == null ? null : Number(v); };
+  if (fd.type === 'number') {
+    if (num(r.min) != null) { if (!isFinite(num(r.min))) bad('最小值要是數字'); out.min = num(r.min); }
+    if (num(r.max) != null) { if (!isFinite(num(r.max))) bad('最大值要是數字'); out.max = num(r.max); }
+    if (out.min != null && out.max != null && out.min > out.max) bad('最小值不能大於最大值');
+    if (r.int) out.int = true;
+  } else if (fd.type === 'text' || fd.type === 'textarea' || !fd.type) {
+    if (num(r.maxLen) != null) { if (!(num(r.maxLen) >= 1)) bad('字數上限至少 1'); out.maxLen = Math.floor(num(r.maxLen)); }
+    if (fd.type !== 'textarea' && r.digits) out.digits = true;
+    if (r.pattern) {
+      try { new RegExp(String(r.pattern)); } catch (e) { bad('格式的正規表示式寫錯了'); }
+      out.pattern = String(r.pattern);
+      if (r.patternMsg) out.patternMsg = String(r.patternMsg).slice(0, 60);
+    }
+  } else if (fd.type === 'date') {
+    ['min', 'max'].forEach(function (k) {
+      var v = String(r[k] || '').trim();
+      if (!v) return;
+      if (v !== 'today' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad('日期要是 YYYY-MM-DD 或「today」');
+      out[k] = v;
+    });
+    if (out.min && out.max && out.min !== 'today' && out.max !== 'today' && out.min > out.max) bad('最早日期不能晚於最晚日期');
+  }
+  return out;
+}
+/** 存一張表的填寫限制：把規則寫進「欄位設定」（完整的欄位設定 JSON），其他欄位不動。 */
+function saveFieldRules(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  return withLock_(function () {
+    var f = formOf_(o.no);
+    if (!f.schema) throw new Error('no_schema');
+    var schema = JSON.parse(JSON.stringify(f.schema)), rules = o.rules || {}, touched = 0;
+    schema.sections.forEach(function (s) {
+      (s.fields || []).forEach(function (fd) {
+        if (!Object.prototype.hasOwnProperty.call(rules, fd.k)) return;
+        if (['number', 'text', 'textarea', 'date'].indexOf(fd.type || 'text') < 0) return;
+        RULE_KEYS_.forEach(function (k) { delete fd[k]; });
+        var clean = cleanRule_(fd, rules[fd.k]);
+        Object.keys(clean).forEach(function (k) { fd[k] = clean[k]; });
+        touched++;
+      });
+    });
+    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(JSON.stringify(schema));
+    log_('填寫限制', f.name, touched + ' 個欄位');
+    MEMO_ = {};
+    return getFieldRules(o.no);
   });
 }
 
