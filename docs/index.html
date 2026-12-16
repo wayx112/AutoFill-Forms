@@ -546,10 +546,7 @@ window.addEventListener("unhandledrejection",function(e){
   }
   var app=document.getElementById("app");
   if(app)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){if(ms[i].target===app&&ms[i].addedNodes.length){enter();return}}}).observe(app,{childList:true});
-  window.toastIn=function(t){
-    if(reduce||!t||typeof anime==="undefined")return;
-    anime({targets:t,translateY:[24,0],opacity:[0,1],scale:[0.94,1],duration:360,easing:"easeOutBack",complete:function(){t.style.opacity="";t.style.transform="";t.style.scale=""}});
-  };
+  /* 通知不用 anime.js：它會蓋掉 .toast 的置中 transform，造成跳位。入場動畫只用 CSS（tin），位置固定在畫面下方中央。 */
 })();
 </script>
 <script>
