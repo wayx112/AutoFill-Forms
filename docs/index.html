@@ -754,7 +754,7 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.5.2</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.6.1</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1447,7 +1447,7 @@ function admStaff(el,pg){
   store.set("rf_stf",st);
   const q=st.q.trim().toLowerCase();
   const rows=list.filter(a=>(st.off||a.on)&&(!st.camp||campOf(a)===st.camp)&&(!st.role||(st.role==="none"?!a.role:a.role===st.role))&&(!q||[a.name,a.title,a.id,a.titles,a.dept,a.email].join(" ").toLowerCase().includes(q)));
-  const on=rows.filter(a=>a.on),login=on.filter(a=>a.role);
+  const on=rows.filter(a=>a.on&&a.dept!=="管理員"),login=on.filter(a=>a.role);
   $("#sfig").innerHTML=`<div class="fig"><b>${on.length}</b><span>在職人員</span></div><div class="fig"><b>${login.length}</b><span>可以登入</span></div><div class="fig${login.some(a=>!a.hasPw)?" warn":""}"><b>${login.filter(a=>!a.hasPw).length}</b><span>還沒設密碼</span></div><div class="fig${login.some(a=>!a.email)?" warn":""}"><b>${login.filter(a=>!a.email).length}</b><span>沒有 Email</span></div>`;
   const cs=allC.filter(c=>!st.camp||c===st.camp),empty=st.camp?[]:cs.filter(c=>!rows.some(a=>campOf(a)===c));
   $("#slist").innerHTML=(empty.length&&!q&&!st.role?`<p class="note">尚無人員的院區：${empty.map(esc).join("、")}。新增人員時選擇院區即可加入。</p>`:"")+cs.filter(c=>empty.indexOf(c)<0).map(c=>{
@@ -1455,7 +1455,7 @@ function admStaff(el,pg){
    if(!ps.length&&(q||st.role))return "";
    const depts={};ps.forEach(a=>{const d=a.dept||"未分部門";(depts[d]=depts[d]||[]).push(a)});
    const ds=Object.keys(depts).sort((x,y)=>(x==="未分部門")-(y==="未分部門")||x.localeCompare(y,"zh-Hant"));
-   return `<section class="camp"><h3 class="camp">${esc(c)}<span class="note">${ps.length} 人</span></h3>${ps.length?`<div class="depts">${ds.map(d=>`<div class="dept"><h4>${esc(d)}<span class="note">${depts[d].length}</span></h4><div class="people">${depts[d].sort((x,y)=>ri(x.role)-ri(y.role)||(x.name||"").localeCompare(y.name||"","zh-Hant")).map(card).join("")}</div></div>`).join("")}</div>`:`<p class="note">${c===NOC?"":"這個院區還沒有人員。按「＋ 新增人員」並選擇院區即可加入。"}</p>`}</section>`;
+   return `<section class="camp"><h3 class="camp">${esc(c)}<span class="note">${ps.length} 人</span></h3>${ps.length?`<div class="depts">${ds.map(d=>`<div class="dept"><h4>${esc(d)}<span class="note">${depts[d].length}</span>${d==="管理員"?'<span class="note">只管理，不列入填寫名單</span>':""}</h4><div class="people">${depts[d].sort((x,y)=>ri(x.role)-ri(y.role)||(x.name||"").localeCompare(y.name||"","zh-Hant")).map(card).join("")}</div></div>`).join("")}</div>`:`<p class="note">${c===NOC?"":"這個院區還沒有人員。按「＋ 新增人員」並選擇院區即可加入。"}</p>`}</section>`;
   }).join("")||'<p class="note">沒有符合的人員。</p>';
   $$(".person",el).forEach(b=>b.onclick=()=>edit(list[Number(b.dataset.i)]));
  };
@@ -1466,7 +1466,7 @@ function admStaff(el,pg){
    <div class="g2"><div class="f"><label class="lab" for="st_name">姓名</label><input id="st_name" name="name" value="${esc(a.name||"")}"></div>
    <div class="f"><label class="lab" for="st_title">職稱</label><input id="st_title" name="title" value="${esc(a.title||"")}"></div>
    <div class="f"><label class="lab" for="st_campus">院區</label><select id="st_campus" name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-   <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist></div>
+   <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist><span class="hint">填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務等人員名單</span></div>
    <div class="f"><label class="lab" for="st_id">帳號</label><input id="st_id" name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
    ${a.hasPw?"":`<div class="f"><label class="lab" for="st_pw">密碼（留白＝由同仁首次登入自設）</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>`}
    <div class="f"><label class="lab" for="st_role">系統職位</label><select id="st_role" name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>

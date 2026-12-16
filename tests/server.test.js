@@ -479,3 +479,24 @@ test('網址期別代號：待辦與表單帶期別代號，用代號開同一�
   assert.strictEqual(byAlias.rec.cycle, card.cycle);
   assert.throws(() => h.api(wang, 'openRecord', { no: '211', pa: 'zzzzzzzzzzzz' }), /no_period/);
 });
+
+test('部門「管理員」：可以登入管理，但不出現在任何填寫人、審核人、職務或提醒名單', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  h.api(admin, 'saveAccount', { name: '純管理', title: '主任秘書', dept: '管理員', id: 'boss', pw: 'abcdef', role: '系統管理員', titles: '防火管理人', email: 'boss@example.com', on: true });
+  const s = h.login('boss', 'abcdef');
+  assert.strictEqual(s.role, '系統管理員');
+  const boss = h.api(s.token, 'listAccounts').find(a => a.id === 'boss');
+  assert.ok(boss, '管理頁看得到自己');
+  // 不在職務負責人名單與人員選單
+  const d = h.api(admin, 'listDuties');
+  assert.ok(!d.staff.some(a => a.name === '純管理'));
+  assert.ok(d.duties.find(x => x.title === '防火管理人').people.every(r => d.staff.some(a => a.row === r)));
+  // 填寫人下拉、審核人備援、待辦指派都不含
+  assert.ok(!h.run('staffNames_()').some(a => a.name === '純管理'));
+  assert.ok(!h.run('byTitles_("防火管理人")').some(a => a.name === '純管理'));
+  assert.ok(!h.run('reviewers_(forms_()[0])').some(a => a.name === '純管理'));
+  assert.ok(!h.run('peopleFrom_("純管理")').length);
+  // 仍然能用管理功能
+  assert.doesNotThrow(() => h.api(s.token, 'listStaffPage'));
+});
