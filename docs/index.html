@@ -118,6 +118,9 @@ button.card{appearance:none}
 /* 表格 */
 table{border-collapse:collapse;width:100%;font-size:calc(17px*var(--k,1))}
 th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+@media(max-width:600px){th,td{padding-left:20px;padding-right:14px}}
+.roomy th,.roomy td{padding-left:24px;padding-right:20px}
+.roomy .logr,.roomy .person,.roomy .card,.roomy .duties li{padding-left:22px!important;padding-right:20px!important}
 th{font-size:calc(15px*var(--k,1));color:var(--mute);font-weight:600;background:var(--soft);white-space:nowrap}
 tbody tr.go{cursor:pointer}@media (hover:hover){tbody tr.go:hover{background:var(--soft)}}
 tbody tr.go:active{background:var(--soft)}
