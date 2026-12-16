@@ -286,7 +286,6 @@ function api(tok, fn, args) {
 function boot(withTodo) {
   var s = SESSION_;
   var out = {
-    ver: APP_VERSION_,
     who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
     org: setting_('機構名稱'),
     opts: fillOpts_(),
