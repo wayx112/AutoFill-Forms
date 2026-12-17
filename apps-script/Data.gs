@@ -2,7 +2,7 @@
  * 表單、指派、填寫紀錄、待辦、審核、總覽。
  */
 var FORMS_SHEET = '表單清單';
-var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日', '類別'];
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日'];
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -43,7 +43,7 @@ function forms_() {
       cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
       sys: sys, remind: true, schema: schema, ready: (sys || showSysOn_()) && !!schema && str_(r['啟用填寫']) !== '否',
-      cat: str_(r['類別']), tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
+      tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
       sched: sched, schedText: scheduleSummary_(sched)
     });
   });
@@ -581,7 +581,7 @@ function listFormConfig() {
   need_(LV.系統管理員);
   return forms_().map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
-             cat: f.cat, tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
+             tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
              sched: f.sched, schedText: f.schedText,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
@@ -602,7 +602,6 @@ function saveFormConfig(o) {
       setTpl_(t, f.row, id, nm, ty);
     }
     if (o.fmt != null) t.sh.getRange(f.row, t.col['輸出格式']).setValue(/^(PDF|Word|兩者)$/.test(o.fmt) ? o.fmt : 'PDF');
-    if (o.cat != null) t.sh.getRange(f.row, t.col['類別']).setValue(/^(新入住|有需要時)$/.test(o.cat) ? o.cat : '');
     if (o.sched != null) {
       var sc = normalizeSchedInput_(o.sched);
       t.sh.getRange(f.row, t.col['最初填寫日期']).setNumberFormat('@').setValue(sc.start);
