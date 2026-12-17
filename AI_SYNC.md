@@ -422,3 +422,34 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   4. 合併後到 Actions 執行一次「Deploy Apps Script (clasp)」，確認 `clasp push`、`update-deployment` 都成功。
 - 若憑證外流：到 Google 帳戶的第三方存取管理撤銷 clasp 權限，再重新 `clasp login` 並更新 `CLASPRC_JSON`。
 - 之後仍可在電腦跑 `一鍵更新.ps1`，兩者會更新同一個部署。
+### 2026-12-15 — Claude：網址的表單代號改成金鑰雜湊（分支 claude/url-alias）
+- `apps-script/Data.gs`：`formAlias_(no)` 用 sessSecret 做 HMAC，取 12 碼；`formOf_` 同時接受序號與代號（舊連結仍可開，權限仍由 `canSee_` 檢查）。
+- `apps-script/Code.gs`：`boot` 回傳 `aliases`（序號→代號，只含這個人看得到的表）。
+- `apps-script/Index.html`：`AL(no)` 產生網址的表單代號，所有 `#form/`、`#new/`、`#fill/` 連結都改用它。
+- 試算表「表單序號」沒有改。期別（`#fill/…/<週期>/<期別>`）尚未改，需要待辦與期別清單也帶代號，下一個 PR。
+- 測試 30/30；`docs/index.html` 已重建。
+
+### 2026-12-15 — Claude：網址的期別改成代號（分支 claude/period-alias）
+- `apps-script/Data.gs`：`pAlias_(no, cycle, label)` 用金鑰雜湊取 12 碼；待辦卡與 `periodStatus_` 帶 `pa`；`periodOfAlias_` 在過去 400 天到未來 60 天的固定週期中找回（週期、期別）；`openRecord({no, pa})` 可直接開。
+- `apps-script/Index.html`：待辦與「填寫本期」改成 `#fill/<表單代號>/<期別代號>`；舊的 `#fill/<no>/<週期>/<期別>` 仍可開。
+- 測試 31/31；`docs/index.html` 已重建。
+### 2026-12-15 — Claude：網址不放私密資料（分支 claude/url-privacy）
+- 改：`apps-script/Data.gs` 新增紀錄的 ID 改為 128 位亂數（32 位十六進位，不含時間）。舊紀錄 ID 不變。
+- 測試：新增紀錄 ID 格式斷言；`npm test` 29/29。
+- 檢查結果見 PR 說明。
+
+### 2026-12-16 — Antigravity（Gemini）：平板（768px）與手機（390px）版面重新設計（分支 claude/tablet-phone-layout-redesign，v2.6.1）
+- **做了什麼**：
+  - 依 `DESIGN.md` 斷點（`600px`、`1024px`）與 `--gutter` token 改採手機先寫（mobile-first）重新整理版面，完整保留 PR 77 按鈕 `nowrap` 與 PR 80 平板 `.gt` 卡片排法，不動後端 `.gs` 與資料結構。
+  - **管理頁架構與次導覽（`.adm` / `.side`）**：`<600px` 改為 3×2 格狀全顯示（解決原本橫向裁切隱藏「系統設定」「修改紀錄」的問題）；`600–1023px` 平板改為頂部單列膠囊導覽，釋放完整主內容寬度（約 720px）；`≥1024px` 維持左側欄。
+  - **管理頁表格與工具列**：`#fcl`（表單設定）在 `<1024px` 改為卡片列（免左右捲動、範本上傳鈕固定於卡片右上不裁切），`≥1024px` 即啟用固定百分比欄寬表格並將審核人改用 `.names` 避免拆字；`#tl`（範本上傳）修正手機強制 `min-width:560px` 溢出並改用 `.tl-row` 三欄對齊；移除 `#tcov`「看凱琳的表單」硬寫 `width:220px` 與搜尋欄行內寬度限制，解決按鈕被拉長與工具列擠成兩行以上；`viewForms`、`admStaff`、`admTemplates`、`admForms`、`admDuties` 工具列皆改為依斷點分組換行。
+  - **控制項位置與細節**：修正 `viewRecord` 手機底部 `.actions` 因規則順序被蓋掉導致狀態字掉成第二行的問題，平板／桌機改為進度與狀態靠左、主要按鈕靠右；`viewForm` 與 `admStaff` 手機主按鈕滿寬方便拇指點擊；`viewTodo` 平板 `.tattn` 改兩欄對齊 `.qs`；`admSettings` 縮小手機 `.sw.ios` 寬度並提高觸控高度至 44px；平板檢查表 `.cl` 微調按鈕內距與說明欄最小寬度；`#fl`／`#ol` 負責人員與期別改用不拆字包裝；`.roomy` 排除純圖示按鈕並於 `<1024px` 適度縮減留白。
+  - **版本與建置**：依 `VERSIONING.md` 僅為樣式與版面調整，將 `VERSION` 由 `2.5.1` 升至 `2.6.1`（與基底已升的 2.6.0 合併後，依 Z 位加 1），已執行 `node scripts/build-pages.js` 更新 `docs/index.html` 與 `apps-script/Version.gs`。
+- **未完成事項**：
+  - 僅於本機分支 `claude/tablet-phone-layout-redesign` 提交，尚未 push、合併 PR，亦未重新部署 Apps Script（需部署時再跑 `scripts/一鍵更新.ps1`）。
+  - 目前以本機預覽假資料驗證 390 / 768 / 1024px；合併前建議於實際試算表資料（多表單、多院區、特大字級與「按鈕留白」開啟狀態）於實機 iPad／手機再目視確認一次。
+
+### 2026-12-17 — Claude：PR 58 重新對齊到 2.14.0，版本 2.15.0
+- 合併最新 `claude/project-thread-vvwvgy`（保留雙方 AI_SYNC 紀錄），PR 內容仍只有 `.github/workflows/deploy-apps-script.yml`。
+- VERSION 依 VERSIONING.md 加 Y（新功能：自動部署）→ 2.15.0；`VERSION-HISTORY.md` 補一行。
+- 設定仍需 wayde 一次性完成（見上方 2026-12-15 紀錄），未設定時 workflow 會略過。

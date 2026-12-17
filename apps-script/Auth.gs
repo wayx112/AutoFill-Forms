@@ -57,6 +57,11 @@ function staff_() {
 }
 function acctOf_(id) { return staff_().filter(function (a) { return a.id && a.id === id; })[0] || null; }
 function staffByName_(name) { return staff_().filter(function (a) { return a.name === name; })[0] || null; }
+/** 部門「管理員」：只用來登入與管理，不出現在任何可以選人的地方（填寫人、審核人、職務、待辦指派、日曆邀請…）。 */
+var ADMIN_DEPT_ = '管理員';
+function hiddenAcct_(a) { return a.dept === ADMIN_DEPT_; }
+/** 可以被選、被指派、被通知的人：在職、且不在隱藏部門。 */
+function pickable_() { return staff_().filter(function (a) { return a.on && !hiddenAcct_(a); }); }
 
 function hash_(pw, salt) {
   var h = salt + '|' + pw;
@@ -103,15 +108,16 @@ function login(id, pw) {
   id = nid_(id);
   pw = String(pw || '');
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
-  if (fails >= 10 || all >= 200) throw new Error('locked');
+  if (fails >= 10 || all >= 1000) throw new Error('locked');
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
-  // 依原因回報（內部系統，方便同仁與管理員排除問題）
   var why = !a ? 'no_account' : !a.on ? 'off_duty' : !a.salt || !a.hash ? 'no_pw' : !pw || hash_(pw, a.salt) !== a.hash ? 'wrong_pw' : '';
   if (why) {
     c.put(fk, String(fails + 1), 600);
     c.put('lf_all', String(all + 1), 600);
-    throw new Error(why);
+    // 對外一律回 bad_login，不揭露帳號是否存在、是否在職、有無密碼；真正原因只寫入修改紀錄
+    log_('登入失敗', id, why);
+    throw new Error('bad_login');
   }
   if (!a.level) throw new Error('no_role');
   c.remove(fk);
@@ -207,7 +213,7 @@ function firstLogin(id, code, newPw) {
   code = String(code || '').trim();
   newPw = String(newPw || '');
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
-  if (fails >= 10 || all >= 200) throw new Error('locked');
+  if (fails >= 10 || all >= 1000) throw new Error('locked');
   var bumpLf = function () { c.put(fk, String(fails + 1), 600); c.put('lf_all', String(all + 1), 600); };
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
@@ -357,8 +363,8 @@ function listDuties() {
     splitTitles_(f.resp).forEach(function (t) { add(t, f, 'resp'); });
     splitTitles_(f.sup).forEach(function (t) { if (splitTitles_(f.resp).indexOf(t) < 0) add(t, f, 'sup'); });
   });
-  var staff = staff_();
-  staff.forEach(function (a) { a.titles.forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; }); });
+  var staff = pickable_(), all = staff_();
+  all.forEach(function (a) { a.titles.forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; }); });
   var duties = Object.keys(map).map(function (k) {
     var d = map[k];
     d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
@@ -366,7 +372,7 @@ function listDuties() {
   }).sort(function (x, y) { return y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
   return {
     duties: duties,
-    staff: staff.filter(function (a) { return a.on; }).map(function (a) {
+    staff: staff.map(function (a) {
       return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus };
     })
   };

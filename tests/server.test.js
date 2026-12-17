@@ -29,8 +29,8 @@ test('登入：密碼自動加密、錯密碼、沒有職位不能登入', () =>
   const r = sh.d.find(x => x[0] === '許泰彬');
   assert.strictEqual(r[head.indexOf('密碼')], '已設定');
   assert.ok(r[head.indexOf('密碼雜湊')].length > 20);
-  assert.throws(() => h.login('admin', 'wrong'), /wrong_pw/);
-  assert.throws(() => h.login('nobody', 'x'), /no_account/);
+  assert.throws(() => h.login('admin', 'wrong'), /bad_login/);
+  assert.throws(() => h.login('nobody', 'x'), /bad_login/);
   assert.throws(() => h.login('doc', 'pass1234'), /no_role/);
   assert.throws(() => h.api('bad|token|x|y', 'boot'), /need_login/);
 });
@@ -67,6 +67,7 @@ test('待辦、填寫、送審、退回、再送審、核可', () => {
   const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常', junk: 'x' };
   const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'submit' });
   assert.strictEqual(saved.rec.status, '送審');
+  assert.match(saved.rec.id, /^[0-9a-f]{32}$/, '紀錄ID 是 128 位亂數，網址 #rec/ 不含時間或可猜的部分');
   assert.strictEqual(saved.data.junk, undefined, '只存表單有的欄位');
   // 同一期再開還是同一份
   assert.strictEqual(h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: cur.rec.label }).rec.id, saved.rec.id);
@@ -266,7 +267,7 @@ test('doPost：GitHub Pages 用的 JSON API，權限與 api() 相同', () => {
   const post = q => { h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;'); return JSON.parse(h.ctx.doPost({ postData: { contents: JSON.stringify(q) } }).s); };
   const s = post({ fn: 'login', args: ['wang', 'pass1234'] }).res;
   assert.ok(s.token);
-  assert.strictEqual(post({ fn: 'login', args: ['wang', 'nope'] }).err, 'wrong_pw');
+  assert.strictEqual(post({ fn: 'login', args: ['wang', 'nope'] }).err, 'bad_login');
   const b = post({ fn: 'boot', tok: s.token, args: [true] }).res;
   assert.strictEqual(b.who.id, 'wang');
   assert.ok(b.todo.overdue.length >= 1);
@@ -449,4 +450,53 @@ test('重設：純數字帳號用帳號找人，不會被當成列號（避免�
   assert.strictEqual(fc.id, '99');
   assert.strictEqual(fc.name, '數字帳號');
   assert.ok(num.row >= 2);
+});
+
+test('網址代號：表單用金鑰雜湊的代號，舊序號仍可開，代號不等於序號', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const b = h.api(wang, 'boot');
+  const alias = b.aliases['211'];
+  assert.ok(alias && alias !== '211', '網址不應該直接出現表單序號');
+  assert.match(alias, /^[A-Za-z0-9_-]{12}$/);
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', '211').form.no, '211');
+  assert.strictEqual(h.api(wang, 'openForm', alias).form.alias, alias);
+  assert.throws(() => h.api(wang, 'openForm', 'nope-nope-x'), /no_form/);
+});
+
+test('網址期別代號：待辦與表單帶期別代號，用代號開同一期，舊的週期＋期別仍可開，亂碼找不到回 no_period', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  const t = h.api(wang, 'myTodo');
+  const card = t.overdue.concat(t.today, t.soon, t.later).find(c => c.no === '211' && c.pa);
+  assert.ok(card, '待辦卡要有期別代號');
+  assert.match(card.pa, /^[A-Za-z0-9_-]{12}$/);
+  assert.ok(!String(card.pa).includes(card.label), '代號不含期別文字');
+  const byAlias = h.api(wang, 'openRecord', { no: h.api(wang, 'boot').aliases['211'], pa: card.pa });
+  const byLabel = h.api(wang, 'openRecord', { no: '211', cycle: card.cycle, label: card.label });
+  assert.strictEqual(byAlias.rec.label, byLabel.rec.label);
+  assert.strictEqual(byAlias.rec.cycle, card.cycle);
+  assert.throws(() => h.api(wang, 'openRecord', { no: '211', pa: 'zzzzzzzzzzzz' }), /no_period/);
+});
+
+test('部門「管理員」：可以登入管理，但不出現在任何填寫人、審核人、職務或提醒名單', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  h.api(admin, 'saveAccount', { name: '純管理', title: '主任秘書', dept: '管理員', id: 'boss', pw: 'abcdef', role: '系統管理員', titles: '防火管理人', email: 'boss@example.com', on: true });
+  const s = h.login('boss', 'abcdef');
+  assert.strictEqual(s.role, '系統管理員');
+  const boss = h.api(s.token, 'listAccounts').find(a => a.id === 'boss');
+  assert.ok(boss, '管理頁看得到自己');
+  // 不在職務負責人名單與人員選單
+  const d = h.api(admin, 'listDuties');
+  assert.ok(!d.staff.some(a => a.name === '純管理'));
+  assert.ok(d.duties.find(x => x.title === '防火管理人').people.every(r => d.staff.some(a => a.row === r)));
+  // 填寫人下拉、審核人備援、待辦指派都不含
+  assert.ok(!h.run('staffNames_()').some(a => a.name === '純管理'));
+  assert.ok(!h.run('byTitles_("防火管理人")').some(a => a.name === '純管理'));
+  assert.ok(!h.run('reviewers_(forms_()[0])').some(a => a.name === '純管理'));
+  assert.ok(!h.run('peopleFrom_("純管理")').length);
+  // 仍然能用管理功能
+  assert.doesNotThrow(() => h.api(s.token, 'listStaffPage'));
 });

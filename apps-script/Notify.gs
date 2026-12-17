@@ -11,7 +11,7 @@ var CAL_HEAD = ['表單序號', '表單名稱', '週期', '事件ID', '參與者
 var NOTE_SHEET = '提醒紀錄';
 var NOTE_HEAD = ['時間', '方式', '對象', '內容'];
 
-function useCal_() { return /日曆|兩者/.test(setting_('通知方式')); }
+function useCal_() { return /日曆|兩者/.test(setting_('通知方式')) && setting_('日曆通知') !== '否'; }
 function useMail_() { return /Email|兩者/i.test(setting_('通知方式')); }
 function appUrl_() {
   var u = setting_('網址');
@@ -102,7 +102,7 @@ function syncCalendar_() {
   var want = {};
   if (useCal_()) {
     forms_().forEach(function (f) {
-      if (!f.remind) return;
+      if (!remindOn_(f)) return;
       fixedCycles_(f).forEach(function (c) { want[f.no + '|' + c] = { f: f, c: c }; });
     });
   }
@@ -144,7 +144,7 @@ function syncCalendar_() {
     res.removed++;
   });
   // 所有在職人員沒有 Email 的都列出（不只目前有提醒的表）
-  staff_().forEach(function (p) { if (p.on && !p.email) res.noEmail[p.name] = 1; });
+  pickable_().forEach(function (p) { if (!p.email) res.noEmail[p.name] = 1; });
   res.noEmail = Object.keys(res.noEmail);
   noteLog_('日曆同步', '', JSON.stringify({ created: res.created, updated: res.updated, removed: res.removed }));
   return res;
@@ -184,13 +184,29 @@ function notifyReturned_(f, r) {
 
 // ---------- 每日排程 ----------
 /** 每天早上：逾期檢查、Email 提醒、日曆參與者同步。由 installTriggers 安裝的時間觸發執行。 */
+/** 每晚把「已核准／已退回」的紀錄整份寫到「審核歷史」工作表（全部，依審核時間新到舊）。 */
+var REVIEW_SHEET = '審核歷史';
+var REVIEW_HEAD = ['審核時間', '表單序號', '表單名稱', '期別', '結果', '填寫人', '審核人', '審核意見', '紀錄ID'];
+function syncReviewSheet_() {
+  var recs = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
+  recs.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
+  var vals = recs.map(function (r) { return [String(r.reviewed), r.no, r.name, r.label, r.status, r.byName, r.reviewer, r.comment, r.id]; });
+  var sh = ss_().getSheetByName(REVIEW_SHEET) || ss_().insertSheet(REVIEW_SHEET);
+  sh.clear();
+  sh.getRange(1, 1, 1, REVIEW_HEAD.length).setValues([REVIEW_HEAD]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (vals.length) sh.getRange(2, 1, vals.length, REVIEW_HEAD.length).setNumberFormat('@').setValues(vals);
+  return vals.length;
+}
+
 function dailyJob() {
   MEMO_ = {};
   SESSION_ = null;
+  try { syncReviewSheet_(); } catch (e) { log_('審核歷史同步失敗', '', String(e)); }
   var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
   forms_().forEach(function (f) {
-    if (!f.remind) return;
+    if (!remindOn_(f)) return;
     fixedCycles_(f).forEach(function (c) {
       var daily = CYCLE_DEF[c].kind === 'day', from = start;
       if (daily) { var lb = ymd_(addDays_(parseYmd_(today), -7)); if (lb > from) from = lb; }
@@ -258,12 +274,13 @@ function getSettings() {
 function saveSettings(o) {
   need_(LV.系統管理員);
   o = o || {};
-  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單'];
+  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
   withLock_(function () {
     ok.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
       if (k === '通知方式' && !/^(日曆|Email|兩者|關閉)$/.test(v)) throw new Error('bad_setting');
+      if (/^(日曆通知|凱琳表單也提醒|表單頁顯示凱琳表單|顯示全部打勾按鈕|全部欄位必填|按鈕留白|管理者審核需他人複核|關閉審核)$/.test(k) && !/^(是|否)$/.test(v)) throw new Error('bad_setting');
       if (/天數|時間/.test(k) && !/^\d{1,2}$/.test(v)) throw new Error('bad_setting');
       if (k === '啟用日期' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_setting');
       saveSetting_(k, v);

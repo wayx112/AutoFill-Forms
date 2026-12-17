@@ -53,7 +53,7 @@ http.createServer((req, res) => {
     return res.end(body);
   }
   const logo = h.run('LOGO_B64');
-  const html = fs.readFileSync(path.join(__dirname, '../apps-script/Index.html'), 'utf8').replace('<?= logo ?>', logo).replace("<?!= include('UiKit') ?>", fs.readFileSync(path.join(__dirname, '../apps-script/UiKit.html'), 'utf8')).replace('<head>', '<head>' + shim);
+  const html = fs.readFileSync(path.join(__dirname, '../apps-script/Index.html'), 'utf8').replace('<?= logo ?>', logo).replace('<?= appVersion ?>', require('../scripts/build-pages').VERSION).replace("<?!= include('UiKit') ?>", fs.readFileSync(path.join(__dirname, '../apps-script/UiKit.html'), 'utf8')).replace('<head>', '<head>' + shim);
   res.setHeader('content-type', 'text/html; charset=utf-8');
   res.end(html);
 }).listen(8787, () => console.log('http://localhost:8787'));
