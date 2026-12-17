@@ -1192,7 +1192,7 @@ function admStaff(el,pg){
   }).join("")||'<p class="note">沒有符合的人員。</p>';
   $$(".person",el).forEach(b=>b.onclick=()=>edit(list[Number(b.dataset.i)]));
  };
- const deptsAll=[...new Set(list.map(a=>a.dept).filter(Boolean))];
+ const deptsAll=[...new Set(["管理員",...list.map(a=>a.dept).filter(Boolean)])];
  const edit=a=>{
   a=a||{on:true,campus:st.camp&&st.camp!==NOC?st.camp:""};
   const m=modal(`<h3>${a.row?"編輯人員":"新增人員"}</h3><form id="af" style="display:grid;gap:12px">
