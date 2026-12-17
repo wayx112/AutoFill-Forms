@@ -548,14 +548,14 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl td{border-bottom:1px solid var(--line)}
  #fcl tr:last-child td{border-bottom:0}
  #fcl td:nth-child(4)::before,#fcl td:nth-child(5)::before{content:none}
- /* 欄寬：編號固定寬讓表單開頭對齊；週期往前靠；填寫人、審核人兩人名寬且超過三排省略；範本靠最右 */
+ /* 欄寬：編號固定寬讓表單開頭對齊；週期往前靠；填寫人、審核人兩人名寬且最多兩排（超過省略）；範本靠最右 */
  #fcl .fc-code{width:calc(62px*var(--k,1))}
  #fcl td:nth-child(1),#fcl th:nth-child(1){width:31%;padding-left:16px!important;font-size:inherit}
  #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(68px*var(--k,1) + 20px);white-space:nowrap!important}
  #fcl td:nth-child(2) .note{display:block;margin-left:0;white-space:normal}
  #fcl td:nth-child(3),#fcl th:nth-child(3){width:calc(84px*var(--k,1) + 20px);white-space:nowrap!important}
  #fcl td:nth-child(4),#fcl th:nth-child(4),#fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(130px*var(--k,1) + 20px)}
- #fcl td:nth-child(4) .names,#fcl td:nth-child(5) .names{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0;max-width:none;white-space:normal}
+ #fcl td:nth-child(4) .names,#fcl td:nth-child(5) .names{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:none;white-space:normal}
  #fcl td:nth-child(5){display:table-cell!important}
  #fcl td:nth-child(6),#fcl th:nth-child(6){display:table-cell;position:static;width:auto;padding-right:16px!important;text-align:right;margin:0}
  #fcl td:nth-child(6) .tplbtn{width:40px;height:40px;margin:0}
