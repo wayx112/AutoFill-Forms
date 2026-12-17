@@ -220,7 +220,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px;min-height:36px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
 .tpt{flex:none;font-size:calc(13px*var(--k,1));font-weight:700;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:var(--infobg);color:var(--info)}.tpt.t-試算表{background:var(--okbg);color:var(--ok)}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
 .tplbox .tplf{max-width:none}.chip.upl{min-height:36px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
-@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}#tcov{border:0;background:var(--fill)}#tcov[aria-pressed=true]{background:var(--lime)}}
+@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
 #sf .fields>.f{display:flex;flex-direction:column}
 #fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
@@ -336,8 +336,8 @@ html{-webkit-tap-highlight-color:transparent}
  .bar>input,.bar>.grow,.bar .sq-inp,.bar>.seg{flex:1 1 100%;max-width:none;width:100%}
  .bar>.btn:not(.ghost):not(.gray):not(.danger){flex:1 1 100%;min-height:var(--tap)}
  .bar .sq-sel{flex:1 1 150px;max-width:none;width:auto}
- .bar #fq,.bar #tq{order:-2}
- .bar #ttplseg,.bar #ftplseg{order:-1}
+ .bar #fq{order:-2}
+ .bar #ftplseg{order:-1}
  .bar #tplcount{margin-left:auto;font-size:calc(14px*var(--k,1))}
  .mexport{margin-left:0;width:100%}.mexport input[type=month]{flex:1 1 0;min-width:0}
  .calbtns{margin-left:0;width:100%}.calbtns>*{flex:1 1 0}
@@ -471,7 +471,7 @@ html{-webkit-tap-highlight-color:transparent}
 #fcl{overflow:hidden;overflow:clip}
 #fcl table,#fcl tbody{display:block;width:100%;min-width:0!important}
 #fcl thead{display:none}
-#fcl tr{display:grid;grid-template-columns:calc(52px*var(--k,1)) calc(82px*var(--k,1)) minmax(0,1fr);align-items:center;gap:5px 10px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
+#fcl tr{display:grid;grid-template-columns:calc(72px*var(--k,1)) calc(82px*var(--k,1)) minmax(0,1fr);align-items:center;gap:5px 10px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
 #fcl tr:last-child{border-bottom:0}
 #fcl td{border:0;padding:0!important;min-width:0!important;white-space:normal!important;font-size:calc(14px*var(--k,1));color:var(--mute)}
 #fcl td:nth-child(1){grid-column:1/-1;grid-row:1;font-size:calc(17px*var(--k,1));color:var(--ink);line-height:1.4}
@@ -566,7 +566,7 @@ html{-webkit-tap-highlight-color:transparent}
  #fcl td:nth-child(6),#fcl th:nth-child(6){width:auto;padding-right:20px!important}
 }
 @media (min-width:600px){
- #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
+ #ftplseg{width:max-content;flex:0 0 auto}#ftplseg button{padding:0 14px;white-space:nowrap}
  #tplcount{align-self:center;white-space:nowrap;margin-left:auto}
 }
 @media (min-width:1024px){
@@ -1509,7 +1509,7 @@ async function admRules(f){
   catch(er){$("#rerr",m).textContent=errText(er)}};
 }
 function admForms(el,list){
- const st={cov:false,q:String(window.tplFocus||"").trim().toLowerCase(),tpl:""};window.tplFocus=null;
+ const st={cov:false,q:"",tpl:""};
  let justDone="";
  const TPL_SVG='<svg class="tpl-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2.3"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g></svg>';
  // 範本欄：狀態膠囊＋圓形圖示鈕。未上傳＝灰膠囊＋玫瑰圓鈕（上傳）；已上傳＝綠膠囊＋灰圓鈕（旋轉重新上傳）
@@ -1531,7 +1531,7 @@ function admForms(el,list){
    if(x){const w=(wasOn?450:850)-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));list=x;justDone=String(i.dataset.tup);draw()}
    else{lb.classList.remove("busy","from-box","from-re");i.value=""}
   });
-  $$(".tplbtn",el).forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();b.querySelector("input").click()}});
+  $$(".tplbtn",el).forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();if(!b.classList.contains("busy"))b.querySelector("input").click()}});
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label,button"))return;edit(list.find(f=>f.no===tr.dataset.no))});
  };
  const edit=f=>{
@@ -1577,7 +1577,7 @@ function admForms(el,list){
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
-  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單" value="${esc(st.q)}"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
+  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
  $$("#ftplseg button").forEach(b=>b.onclick=()=>{st.tpl=b.dataset.v;$$("#ftplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()});
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
  $("#fadd").onclick=()=>{const m=modal(`<h3>新增項次</h3><p class="note">新增後會出現在表單列表。填寫頁與排程之後可以再設定。</p><form id="fadf" style="display:grid;gap:12px">
