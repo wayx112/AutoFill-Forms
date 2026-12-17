@@ -1,0 +1,85 @@
+# 例行表單系統
+
+雙福寶佛門老人長期照顧機構的例行性表單網站：同仁用自己的帳號登入，只看到自己負責的表單，在網頁上填寫、存草稿、送審，主管核可或退回，最後依格式輸出 PDF／Word 到雲端硬碟。每張表依週期排成 Google 日曆的重複事件提醒負責人，每天早上另做逾期檢查。
+
+整個系統是一個綁定在「例行表單系統」Google 試算表上的 Apps Script 網頁應用程式，資料、範本與輸出檔都留在機構自己的 Google 帳號裡。
+
+## 檔案
+
+| 檔案 | 內容 |
+| --- | --- |
+| `apps-script/Code.gs` | 網頁入口、API 路由、設定、修改紀錄 |
+| `apps-script/Auth.gs` | 帳號登入（密碼雜湊）、職位等級、人員管理 |
+| `apps-script/Data.gs` | 表單清單、指派、填寫紀錄、待辦、審核、總覽、表單設定 |
+| `apps-script/Periods.gs` | 期別計算（每日到每三年）、日曆重複規則 |
+| `apps-script/FormDefs.gs` | 表單欄位設定（第一批 5 張範例表單） |
+| `apps-script/Export.gs` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
+| `apps-script/Notify.gs` | Google 日曆同步、Email 提醒、每日排程 |
+| `apps-script/Index.html` | 網頁畫面（沿用 Resident Services System 的版型與雙福寶色彩） |
+| `tests/` | 本機測試（模擬 Google 服務）與預覽伺服器 |
+
+## 試算表工作表
+
+| 工作表 | 用途 |
+| --- | --- |
+| 表單清單 | 263 張表的主檔。系統自動在右邊補「啟用填寫、欄位設定、範本檔ID、輸出格式」 |
+| 員工 | 同仁與帳號。系統自動補「帳號、密碼、系統職位、Email、密碼雜湊、鹽、最後登入」 |
+| 指派 | 選填：某張表指定由誰填、誰審，優先於自動對應 |
+| 填寫紀錄 | 每一期／每一筆的填寫內容（JSON） |
+| 設定 | 通知方式、提醒天數、輸出資料夾等 |
+| 修改紀錄、提醒紀錄、日曆事件 | 稽核軌跡與提醒紀錄 |
+
+## 權限
+
+| 系統職位 | 看得到 | 可以做 |
+| --- | --- | --- |
+| 系統管理員 | 全部 | 人員、表單設定、系統設定、修改紀錄 |
+| 管理員 | 全部表單與進度 | 審核、輸出；可核可自己填的表 |
+| 主任 | 全部表單與進度、總覽 | 審核、代填 |
+| 副主任 | 自己負責或督促的表單 | 填寫、審核所督促的表 |
+| 填寫者 | 自己負責的表單 | 填寫、存草稿、送審、輸出 |
+
+「員工」的「系統職位」空白時用「建議系統職位」。誰負責哪張表，看「員工」的「對應總表職稱」是否出現在表單清單的「負責單位」（例如「副主任、防火管理人」）；審核人看「督促協助單位」。要改成指定人員，到網站「管理 › 表單設定」填，或直接編「指派」工作表。
+
+## 第一次設定
+
+1. 在「員工」工作表為自己填「帳號」與「密碼」（密碼會在第一次登入時自動加密，格子改成「已設定」），「系統職位」填「系統管理員」。
+2. 部署（見下方）後，用試算表擁有者的 Google 帳號開一次網址，依畫面授權。
+3. 登入後到「管理 › 系統設定」：按「安裝每日排程」、「同步日曆」。
+4. 到「管理 › 人員」為每位同仁設定帳號、密碼與 Email（日曆邀請會寄到 Email）。
+5. 「日常火源自行檢查表」「發電機消防泵浦發動測試紀錄」的負責單位是「防火管理人」，請把這個職稱加到負責人的「對應總表職稱」，或在表單設定指定填寫人。
+
+## 部署
+
+需要 Node.js 與 [clasp](https://github.com/google/clasp)（`npm i -g @google/clasp`），並在 [Apps Script 設定](https://script.google.com/home/usersettings) 開啟「Google Apps Script API」。
+
+```bash
+clasp login
+scripts/deploy.sh init 1jYtogf7DFX650vfaL_6Kqd_Sei331xHT-yoX6-_GHzc   # 只做一次：建立綁定在試算表上的專案
+scripts/deploy.sh                                                     # 推送並更新網頁部署（網址不變）
+```
+
+Windows 可執行 `scripts/一鍵更新.ps1`。
+
+網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`，Apps Script 的 /exec 網址也照常可用。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。
+
+## 本機測試
+
+```bash
+npm test          # 期別計算與後端流程測試
+npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wang／chu／lee，密碼 pass1234）
+```
+
+## 新增表單
+
+在 `apps-script/FormDefs.gs` 加一段欄位設定（以表單清單的名稱對應），或把同格式的 JSON 貼到「表單清單」的「欄位設定」欄。欄位類型與輸出範本的佔位符寫法見各檔案開頭的說明。
+
+## Cloudflare 快速後端（worker/）
+
+日常讀寫改由 Cloudflare Worker + D1 處理（每次約 0.1–0.3 秒），Apps Script 只負責需要 Google 服務的功能（輸出 PDF／Word、上傳到雲端硬碟、日曆、寄信）。
+
+- 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
+- 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
+- 部署：GitHub Actions（`.github/workflows/worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
+- 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。GitHub Pages 用的 API 網址在 `scripts/.worker-url`。
+- 本機測試：`cd worker && npm install && npx wrangler d1 execute autofill-forms --local --file schema.sql && npx wrangler dev`（`.dev.vars` 放 `SYNC_KEY`、`GAS_URL`、`ALLOW_ORIGINS="*"`）。

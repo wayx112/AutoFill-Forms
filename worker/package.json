@@ -1,0 +1,13 @@
+{
+  "name": "autofill-forms-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "dev": "node build.cjs && wrangler dev",
+    "deploy": "node build.cjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

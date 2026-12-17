@@ -1,0 +1,53 @@
+# 部署 Cloudflare Worker（例行表單系統的快速後端）
+# 需要在 GitHub 專案 Settings › Secrets and variables › Actions 設定：
+#   CLOUDFLARE_API_TOKEN（Edit Cloudflare Workers 範本＋Account D1 Edit）、SYNC_KEY（與網站系統設定的同步金鑰相同）
+# 第一次部署會自動建立 D1 資料庫（亞太區）與資料表。
+name: Deploy Cloudflare Worker
+on:
+  push:
+    branches: [main, claude/project-thread-vvwvgy]
+    paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
+  workflow_dispatch:
+concurrency: worker-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SYNC_KEY: ${{ secrets.SYNC_KEY }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 檢查金鑰
+        id: chk
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$SYNC_KEY" ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "::warning::還沒設定 CLOUDFLARE_API_TOKEN 或 SYNC_KEY，略過部署"
+          fi
+      - name: 安裝與打包
+        if: steps.chk.outputs.skip != '1'
+        run: npm ci && node build.cjs
+      - name: D1 資料庫
+        if: steps.chk.outputs.skip != '1'
+        run: |
+          find_id() {
+            out=$(npx wrangler d1 list --json 2>&1) || { echo "::error::讀不到 D1 資料庫清單。請確認 CLOUDFLARE_API_TOKEN 有「Account › D1 › Edit」權限。"; echo "$out" | tail -5 >&2; exit 1; }
+            printf '%s' "$out" | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));const d=l.find(x=>x.name==='autofill-forms');process.stdout.write(d?(d.uuid||d.id||''):'')"
+          }
+          id=$(find_id) || exit 1
+          if [ -z "$id" ]; then npx wrangler d1 create autofill-forms --location apac; id=$(find_id); fi
+          test -n "$id"
+          sed -i "s/DATABASE_ID/$id/" wrangler.toml
+          npx wrangler d1 execute autofill-forms --remote --file schema.sql
+      - name: 部署
+        if: steps.chk.outputs.skip != '1'
+        run: npx wrangler deploy
+      - name: 同步金鑰
+        if: steps.chk.outputs.skip != '1'
+        run: printf '%s' "$SYNC_KEY" | npx wrangler secret put SYNC_KEY

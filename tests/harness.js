@@ -1,0 +1,132 @@
+// 在 node 上模擬 Apps Script 的試算表、快取、屬性等服務，載入 apps-script/*.gs 做本機測試。
+// 只模擬這個專案用到的部分；日曆、雲端硬碟、文件、寄信只記錄呼叫。
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtDate(d, tz, f) {
+  return f.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()))
+    .replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes())).replace('ss', pad(d.getSeconds()));
+}
+const bytesOf = b => Buffer.from(b.map ? b.map(x => (x + 256) % 256) : b);
+const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
+
+class Range {
+  constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 }); }
+  getValues() {
+    const out = [];
+    for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.get(this.r + i, this.c + j)); out.push(row); }
+    return out;
+  }
+  setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
+  setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, x); return this; }
+  setNumberFormat() { return this; }
+  setFontWeight() { return this; }
+}
+class Sheet {
+  constructor(name, rows) { this.name = name; this.d = (rows || []).map(r => r.slice()); this.maxCols = 26; }
+  getName() { return this.name; }
+  get(r, c) { const row = this.d[r - 1]; const v = row ? row[c - 1] : ''; return v == null ? '' : v; }
+  set(r, c, v) { while (this.d.length < r) this.d.push([]); const row = this.d[r - 1]; while (row.length < c) row.push(''); row[c - 1] = typeof v === 'string' && /^'/.test(v) ? v.slice(1) : v; }
+  getLastRow() { for (let i = this.d.length; i > 0; i--) if (this.d[i - 1].some(x => x !== '' && x != null)) return i; return 0; }
+  getLastColumn() { return Math.max(0, ...this.d.map(r => { for (let j = r.length; j > 0; j--) if (r[j - 1] !== '' && r[j - 1] != null) return j; return 0; })); }
+  getMaxColumns() { return Math.max(this.maxCols, this.getLastColumn()); }
+  insertColumnsAfter(a, n) { this.maxCols += n; }
+  getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
+  appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
+  deleteRow(r) { this.d.splice(r - 1, 1); }
+  setFrozenRows() {}
+}
+
+function load(seed) {
+  const sheets = {};
+  Object.keys(seed || {}).forEach(k => { sheets[k] = new Sheet(k, seed[k]); });
+  const props = {}, cache = {}, calls = [];
+  const ss = {
+    getSheetByName: n => sheets[n] || null,
+    insertSheet: n => (sheets[n] = new Sheet(n, [])),
+    getId: () => 'SS_ID'
+  };
+  const ctx = {
+    console,
+    Logger: { log: () => {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss },
+    Session: { getScriptTimeZone: () => 'Asia/Taipei' },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; },
+      getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, putAll: o => { Object.assign(cache, o); } }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      formatDate: fmtDate,
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => signed(crypto.createHash('sha256').update(String(s), 'utf8').digest()),
+      computeHmacSha256Signature: (s, k) => signed(crypto.createHmac('sha256', k).update(s).digest()),
+      base64Encode: b => bytesOf(b).toString('base64'),
+      base64EncodeWebSafe: b => bytesOf(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      base64Decode: s => signed(Buffer.from(s, 'base64')),
+      newBlob: (b, t, n) => ({ b, t, n, getBytes: () => Array.from(Buffer.from(String(b), 'utf8')) })
+    },
+    MimeType: { GOOGLE_DOCS: 'application/vnd.google-apps.document', GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet' },
+    DriveApp: (() => {
+      const files = {}; let n = 0;
+      const folder = id => ({ getId: () => id, createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t }; calls.push(['drive.create', blob.n]); return { getId: () => fid, getName: () => blob.n }; },
+        getFoldersByName: () => ({ hasNext: () => false }), createFolder: nm => folder('D_' + nm) });
+      return { _files: files, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
+        getFileById: id => { if (!files[id]) throw new Error('nf'); return { getName: () => files[id].name, getMimeType: () => files[id].mime, getParents: () => ({ hasNext: () => false }) }; } };
+    })(),
+    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
+    ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
+    ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },
+    CalendarApp: { createCalendar: () => ({ getId: () => 'CAL_ID' }), Color: { PINK: 'pink' } },
+    Calendar: {
+      Calendars: { patch: (b, cal) => calls.push(['cal.desc', cal, b.description]) },
+      CalendarList: { patch: (b, cal) => calls.push(['cal.reminders', cal, b.defaultReminders]) },
+      Acl: { insert: (b, cal) => calls.push(['cal.acl', cal, b.role, b.scope && b.scope.value]) },
+      Events: {
+        insert: (b, cal) => { calls.push(['cal.insert', b.summary, b.recurrence[0], b.start.dateTime, b.attendees.length]); return { id: 'EV' + calls.length }; },
+        patch: (b, cal, id) => calls.push(['cal.patch', id, b && b.recurrence ? b.recurrence[0] : '']),
+        remove: () => calls.push(['cal.remove'])
+      }
+    }
+  };
+  vm.createContext(ctx);
+  const dir = path.join(__dirname, '../apps-script');
+  fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort().forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
+  // 每次呼叫前清掉 MEMO_（Apps Script 每次呼叫都是新的執行環境）
+  const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;', ctx);
+  return {
+    ctx, sheets, props, calls, cache,
+    login: (id, pw) => { fresh(); return ctx.login(id, pw); },
+    api: (tok, fn, ...args) => { fresh(); return JSON.parse(JSON.stringify(ctx.api(tok, fn, args))); },
+    run: code => { fresh(); return vm.runInContext(code, ctx); }
+  };
+}
+
+// 測試用資料：取自「例行表單系統」試算表的表單清單與員工（只取一部分）
+const FORMS = [
+  ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'],
+  ['33', '發生時', '', 'A6', '異常事件通報單', '副主任', '主任', '', ''],
+  ['61', '每季', '', 'B1', '內部品質檢討會議記錄【會議內部公告、簽到表、照片】', '社工行政、副主任', '主任', '', '決議事項追踪管考'],
+  ['65', '每日', '', 'B2', '生命徵象表', '護理師、副主任', '護理長、主任', '', ''],
+  ['197', '每月', '', 'C7', '廚房管理及膳食衛生自主檢查表', '副主任', '主任', '', ''],
+  ['211', '每日', '', 'C9', '日常火源自行檢查表', '防火管理人', '副主任、主任', '', ''],
+  ['214', '每月', '', 'C9', '發電機消防泵浦發動測試紀錄', '防火管理人', '副主任、主任', 'ⅴ', ''],
+  ['1', '每年', '', '', '收費標準報備社會局核准', '會計、副主任', '主任', 'ⅴ', '']
+];
+const STAFF = [
+  ['姓名', '職稱', '部門', '在職', '對應總表職稱（建議）', '建議系統職位', '備註'],
+  ['許哲源', '執行長', '總部', '是', '執行長、負責人', '管理員', ''],
+  ['許泰彬', '總監', '總部', '是', '（總表未列）', '系統管理員', ''],
+  ['朱淑靜', '護理副主任', '主任室', '是', '副主任、主任？、護理長？', '主任', ''],
+  ['王又生', '儲備副主任', '行政組', '是', '副主任、防火管理人', '副主任', ''],
+  ['李婕瑀', '護理師', '護理組', '是', '護理師', '填寫者', ''],
+  ['蘇筱雯', '專案社工', '社工組', '是', '社工行政', '填寫者', ''],
+  ['黃秉皇', '巡診醫師', '醫師組', '是', '（簽到對象）', '不需登入？', ''],
+  [],
+  ['來源：住民服務計畫資料 › 員工分頁（帳號、密碼等欄位未複製）']
+];
+module.exports = { load, FORMS, STAFF };

@@ -1,0 +1,50 @@
+name: Deploy Apps Script (clasp)
+# 推送 apps-script/ 到 Google Apps Script，並更新同一個網頁部署（網址不變）。
+# 沒有設定 CLASPRC_JSON 或 APPS_SCRIPT_ID／APPS_SCRIPT_DEPLOYMENT_ID 時會略過，不會失敗。
+# 一次性設定見 AI_SYNC.md「Apps Script 線上自動部署」。
+on:
+  push:
+    branches: [claude/project-thread-vvwvgy]
+    paths: ['apps-script/**', '.github/workflows/deploy-apps-script.yml']
+  workflow_dispatch:
+concurrency: apps-script-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      APPS_SCRIPT_ID: ${{ vars.APPS_SCRIPT_ID }}
+      DEPLOYMENT_ID: ${{ vars.APPS_SCRIPT_DEPLOYMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 檢查設定
+        id: chk
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ] || [ -z "$DEPLOYMENT_ID" ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "::warning::還沒設定 CLASPRC_JSON 或 APPS_SCRIPT_ID／APPS_SCRIPT_DEPLOYMENT_ID，略過 Apps Script 部署"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.chk.outputs.skip != '1'
+        with:
+          node-version: 22
+      - name: 安裝 clasp
+        if: steps.chk.outputs.skip != '1'
+        run: npm install -g @google/clasp
+      - name: 憑證與專案設定（不寫入倉庫）
+        if: steps.chk.outputs.skip != '1'
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"."}\n' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+      - name: 推送程式
+        if: steps.chk.outputs.skip != '1'
+        working-directory: apps-script
+        run: clasp push --force
+      - name: 更新網頁部署
+        if: steps.chk.outputs.skip != '1'
+        working-directory: apps-script
+        run: clasp update-deployment "$DEPLOYMENT_ID" -d "CI $(date -u +%F\ %H:%M) ${GITHUB_SHA:0:7}"
+      - name: 清除憑證
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
