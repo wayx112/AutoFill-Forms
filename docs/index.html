@@ -270,6 +270,14 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
  .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:block;padding:8px 10px}
 }
 @media(max-width:600px){.btn{min-height:42px;padding:8px 16px;font-size:calc(15px*var(--k,1))}.chip{min-height:38px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.sq-inp,.fq,input[type=search]{min-height:44px;padding:8px 16px}}
+/* 手機管理分頁：子選單改成膠囊（不要大方格）；上傳範本改成固定寬度膠囊按鈕 */
+@media(max-width:599px){
+ .side{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+ .side a{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);box-shadow:none}
+ .side a[aria-current=page]{background:var(--lime);border-color:transparent}
+ .side a b{font-size:calc(15px*var(--k,1))}
+ .bar{gap:10px}
+}
 @media print{header.band,.actions,.bar,.back{display:none}.sheet{break-inside:avoid}}
 /* ---------- 動畫（DESIGN.md §5：說明發生了什麼、只動 opacity/transform、快進慢停；減少動態時全部關閉） ---------- */
 @keyframes up{from{opacity:0;transform:translateY(12px)}}
@@ -926,7 +934,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.6.4</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.6.5</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1867,7 +1875,7 @@ function admTemplates(el,list){
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.assignees.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
   $("#tplcount").textContent=`範本已上傳 ${scope.filter(f=>f.tpl).length} ／ 共 ${scope.length} 張`;
-  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td><div class="tl-row"><div class="tl-info"><span class="note nw">${esc(f.item)}・${esc(f.no)}</span><span class="tl-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</span></div><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:44px;min-height:44px;padding:0;justify-content:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
+  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td><div class="tl-row"><div class="tl-info"><span class="note nw">${esc(f.item)}・${esc(f.no)}</span><span class="tl-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有，只提醒）</span>'}</span></div><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:120px;min-height:44px;padding:0 16px;justify-content:center;cursor:pointer;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>${f.tpl?"重新上傳":"上傳範本"}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
  el.innerHTML=`<div class="bar"><button type="button" class="chip" id="tcov" aria-pressed="false">看凱琳的表單</button><input type="search" id="tq" class="fq" placeholder="搜尋表單" aria-label="搜尋範本" value="${esc(st.q)}"><div class="seg" id="ttplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="tl"></div>`;
