@@ -247,7 +247,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 /* 指定人員：下拉加入 + 已選的小膠囊（可按 ✕ 移除） */
 .pickbox{display:grid;gap:8px}.pickbox select{min-height:var(--tap)}
 .pickbox .chips{display:flex;flex-wrap:wrap;gap:6px}
-.pickbox .chip{min-height:36px;padding:4px 12px}
+.pickbox .chip{min-height:44px;padding:4px 12px}
 .pickbox .note{font-size:calc(15px*var(--k,1))}.person.off{opacity:.55}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:calc(15px*var(--k,1));background:var(--soft);color:var(--ink)}
 .av.r0{background:#a8464c;color:#fff}.av.r1{background:#e07b7f;color:#1a1716}.av.r2{background:#f5a65b;color:#1a1716}.av.r3{background:var(--lime);color:var(--accent)}.av.r4{background:var(--okbg);color:var(--ok)}
@@ -269,7 +269,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
  .sheet>h2{padding:16px 16px 4px}.fields{padding:12px 16px 20px}
  .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:block;padding:8px 10px}
 }
-@media(max-width:600px){.btn{min-height:42px;padding:8px 16px;font-size:calc(15px*var(--k,1))}.chip{min-height:38px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.sq-inp,.fq,input[type=search]{min-height:44px;padding:8px 16px}}
+@media(max-width:600px){.btn{min-height:44px;padding:8px 16px;font-size:calc(15px*var(--k,1))}.chip{min-height:44px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.sq-inp,.fq,input[type=search]{min-height:44px;padding:8px 16px}}
 /* 手機管理分頁：子選單改成膠囊（不要大方格）；上傳範本改成固定寬度膠囊按鈕 */
 @media(max-width:599px){
  .side{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
@@ -397,8 +397,8 @@ html{-webkit-tap-highlight-color:transparent}
 .dt-nav{appearance:none;width:var(--tap);height:var(--tap);display:grid;place-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:calc(18px*var(--k,1));cursor:pointer}
 .dt-nav:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
 .dt-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:calc(14px*var(--k,1));color:var(--mute);margin-bottom:4px}
-.dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(15px*var(--k,1));min-height:40px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(15px*var(--k,1));min-height:44px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
 .dtd:hover{background:var(--soft)}
 .dtd.out{color:var(--mute);opacity:.45}
 .dtd.tod{box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:700;color:var(--accent)}
@@ -409,13 +409,13 @@ html{-webkit-tap-highlight-color:transparent}
 .dt-col-wrap{display:flex;flex-direction:column;gap:4px}
 .dt-col-lab{font-size:calc(14px*var(--k,1));color:var(--mute);text-align:center}
 .dt-col{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r1);padding:4px;display:flex;flex-direction:column;gap:2px}
-.dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));min-height:42px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
+.dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));min-height:44px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
 .dtt:hover{background:var(--soft)}
 .dtt.sel{background:var(--accent);color:#fff;font-weight:700}
 :root[data-theme=dark] .dtt.sel{color:#1a1716}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dtt.sel{color:#1a1716}}
 .dt-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.dt-ft .btn{min-height:40px;padding:6px 14px;font-size:calc(15px*var(--k,1))}
+.dt-ft .btn{min-height:44px;padding:6px 14px;font-size:calc(15px*var(--k,1))}
 @media (max-width:600px){
  .dtback{background:rgb(0 0 0 / .42)}
  .dtpop{left:50%!important;top:auto!important;bottom:0!important;transform:translateX(-50%);width:100%;max-width:440px;border-radius:var(--r3,16px) var(--r3,16px) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));animation:sheetup .28s var(--ease-out)}
@@ -934,7 +934,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.9.4</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.10.0</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -964,7 +964,7 @@ document.addEventListener("change",e=>{const l=e.target.closest&&e.target.closes
 const pill=st=>`<span class="pill s-${esc(st||"未填")}">${esc(st||"未填")}</span>`;
 const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次。",network:"連不到伺服器，請確認網路後重新整理。",forbidden:"沒有權限做這件事。",bad_login:"帳號或密碼不正確。第一次登入請按「首次登入」，輸入管理員提供的 4 位數代碼自行設定密碼；忘記密碼請洽系統管理員。",off_duty:"這個帳號的「在職」不是「是」，不能登入。",
 wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
- no_form:"找不到這張表單。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
+ no_form:"找不到這張表單。",has_records:"這張表單已有填寫紀錄，不能刪除，請改用「停用」。",dup_item:"已有同名同項次的表單，請換一個名稱或項次。",bad_item:"項次代碼格式不對，請填像 A7 這樣的代碼，或留白。",no_name:"請填表單名稱。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
  dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);if(/^rule:/.test(m))return"有內容不符規定，請修正後再送出："+m.slice(5);if(/^rule_bad:/.test(m))return m.slice(9);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
@@ -1091,6 +1091,7 @@ function pickStaff(m,name,list){
 }
 function modal(html){
  const prev=document.activeElement;
+ const meEl=document.getElementById("me");if(meEl)meEl.open=false;
  const m=document.createElement("div");m.className="modal";
  m.innerHTML=`<div class="modal-in" role="dialog" aria-modal="true"><button type="button" class="modal-x" data-x aria-label="關閉">✕</button>${html}</div>`;
  const onKey=e=>{if(e.key==="Escape"&&!dtCur){const all=$$(".modal");if(all[all.length-1]===m){e.preventDefault();close()}}};
@@ -1143,7 +1144,7 @@ async function route(){
   else if(v==="overview")await viewOverview();
   else if(v==="admin")await viewAdmin(p[1]||"staff");
   else await viewTodo();
- }catch(e){if(me===busy)app.innerHTML=`<div class="alert">${esc(errText(e))}</div><p><button class="btn ghost" onclick="route()">重新載入</button></p>`}
+ }catch(e){if(me===busy)app.innerHTML=`<div class="alert">${esc(errText(e))}</div><p style="display:flex;flex-wrap:wrap;gap:12px"><button class="btn ghost" onclick="route()">重新載入</button><button class="btn gray" onclick="go('forms')">回到表單列表</button></p>`}
 }
 
 // ---------- 我的待辦 ----------
@@ -1208,7 +1209,7 @@ async function viewForm(no){
  let body="";
  if(!f.event){
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(AL(f.no))}/${esc(x.periods[0]&&x.periods[0].pa||'')}')">填寫本期</button>`:""}
-   ${f.monthExport?`<div class="mexport"><input type="month" id="mm" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
+   ${f.monthExport?`<div class="mexport"><input type="month" id="mm" lang="zh-Hant" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
    <div class="scroll stack-tbl"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" tabindex="0" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw st-main">${esc(p.label)}</td><td class="nw">${esc(p.due)} 到期</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
  }else{
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(AL(f.no))}')">＋ 新增一筆</button>`:""}</div>
@@ -1846,7 +1847,7 @@ function admForms(el,list){
     </div>
    </div>
    <div class="f"><label class="lab" for="fc_fmt">預設輸出格式</label><select id="fc_fmt" name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
-   <div class="err" id="ferr" role="alert"></div><div class="row"><button type="button" class="btn gray" data-x>取消</button>${f.hasSchema?'<button type="button" class="btn ghost" id="fc_rules">填寫限制…</button>':""}<button class="btn">儲存</button></div></form>`);
+   <div class="err" id="ferr" role="alert"></div><div class="row"><button type="button" class="btn danger" id="fc_del">刪除項次</button><button type="button" class="btn gray" data-x>取消</button>${f.hasSchema?'<button type="button" class="btn ghost" id="fc_rules">填寫限制…</button>':""}<button class="btn">儲存</button></div></form>`);
   const updPrev=()=>{
    const F=$("#ff",m),st=F.scStart.value.trim(),n=F.scN.value.trim(),u=F.scU.value,dom=F.scDom.value.trim(),md=F.scMd.value.trim();
    const parts=[];
@@ -1861,6 +1862,8 @@ function admForms(el,list){
   };
   ["scStart","scN","scU","scDom","scMd"].forEach(k=>{const el2=$(`[name="${k}"]`,m);if(el2){el2.addEventListener("input",updPrev);el2.addEventListener("change",updPrev)}});
   if(f.hasSchema)$("#fc_rules",m).onclick=()=>admRules(f);
+  $("#fc_del",m).onclick=async e=>{const b=e.currentTarget;if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="再按一次確定刪除";return}
+   try{list=await call("deleteFormItem",{no:f.no});m.remove();toast("已刪除項次");draw()}catch(er){$("#ferr",m).textContent=errText(er)}};
   call("listStaffPage").then(x=>{ if(!m.isConnected) return; pickStaff(m,"fill",x.list||[]); pickStaff(m,"review",x.list||[]); }).catch(()=>{});
   $("#ff",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
    const sched={start:F.scStart.value.trim(),interval:F.scN.value.trim()?F.scN.value.trim()+F.scU.value:"",dom:F.scDom.value.trim(),md:F.scMd.value.trim()};
@@ -1868,8 +1871,19 @@ function admForms(el,list){
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
-  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"></div><div class="scroll" id="fcl"></div>`;
+  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn ghost" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"></div><div class="scroll" id="fcl"></div>`;
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
+ $("#fadd").onclick=()=>{const m=modal(`<h3>新增項次</h3><p class="note">新增後會出現在表單列表。填寫頁與排程之後可以再設定。</p><form id="fadf" style="display:grid;gap:12px">
+  <div class="f"><label class="lab" for="fa_item">項次代碼（選填，例如 A7）</label><input id="fa_item" name="item" placeholder="例：A7"></div>
+  <div class="f"><label class="lab" for="fa_name">表單名稱（必填）</label><input id="fa_name" name="name" required></div>
+  <div class="f"><label class="lab" for="fa_cycle">週期</label><input id="fa_cycle" name="cycle" placeholder="例：每月、每年、發生時"></div>
+  <div class="f"><label class="lab" for="fa_resp">負責單位</label><input id="fa_resp" name="resp"></div>
+  <div class="f"><label class="lab" for="fa_sup">督促協助單位</label><input id="fa_sup" name="sup"></div>
+  <div class="err" id="ferr" role="alert"></div>
+  <div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn" type="submit">新增</button></div></form>`);
+  $("#fadf",m).onsubmit=async e=>{e.preventDefault();const F=e.target;
+   try{list=await call("addFormItem",{item:F.item.value,name:F.name.value,cycle:F.cycle.value,resp:F.resp.value,sup:F.sup.value});m.remove();toast("已新增項次");draw()}
+   catch(er){$("#ferr",m).textContent=errText(er)}}};
  $("#fq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
  draw();
 }
