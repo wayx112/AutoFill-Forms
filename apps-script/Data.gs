@@ -539,6 +539,15 @@ function reviewQueue() {
   }).map(recMeta_);
 }
 
+/** 已核准／已退回的紀錄（副主任以上）：主任以上看全部，副主任只看自己審過的；最近 200 筆。 */
+function reviewHistory() {
+  if (SESSION_.level < LV.副主任) return [];
+  var rows = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
+  if (SESSION_.level < LV.主任) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
+  rows.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
+  return rows.slice(0, 200).map(recMeta_);
+}
+
 /** 總覽（主任以上）：每張可填寫的表本期狀態、逾期數、負責人。 */
 function overview() {
   need_(LV.主任);
@@ -606,6 +615,48 @@ function saveFormConfig(o) {
       at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
     log_('表單設定', f.name, JSON.stringify(o));
+    MEMO_ = {};
+    return listFormConfig();
+  });
+}
+
+/** 系統管理員新增一個項次（一張表單）：序號自動編號，預設可在本系統填寫、尚未建立填寫頁。 */
+function addFormItem(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var name = String(o.name || '').trim(), item = String(o.item || '').trim().toUpperCase();
+  var cycle = String(o.cycle || '').trim(), resp = String(o.resp || '').trim(), sup = String(o.sup || '').trim();
+  if (!name) throw new Error('no_name');
+  if (item && !/^[A-Z]\d+$/.test(item)) throw new Error('bad_item');
+  return withLock_(function () {
+    var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
+    var t = table_(FORMS_SHEET, head), rows = rows_(t);
+    var dup = rows.some(function (r) { return firstLine_(str_(r['表單名稱'])) === firstLine_(name) && str_(r['評鑑項次']).toUpperCase() === item; });
+    if (dup) throw new Error('dup_item');
+    var max = 0;
+    rows.forEach(function (r) { var n = parseInt(str_(r['序號']), 10); if (n > max) max = n; });
+    var no = String(max + 1), vals = { '序號': no, '週期': cycle, '評鑑項次': item, '表單名稱': name, '負責單位': resp, '督促協助單位': sup, '導入系統': '', '備註': '' };
+    var width = Math.max.apply(null, Object.keys(t.col).map(function (k) { return t.col[k]; }).concat([head.length]));
+    var line = []; for (var i = 0; i < width; i++) line.push('');
+    Object.keys(vals).forEach(function (h) { if (t.col[h]) line[t.col[h] - 1] = vals[h]; });
+    t.sh.appendRow(line);
+    log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
+    MEMO_ = {};
+    return listFormConfig();
+  });
+}
+/** 系統管理員刪除一個項次。已有填寫紀錄的表單不能刪（改用「停用」）；指派的人也一起移除。 */
+function deleteFormItem(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  var f = formOf_(o.no);
+  if (recRows_().some(function (r) { return r.no === f.no; })) throw new Error('has_records');
+  return withLock_(function () {
+    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    t.sh.deleteRow(f.row);
+    var a = assignRows_()[f.no];
+    if (a && a._row) table_(ASSIGN_SHEET, ASSIGN_HEAD).sh.deleteRow(a._row);
+    log_('刪除表單項次', f.name, JSON.stringify({ no: f.no }));
     MEMO_ = {};
     return listFormConfig();
   });
