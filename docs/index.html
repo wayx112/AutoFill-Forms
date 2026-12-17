@@ -247,7 +247,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 /* 指定人員：下拉加入 + 已選的小膠囊（可按 ✕ 移除） */
 .pickbox{display:grid;gap:8px}.pickbox select{min-height:var(--tap)}
 .pickbox .chips{display:flex;flex-wrap:wrap;gap:6px}
-.pickbox .chip{min-height:36px;padding:4px 12px}
+.pickbox .chip{min-height:44px;padding:4px 12px}
 .pickbox .note{font-size:calc(15px*var(--k,1))}.person.off{opacity:.55}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:calc(15px*var(--k,1));background:var(--soft);color:var(--ink)}
 .av.r0{background:#a8464c;color:#fff}.av.r1{background:#e07b7f;color:#1a1716}.av.r2{background:#f5a65b;color:#1a1716}.av.r3{background:var(--lime);color:var(--accent)}.av.r4{background:var(--okbg);color:var(--ok)}
@@ -269,7 +269,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
  .sheet>h2{padding:16px 16px 4px}.fields{padding:12px 16px 20px}
  .cl thead{display:none}.cl tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.cl td{border:0}.cl tr.g{display:block;padding:8px 10px}
 }
-@media(max-width:600px){.btn{min-height:42px;padding:8px 16px;font-size:calc(15px*var(--k,1))}.chip{min-height:38px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.sq-inp,.fq,input[type=search]{min-height:44px;padding:8px 16px}}
+@media(max-width:600px){.btn{min-height:44px;padding:8px 16px;font-size:calc(15px*var(--k,1))}.chip{min-height:44px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.sq-inp,.fq,input[type=search]{min-height:44px;padding:8px 16px}}
 /* 手機管理分頁：子選單改成膠囊（不要大方格）；上傳範本改成固定寬度膠囊按鈕 */
 @media(max-width:599px){
  .side{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
@@ -397,8 +397,8 @@ html{-webkit-tap-highlight-color:transparent}
 .dt-nav{appearance:none;width:var(--tap);height:var(--tap);display:grid;place-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:calc(18px*var(--k,1));cursor:pointer}
 .dt-nav:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
 .dt-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:calc(14px*var(--k,1));color:var(--mute);margin-bottom:4px}
-.dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(15px*var(--k,1));min-height:40px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dtd{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(15px*var(--k,1));min-height:44px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;display:grid;place-items:center}
 .dtd:hover{background:var(--soft)}
 .dtd.out{color:var(--mute);opacity:.45}
 .dtd.tod{box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:700;color:var(--accent)}
@@ -409,13 +409,13 @@ html{-webkit-tap-highlight-color:transparent}
 .dt-col-wrap{display:flex;flex-direction:column;gap:4px}
 .dt-col-lab{font-size:calc(14px*var(--k,1));color:var(--mute);text-align:center}
 .dt-col{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r1);padding:4px;display:flex;flex-direction:column;gap:2px}
-.dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));min-height:42px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
+.dtt{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));min-height:44px;border-radius:var(--r1);cursor:pointer;font-variant-numeric:tabular-nums;flex:none}
 .dtt:hover{background:var(--soft)}
 .dtt.sel{background:var(--accent);color:#fff;font-weight:700}
 :root[data-theme=dark] .dtt.sel{color:#1a1716}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dtt.sel{color:#1a1716}}
 .dt-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.dt-ft .btn{min-height:40px;padding:6px 14px;font-size:calc(15px*var(--k,1))}
+.dt-ft .btn{min-height:44px;padding:6px 14px;font-size:calc(15px*var(--k,1))}
 @media (max-width:600px){
  .dtback{background:rgb(0 0 0 / .42)}
  .dtpop{left:50%!important;top:auto!important;bottom:0!important;transform:translateX(-50%);width:100%;max-width:440px;border-radius:var(--r3,16px) var(--r3,16px) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));animation:sheetup .28s var(--ease-out)}
@@ -934,7 +934,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.9.4</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.9.5</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1091,6 +1091,7 @@ function pickStaff(m,name,list){
 }
 function modal(html){
  const prev=document.activeElement;
+ const meEl=document.getElementById("me");if(meEl)meEl.open=false;
  const m=document.createElement("div");m.className="modal";
  m.innerHTML=`<div class="modal-in" role="dialog" aria-modal="true"><button type="button" class="modal-x" data-x aria-label="關閉">✕</button>${html}</div>`;
  const onKey=e=>{if(e.key==="Escape"&&!dtCur){const all=$$(".modal");if(all[all.length-1]===m){e.preventDefault();close()}}};
@@ -1143,7 +1144,7 @@ async function route(){
   else if(v==="overview")await viewOverview();
   else if(v==="admin")await viewAdmin(p[1]||"staff");
   else await viewTodo();
- }catch(e){if(me===busy)app.innerHTML=`<div class="alert">${esc(errText(e))}</div><p><button class="btn ghost" onclick="route()">重新載入</button></p>`}
+ }catch(e){if(me===busy)app.innerHTML=`<div class="alert">${esc(errText(e))}</div><p style="display:flex;flex-wrap:wrap;gap:12px"><button class="btn ghost" onclick="route()">重新載入</button><button class="btn gray" onclick="go('forms')">回到表單列表</button></p>`}
 }
 
 // ---------- 我的待辦 ----------
@@ -1208,7 +1209,7 @@ async function viewForm(no){
  let body="";
  if(!f.event){
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('fill/${esc(AL(f.no))}/${esc(x.periods[0]&&x.periods[0].pa||'')}')">填寫本期</button>`:""}
-   ${f.monthExport?`<div class="mexport"><input type="month" id="mm" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
+   ${f.monthExport?`<div class="mexport"><input type="month" id="mm" lang="zh-Hant" aria-label="選擇彙整月份" value="${esc(S.boot.today.slice(0,7))}"><button class="btn ghost" id="mx">輸出月彙整</button></div>`:""}</div>
    <div class="scroll stack-tbl"><table><thead><tr><th>期別</th><th>應完成日</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.periods.map(p=>`<tr class="go${p.late?" late":""}" tabindex="0" onclick="go('${p.id?"rec/"+esc(p.id):"fill/"+esc(f.no)+"/"+esc(p.cycle)+"/"+esc(p.label)}')"><td class="nw st-main">${esc(p.label)}</td><td class="nw">${esc(p.due)} 到期</td><td>${p.late&&!p.status?'<span class="pill late">逾期未填</span>':pill(p.status)}</td><td>${esc(p.by)}</td></tr>`).join("")}</tbody></table></div>`;
  }else{
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(AL(f.no))}')">＋ 新增一筆</button>`:""}</div>
