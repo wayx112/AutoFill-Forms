@@ -539,15 +539,6 @@ function reviewQueue() {
   }).map(recMeta_);
 }
 
-/** 已核准／已退回的紀錄（副主任以上）：主任以上看全部，副主任只看自己審過的；最近 200 筆。 */
-function reviewHistory() {
-  if (SESSION_.level < LV.副主任) return [];
-  var rows = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
-  if (SESSION_.level < LV.主任) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
-  rows.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
-  return rows.slice(0, 200).map(recMeta_);
-}
-
 /** 總覽（主任以上）：每張可填寫的表本期狀態、逾期數、負責人。 */
 function overview() {
   need_(LV.主任);
