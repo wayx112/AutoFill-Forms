@@ -611,48 +611,6 @@ function saveFormConfig(o) {
   });
 }
 
-/** 系統管理員新增一個項次（一張表單）：序號自動編號，預設可在本系統填寫、尚未建立填寫頁。 */
-function addFormItem(o) {
-  need_(LV.系統管理員);
-  o = o || {};
-  var name = String(o.name || '').trim(), item = String(o.item || '').trim().toUpperCase();
-  var cycle = String(o.cycle || '').trim(), resp = String(o.resp || '').trim(), sup = String(o.sup || '').trim();
-  if (!name) throw new Error('no_name');
-  if (item && !/^[A-Z]\d+$/.test(item)) throw new Error('bad_item');
-  return withLock_(function () {
-    var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
-    var t = table_(FORMS_SHEET, head), rows = rows_(t);
-    var dup = rows.some(function (r) { return firstLine_(str_(r['表單名稱'])) === firstLine_(name) && str_(r['評鑑項次']).toUpperCase() === item; });
-    if (dup) throw new Error('dup_item');
-    var max = 0;
-    rows.forEach(function (r) { var n = parseInt(str_(r['序號']), 10); if (n > max) max = n; });
-    var no = String(max + 1), vals = { '序號': no, '週期': cycle, '評鑑項次': item, '表單名稱': name, '負責單位': resp, '督促協助單位': sup, '導入系統': '', '備註': '' };
-    var width = Math.max.apply(null, Object.keys(t.col).map(function (k) { return t.col[k]; }).concat([head.length]));
-    var line = []; for (var i = 0; i < width; i++) line.push('');
-    Object.keys(vals).forEach(function (h) { if (t.col[h]) line[t.col[h] - 1] = vals[h]; });
-    t.sh.appendRow(line);
-    log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
-    MEMO_ = {};
-    return listFormConfig();
-  });
-}
-/** 系統管理員刪除一個項次。已有填寫紀錄的表單不能刪（改用「停用」）；指派的人也一起移除。 */
-function deleteFormItem(o) {
-  need_(LV.系統管理員);
-  o = o || {};
-  var f = formOf_(o.no);
-  if (recRows_().some(function (r) { return r.no === f.no; })) throw new Error('has_records');
-  return withLock_(function () {
-    var t = table_(FORMS_SHEET, FORM_EXTRA);
-    t.sh.deleteRow(f.row);
-    var a = assignRows_()[f.no];
-    if (a && a._row) table_(ASSIGN_SHEET, ASSIGN_HEAD).sh.deleteRow(a._row);
-    log_('刪除表單項次', f.name, JSON.stringify({ no: f.no }));
-    MEMO_ = {};
-    return listFormConfig();
-  });
-}
-
 /** 填寫限制可以設定的欄位類型，與可用的規則。 */
 var RULE_KEYS_ = ['req', 'min', 'max', 'int', 'maxLen', 'digits', 'pattern', 'patternMsg'];
 function ruleFieldsOf_(schema) {
