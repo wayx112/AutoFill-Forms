@@ -198,7 +198,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 /* 管理：手機先寫（600px 以下 3×2 格狀全顯示不裁切；600–1023px 平板頂部單列讓主區滿寬；1024px 以上左側欄） */
 .adm{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 .side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line)}
-.side a{display:flex;align-items:center;justify-content:center;padding:8px 6px;min-height:44px;color:var(--ink);text-decoration:none;border-radius:var(--r1);background:var(--surface);border:1px solid var(--cardline);box-shadow:var(--sh1);white-space:nowrap;text-align:center;transition:background-color .12s var(--ease),color .12s var(--ease)}
+.side a{display:flex;align-items:center;justify-content:center;padding:8px 6px;min-height:44px;color:var(--ink);text-decoration:none;border-radius:var(--pill);background:var(--fill);border:0;box-shadow:none;white-space:nowrap;text-align:center;transition:background-color .12s var(--ease),color .12s var(--ease)}
 .side a b{font-size:calc(14px*var(--k,1));font-weight:600;line-height:1.2}.side a span{display:none}
 .side a:hover{background:var(--soft)}
 .side a[aria-current=page]{background:var(--lime);border-color:transparent;box-shadow:none}.side a[aria-current=page] b{color:var(--accent);font-weight:700}
@@ -219,7 +219,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px;min-height:36px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
 .tpt{flex:none;font-size:calc(13px*var(--k,1));font-weight:700;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:var(--infobg);color:var(--info)}.tpt.t-試算表{background:var(--okbg);color:var(--ok)}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
 .tplbox .tplf{max-width:none}.chip.upl{min-height:36px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
-@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}}
+@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}#tcov{border:0;background:var(--fill)}#tcov[aria-pressed=true]{background:var(--lime)}}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
 #sf .fields>.f{display:flex;flex-direction:column}
 #fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}#fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
@@ -264,7 +264,7 @@ section.camp{margin:20px 0 8px}h3.camp{display:flex;align-items:baseline;gap:10p
 /* 手機管理分頁：子選單改成膠囊（不要大方格）；上傳範本改成固定寬度膠囊按鈕 */
 @media(max-width:599px){
  .side{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
- .side a{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);box-shadow:none}
+ .side a{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:var(--pill);background:var(--fill);border:0;box-shadow:none}
  .side a[aria-current=page]{background:var(--lime);border-color:transparent}
  .side a b{font-size:calc(15px*var(--k,1))}
  .bar{gap:10px}
