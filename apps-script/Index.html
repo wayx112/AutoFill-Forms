@@ -1196,9 +1196,13 @@ async function viewReview(tab){
  const seg=(n)=>`<div class="seg" role="group" aria-label="審核分頁"><button type="button" data-rt="queue" aria-pressed="${!hist}">待審核 ${n}</button><button type="button" data-rt="hist" aria-pressed="${hist}">已核准／已退回</button></div>`;
  const bind=()=>$$("[data-rt]",app).forEach(b=>b.onclick=()=>go(b.dataset.rt==="hist"?"review/hist":"review"));
  if(hist){
-  app.innerHTML=`<h2 class="sec">審核</h2>${seg(0)}<div id="rvh"><p class="note">載入中…</p></div>`;bind();
+  app.innerHTML=`<h2 class="sec">審核</h2>${seg(0)}<div class="bar"><input type="search" id="rvq" class="fq" aria-label="搜尋審核紀錄" placeholder="搜尋表單、填寫人、審核人或意見"></div><div id="rvh"><p class="note">載入中…</p></div>`;bind();
   const h=await call("reviewHistory");
-  $("#rvh",app).innerHTML=h.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別</th><th>結果</th><th>填寫人</th><th>審核人</th><th>審核時間</th><th>審核意見</th></tr></thead><tbody>${h.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td><span class="pill s-${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.byName)}</td><td>${esc(r.reviewer)}</td><td class="nw">${esc(String(r.reviewed).slice(0,16))}</td><td>${esc(r.comment||"")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有已核准或已退回的紀錄</b>審核過的表單會顯示在這裡。</div>`;
+  const draw=()=>{const q=String($("#rvq",app).value||"").trim().toLowerCase();
+   const rows=h.filter(r=>!q||[r.name,r.label,r.status,r.byName,r.reviewer,r.comment,String(r.reviewed)].join(" ").toLowerCase().includes(q));
+   $("#rvh",app).innerHTML=rows.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別</th><th>結果</th><th>填寫人</th><th>審核人</th><th>審核時間</th><th>審核意見</th></tr></thead><tbody>${rows.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td><span class="pill s-${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.byName)}</td><td>${esc(r.reviewer)}</td><td class="nw">${esc(String(r.reviewed).slice(0,16))}</td><td>${esc(r.comment||"")}</td></tr>`).join("")}</tbody></table></div>`:(h.length?`<div class="empty"><b>沒有符合的紀錄</b>試試換個關鍵字。</div>`:`<div class="empty"><b>還沒有已核准或已退回的紀錄</b>審核過的表單會顯示在這裡。</div>`)};
+  $("#rvq",app).oninput=draw;
+  draw();
   return;
  }
  await fresh("reviewQueue",[],q=>{S.reviewCount=q.length;renderTabs("review");
