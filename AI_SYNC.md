@@ -453,3 +453,9 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 合併最新 `claude/project-thread-vvwvgy`（保留雙方 AI_SYNC 紀錄），PR 內容仍只有 `.github/workflows/deploy-apps-script.yml`。
 - VERSION 依 VERSIONING.md 加 Y（新功能：自動部署）→ 2.15.0；`VERSION-HISTORY.md` 補一行。
 - 設定仍需 wayde 一次性完成（見上方 2026-12-15 紀錄），未設定時 workflow 會略過。
+
+### 2026-12-17 — Antigravity：表單設定與範本上傳合併、填寫人欄縮成兩人名寬、範本按鈕改樣式（v2.17.0）
+- **合併**：管理側欄移除「範本上傳」；表單設定的表格直接上傳範本（每列一顆按鈕，選檔即上傳）。工具列多「全部範本／已上傳／未上傳」篩選與「範本已上傳 N ／ 共 M 張」。舊的 `admin/templates` 連結會導到 `admin/forms`；`admTemplates()` 與 `#tl`、`.tl-*` 樣式已刪除。
+- **範本按鈕**：原本「未上傳」膠囊＋圓形上傳鈕上下疊，改成一顆 `.tplbtn`：未上傳＝玫瑰色虛線外框「⬆ 上傳」；已上傳＝綠底「✓ 已上傳」，滑過或鍵盤聚焦顯示「重新上傳」；上傳中顯示「上傳中…」。`<label role="button" tabindex="0">`，Enter／空白鍵可開選檔。
+- **欄寬（≥1180px 表格）**：填寫人、審核人固定為兩個三字人名寬（`calc(138px*var(--k,1) + 24px)`），人名 `nowrap` 不拆字，第三個人名起換到第二行；序號、項次、填寫頁、範本改固定寬，表單名稱吃剩下的寬度。<1180px 卡片版範本按鈕改放卡片底部（不再絕對定位右上）。
+- `node scripts/build-pages.js` 已跑、`npm test` 44/44。尚未部署 Apps Script（需要時跑 `scripts/一鍵更新.ps1`）。
