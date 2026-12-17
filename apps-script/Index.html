@@ -619,7 +619,7 @@ async function rawFetch(fn,a){
 let relog=null;
 // 畫面快取：列表類頁面先用上次存在這台電腦的資料立刻畫出來，伺服器的新資料回來後有不同再重畫。
 // 只要做了存檔、審核等寫入動作，就把這些暫存全部清掉，避免看到舊狀態。
-const READ=new Set(["boot","myTodo","listForms","openForm","openRecord","newRecord","listRecords","reviewQueue","overview","listAccounts","listStaffPage","listDuties","getSettings","getLog","listFormConfig"]);
+const READ=new Set(["boot","myTodo","reviewHistory","listForms","openForm","openRecord","newRecord","listRecords","reviewQueue","overview","listAccounts","listStaffPage","listDuties","getSettings","getLog","listFormConfig"]);
 // 暫存放在 sessionStorage：關掉分頁或登出就清掉，不會留在電腦上
 const ses={get:k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 function clearC(){try{Object.keys(sessionStorage).filter(k=>k.startsWith("rf_c_")).forEach(k=>sessionStorage.removeItem(k))}catch(e){}}
@@ -776,7 +776,7 @@ async function route(){
   else if(v==="fill")await viewRecord(p.length>=4?{no:p[1],cycle:p[2],label:p[3]}:{no:p[1],pa:p[2]});
   else if(v==="new")await viewRecord({no:p[1],isNew:true});
   else if(v==="rec")await viewRecord({id:p[1]});
-  else if(v==="review")await viewReview();
+  else if(v==="review")await viewReview(p[1]);
   else if(v==="overview")await viewOverview();
   else if(v==="admin")await viewAdmin(p[1]||"staff");
   else await viewTodo();
@@ -1191,9 +1191,23 @@ function showPrev(){
 window.addEventListener("beforeunload",e=>{if(R&&R.dirty){e.preventDefault();e.returnValue=""}});
 
 // ---------- 審核 ----------
-async function viewReview(){
+async function viewReview(tab){
+ const hist=tab==="hist";
+ const seg=(n)=>`<div class="seg" role="group" aria-label="審核分頁"><button type="button" data-rt="queue" aria-pressed="${!hist}">待審核 ${n}</button><button type="button" data-rt="hist" aria-pressed="${hist}">已核准／已退回</button></div>`;
+ const bind=()=>$$("[data-rt]",app).forEach(b=>b.onclick=()=>go(b.dataset.rt==="hist"?"review/hist":"review"));
+ if(hist){
+  app.innerHTML=`<h2 class="sec">審核</h2>${seg(0)}<div class="bar"><input type="search" id="rvq" class="fq" aria-label="搜尋審核紀錄" placeholder="搜尋表單、填寫人、審核人或意見"></div><div id="rvh"><p class="note">載入中…</p></div>`;bind();
+  const h=await call("reviewHistory");
+  const draw=()=>{const q=String($("#rvq",app).value||"").trim().toLowerCase();
+   const rows=h.filter(r=>!q||[r.name,r.label,r.status,r.byName,r.reviewer,r.comment,String(r.reviewed)].join(" ").toLowerCase().includes(q));
+   $("#rvh",app).innerHTML=rows.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別</th><th>結果</th><th>填寫人</th><th>審核人</th><th>審核時間</th><th>審核意見</th></tr></thead><tbody>${rows.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td><span class="pill s-${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.byName)}</td><td>${esc(r.reviewer)}</td><td class="nw">${esc(String(r.reviewed).slice(0,16))}</td><td>${esc(r.comment||"")}</td></tr>`).join("")}</tbody></table></div>`:(h.length?`<div class="empty"><b>沒有符合的紀錄</b>試試換個關鍵字。</div>`:`<div class="empty"><b>還沒有已核准或已退回的紀錄</b>審核過的表單會顯示在這裡。</div>`)};
+  $("#rvq",app).oninput=draw;
+  draw();
+  return;
+ }
  await fresh("reviewQueue",[],q=>{S.reviewCount=q.length;renderTabs("review");
- app.innerHTML=`<h2 class="sec">待審核</h2>${q.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別／日期</th><th>摘要</th><th>填寫人</th><th>送審時間</th></tr></thead><tbody>${q.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${esc(r.byName)}</td><td class="nw">${esc(String(r.submitted).slice(0,16))}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>沒有待審核的表單</b>同仁送出表單後會顯示在這裡。<p style="margin:14px 0 0"><button type="button" class="btn ghost" data-go="todo">前往我的待辦</button></p></div>`}`;
+  app.innerHTML=`<h2 class="sec">審核</h2>${seg(q.length)}${q.length?`<div class="scroll stack-tbl"><table><thead><tr><th>表單</th><th>期別／日期</th><th>摘要</th><th>填寫人</th><th>送審時間</th></tr></thead><tbody>${q.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="st-main">${esc(r.name)}</td><td class="nw">${esc(r.label)}</td><td>${esc(r.summary)}</td><td>${esc(r.byName)}</td><td class="nw">${esc(String(r.submitted).slice(0,16))}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>沒有待審核的表單</b>同仁送出表單後會顯示在這裡。<p style="margin:14px 0 0"><button type="button" class="btn ghost" data-go="todo">前往我的待辦</button></p></div>`}`;
+  bind();
  });
 }
 

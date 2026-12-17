@@ -267,7 +267,7 @@ function getLog(n) {
 function apiTable_() { return {
   boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
-  listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
+  listRecords: listRecords, reviewQueue: reviewQueue, reviewHistory: reviewHistory, overview: overview, exportRecord: exportRecord,
   exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
   listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, resetToFirstLogin: resetToFirstLogin, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
