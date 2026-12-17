@@ -7,9 +7,9 @@ var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
 var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
-                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '內容', '內容2', '內容3', '內容4'];
+                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '內容', '內容2', '內容3', '內容4'];
 var REC_BIG = ['內容', '內容2', '內容3', '內容4'];        // 表單全文，列表用不到
-var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可' };
+var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可', chk: '待複核' };
 
 // ---------- 表單清單 ----------
 function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
@@ -42,7 +42,7 @@ function forms_() {
       row: r._row, no: no, name: name, full: full, item: items.join('、'),
       cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
-      sys: sys, remind: true, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
+      sys: sys, remind: true, schema: schema, ready: (sys || showSysOn_()) && !!schema && str_(r['啟用填寫']) !== '否',
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
       sched: sched, schedText: scheduleSummary_(sched)
     });
@@ -113,9 +113,20 @@ function reviewers_(f) {
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
 function canSee_(f) { return SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
 function canFill_(f) { return f.ready && (SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id)); }
+/** 「管理者審核需他人複核」開啟時：管理員（含系統管理員）核可的紀錄，要由另一位管理員複核才定案。 */
+function adminReview_() { return setting_('管理者審核需他人複核') === '是'; }
+/** 「關閉審核」開啟時：送出就定案，不需要審核，審核待辦也隱藏。 */
+function reviewOff_() { return setting_('關閉審核') === '是'; }
 function canReview_(f, rec) {
+  if (reviewOff_()) return false;
   if (!(SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id))) return false;
-  return !rec || rec.by !== SESSION_.id || SESSION_.level >= LV.管理員;
+  if (!rec) return true;
+  if (adminReview_()) return rec.by !== SESSION_.id;          // 開啟時，填寫的人不能自己審
+  return rec.by !== SESSION_.id || SESSION_.level >= LV.管理員;
+}
+/** 待複核：任一位管理員都可以複核，但不能是審核的人，也不能是填寫的人。 */
+function canCheck_(rec) {
+  return !!rec && rec.status === ST.chk && SESSION_.level >= LV.管理員 && rec.by !== SESSION_.id && rec.reviewerId !== SESSION_.id;
 }
 
 // ---------- 填寫紀錄 ----------
@@ -127,7 +138,8 @@ function recRows_() {
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
              label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
-             submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
+             submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewerId: str_(r['審核人帳號']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
+             checker: str_(r['複核人']), checked: str_(r['複核時間']),
              files: str_(r['輸出檔']), summary: str_(r['摘要']),
              _json: lazy ? null : [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
   });
@@ -154,7 +166,7 @@ function dataOf_(r) {
   }
   try { return JSON.parse(r._json || '{}') || {}; } catch (e) { return {}; }
 }
-function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.ok); }
+function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.chk || r.status === ST.ok); }
 
 /** 寫回一列（只寫有給的欄位）。 */
 function writeRec_(row, o) {
@@ -294,7 +306,7 @@ function myTodo() {
       if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -LOOKBACK_DAILY + 1)); if (lb > from) from = lb; }
       var daily = CYCLE_DEF[c].kind === 'day', late = [];
       periodStatus_(f, c, from, today, 60).forEach(function (p) {
-        if (p.status === ST.sub || p.status === ST.ok) return;
+        if (p.status === ST.sub || p.status === ST.chk || p.status === ST.ok) return;
         var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: pAlias_(f.no, c, p.label), due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
         if (p.status === ST.back) out.back.push(card);
         else if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
@@ -314,7 +326,7 @@ function myTodo() {
   });
   // 自己的事件型草稿／退回
   recRows_().forEach(function (r) {
-    if (r.by !== me || r.status === ST.sub || r.status === ST.ok) return;
+    if (r.by !== me || r.status === ST.sub || r.status === ST.chk || r.status === ST.ok) return;
     var f = forms_().filter(function (x) { return x.no === r.no; })[0];
     if (!f || !isEventForm_(f)) return;
     (r.status === ST.back ? out.back : out.draft).push({ no: r.no, name: r.name, item: f.item, cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary });
@@ -327,8 +339,12 @@ function myTodo() {
 
 // ---------- 表單列表、開表單 ----------
 /** 填寫頁的全站選項（管理 › 系統設定 › 表單填寫選項）。 */
+/** 凱琳（ⅴ）表單是否也發提醒：預設是（與原本行為相同）。 */
+/** 凱琳（ⅴ）表單能否在本系統填寫：管理設定「表單頁顯示凱琳的表單」＝是，且該表已建立欄位設定。 */
+function showSysOn_() { return setting_('表單頁顯示凱琳表單') === '是'; }
+function remindOn_(f) { return !!f.remind && (!!f.sys || setting_('凱琳表單也提醒') !== '否'); }
 function fillOpts_() {
-  return { showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
+  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
 }
 function listForms() {
   var opts = fillOpts_();
@@ -380,7 +396,7 @@ function openRecord(q) {
   }
   // 上一期（固定週期）或同表最近一筆（事件型）作參考
   var prev = null;
-  var mine = recRows_().filter(function (x) { return x.no === f.no && (!r || x.id !== r.id) && (x.status === ST.ok || x.status === ST.sub); });
+  var mine = recRows_().filter(function (x) { return x.no === f.no && (!r || x.id !== r.id) && (x.status === ST.ok || x.status === ST.sub || x.status === ST.chk); });
   if (isFixedCycle_(cycle)) mine = mine.filter(function (x) { return x.label < label; });
   if (mine.length) {
     mine.sort(function (a, b) { return a.label < b.label ? 1 : -1; });
@@ -392,7 +408,7 @@ function openRecord(q) {
     form: formMeta_(f), schema: f.schema, staff: staffNames_(),
     rec: r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' },
     data: r ? dataOf_(r) : {}, prev: prev, me: SESSION_.name,
-    can: { edit: editable, review: !!r && status === ST.sub && canReview_(f, r), del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
+    can: { edit: editable, review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)), del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
            export: !!r }
   };
 }
@@ -414,7 +430,7 @@ function saveRecord(o) {
     var r = o.id ? recOf_(o.id) : null;
     var f = formOf_(r ? r.no : o.no);
     if (!canFill_(f)) throw new Error('forbidden');
-    if (r && r.status === ST.ok && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
+    if (r && (r.status === ST.ok || r.status === ST.chk) && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
     var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
     var data = cleanData_(f.schema, o.data);
     if (!r) {
@@ -438,9 +454,10 @@ function saveRecord(o) {
       if (bad.length) throw new Error('rule:' + bad.join('、'));
     }
     var json = JSON.stringify(data), now = now_();
-    var status = submit ? ST.sub : (r && r.status === ST.sub ? ST.sub : (r && r.status === ST.ok ? ST.ok : ST.draft));
+    var status = submit ? (reviewOff_() ? ST.ok : ST.sub) : (r && (r.status === ST.sub || r.status === ST.chk) ? r.status : (r && r.status === ST.ok ? ST.ok : ST.draft));
     var fields = { '期別': label, '狀態': status, '填寫人帳號': SESSION_.id, '填寫人': SESSION_.name, '更新時間': now, '摘要': summaryOf_(f.schema, data), json: json };
     if (submit) { fields['送審時間'] = now; fields['審核意見'] = ''; }
+    if (submit && reviewOff_()) { fields['審核人'] = ''; fields['審核人帳號'] = ''; fields['審核時間'] = now; }
     var id;
     if (r) {
       id = r.id;
@@ -454,24 +471,42 @@ function saveRecord(o) {
     }
     MEMO_.recs = null;
     log_(submit ? '送審' : '存檔', f.name + ' ' + label, '紀錄 ' + id);
-    if (submit) try { notifyReviewers_(f, recOf_(id)); } catch (e) {}
+    if (submit && !reviewOff_()) try { notifyReviewers_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
 }
 
-/** 審核：ok=true 核可；false 退回（要附意見）。 */
+/**
+ * 審核：ok=true 核可；false 退回（要附意見）。
+ * 「管理者審核需他人複核」開啟時，管理員核可的紀錄先變成「待複核」，由另一位管理員按核可才定案。
+ */
 function reviewRecord(id, ok, comment) {
   return withLock_(function () {
     MEMO_.recs = null;
     var r = recOf_(id);
     if (!r) throw new Error('no_rec');
     var f = formOf_(r.no);
-    if (r.status !== ST.sub || !canReview_(f, r)) throw new Error('forbidden');
+    var checking = r.status === ST.chk;
+    if (checking ? !canCheck_(r) : (r.status !== ST.sub || !canReview_(f, r))) throw new Error('forbidden');
     comment = String(comment || '').trim().slice(0, 1000);
     if (!ok && !comment) throw new Error('need_comment');
-    writeRec_(r.row, { '狀態': ok ? ST.ok : ST.back, '審核人': SESSION_.name, '審核時間': now_(), '審核意見': comment });
+    var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
+    var fields, act;
+    if (checking) {
+      // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
+      fields = ok ? { '狀態': ST.ok, '複核人': SESSION_.name, '複核人帳號': SESSION_.id, '複核時間': now }
+                  : Object.assign({ '狀態': ST.back, '審核意見': comment }, who);
+      act = ok ? '複核核可' : '複核退回';
+    } else if (ok && adminReview_() && SESSION_.level >= LV.管理員) {
+      fields = Object.assign({ '狀態': ST.chk, '審核意見': '' }, who);
+      act = '審核（待複核）';
+    } else {
+      fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': comment }, who);
+      act = ok ? '核可' : '退回';
+    }
+    writeRec_(r.row, fields);
     MEMO_.recs = null;
-    log_(ok ? '核可' : '退回', f.name + ' ' + r.label, comment);
+    log_(act, f.name + ' ' + r.label, comment);
     if (!ok) try { notifyReturned_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
@@ -495,8 +530,9 @@ function listRecords(no) {
 }
 /** 待我審核。 */
 function reviewQueue() {
-  if (SESSION_.level < LV.副主任) return [];
+  if (SESSION_.level < LV.副主任 || reviewOff_()) return [];
   return recRows_().filter(function (r) {
+    if (r.status === ST.chk) return canCheck_(r);
     if (r.status !== ST.sub) return false;
     var f = forms_().filter(function (x) { return x.no === r.no; })[0];
     return f && canReview_(f, r);
@@ -527,7 +563,7 @@ function overview() {
     }
     rows.push(o);
   });
-  tot.review = recRows_().filter(function (r) { return r.status === ST.sub; }).length;
+  tot.review = reviewOff_() ? 0 : recRows_().filter(function (r) { return r.status === ST.sub || r.status === ST.chk; }).length;
   return { rows: rows, tot: tot, today: today, start: start };
 }
 
