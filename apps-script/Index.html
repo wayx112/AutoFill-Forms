@@ -223,7 +223,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 @media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}#tcov{border:0;background:var(--fill)}#tcov[aria-pressed=true]{background:var(--lime)}}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
 #sf .fields>.f{display:flex;flex-direction:column}
-#fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}#fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
+#fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 .sheet>p,.sheet>.note{margin:0;padding:0 24px}@media(max-width:600px){.sheet>p,.sheet>.note{padding:0 16px}}
 /* 全站隱藏捲軸（仍可用滑鼠滾輪、觸控捲動） */
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -440,7 +440,6 @@ html{-webkit-tap-highlight-color:transparent}
 .names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:normal}
 .names .nm+.nm::before{content:"、";color:var(--mute)}
 #fcl .names{max-width:none}
-#fcl td:nth-child(6){min-width:11em}
 @media(max-width:600px){#fcl td{padding:6px 6px}}
 .fq{flex:1 1 220px;max-width:360px;min-width:180px;min-height:44px;font:inherit;font-size:calc(16px*var(--k,1));padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill);background:var(--surface);color:var(--ink)}
 .url-wrap{display:inline-block;padding:6px 0;min-height:44px;overflow-wrap:anywhere;word-break:break-all;line-height:1.5}
@@ -468,75 +467,75 @@ html{-webkit-tap-highlight-color:transparent}
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
-/* 表單設定（#fcl）：手機先寫，1024px 以下改卡片列、免左右捲動；1024px 以上固定欄寬表格全顯示 */
+/* 表單設定（#fcl）：手機先寫，1180px 以下改卡片列、免左右捲動；1180px 以上固定欄寬表格全顯示 */
 #fcl{overflow:hidden;overflow:clip}
 #fcl table,#fcl tbody{display:block;width:100%;min-width:0!important}
 #fcl thead{display:none}
 #fcl tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:14px 16px;border-bottom:1px solid var(--line);position:relative}
 #fcl tr:last-child{border-bottom:0}
 #fcl td{border:0;padding:0!important;min-width:0!important;white-space:normal!important;font-size:calc(14px*var(--k,1));color:var(--mute)}
-#fcl td:nth-child(3){order:-3;flex:1 1 100%;font-size:calc(17px*var(--k,1));font-weight:600;color:var(--ink);line-height:1.35}
-#fcl td:nth-child(2){order:-2;font-weight:600}
-#fcl td:nth-child(1){order:-2}#fcl td:nth-child(1)::before{content:"#"}
-#fcl td:nth-child(4){order:-2}#fcl td:nth-child(4) .note{display:inline;margin-left:6px}
-#fcl td:nth-child(5){order:-2}
-#fcl td:nth-child(6){order:1;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
-#fcl td:nth-child(6)::before{content:"填寫人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
-#fcl td:nth-child(6) .names{display:inline}
-#fcl td:nth-child(7){order:2;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
-#fcl td:nth-child(7)::before{content:"審核人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
-#fcl td:nth-child(7) .names{display:inline}
-#fcl td:nth-child(7):empty{display:none}
-#fcl td:nth-child(8){order:3;flex:1 1 100%;margin-top:4px}
-/* 範本按鈕：未上傳＝玫瑰色虛線外框；已上傳＝綠底打勾，滑過顯示「重新上傳」 */
-.tplbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap,44px);min-width:calc(112px*var(--k,1));padding:0 14px;border-radius:var(--pill,999px);font:inherit;font-size:calc(15px*var(--k,1));font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;user-select:none;-webkit-user-select:none;transition:background-color .12s var(--ease),border-color .12s var(--ease),transform .12s var(--ease)}
-.tplbtn:active{transform:scale(.98)}
+#fcl td:nth-child(1){order:-3;flex:1 1 100%;font-size:calc(17px*var(--k,1));color:var(--ink);line-height:1.4}
+.fc-title{display:flex;align-items:baseline;gap:10px;min-width:0}
+.fc-code{flex:none;font-size:calc(15px*var(--k,1));font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.fc-name{min-width:0;font-weight:500;overflow-wrap:anywhere}
+#fcl td:nth-child(2){order:-2}#fcl td:nth-child(2) .note{display:inline;margin-left:6px}
+#fcl td:nth-child(3){order:-2}
+#fcl td:nth-child(4){order:1;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
+#fcl td:nth-child(4)::before{content:"填寫人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(4) .names{display:inline}
+#fcl td:nth-child(5){order:2;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
+#fcl td:nth-child(5)::before{content:"審核人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(5) .names{display:inline}
+#fcl td:nth-child(5):empty{display:none}
+#fcl td:nth-child(6){order:3;flex:1 1 100%;margin-top:4px}
+/* 範本欄：狀態膠囊＋圓形圖示鈕橫排；未上傳＝玫瑰底上傳圖示，已上傳＝綠底旋轉重新上傳圖示 */
+.tpl-wrap{display:inline-flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.tplbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;user-select:none;-webkit-user-select:none;transition:background-color .14s var(--ease),transform .12s var(--ease)}
+.tplbtn:active{transform:scale(.94)}
 .tplbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tplbtn:not(.on){border:1.5px dashed color-mix(in srgb,var(--accent) 75%,transparent);background:transparent;color:var(--accent)}
-.tplbtn:not(.on):hover{background:var(--lime);border-style:solid}
-.tplbtn.on{border:1.5px solid transparent;background:var(--okbg);color:var(--ok)}
-.tplbtn.on:hover{background:color-mix(in srgb,var(--okbg) 82%,var(--ok))}
-.tplbtn.on .b{display:none}
-.tplbtn.on:hover .a,.tplbtn.on:focus-visible .a{display:none}.tplbtn.on:hover .b,.tplbtn.on:focus-visible .b{display:inline}
-.tplbtn.busy{opacity:.55;pointer-events:none}
-.tplbtn.busy span{visibility:hidden;position:relative}.tplbtn.busy span::after{content:"上傳中…";visibility:visible;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-@media (min-width:600px) and (max-width:1023px){
+.tplbtn:not(.on){background:var(--lime);color:var(--accent)}
+.tplbtn:not(.on):hover{background:color-mix(in srgb,var(--lime) 78%,var(--accent))}
+.tplbtn.on{background:var(--okbg);color:var(--ok)}
+.tplbtn.on:hover{background:color-mix(in srgb,var(--okbg) 78%,var(--ok))}
+.tplbtn.busy{opacity:.6;pointer-events:none}
+.tplbtn.busy svg{animation:tplspin .85s linear infinite}
+@keyframes tplspin{to{transform:rotate(360deg)}}
+@media (min-width:600px) and (max-width:1179px){
  #fcl tr{padding:14px 20px;gap:6px 14px}
- #fcl td:nth-child(6),#fcl td:nth-child(7){flex:0 1 auto}
+ #fcl td:nth-child(4),#fcl td:nth-child(5){flex:0 1 auto}
+ #fcl td:nth-child(6){flex:0 0 auto;margin-top:0;margin-left:auto}
 }
 @media (min-width:1180px){
  #fcl table{display:table;width:100%;table-layout:fixed}
  #fcl thead{display:table-header-group}
  #fcl tbody{display:table-row-group}
  #fcl tr{display:table-row;padding:0;position:static}
- #fcl td,#fcl th{display:table-cell;padding:12px 8px!important;min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;vertical-align:top;font-size:calc(16px*var(--k,1));color:var(--ink)}
+ #fcl td,#fcl th{display:table-cell;padding:12px 10px!important;min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;vertical-align:middle;font-size:calc(16px*var(--k,1));color:var(--ink)}
  #fcl th{font-size:calc(15px*var(--k,1));color:var(--mute);white-space:nowrap!important}
  #fcl td{border-bottom:1px solid var(--line)}
  #fcl tr:last-child td{border-bottom:0}
- #fcl td:nth-child(1)::before,#fcl td:nth-child(6)::before,#fcl td:nth-child(7)::before{content:none}
- /* 欄寬：填寫人、審核人固定為「兩個人名」寬，第三個人名換到第二行；省下的空間給表單名稱 */
- #fcl td:nth-child(1),#fcl th:nth-child(1){width:calc(40px*var(--k,1) + 22px);padding-left:14px!important;white-space:nowrap!important}
- #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(44px*var(--k,1) + 16px);white-space:nowrap!important}
- #fcl td:nth-child(3),#fcl th:nth-child(3){width:auto;font-size:inherit;font-weight:400}
- #fcl td:nth-child(4),#fcl th:nth-child(4){width:9%;white-space:nowrap!important}
- #fcl td:nth-child(4) .note{display:block;margin-left:0;white-space:normal}
- #fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(84px*var(--k,1) + 16px);white-space:nowrap!important}
- #fcl td:nth-child(6),#fcl th:nth-child(6),#fcl td:nth-child(7),#fcl th:nth-child(7){width:calc(130px*var(--k,1) + 16px)}
- #fcl td:nth-child(6) .names,#fcl td:nth-child(7) .names{display:block;min-width:0;max-width:none;white-space:normal}
- #fcl td:nth-child(7){display:table-cell!important}
- #fcl td:nth-child(8),#fcl th:nth-child(8){position:static;width:calc(116px*var(--k,1) + 22px);padding-right:14px!important;text-align:center;margin:0}
- #fcl td:nth-child(8) .tplbtn{margin:-9px 0}
+ #fcl td:nth-child(4)::before,#fcl td:nth-child(5)::before{content:none}
+ /* 欄寬：項次・序號併入表單欄；填寫人、審核人固定「兩個人名」寬；範本欄膠囊＋圓鈕同列 */
+ #fcl td:nth-child(1),#fcl th:nth-child(1){width:auto;padding-left:16px!important;font-size:inherit}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(68px*var(--k,1) + 20px);white-space:nowrap!important}
+ #fcl td:nth-child(2) .note{display:block;margin-left:0;white-space:normal}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:calc(84px*var(--k,1) + 20px);white-space:nowrap!important}
+ #fcl td:nth-child(4),#fcl th:nth-child(4),#fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(130px*var(--k,1) + 20px)}
+ #fcl td:nth-child(4) .names,#fcl td:nth-child(5) .names{display:block;min-width:0;max-width:none;white-space:normal}
+ #fcl td:nth-child(5){display:table-cell!important}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){position:static;width:calc(136px*var(--k,1) + 26px);padding-right:16px!important;text-align:right;margin:0}
+ #fcl td:nth-child(6) .tplbtn{width:40px;height:40px}
  #fcl .names .nm{white-space:nowrap}
  #fcl .names .nm+.nm::before{content:none}
  #fcl .names .nm:not(:last-child)::after{content:"、";color:var(--mute)}
 }
 @media (min-width:1200px){
  #fcl td,#fcl th{padding:12px 12px!important;font-size:calc(17px*var(--k,1))}
- #fcl td:nth-child(1),#fcl th:nth-child(1){width:calc(40px*var(--k,1) + 30px);padding-left:18px!important}
- #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(44px*var(--k,1) + 24px)}
- #fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(84px*var(--k,1) + 24px)}
- #fcl td:nth-child(6),#fcl th:nth-child(6),#fcl td:nth-child(7),#fcl th:nth-child(7){width:calc(138px*var(--k,1) + 24px)}
- #fcl td:nth-child(8),#fcl th:nth-child(8){width:calc(116px*var(--k,1) + 30px);padding-right:18px!important}
+ #fcl td:nth-child(1),#fcl th:nth-child(1){padding-left:20px!important}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(72px*var(--k,1) + 24px)}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:calc(88px*var(--k,1) + 24px)}
+ #fcl td:nth-child(4),#fcl th:nth-child(4),#fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(138px*var(--k,1) + 24px)}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){width:calc(140px*var(--k,1) + 32px);padding-right:20px!important}
 }
 @media (min-width:600px){
  #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
@@ -1477,16 +1476,16 @@ async function admRules(f){
 }
 function admForms(el,list){
  const st={cov:false,q:String(window.tplFocus||"").trim().toLowerCase(),tpl:""};window.tplFocus=null;
- const UPI='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
- const OKI='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
- // 範本欄：狀態與上傳合成一顆。未上傳＝玫瑰色虛線「上傳」；已上傳＝綠底「✓ 已上傳」，滑過或聚焦時顯示「重新上傳」
+ const UPI='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+ const REI='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></svg>';
+ // 範本欄：狀態膠囊＋圓形圖示鈕。未上傳＝灰膠囊＋玫瑰圓鈕（上傳）；已上傳＝綠膠囊＋綠圓鈕（旋轉重新上傳）
  const tplCell=f=>{const t=f.tpl?`重新上傳範本（目前：${f.tplName||f.tplType||"已上傳"}）`:"上傳範本";
-  return `<td class="tplc"><label class="tplbtn${f.tpl?" on":""}" role="button" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}：${esc(f.name)}">${f.tpl?OKI+'<span class="a">已上傳</span><span class="b">重新上傳</span>':UPI+"<span>上傳</span>"}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></td>`};
+  return `<td class="tplc"><div class="tpl-wrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="tplbtn${f.tpl?" on":""}" role="button" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}：${esc(f.name)}">${f.tpl?REI:UPI}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td>`};
  const draw=()=>{
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
   const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
-  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:center">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
+  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:right">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td><div class="fc-title"><span class="note nw fc-code">${f.item?`${esc(f.item)}・${esc(f.no)}`:esc(f.no)}</span><span class="fc-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div></td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
    <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="pill s-未填">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td>${tplCell(f)}</tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const lb=i.closest("label");lb.classList.add("busy");const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}else{lb.classList.remove("busy");i.value=""}});
   $$(".tplbtn",el).forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();b.querySelector("input").click()}});
