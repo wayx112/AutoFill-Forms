@@ -1278,7 +1278,7 @@ function admStaff(el,pg){
    <div class="g2"><div class="f"><label class="lab" for="st_name">姓名</label><input id="st_name" name="name" value="${esc(a.name||"")}"></div>
    <div class="f"><label class="lab" for="st_title">職稱</label><input id="st_title" name="title" value="${esc(a.title||"")}"></div>
    <div class="f"><label class="lab" for="st_campus">院區</label><select id="st_campus" name="campus"><option value="">（未設定）</option>${camps.map(c=>`<option ${c===a.campus?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-   <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist><span class="hint">填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務等人員名單</span></div>
+   <div class="f"><label class="lab" for="st_dept">部門</label><input id="st_dept" name="dept" list="dlist" autocomplete="off" value="${esc(a.dept||"")}"><datalist id="dlist">${deptsAll.map(d=>`<option value="${esc(d)}">`).join("")}</datalist><span class="hint">填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務等人員名單</span></div>
    <div class="f"><label class="lab" for="st_id">帳號</label><input id="st_id" name="id" value="${esc(a.id||"")}" autocapitalize="off"></div>
    ${a.hasPw?"":`<div class="f"><label class="lab" for="st_pw">密碼（留白＝由同仁首次登入自設）</label><input id="st_pw" name="pw" type="password" autocomplete="new-password"></div>`}
    <div class="f"><label class="lab" for="st_role">系統職位</label><select id="st_role" name="role"><option value="">（不能登入）</option>${ROLES.map(r=>`<option ${r===a.role?"selected":""}>${r}</option>`).join("")}</select></div>
