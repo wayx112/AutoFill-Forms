@@ -108,7 +108,7 @@ button.card{appearance:none}
 .alert{background:var(--coralbg);color:var(--ink);padding:14px 18px;border-radius:var(--r2);margin:0 0 16px}
 .info{background:var(--lime);padding:14px 18px;border-radius:var(--r2);margin:0 0 16px}
 .pill{display:inline-block;font-size:calc(14px*var(--k,1));padding:2px 10px;border-radius:99px;background:var(--soft);white-space:nowrap;font-weight:600}
-.pill.s-草稿,.pill.today{background:var(--warnbg);color:var(--warn)}.pill.s-送審{background:var(--lime);color:var(--accent)}.pill.s-核可{background:var(--okbg);color:var(--ok)}.pill.s-退回,.pill.late{background:var(--coralbg);color:var(--coral)}.pill.s-未填{background:var(--soft);color:var(--mute);font-weight:400}
+.pill.s-草稿,.pill.today{background:var(--warnbg);color:var(--warn)}.pill.s-送審,.pill.s-待複核{background:var(--lime);color:var(--accent)}.pill.s-核可{background:var(--okbg);color:var(--ok)}.pill.s-退回,.pill.late{background:var(--coralbg);color:var(--coral)}.pill.s-未填{background:var(--soft);color:var(--mute);font-weight:400}
 /* 表格 */
 table{border-collapse:collapse;width:100%;font-size:calc(17px*var(--k,1))}
 th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -1127,7 +1127,8 @@ async function viewRecord(q){
  app.innerHTML=`<button class="back" onclick="go('form/${esc(AL(f.no))}')">‹ 返回紀錄列表</button>
   <div class="head2"><h2>${esc(f.name)}</h2><span class="note">${esc(title)}</span>${pill(r.status)}</div>
   ${r.status==="退回"?`<div class="alert"><b>被 ${esc(r.reviewer)} 退回：</b>${esc(r.comment)}</div>`:""}
-  ${r.status==="核可"?`<div class="info">已由 ${esc(r.reviewer)} 於 ${esc(String(r.reviewed).slice(0,16))} 核可。${r.comment?"意見："+esc(r.comment):""}</div>`:""}
+  ${r.status==="核可"?(r.reviewer?`<div class="info">${r.checker?`已由 ${esc(r.reviewer)} 審核、${esc(r.checker)} 複核`:`已由 ${esc(r.reviewer)}`} 於 ${esc(String(r.checked||r.reviewed).slice(0,16))} 核可。${r.comment?"意見："+esc(r.comment):""}</div>`:`<div class="info">已送出，免審核（${esc(String(r.submitted||"").slice(0,16))}）。</div>`):""}
+  ${r.status==="待複核"?`<div class="info">已由 ${esc(r.reviewer)} 審核，等待另一位管理員複核。</div>`:""}
   ${!R.can.edit&&!r.status?`<div class="info">你可以檢視這張表，但不是負責填寫的人。</div>`:""}
   <div id="flagbox"></div><div id="draftbox"></div>
   ${R.prev?`<div class="bar"><button type="button" class="chip" id="prevb">看上一份（${esc(R.prev.label)}）</button></div>`:""}
@@ -1152,7 +1153,7 @@ function renderActs(){
   markMiss(ck.probs);const more=ck.probs.length-8;
   modal(`<h3>還有 ${ck.probs.length} 個地方要補</h3><p class="note" style="margin:0">補好之後再按「送出審核」。內容可以先按「儲存草稿」保留。</p><ul class="probs">${ck.probs.slice(0,8).map(p=>`<li>${esc(p.text)}</li>`).join("")}${more>0?`<li>…還有 ${more} 項</li>`:""}</ul><div class="row"><button class="btn" data-x>去補填</button></div>`);
   $("#amsg").textContent="還有 "+ck.probs.length+" 個地方要補"});
- on("bok",async()=>{try{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain("已核可")}catch(e){toast(errText(e),"err")}});
+ on("bok",async()=>{try{R=await call("reviewRecord",R.rec.id,true,"");viewRecordAgain(R.rec.status==="待複核"?"已審核，等待另一位管理員複核":"已核可")}catch(e){toast(errText(e),"err")}});
  on("bback",async()=>{const m=modal(`<h3>退回</h3><div class="f"><label class="lab" for="bc">退回意見（必填）</label><textarea id="bc"></textarea></div><div class="row"><button class="btn gray" data-x>取消</button><button class="btn danger" id="bcgo">退回</button></div>`);
   $("#bcgo",m).onclick=async()=>{try{R=await call("reviewRecord",R.rec.id,false,$("#bc",m).value);m.remove();viewRecordAgain("已退回")}catch(e){toast(errText(e),"err")}}});
  const ex=fmt=>async()=>{if(R.dirty){toast("請先存檔再輸出","err");return}$("#amsg").textContent="輸出中，約需 10–20 秒…";try{showFiles(await call("exportRecord",R.rec.id,fmt));$("#amsg").textContent="已輸出"}catch(e){$("#amsg").textContent="輸出失敗";toast(errText(e),"err")}};
@@ -1194,7 +1195,7 @@ async function viewOverview(){
  await fresh("overview",[],o=>{const t=o.tot;
  const st=store.get("rf_ovf")||{g:"",late:false,fk:""};
  const draw=()=>{
-  const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="核可"))));
+  const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="待複核"||c.status==="核可"))));
   $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(AL(r.no))}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
    <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`<span class="nw">${esc(c.label)}</span> ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?`<div class="names">${r.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
  };
@@ -1519,6 +1520,7 @@ function admTemplates(el,list){
 }
 const FILL_OPTS=[["按鈕留白","按鈕文字與邊緣留空白",""],["凱琳表單也提醒","凱琳的表單也提醒",""],["表單頁顯示凱琳表單","表單頁顯示凱琳的表單",""],["顯示全部打勾按鈕","顯示快速勾選按鈕",""],["全部欄位必填","全部欄位必填（備註除外）",""]];
 const NOTIF_OPTS=[["日曆通知","Google 日曆提醒",""]];
+ const REVIEW_OPTS=[["關閉審核","關閉審核（送出即定案）","是＝送出後直接定案，不需要審核；審核頁與待辦隱藏"],["管理者審核需他人複核","管理者審核需他人複核","是＝管理員核可的紀錄先變成「待複核」，要由另一位管理員按核可才定案；填寫的人和審核的人都不能複核（關閉審核時無效）"]];
 const FILL_PROP={"日曆通知":"calOn","按鈕留白":"roomy","凱琳表單也提醒":"remindSys","表單頁顯示凱琳表單":"showSys","顯示全部打勾按鈕":"tickAll","全部欄位必填":"allReq"};
 function fillOptsHtml(v,opts,title,desc){
  opts=opts||FILL_OPTS;
@@ -1526,7 +1528,7 @@ function fillOptsHtml(v,opts,title,desc){
 }
 function admSettings(el,s){
  const v=s.values,keys=["機構名稱","院區清單","通知方式","提前提醒天數","逾期通知主管天數","每日提醒時間","啟用日期","輸出資料夾ID","附件資料夾ID","範本資料夾ID"];
- el.innerHTML=`${fillOptsHtml(s.values)}${fillOptsHtml(s.values,NOTIF_OPTS,"通知")}<div class="sheet"><h2>通知與排程</h2><div class="fields">
+ el.innerHTML=`${fillOptsHtml(s.values)}${fillOptsHtml(s.values,NOTIF_OPTS,"通知")}${fillOptsHtml(s.values,REVIEW_OPTS,"審核規則","管理員的審核要不要再經過另一位管理員。")}<div class="sheet"><h2>通知與排程</h2><div class="fields">
    <div class="f wide"><span class="lab">網站網址</span><span>${s.url?`<a class="url-wrap" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>`:'<span class="note">部署後才會有</span>'}</span></div>
    <div class="f"><span class="lab">每日排程</span><span>${s.trigger?'<span class="pill s-核可">已安裝</span>':'<span class="pill late">尚未安裝</span>'}</span><button class="btn ghost" id="btrig" style="align-self:flex-start">${s.trigger?"重新安裝":"安裝每日排程"}</button></div>
    <div class="f wide"><div class="calcard"><span class="calic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div class="calt"><b>日曆提醒</b><span class="note">${s.calendar?"已建立「例行表單提醒」日曆，各表的期限會自動加入。":"尚未建立。按「同步日曆」第一次建立。"}日曆由部署者帳號擁有，第一次請由該帳號按一次同步，之後管理員可直接開啟。</span></div><div class="calbtns">${s.calendar?`<a class="btn gray" href="${esc(s.calendar)}" target="_blank" rel="noopener" style="text-decoration:none">開啟日曆</a>`:""}<button class="btn ghost" id="bcal">同步日曆</button></div></div></div>
@@ -1538,7 +1540,7 @@ function admSettings(el,s){
    <div class="f wide"><div class="err" id="werr" role="alert"></div><button class="btn ghost" style="align-self:flex-start">${s.worker?"重新同步":"連接並同步"}</button></div></div></form>
   <form class="sheet" id="sf"><h2>設定值</h2><div class="fields">${keys.map((k,i)=>`<div class="f${/資料夾/.test(k)?" wide":""}"><label class="lab" for="sf_${i}">${esc(k)}</label>${k==="通知方式"?`<select id="sf_${i}" name="${k}">${["日曆","Email","兩者","關閉"].map(o=>`<option ${o===v[k]?"selected":""}>${o}</option>`).join("")}</select>`:(k==="啟用日期"?dtHtml("date",`id="sf_${i}" name="${k}"`,v[k]):`<input id="sf_${i}" name="${k}" value="${esc(v[k]||"")}">`)}${s.notes[k]?`<span class="hint">${esc(s.notes[k])}</span>`:""}</div>`).join("")}
    <div class="f wide"><div class="err" id="serr" role="alert"></div><button class="btn" style="align-self:flex-start">儲存設定</button></div></div></form>`;
- $$("[data-opt]",el).forEach(i=>i.onchange=async()=>{const k=i.dataset.opt;try{await call("saveSettings",{[k]:i.value});if(S.boot&&S.boot.opts)S.boot.opts[FILL_PROP[k]]=i.value==="是";document.body.classList.toggle("roomy",!!(S.boot&&S.boot.opts&&S.boot.opts.roomy));toast("已儲存")}catch(er){toast(errText(er),"err")}});
+ $$("[data-opt]",el).forEach(i=>i.onchange=async()=>{const k=i.dataset.opt;try{await call("saveSettings",{[k]:i.value});if(S.boot&&S.boot.opts&&FILL_PROP[k])S.boot.opts[FILL_PROP[k]]=i.value==="是";document.body.classList.toggle("roomy",!!(S.boot&&S.boot.opts&&S.boot.opts.roomy));toast("已儲存")}catch(er){toast(errText(er),"err")}});
  $("#sf").onsubmit=async e=>{e.preventDefault();const o={};keys.forEach(k=>o[k]=e.target[k].value);try{admSettings(el,await call("saveSettings",o));toast("已儲存")}catch(er){$("#serr").textContent=errText(er)}};
  $("#wf").onsubmit=async e=>{e.preventDefault();const b=$("button",e.target);b.disabled=true;b.textContent="同步中…";$("#werr").textContent="";
   try{const x=await call("connectWorker",{url:e.target.url.value,key:e.target.key.value});toast("已同步到 Cloudflare");admSettings(el,await call("getSettings"))}catch(er){$("#werr").textContent=errText(er);b.disabled=false;b.textContent="再試一次"}};

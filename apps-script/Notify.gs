@@ -258,13 +258,13 @@ function getSettings() {
 function saveSettings(o) {
   need_(LV.系統管理員);
   o = o || {};
-  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白'];
+  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
   withLock_(function () {
     ok.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
       if (k === '通知方式' && !/^(日曆|Email|兩者|關閉)$/.test(v)) throw new Error('bad_setting');
-      if (/^(日曆通知|凱琳表單也提醒|表單頁顯示凱琳表單|顯示全部打勾按鈕|全部欄位必填|按鈕留白)$/.test(k) && !/^(是|否)$/.test(v)) throw new Error('bad_setting');
+      if (/^(日曆通知|凱琳表單也提醒|表單頁顯示凱琳表單|顯示全部打勾按鈕|全部欄位必填|按鈕留白|管理者審核需他人複核|關閉審核)$/.test(k) && !/^(是|否)$/.test(v)) throw new Error('bad_setting');
       if (/天數|時間/.test(k) && !/^\d{1,2}$/.test(v)) throw new Error('bad_setting');
       if (k === '啟用日期' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_setting');
       saveSetting_(k, v);
