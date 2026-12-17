@@ -35,7 +35,7 @@ h1{font-size:clamp(24px,3vw,30px);line-height:1.25;margin:2px 0 0;font-weight:70
 .me{margin-left:auto;position:relative;align-self:flex-start}
 .me summary{list-style:none}.me summary::-webkit-details-marker{display:none}
 .me-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));box-shadow:var(--popsh);border:1px solid var(--popborder);border-radius:var(--r3)}
-.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -8px}
 .tdiv{flex:none;align-self:center;width:1px;height:22px;margin:0 6px;background:var(--line)}.tab{appearance:none;flex:none;border:0;background:transparent;color:var(--mute);font:inherit;font-size:calc(17px*var(--k,1));padding:10px 14px;min-height:var(--tap);transition:color .12s var(--ease);cursor:pointer;position:relative;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .tab:hover{color:var(--ink)}
 .tab[aria-current=page]{color:var(--ink);font-weight:600}
@@ -178,6 +178,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .modal-x:hover{background:var(--soft);color:var(--ink)}
 @keyframes pop{from{opacity:0;transform:translateY(12px)}}
 .modal-in h3{margin:0 0 8px;padding-right:44px;font-size:calc(22px*var(--k,1));color:var(--ink)}.modal-in .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.modal-in .row:last-child{position:sticky;bottom:0;z-index:2;background:var(--surface);padding:12px 0 0;margin-bottom:0;border-top:1px solid var(--line)}
 /* 分段控制：選取的膠囊會滑到點選的選項（--i 第幾個、--n 共幾個，由 segSync() 設定） */
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;background:var(--fill);border-radius:var(--pill);isolation:isolate}
 .seg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,3));transform:translateX(calc(var(--i,0) * 100%));border-radius:var(--pill);background:var(--segsel);box-shadow:0 1px 2px rgb(0 0 0 / .12),0 2px 6px rgb(0 0 0 / .08);transition:transform .32s cubic-bezier(.3,1.2,.5,1)}
@@ -197,7 +198,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 @media(max-width:600px){.duty{grid-template-columns:1fr auto}.duty .dp{grid-column:1/-1}.de{font-size:calc(18px*var(--k,1));color:var(--mute);font-weight:400}.de span{display:none}.de::after{content:"›"}.pick label{min-height:48px}}
 /* 管理：手機先寫（600px 以下 3×2 格狀全顯示不裁切；600–1023px 平板頂部單列讓主區滿寬；1024px 以上左側欄） */
 .adm{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
-.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 .side a{display:flex;align-items:center;justify-content:center;padding:8px 6px;min-height:44px;color:var(--ink);text-decoration:none;border-radius:var(--pill);background:var(--fill);border:0;box-shadow:none;white-space:nowrap;text-align:center;transition:background-color .12s var(--ease),color .12s var(--ease)}
 .side a b{font-size:calc(14px*var(--k,1));font-weight:600;line-height:1.2}.side a span{display:none}
 .side a:hover{background:var(--soft)}
@@ -205,7 +206,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .adm-main>h2.sec{margin-top:4px}
 @media(min-width:600px){
  .adm{gap:16px}
- .side{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+ .side{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
  .side a{flex:0 0 auto;padding:8px 16px;border-radius:var(--pill);background:transparent;border-color:transparent;box-shadow:none}
  .side a b{font-size:calc(16px*var(--k,1))}
 }
@@ -713,7 +714,8 @@ function pickStaff(m,name,list){
  const nameOf=v=>{const a=byKey(v);return a?a.name:v};
  const box=document.createElement("div"); box.className="pickbox";
  const sel=document.createElement("select"); sel.setAttribute("aria-label","加入同仁");
- sel.innerHTML='<option value="">＋ 選擇同仁加入…</option>'+list.filter(a=>a.on!==false).map(a=>`<option value="${esc(a.id||a.name)}">${esc(a.name)}（${esc(a.campus||"未設院區")}）</option>`).join("");
+ const cnt={};list.forEach(a=>{cnt[a.name]=(cnt[a.name]||0)+1});
+ sel.innerHTML='<option value="">＋ 選擇同仁加入…</option>'+list.filter(a=>a.on!==false).map(a=>`<option value="${esc(a.id||a.name)}">${esc(a.name)}${cnt[a.name]>1?`｜${esc(a.role||a.title||"無職務")}`:""}（${esc(a.campus||"未設院區")}）</option>`).join("");
  const chips=document.createElement("div"); chips.className="chips";
  const cur=()=>inp.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
  const save=arr=>{inp.value=arr.join("、");draw()};
@@ -764,6 +766,7 @@ window.addEventListener("unhandledrejection",e=>{app.insertAdjacentHTML("afterbe
 let busy=0;
 async function route(){
  const h=CUR||"todo",p=h.split("/"),me=++busy;
+ if(p[0]!=="form")window.backTo=null;
  renderTabs({todo:"todo",forms:"forms",form:"forms",fill:"forms",rec:"forms",new:"forms",review:"review",overview:"overview",admin:"admin"}[p[0]]||"todo");
  if(!(p[0]==="admin"&&app.querySelector(".adm > .side")))app.innerHTML=SKEL; // 管理內切換分頁時保留左側選單
  try{
@@ -848,7 +851,7 @@ async function viewForm(no){
   body=`<div class="bar">${x.canFill?`<button class="btn" onclick="go('new/${esc(AL(f.no))}')">＋ 新增一筆</button>`:""}</div>
    ${x.records.length?`<div class="scroll stack-tbl"><table><thead><tr><th>日期</th><th>摘要</th><th>狀態</th><th>填寫人</th></tr></thead><tbody>${x.records.map(r=>`<tr class="go" tabindex="0" onclick="go('rec/${esc(r.id)}')"><td class="nw">${esc(r.label)}</td><td class="st-main">${esc(r.summary||r.label)}</td><td>${pill(r.status)}</td><td>${esc(r.byName)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>還沒有紀錄</b>有發生時按「新增一筆」。</div>`}`;
  }
- app.innerHTML=`<button class="back" onclick="go('forms')">‹ 表單列表</button><div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
+ app.innerHTML=`${window.backTo==="overview"?`<button class="back" onclick="go('overview')">‹ 返回總覽</button>`:`<button class="back" onclick="go('forms')">‹ 表單列表</button>`}<div class="head2"><h2>${esc(f.name)}</h2></div>${info}${body}`;
  const mx=$("#mx");if(mx)mx.onclick=async()=>{mx.disabled=true;mx.textContent="輸出中…";try{showFiles(await call("exportMonth",f.no,$("#mm").value))}catch(e){toast(errText(e),"err")}mx.disabled=false;mx.textContent="輸出月彙整"};
  });
 }
@@ -1200,7 +1203,7 @@ async function viewOverview(){
  const st=store.get("rf_ovf")||{g:"",late:false,fk:""};
  const draw=()=>{
   const rows=o.rows.filter(r=>r.ready&&(!st.g||String(r.item).startsWith(st.g))&&(!st.late||r.late)&&(st.fk!=="un"||!r.assignees.length)&&(st.fk!=="done"||(r.cur.length&&r.cur.every(c=>c.status==="送審"||c.status==="待複核"||c.status==="核可"))));
-  $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="go('form/${esc(AL(r.no))}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
+  $("#ol").innerHTML=rows.length?`<table><thead><tr><th>項次</th><th>表單</th><th>週期</th><th>本期</th><th>逾期</th><th>負責</th></tr></thead><tbody>${rows.map(r=>`<tr class="go${r.late?" late":""}" tabindex="0" onclick="window.backTo='overview';go('form/${esc(AL(r.no))}')"><td class="nw">${esc(r.item)}</td><td>${esc(r.name)}</td><td class="nw">${esc(r.cycles.join("、"))}</td>
    <td>${r.event?`<span class="note">事件型，共 ${r.count} 筆</span>`:r.cur.map(c=>`<span class="nw">${esc(c.label)}</span> ${pill(c.status)}`).join("<br>")}</td><td class="nw">${r.late?`<span class="pill late">逾期 ${r.late} 期</span>`:""}</td><td>${r.assignees.length?`<div class="names">${r.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未指派</span>'}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合條件的表單</b>調整上方篩選條件即可查看全部表單。</div>`;
  };
  const isCardOn=c=>c==="forms"?!st.fk&&!st.late&&!st.g:c==="late"?st.late:c===st.fk;
@@ -1244,7 +1247,15 @@ async function viewAdmin(sub){
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
  if(sub==="templates")return admTemplates(el,await call("listFormConfig"));
  if(sub==="settings")return admSettings(el,await call("getSettings"));
- if(sub==="log"){const l=await call("getLog",300);el.innerHTML=l.length?`<div class="logs">${l.map(r=>`<button type="button" class="logr" aria-expanded="false"><span class="lt">${esc(r[0])}</span><span class="lw">${esc(r[2]||r[1])}</span><span class="la">${esc(r[3])}</span><span class="lx">${esc(r[4])}</span><span class="ld">${esc(r[5])}</span></button>`).join("")}</div>`:'<div class="empty"><b>目前還沒有修改紀錄</b>人員、表單設定或紀錄異動時會記在這裡。</div>';$$(".logr").forEach(b=>b.onclick=()=>b.setAttribute("aria-expanded",String(b.getAttribute("aria-expanded")!=="true")))}
+ if(sub==="log"){const l=await call("getLog",300);
+  const human=d=>{try{const o=JSON.parse(d);if(o&&typeof o==="object")return Object.entries(o).filter(([k,v])=>v!==null&&v!=="").map(([k,v])=>`${k}：${typeof v==="object"?JSON.stringify(v):v}`).join("；")}catch(e){}return String(d||"")};
+  const acts=[...new Set(l.map(r=>r[3]).filter(Boolean))];const ls={q:"",act:""};
+  const drawLog=()=>{const q=ls.q.trim().toLowerCase();const rows=l.filter(r=>(!ls.act||r[3]===ls.act)&&(!q||[r[0],r[1],r[2],r[3],r[4],r[5]].join(" ").toLowerCase().includes(q)));
+   $("#logl",el).innerHTML=rows.length?`<div class="logs">${rows.map(r=>`<button type="button" class="logr" aria-expanded="false"><span class="lt">${esc(r[0])}</span><span class="lw">${esc(r[2]||r[1])}</span><span class="la">${esc(r[3])}</span><span class="lx">${esc(r[4])}</span><span class="ld">${esc(human(r[5]))}</span></button>`).join("")}</div>`:'<div class="empty"><b>沒有符合的紀錄</b>試試換個關鍵字或動作。</div>';
+   $$(".logr",el).forEach(b=>b.onclick=()=>b.setAttribute("aria-expanded",String(b.getAttribute("aria-expanded")!=="true")))};
+  if(!l.length){el.innerHTML='<div class="empty"><b>目前還沒有修改紀錄</b>人員、表單設定或紀錄異動時會記在這裡。</div>';}
+  else{el.innerHTML=`<div class="bar"><input type="search" id="lq" class="fq" aria-label="搜尋修改紀錄" placeholder="搜尋人員、動作或內容"><select id="lact" aria-label="動作類型" class="sq-sel"><option value="">所有動作</option>${acts.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div><div id="logl"></div>`;
+   $("#lq",el).oninput=e=>{ls.q=e.target.value;drawLog()};$("#lact",el).onchange=e=>{ls.act=e.target.value;drawLog()};drawLog()}}
 }
 function admStaff(el,pg){
  const list=pg.list,camps=pg.campuses||[];
@@ -1264,10 +1275,13 @@ function admStaff(el,pg){
   const q=st.q.trim().toLowerCase();
   const rows=list.filter(a=>(st.off||a.on)&&(!st.camp||campOf(a)===st.camp)&&(!st.role||(st.role==="none"?!a.role:a.role===st.role))&&(!q||[a.name,a.title,a.id,a.titles,a.dept,a.email].join(" ").toLowerCase().includes(q)));
   const on=rows.filter(a=>a.on&&a.dept!=="管理員"),login=on.filter(a=>a.role);
-  $("#sfig").innerHTML=`<div class="fig"><b>${on.length}</b><span>在職人員</span></div><div class="fig"><b>${login.length}</b><span>可以登入</span></div><div class="fig${login.some(a=>!a.hasPw)?" warn":""}"><b>${login.filter(a=>!a.hasPw).length}</b><span>還沒設密碼</span></div><div class="fig${login.some(a=>!a.email)?" warn":""}"><b>${login.filter(a=>!a.email).length}</b><span>沒有 Email</span></div>`;
+  const figBtn=(k,n,l,w)=>`<button type="button" class="fig${w?" warn":""}" data-fig="${k}" aria-pressed="${(st.fig||"all")===k}"><b>${n}</b><span>${l}</span></button>`;
+  $("#sfig").innerHTML=figBtn("all",on.length,"在職人員")+figBtn("login",login.length,"可以登入")+figBtn("nopw",login.filter(a=>!a.hasPw).length,"還沒設密碼",login.some(a=>!a.hasPw))+figBtn("noemail",login.filter(a=>!a.email).length,"沒有 Email",login.some(a=>!a.email));
+  $$("#sfig [data-fig]").forEach(b=>b.onclick=()=>{st.fig=b.dataset.fig==="all"?"":b.dataset.fig;draw()});
+  const figOk=a=>st.fig==="login"?!!a.role:st.fig==="nopw"?!!(a.role&&!a.hasPw):st.fig==="noemail"?!a.email:true;
   const cs=allC.filter(c=>!st.camp||c===st.camp),empty=st.camp?[]:cs.filter(c=>!rows.some(a=>campOf(a)===c));
   $("#slist").innerHTML=(empty.length&&!q&&!st.role?`<p class="note">尚無人員的院區：${empty.map(esc).join("、")}。新增人員時選擇院區即可加入。</p>`:"")+cs.filter(c=>empty.indexOf(c)<0).map(c=>{
-   const ps=rows.filter(a=>campOf(a)===c);
+   const ps=rows.filter(a=>figOk(a)&&campOf(a)===c);
    if(!ps.length&&(q||st.role))return "";
    const depts={};ps.forEach(a=>{const d=a.dept||"未分部門";(depts[d]=depts[d]||[]).push(a)});
    const ds=Object.keys(depts).sort((x,y)=>(x==="未分部門")-(y==="未分部門")||x.localeCompare(y,"zh-Hant"));
@@ -1472,7 +1486,7 @@ function admForms(el,list){
     <div class="tplbox">
      <div class="g2">
       <div class="f"><label class="lab" for="fc_scStart" style="font-size:calc(14px*var(--k,1))">最初填寫日期</label>${dtHtml("date",'id="fc_scStart" name="scStart"',sc.start||"")}</div>
-      <div class="f"><label class="lab" for="fc_scN" style="font-size:calc(14px*var(--k,1))">間隔</label><div style="display:flex;gap:6px"><input id="fc_scN" name="scN" type="number" min="1" max="365" placeholder="例：2" value="${esc(ivN)}" style="flex:1"><select name="scU" aria-label="間隔單位" style="flex:1">${["天","週","月","年"].map(u=>`<option ${u===ivU?"selected":""}>${u}</option>`).join("")}</select></div></div>
+      <div class="f"><label class="lab" for="fc_scN" style="font-size:calc(14px*var(--k,1))">間隔</label><div style="display:flex;gap:6px"><input id="fc_scN" name="scN" type="number" min="1" max="365" placeholder="例：2" value="${esc(ivN)}" style="flex:1 1 120px;min-width:120px"><select name="scU" aria-label="間隔單位" style="flex:1 1 120px;min-width:120px">${["天","週","月","年"].map(u=>`<option ${u===ivU?"selected":""}>${u}</option>`).join("")}</select></div></div>
       <div class="f"><label class="lab" for="fc_scDom" style="font-size:calc(14px*var(--k,1))">每月幾號（1–31）</label><input id="fc_scDom" name="scDom" type="number" min="1" max="31" placeholder="例：15" value="${esc(sc.dom||"")}"></div>
       <div class="f"><label class="lab" for="fc_scMd" style="font-size:calc(14px*var(--k,1))">每年月日（月/日）</label><input id="fc_scMd" name="scMd" placeholder="例：3/31" value="${esc(sc.md||"")}"></div>
      </div>
@@ -1525,7 +1539,7 @@ function admTemplates(el,list){
  const draw=()=>{
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
   const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.assignees.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
-  $("#tplcount").textContent=`範本已上傳 ${scope.filter(f=>f.tpl).length} ／ 共 ${scope.length} 張`;
+  const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
   $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td><div class="tl-row"><div class="tl-info"><span class="note nw">${esc(f.item)}・${esc(f.no)}</span><span class="tl-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:120px;min-height:44px;padding:0 16px;justify-content:center;cursor:pointer;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>${f.tpl?"重新上傳":"上傳範本"}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
  };
