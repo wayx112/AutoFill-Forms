@@ -229,10 +229,10 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 .tplc{white-space:nowrap}.tplf{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:220px;min-height:36px}.tplf span:last-child{overflow:hidden;text-overflow:ellipsis}.tplf:hover span:last-child{text-decoration:underline;color:var(--accent)}
 .tpt{flex:none;font-size:calc(13px*var(--k,1));font-weight:700;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--mute)}.tpt.t-文件{background:var(--infobg);color:var(--info)}.tpt.t-試算表{background:var(--okbg);color:var(--ok)}.tpt.t-PDF{background:var(--coralbg);color:var(--coral)}
 .tplbox .tplf{max-width:none}.chip.upl{min-height:36px;padding:6px 12px;font-size:calc(14px*var(--k,1))}.tplbox{display:grid;gap:8px;border:1px dashed var(--line);border-radius:var(--r1);padding:12px}
-@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}#tcov{border:0;background:var(--fill)}#tcov[aria-pressed=true]{background:var(--lime)}}
+@media(max-width:600px){.chip.upl{min-height:44px;padding:8px 14px}}
 /* 表單設定表格：表單名稱不要被擠成直條，範本與審核人不換行，減少大空白 */
 #sf .fields>.f{display:flex;flex-direction:column}
-#fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}#fcl td:nth-child(2),#fcl td:nth-child(4),#fcl td:nth-child(5),#fcl td:nth-child(7){white-space:nowrap}#fcl td:nth-child(3){min-width:170px}#fcl .names{max-width:170px}#fcl td:nth-child(8){min-width:110px}
+#fcl{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 .sheet>p,.sheet>.note{margin:0;padding:0 24px}@media(max-width:600px){.sheet>p,.sheet>.note{padding:0 16px}}
 /* 全站隱藏捲軸（仍可用滑鼠滾輪、觸控捲動） */
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -345,8 +345,8 @@ html{-webkit-tap-highlight-color:transparent}
  .bar>input,.bar>.grow,.bar .sq-inp,.bar>.seg{flex:1 1 100%;max-width:none;width:100%}
  .bar>.btn:not(.ghost):not(.gray):not(.danger){flex:1 1 100%;min-height:var(--tap)}
  .bar .sq-sel{flex:1 1 150px;max-width:none;width:auto}
- .bar #fq,.bar #tq{order:-2}
- .bar #ttplseg{order:-1}
+ .bar #fq{order:-2}
+ .bar #ftplseg{order:-1}
  .bar #tplcount{margin-left:auto;font-size:calc(14px*var(--k,1))}
  .mexport{margin-left:0;width:100%}.mexport input[type=month]{flex:1 1 0;min-width:0}
  .calbtns{margin-left:0;width:100%}.calbtns>*{flex:1 1 0}
@@ -449,7 +449,6 @@ html{-webkit-tap-highlight-color:transparent}
 .names .nm{display:inline;padding:0;border:0;background:none;font-size:inherit;white-space:normal}
 .names .nm+.nm::before{content:"、";color:var(--mute)}
 #fcl .names{max-width:none}
-#fcl td:nth-child(6){min-width:11em}
 @media(max-width:600px){#fcl td{padding:6px 6px}}
 .fq{flex:1 1 220px;max-width:360px;min-width:180px;min-height:44px;font:inherit;font-size:calc(16px*var(--k,1));padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill);background:var(--surface);color:var(--ink)}
 .url-wrap{display:inline-block;padding:6px 0;min-height:44px;overflow-wrap:anywhere;word-break:break-all;line-height:1.5}
@@ -477,90 +476,118 @@ html{-webkit-tap-highlight-color:transparent}
 /* 使用者選單：區塊之間留足間距 */
 .me-pop .f+.f{margin-top:14px}
 .me-pop .row{margin-top:16px}
-/* 表單設定（#fcl）：手機先寫，1024px 以下改卡片列、免左右捲動；1024px 以上固定欄寬表格全顯示 */
+/* 表單設定（#fcl）：手機先寫，1180px 以下固定格線卡片；1180px 以上固定欄寬與列高表格，按鍵位置固定不被文字推擠 */
 #fcl{overflow:hidden;overflow:clip}
 #fcl table,#fcl tbody{display:block;width:100%;min-width:0!important}
 #fcl thead{display:none}
-#fcl tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:14px 66px 14px 16px;border-bottom:1px solid var(--line);position:relative}
+#fcl tr{display:grid;grid-template-columns:minmax(0,1fr) calc(82px*var(--k,1)) max-content;align-items:center;gap:5px 10px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
 #fcl tr:last-child{border-bottom:0}
 #fcl td{border:0;padding:0!important;min-width:0!important;white-space:normal!important;font-size:calc(14px*var(--k,1));color:var(--mute)}
-#fcl td:nth-child(3){order:-3;flex:1 1 100%;font-size:calc(17px*var(--k,1));font-weight:600;color:var(--ink);line-height:1.35}
-#fcl td:nth-child(2){order:-2;font-weight:600}
-#fcl td:nth-child(1){order:-2}#fcl td:nth-child(1)::before{content:"#"}
-#fcl td:nth-child(4){order:-2}#fcl td:nth-child(4) .note{display:inline;margin-left:6px}
-#fcl td:nth-child(5){order:-2}
-#fcl td:nth-child(6){order:1;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
-#fcl td:nth-child(6)::before{content:"填寫人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
-#fcl td:nth-child(6) .names{display:inline}
-#fcl td:nth-child(7){order:2;flex:1 1 100%;color:var(--ink);font-size:calc(15px*var(--k,1))}
-#fcl td:nth-child(7)::before{content:"審核人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
-#fcl td:nth-child(7) .names{display:inline}
-#fcl td:nth-child(7):empty{display:none}
-#fcl td:nth-child(8){position:absolute;right:12px;top:12px;width:auto!important;text-align:center}
-@media (min-width:600px) and (max-width:1023px){
- #fcl tr{padding:14px 72px 14px 20px;gap:6px 14px}
- #fcl td:nth-child(6),#fcl td:nth-child(7){flex:0 1 auto}
+#fcl td:nth-child(1){grid-column:1/-1;grid-row:1;font-size:calc(17px*var(--k,1));color:var(--ink);line-height:1.4}
+.fc-title{display:flex;align-items:baseline;gap:10px;min-width:0}
+.fc-code{flex:none;font-size:calc(15px*var(--k,1));font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.fc-name{min-width:0;flex:1 1 auto;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fcl td:nth-child(2){grid-column:1;grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}#fcl td:nth-child(2) .note{display:inline;margin-left:6px}
+#fcl td:nth-child(3){grid-column:2;grid-row:2;justify-self:start}
+#fcl td:nth-child(3) .pill{min-width:calc(76px*var(--k,1));text-align:center}
+#fcl td:nth-child(4){grid-column:1/-1;grid-row:3;color:var(--ink);font-size:calc(15px*var(--k,1));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#fcl td:nth-child(4)::before{content:"填寫人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(4) .names{display:inline}
+#fcl td:nth-child(5){grid-column:1/-1;grid-row:4;color:var(--ink);font-size:calc(15px*var(--k,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}
+#fcl td:nth-child(5)::before{content:"審核人：";color:var(--mute);font-size:calc(14px*var(--k,1))}
+#fcl td:nth-child(5) .names{display:inline}
+#fcl td:nth-child(5):empty{display:none}
+#fcl td:nth-child(6){grid-column:3;grid-row:2;justify-self:end;display:flex;justify-content:flex-end}
+#fcl td:nth-child(6) .tplbtn{margin:-4px 0}
+/* 範本欄：狀態膠囊固定寬＋圓形圖示鈕橫排；未上傳＝玫瑰底上傳圖示，已上傳＝灰底旋轉重新上傳圖示 */
+.tpl-wrap{display:inline-flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.tpl-wrap .pill{width:calc(78px*var(--k,1));flex:none;text-align:center}
+.tplbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;user-select:none;-webkit-user-select:none;transition:background-color .22s var(--ease),color .22s var(--ease),transform .12s var(--ease)}
+.tplbtn:active{transform:scale(.94)}
+.tplbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tplbtn:not(.on){background:var(--lime);color:var(--accent)}
+.tplbtn:not(.on):hover{background:color-mix(in srgb,var(--lime) 78%,var(--accent))}
+.tplbtn.on{background:var(--fill);color:var(--mute)}
+.tplbtn.on:hover{background:color-mix(in srgb,var(--fill) 72%,var(--ink));color:var(--ink)}
+.tplbtn.busy{pointer-events:none}
+.tpl-ico{overflow:visible}
+.tpl-ico g{transform-box:view-box}
+.tpl-ico .ic-tray{transform-origin:12px 18px}
+.tpl-ico .ic-arr{transform-origin:12px 11px}
+.tpl-ico .ic-re{transform-origin:12px 13.2px}
+.tplbtn:not(.on) .ic-re{opacity:0}
+.tplbtn.on .ic-tray,.tplbtn.on .ic-arr{opacity:0}
+/* 首次上傳動畫：箭頭從盒子往上跳出、往右轉圈圈 */
+.tplbtn.busy.from-box .ic-tray{animation:tplTrayOut .34s var(--ease) forwards}
+.tplbtn.busy.from-box .ic-arr{animation:tplArrLaunch .42s var(--ease) forwards}
+.tplbtn.busy.from-box .ic-re{animation:tplReIn .24s .24s var(--ease) both,tplSpin .85s .24s linear infinite}
+/* 重新上傳動畫：略過從盒子跳出，直接順時針轉圈圈 */
+.tplbtn.busy.from-re .ic-re{opacity:1;animation:tplSpin .85s linear infinite}
+/* 上傳完成動畫：箭頭投回箱子裡，再變成重新上傳圖示 */
+.tplbtn.on.done .ic-tray{animation:tplTrayCatch .92s var(--ease) both}
+.tplbtn.on.done .ic-arr{animation:tplArrDrop .92s var(--ease) both}
+.tplbtn.on.done .ic-re{animation:tplReSettle .92s var(--ease) both}
+@keyframes tplTrayOut{to{opacity:0;transform:translateY(3px)}}
+@keyframes tplArrLaunch{0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}45%{opacity:1;transform:translate(0,-5px) rotate(18deg) scale(.96)}82%{opacity:.75;transform:translate(3px,-5px) rotate(95deg) scale(.82)}100%{opacity:0;transform:translate(4px,-2px) rotate(125deg) scale(.68)}}
+@keyframes tplReIn{0%{opacity:0;transform:scale(.76)}100%{opacity:1;transform:scale(1)}}
+@keyframes tplSpin{to{transform:rotate(360deg)}}
+@keyframes tplTrayCatch{0%{opacity:0;transform:translateY(3px)}16%{opacity:1;transform:translateY(0)}40%{opacity:1;transform:translateY(1.5px)}52%{opacity:1;transform:translateY(0)}66%{opacity:0;transform:scale(.85)}100%{opacity:0}}
+@keyframes tplArrDrop{0%{opacity:0;transform:translateY(-8px) rotate(180deg) scale(.82)}16%{opacity:1;transform:translateY(-5px) rotate(180deg) scale(1)}40%{opacity:1;transform:translateY(2px) rotate(180deg) scale(1)}52%{opacity:1;transform:translateY(0) rotate(180deg) scale(1)}66%{opacity:0;transform:translateY(1px) rotate(180deg) scale(.8)}100%{opacity:0}}
+@keyframes tplReSettle{0%,56%{opacity:0;transform:rotate(-70deg) scale(.72)}84%{opacity:1;transform:rotate(10deg) scale(1.06)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.tplbtn.busy .ic-tray,.tplbtn.busy .ic-arr,.tplbtn.busy .ic-re,.tplbtn.on.done .ic-tray,.tplbtn.on.done .ic-arr,.tplbtn.on.done .ic-re{animation:none!important}.tplbtn.busy{opacity:.6}}
+@media (min-width:600px) and (max-width:1179px){
+ #fcl tr{padding:12px 20px;gap:6px 14px}
 }
 @media (min-width:1180px){
  #fcl table{display:table;width:100%;table-layout:fixed}
  #fcl thead{display:table-header-group}
  #fcl tbody{display:table-row-group}
  #fcl tr{display:table-row;padding:0;position:static}
- #fcl td,#fcl th{display:table-cell;padding:12px 8px!important;min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;vertical-align:top;font-size:calc(16px*var(--k,1));color:var(--ink)}
+ #fcl tbody tr{height:calc(70px*var(--k,1))}
+ #fcl td,#fcl th{display:table-cell;padding:10px 10px!important;min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;vertical-align:middle;font-size:calc(16px*var(--k,1));color:var(--ink)}
  #fcl th{font-size:calc(15px*var(--k,1));color:var(--mute);white-space:nowrap!important}
  #fcl td{border-bottom:1px solid var(--line)}
  #fcl tr:last-child td{border-bottom:0}
- #fcl td:nth-child(1)::before,#fcl td:nth-child(6)::before,#fcl td:nth-child(7)::before{content:none}
- #fcl td:nth-child(1),#fcl th:nth-child(1){width:7%;padding-left:14px!important;white-space:nowrap!important}
- #fcl td:nth-child(2),#fcl th:nth-child(2){width:6%;white-space:nowrap!important}
- #fcl td:nth-child(3),#fcl th:nth-child(3){width:23%;font-size:inherit;font-weight:400}
- #fcl td:nth-child(4),#fcl th:nth-child(4){width:8%;white-space:nowrap!important}
- #fcl td:nth-child(4) .note{display:block;margin-left:0;white-space:normal}
- #fcl td:nth-child(5),#fcl th:nth-child(5){width:12%;white-space:nowrap!important}
- #fcl td:nth-child(6),#fcl th:nth-child(6){width:21%}
- #fcl td:nth-child(6) .names,#fcl td:nth-child(7) .names{display:block;min-width:0;max-width:none;white-space:normal}
- #fcl td:nth-child(7),#fcl th:nth-child(7){width:14%;display:table-cell!important}
- #fcl td:nth-child(8),#fcl th:nth-child(8){position:static;width:9%!important;padding-right:14px!important;text-align:center}
- #fcl .names .nm{white-space:normal}
+ #fcl td:nth-child(4)::before,#fcl td:nth-child(5)::before{content:none}
+ /* 欄寬：編號固定寬讓表單開頭對齊；週期往前靠；填寫人、審核人兩人名寬且最多兩排（超過省略）；所有按鍵與列高固定位置 */
+ #fcl .fc-code{width:calc(62px*var(--k,1))}
+ #fcl .fc-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
+ #fcl td:nth-child(1),#fcl th:nth-child(1){width:31%;padding-left:16px!important;font-size:inherit}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(68px*var(--k,1) + 20px);white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+ #fcl td:nth-child(2) .note{display:block;margin-left:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:calc(88px*var(--k,1) + 20px);white-space:nowrap!important}
+ #fcl td:nth-child(4),#fcl th:nth-child(4),#fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(130px*var(--k,1) + 20px)}
+ #fcl td:nth-child(4),#fcl td:nth-child(5){display:table-cell!important;overflow:visible;white-space:normal!important}
+ #fcl td:nth-child(4) .names,#fcl td:nth-child(5) .names{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:none;white-space:normal;line-height:1.35}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){display:table-cell;position:static;width:auto;padding-right:16px!important;text-align:right;margin:0}
+ #fcl td:nth-child(6) .tplbtn{width:40px;height:40px;margin:0}
+ #fcl .names .nm{white-space:nowrap}
  #fcl .names .nm+.nm::before{content:none}
  #fcl .names .nm:not(:last-child)::after{content:"、";color:var(--mute)}
- #fcl .tplc{white-space:normal}
- #fcl .tplf{max-width:100%}
- #fcl .upl{white-space:nowrap}
- #fcl .tplc .note{margin-right:8px}
- #fcl .tplrow{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:6px}
- #fcl .tplrow .st{min-width:0}
- #fcl .tplrow .upl{min-width:104px;justify-content:center}
- #fcl .tplrow .tplf{min-width:0;max-width:100%;font-size:calc(14px*var(--k,1));color:var(--mute)}
- #fcl .tplrow .tplf span:last-child{min-width:0}
 }
 @media (min-width:1200px){
- #fcl td,#fcl th{padding:12px 12px!important;font-size:calc(17px*var(--k,1))}
- #fcl td:nth-child(1),#fcl th:nth-child(1){width:6%;padding-left:18px!important}
- #fcl td:nth-child(2),#fcl th:nth-child(2){width:6%}
- #fcl td:nth-child(3),#fcl th:nth-child(3){width:24%}
- #fcl td:nth-child(4),#fcl th:nth-child(4){width:8%}
- #fcl td:nth-child(5),#fcl th:nth-child(5){width:11%}
- #fcl td:nth-child(6),#fcl th:nth-child(6){width:22%}
- #fcl td:nth-child(7),#fcl th:nth-child(7){width:14%}
- #fcl td:nth-child(8),#fcl th:nth-child(8){width:9%!important;padding-right:18px!important}
+ #fcl td,#fcl th{padding:10px 12px!important;font-size:calc(17px*var(--k,1))}
+ #fcl .fc-code{width:calc(66px*var(--k,1))}
+ #fcl td:nth-child(1),#fcl th:nth-child(1){width:32%;padding-left:20px!important}
+ #fcl td:nth-child(2),#fcl th:nth-child(2){width:calc(72px*var(--k,1) + 24px)}
+ #fcl td:nth-child(3),#fcl th:nth-child(3){width:calc(92px*var(--k,1) + 24px)}
+ #fcl td:nth-child(4),#fcl th:nth-child(4),#fcl td:nth-child(5),#fcl th:nth-child(5){width:calc(138px*var(--k,1) + 24px)}
+ #fcl td:nth-child(6),#fcl th:nth-child(6){width:auto;padding-right:20px!important}
 }
-/* 範本上傳（#tl）：全寬不左右捲動，手機與平板皆整齊對齊 */
-#tl table{min-width:0!important;width:100%}
-#tl td{padding:12px 16px}
-.tl-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px}
-.tl-info{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
-.tl-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
 @media (min-width:600px){
- #tl td{padding:12px 20px}
- #ftplseg,#ttplseg{width:max-content;flex:0 0 auto}#ftplseg button,#ttplseg button{padding:0 14px;white-space:nowrap}
+ #ftplseg{width:max-content;flex:0 0 auto}#ftplseg button{padding:0 14px;white-space:nowrap}
  #tplcount{align-self:center;white-space:nowrap;margin-left:auto}
 }
+@media (min-width:1024px){
+ .bar:has(#ftplseg){flex-wrap:nowrap}
+ .bar:has(#ftplseg) #fcov,.bar:has(#ftplseg) #fadd,.bar:has(#ftplseg) #ftplseg{flex:0 0 auto}
+ .bar:has(#ftplseg) #fq{flex:0 0 240px;width:240px;min-width:240px;max-width:240px}
+ .bar:has(#ftplseg) #tplcount{flex:1 1 0;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;margin-left:0}
+}
 .sw.ios{background:var(--fill)!important}.sw.ios::before{background:var(--surface,#fff)!important;box-shadow:0 1px 3px rgb(0 0 0/.18)!important}.sw.ios > label{color:var(--mute)!important}.sw.ios > label:has(input:checked){color:var(--ink)!important}
-.roomy .btn:not(.tpljump):not(.upl-ico),.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1em!important;padding-right:1em!important}
-@media (min-width:1024px){.roomy .btn:not(.tpljump):not(.upl-ico),.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}}
+.roomy .btn,.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1em!important;padding-right:1em!important}
+@media (min-width:1024px){.roomy .btn,.roomy .chip,.roomy .seg button,.roomy .opts label,.roomy .optb,.roomy .tick{padding-left:1.4em!important;padding-right:1.4em!important}}
 
-#tl .tplf{max-width:100%;min-width:0;align-items:flex-start}#tl .tplf span:last-child{font-size:calc(13px*var(--k,1));line-height:1.3;font-weight:600;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 
 .fo-row{flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}.fo-txt{display:grid;gap:2px;min-width:0;flex:1 1 auto}.fo-txt .hint{display:block}.sw.ios{width:116px!important;flex:0 0 auto}.sw.ios>label{min-height:44px!important;padding:4px 0!important}.sw.ios>label:has(input:checked){color:var(--ink)!important;opacity:1}.sw.ios>label{color:var(--ink)!important;opacity:.78}
 @media (min-width:600px){.sw.ios{width:144px!important}.sw.ios>label{min-height:38px!important;padding:2px 0!important}}
@@ -935,7 +962,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.16.2</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn gray" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.17.0</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -1611,7 +1638,8 @@ async function viewOverview(){
 // ---------- 管理 ----------
 const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
- const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單設定","開放填寫、指派、排程"],["templates","範本上傳","Word／Excel 範本，匯出時使用"],["settings","系統設定","填寫選項、通知、院區"],["log","修改紀錄","誰在何時改了什麼"]];
+ const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單設定","開放填寫、指派、排程、範本"],["settings","系統設定","填寫選項、通知、院區"],["log","修改紀錄","誰在何時改了什麼"]];
+ if(sub==="templates")sub="forms"; // 範本上傳已併入表單設定，舊連結導過去
  const cur=subs.find(s=>s[0]===sub)||subs[0];
  const shell=app.querySelector(".adm");
  if(shell&&shell.querySelector(".side")){
@@ -1626,7 +1654,6 @@ async function viewAdmin(sub){
  if(sub==="staff")return admStaff(el,await call("listStaffPage"));
  if(sub==="duties")return admDuties(el,await call("listDuties"));
  if(sub==="forms")return admForms(el,await call("listFormConfig"));
- if(sub==="templates")return admTemplates(el,await call("listFormConfig"));
  if(sub==="settings")return admSettings(el,await call("getSettings"));
  if(sub==="log"){const l=await call("getLog",300);
   const human=d=>{try{const o=JSON.parse(d);if(o&&typeof o==="object")return Object.entries(o).filter(([k,v])=>v!==null&&v!=="").map(([k,v])=>`${k}：${typeof v==="object"?JSON.stringify(v):v}`).join("；")}catch(e){}return String(d||"")};
@@ -1850,11 +1877,28 @@ async function admRules(f){
 }
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
- const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q)));
- const scope=list.filter(f=>st.cov?!f.sys:f.sys);
-  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>序號</th><th>項次</th><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:center">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td>${esc(f.no)}</td><td class="nw">${esc(f.item)}</td><td>${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</td><td class="nw">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
-   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="pill s-未填">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td><td style="text-align:center;width:1%;white-space:nowrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}" style="margin-right:6px">${f.tpl?"✓ 已上傳":"未上傳"}</span><button type="button" class="btn ghost tpljump" data-jump-tpl="${esc(f.no)}" aria-label="上傳範本" title="上傳範本" style="width:44px;min-height:44px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換列表。</div>`;
-  $$("[data-jump-tpl]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();window.tplFocus=b.dataset.jumpTpl;go("admin/templates")});
+ let justDone="";
+ const TPL_SVG='<svg class="tpl-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2.3"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g></svg>';
+ // 範本欄：狀態膠囊＋圓形圖示鈕。未上傳＝灰膠囊＋玫瑰圓鈕（上傳）；已上傳＝綠膠囊＋灰圓鈕（旋轉重新上傳）
+ const tplCell=f=>{const t=f.tpl?`重新上傳範本（目前：${f.tplName||f.tplType||"已上傳"}）`:"上傳範本";
+  const doneCls=justDone===String(f.no)&&f.tpl?" done":"";
+  return `<td class="tplc"><div class="tpl-wrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="tplbtn${f.tpl?" on":""}${doneCls}" role="button" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}：${esc(f.name)}">${TPL_SVG}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td>`};
+ const draw=()=>{
+  const scope=list.filter(f=>st.cov?!f.sys:f.sys);
+  const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
+  const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
+  $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:right">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td><div class="fc-title"><span class="note nw fc-code">${f.item?`${esc(f.item)}・${esc(f.no)}`:esc(f.no)}</span><span class="fc-name" title="${esc(f.name)}">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div></td><td class="nw" title="${esc(f.cycles.join("、")+(f.schedText?"（"+f.schedText+"）":""))}">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
+   <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="pill s-未填">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names" title="${esc(f.assignees.join("、"))}">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names" title="${esc(f.reviewers.join("、"))}">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td>${tplCell(f)}</tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
+  if(justDone){const dn=$(".tplbtn.done",el);justDone="";if(dn)setTimeout(()=>dn.classList.remove("done"),980)}
+  $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{
+   const file=i.files[0];if(!file)return;
+   const lb=i.closest("label"),wasOn=lb.classList.contains("on");
+   lb.classList.add("busy",wasOn?"from-re":"from-box");
+   const t0=Date.now(),x=await upTpl(i.dataset.tup,file);
+   if(x){const w=(wasOn?450:850)-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));list=x;justDone=String(i.dataset.tup);draw()}
+   else{lb.classList.remove("busy","from-box","from-re");i.value=""}
+  });
+  $$(".tplbtn",el).forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();if(!b.classList.contains("busy"))b.querySelector("input").click()}});
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label,button"))return;edit(list.find(f=>f.no===tr.dataset.no))});
  };
  const edit=f=>{
@@ -1900,7 +1944,8 @@ function admForms(el,list){
    catch(er){$("#ferr",m).textContent=errText(er)}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
-  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"></div><div class="scroll" id="fcl"></div>`;
+  <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
+ $$("#ftplseg button").forEach(b=>b.onclick=()=>{st.tpl=b.dataset.v;$$("#ftplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()});
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
  $("#fadd").onclick=()=>{const m=modal(`<h3>新增項次</h3><p class="note">新增後會出現在表單列表。填寫頁與排程之後可以再設定。</p><form id="fadf" style="display:grid;gap:12px">
   <div class="f"><label class="lab" for="fa_item">項次代碼（選填，例如 A7）</label><input id="fa_item" name="item" placeholder="例：A7"></div>
@@ -1914,21 +1959,6 @@ function admForms(el,list){
    try{list=await call("addFormItem",{item:F.item.value,name:F.name.value,cycle:F.cycle.value,resp:F.resp.value,sup:F.sup.value});m.remove();toast("已新增項次");draw()}
    catch(er){$("#ferr",m).textContent=errText(er)}}};
  $("#fq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
- draw();
-}
-function admTemplates(el,list){
- const st={cov:false,q:String(window.tplFocus||"").trim().toLowerCase(),tpl:""};window.tplFocus=null;
- const draw=()=>{
-  const scope=list.filter(f=>st.cov?!f.sys:f.sys);
-  const rows=scope.filter(f=>(!st.q||[f.no,f.item,f.name,f.assignees.join(" ")].join(" ").toLowerCase().includes(st.q))&&(!st.tpl||(st.tpl==="yes")===!!f.tpl));
-  const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
-  $("#tl").innerHTML=rows.length?`<table><thead><tr><th>表單、編號與上傳</th></tr></thead><tbody>${rows.map(f=>`<tr><td><div class="tl-row"><div class="tl-info"><span class="note nw">${esc(f.item)}・${esc(f.no)}</span><span class="tl-name">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="btn ghost upl-ico" title="${f.tpl?"重新上傳範本":"上傳範本"}" aria-label="${f.tpl?"重新上傳範本":"上傳範本"}：${esc(f.name)}" style="width:120px;min-height:44px;padding:0 16px;justify-content:center;cursor:pointer;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>${f.tpl?"重新上傳":"上傳範本"}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
-  $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{const x=await upTpl(i.dataset.tup,i.files[0]);if(x){list=x;draw()}});
- };
- el.innerHTML=`<div class="bar"><button type="button" class="chip" id="tcov" aria-pressed="false">看凱琳的表單</button><input type="search" id="tq" class="fq" placeholder="搜尋表單" aria-label="搜尋範本" value="${esc(st.q)}"><div class="seg" id="ttplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="tl"></div>`;
- $("#tcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
- $("#tq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
- $$("#ttplseg button").forEach(b=>b.onclick=()=>{st.tpl=b.dataset.v;$$("#ttplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()});
  segSync();draw();
 }
 const FILL_OPTS=[["按鈕留白","按鈕文字與邊緣留空白","按鈕和選項的文字兩側留空"],["凱琳表單也提醒","凱琳的表單也提醒","凱琳已有的表也發日曆與待辦提醒"],["表單頁顯示凱琳表單","表單頁顯示凱琳的表單","凱琳已有的表也能在表單頁填寫"],["顯示全部打勾按鈕","顯示快速勾選按鈕","檢查表與打勾表格顯示快速勾選按鈕"],["全部欄位必填","全部欄位必填（備註除外）","送審時，除備註欄外都要填"]];
