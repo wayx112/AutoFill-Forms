@@ -25,7 +25,7 @@ a{color:var(--accent)}
 [hidden]{display:none!important}
 .wrap{margin:0 auto}
 .band{padding-left:clamp(16px,2vw,32px);padding-right:clamp(16px,2vw,32px)}
-header.band{background:var(--surface);background-image:linear-gradient(90deg,var(--rose),var(--sun));background-size:100% 3px;background-repeat:no-repeat;border-bottom:1px solid var(--line);padding-top:20px}
+header.band{position:sticky;top:0;z-index:30;background:var(--surface);background-image:linear-gradient(90deg,var(--rose),var(--sun));background-size:100% 3px;background-repeat:no-repeat;border-bottom:1px solid var(--line);padding-top:20px}
 .brand{display:flex;align-items:center;gap:16px;margin:0 0 12px}
 .logo{display:block;height:48px;width:auto;flex:none}
 .home{appearance:none;background:none;border:0;padding:0;cursor:pointer;flex:none;display:inline-flex;align-items:center;min-height:44px;min-width:44px}
@@ -211,7 +211,7 @@ tbody tr.late td:first-child{box-shadow:inset 4px 0 0 var(--coral)}
 }
 @media(min-width:1024px){
  .adm{grid-template-columns:196px minmax(0,1fr);gap:28px}
- .side{position:sticky;top:12px;display:grid;grid-template-columns:1fr;gap:2px;padding:4px 0 0;border-bottom:0}
+ .side{position:sticky;top:calc(var(--hdr-h,0px) + 12px);display:grid;grid-template-columns:1fr;gap:2px;padding:4px 0 0;border-bottom:0}
  .side a{justify-content:flex-start;text-align:left;padding:10px 14px;border-radius:var(--r1)}
  .side a b{font-size:calc(17px*var(--k,1))}
 }
@@ -576,6 +576,8 @@ html{-webkit-tap-highlight-color:transparent}
 
 <script>
 "use strict";
+// 頂端列固定在畫面上方，高度變了（字級、螢幕寬度）就更新給側欄用，避免被蓋住
+(()=>{const hd=document.querySelector("header.band");if(!hd)return;const set=()=>document.documentElement.style.setProperty("--hdr-h",hd.offsetHeight+"px");set();if(window.ResizeObserver)new ResizeObserver(set).observe(hd);else window.addEventListener("resize",set);})();
 // ---------- 小工具 ----------
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
