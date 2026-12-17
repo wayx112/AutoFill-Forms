@@ -267,13 +267,12 @@ function getLog(n) {
 function apiTable_() { return {
   boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
   newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
-  listRecords: listRecords, reviewQueue: reviewQueue, reviewHistory: reviewHistory, overview: overview, exportRecord: exportRecord,
+  listRecords: listRecords, reviewQueue: reviewQueue, overview: overview, exportRecord: exportRecord,
   exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate,
   listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, resetToFirstLogin: resetToFirstLogin, changePassword: changePassword,
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker,
-  getFieldRules: getFieldRules, saveFieldRules: saveFieldRules,
-  addFormItem: addFormItem, deleteFormItem: deleteFormItem
+  getFieldRules: getFieldRules, saveFieldRules: saveFieldRules
 }; }
 /** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
 var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, overview: 1,
