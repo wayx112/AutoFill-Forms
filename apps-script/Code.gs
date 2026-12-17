@@ -209,6 +209,8 @@ var SETTING_NOTES = {
   '顯示全部打勾按鈕': '是＝檢查表上顯示「全部正常」，打勾表格上顯示「空白的全部打 ✓」',
   '全部欄位必填': '是＝除了備註欄，其他欄位都必填（送審時檢查）',
   '按鈕留白': '是＝按鈕、選項、分段鈕的文字兩側留空，比較不擠',
+  '管理者審核需他人複核': '是＝管理員核可的紀錄先成為「待複核」，要由另一位管理員複核才定案（填寫的人與審核的人都不能複核）',
+  '關閉審核': '是＝送出就定案，不需要審核；審核頁與待辦隱藏',
   '通知方式': '日曆／Email／兩者／關閉',
   '提前提醒天數': 'Email 提醒：應完成日前幾天先提醒（每日表不提醒）',
   '逾期通知主管天數': '逾期超過幾天另外通知審核主管',
@@ -290,7 +292,7 @@ function boot(withTodo) {
     who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
     org: setting_('機構名稱'),
     opts: fillOpts_(),
-    can:{ review: s.level >= LV.副主任, overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
+    can:{ review: s.level >= LV.副主任 && !reviewOff_(), overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
     today: today_()
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
