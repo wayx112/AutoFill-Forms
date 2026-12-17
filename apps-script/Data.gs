@@ -42,7 +42,7 @@ function forms_() {
       row: r._row, no: no, name: name, full: full, item: items.join('、'),
       cycles: cycles.filter(function (c, i) { return cycles.indexOf(c) === i; }),
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
-      sys: sys, remind: true, schema: schema, ready: sys && !!schema && str_(r['啟用填寫']) !== '否',
+      sys: sys, remind: true, schema: schema, ready: (sys || showSysOn_()) && !!schema && str_(r['啟用填寫']) !== '否',
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
       sched: sched, schedText: scheduleSummary_(sched)
     });
@@ -339,8 +339,12 @@ function myTodo() {
 
 // ---------- 表單列表、開表單 ----------
 /** 填寫頁的全站選項（管理 › 系統設定 › 表單填寫選項）。 */
+/** 凱琳（ⅴ）表單是否也發提醒：預設是（與原本行為相同）。 */
+/** 凱琳（ⅴ）表單能否在本系統填寫：管理設定「表單頁顯示凱琳的表單」＝是，且該表已建立欄位設定。 */
+function showSysOn_() { return setting_('表單頁顯示凱琳表單') === '是'; }
+function remindOn_(f) { return !!f.remind && (!!f.sys || setting_('凱琳表單也提醒') !== '否'); }
 function fillOpts_() {
-  return { showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
+  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
 }
 function listForms() {
   var opts = fillOpts_();
