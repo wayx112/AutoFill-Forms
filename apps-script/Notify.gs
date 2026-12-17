@@ -184,9 +184,25 @@ function notifyReturned_(f, r) {
 
 // ---------- 每日排程 ----------
 /** 每天早上：逾期檢查、Email 提醒、日曆參與者同步。由 installTriggers 安裝的時間觸發執行。 */
+/** 每晚把「已核准／已退回」的紀錄整份寫到「審核歷史」工作表（全部，依審核時間新到舊）。 */
+var REVIEW_SHEET = '審核歷史';
+var REVIEW_HEAD = ['審核時間', '表單序號', '表單名稱', '期別', '結果', '填寫人', '審核人', '審核意見', '紀錄ID'];
+function syncReviewSheet_() {
+  var recs = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
+  recs.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
+  var vals = recs.map(function (r) { return [String(r.reviewed), r.no, r.name, r.label, r.status, r.byName, r.reviewer, r.comment, r.id]; });
+  var sh = ss_().getSheetByName(REVIEW_SHEET) || ss_().insertSheet(REVIEW_SHEET);
+  sh.clear();
+  sh.getRange(1, 1, 1, REVIEW_HEAD.length).setValues([REVIEW_HEAD]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (vals.length) sh.getRange(2, 1, vals.length, REVIEW_HEAD.length).setNumberFormat('@').setValues(vals);
+  return vals.length;
+}
+
 function dailyJob() {
   MEMO_ = {};
   SESSION_ = null;
+  try { syncReviewSheet_(); } catch (e) { log_('審核歷史同步失敗', '', String(e)); }
   var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
   forms_().forEach(function (f) {
