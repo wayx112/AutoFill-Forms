@@ -1250,7 +1250,7 @@ async function viewOverview(){
 const ROLES=["系統管理員","管理員","主任","副主任","填寫者"];
 async function viewAdmin(sub){
  const subs=[["staff","人員","帳號、院區、部門"],["duties","職務負責人","誰負責哪些表"],["forms","表單與範本","開放填寫、指派、排程，以及範本上傳"],["settings","系統設定","填寫選項、通知、院區"],["log","修改紀錄","誰在何時改了什麼"]];
- const cur=subs.find(s=>s[0]===sub)||subs[0];
+ const cur=subs.find(s=>s[0]===(sub==="templates"?"forms":sub))||subs[0];
  const shell=app.querySelector(".adm");
  if(shell&&shell.querySelector(".side")){
   // 左側選單已經在畫面上：只換右邊內容，左邊不重畫（不跳動、捲動位置保留）
@@ -1486,7 +1486,7 @@ async function admRules(f){
   try{await call("saveFieldRules",{no:f.no,rules});m.remove();toast("已儲存填寫限制")}
   catch(er){$("#rerr",m).textContent=errText(er)}};
 }
-function formsTabs(cur){return `<div class="seg" role="group" aria-label="表單與範本"><button type="button" data-go="admin/forms" aria-pressed="${cur==="forms"}">表單設定</button><button type="button" data-go="admin/templates" aria-pressed="${cur==="templates"}">範本上傳</button></div>`}
+function formsTabs(cur){return `<div class="seg" role="group" aria-label="表單與範本" style="width:max-content;grid-auto-columns:max-content;margin:0 0 16px"><button type="button" data-go="admin/forms" aria-pressed="${cur==="forms"}">表單設定</button><button type="button" data-go="admin/templates" aria-pressed="${cur==="templates"}">範本上傳</button></div>`}
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
  const draw=()=>{const rows=list.filter(f=>(st.cov?!f.sys:f.sys)&&(!st.q||[f.no,f.item,f.name,f.cycles.join(" "),f.assignees.join(" "),f.reviewers.join(" ")].join(" ").toLowerCase().includes(st.q)));
