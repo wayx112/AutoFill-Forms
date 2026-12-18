@@ -654,66 +654,104 @@ h1,h2,h3,.note,.sub,.hint{text-wrap:pretty}
 .fo-row{flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}.fo-txt{display:grid;gap:2px;min-width:0;flex:1 1 auto}.fo-txt .hint{display:block}.sw.ios{width:116px!important;flex:0 0 auto}.sw.ios>label{min-height:44px!important;padding:4px 0!important}.sw.ios>label:has(input:checked){color:var(--ink)!important;opacity:1}.sw.ios>label{color:var(--ink)!important;opacity:.78}
 @media (min-width:600px){.sw.ios{width:144px!important}.sw.ios>label{min-height:38px!important;padding:2px 0!important}}
 .btn,.chip,.pill,.seg button,.tab{white-space:nowrap}
-/* 視覺化表單欄位建構器（Phase 2，沿用 DESIGN.md 語意色與字級倍率 --k） */
-.fb-over{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
-.fb-hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
-.fb-hd h3{margin:0;font-size:calc(17px*var(--k,1));font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 180px}
-.fb-hd .fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
-.fb-hd .fb-acts .btn{min-height:38px;padding:6px 12px;font-size:calc(14px*var(--k,1))}
-.fb-hd select.fb-pre{width:170px;max-width:100%;min-height:38px;padding:6px 10px;font-size:calc(14px*var(--k,1))}
-.fb-hd .fb-en{display:inline-flex;align-items:center;gap:6px;font-size:calc(13px*var(--k,1));color:var(--ink);cursor:pointer;white-space:nowrap;padding:4px 8px;border-radius:var(--r2);background:var(--soft)}
-.fb-hd .fb-en input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
-.fb-warn{padding:10px 18px;background:var(--coralbg);color:var(--coral);border-bottom:1px solid var(--line);font-size:calc(14px*var(--k,1));line-height:1.5;flex:0 0 auto}
-.fb-mtabs{display:flex;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
-.fb-mtabs .seg{width:100%}
-.fb-body{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr;overflow:hidden}
-.fb-pane{overflow:auto;padding:14px;min-height:0;display:none}
-.fb-pane.on{display:block}
-@media(min-width:960px){
- .fb-hd{flex-wrap:nowrap;justify-content:space-between}
- .fb-hd h3{flex:1 1 0;min-width:140px}
- .fb-hd .fb-acts{flex-wrap:nowrap;flex:none}
- .fb-mtabs{display:none}
- .fb-body{grid-template-columns:268px minmax(320px,1fr) minmax(320px,1.08fr)}
- .fb-pane{display:block!important;border-right:1px solid var(--line)}
- .fb-pane:last-child{border-right:0}
+/* 視覺化表單欄位建構器（僅限電腦版 ≥1024px，桌面創作軟體視窗風格） */
+@media(max-width:1023px){#fc_builder{display:none!important}}
+.fb-over{position:fixed;inset:0;z-index:85;background:rgb(0 0 0 / .62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:18px 24px;overflow:hidden}
+.fb-win{width:min(1340px,100%);height:min(820px,100%);background:var(--bg);border:1px solid var(--popborder);border-radius:14px;box-shadow:0 24px 64px rgb(0 0 0 / .5);display:flex;flex-direction:column;overflow:hidden;font-size:13px;line-height:1.45;color:var(--ink)}
+.fb-deskonly{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center}
+.fb-deskonly h4{margin:0;font-size:18px}
+.fb-deskonly p{margin:0;max-width:360px;color:var(--mute);font-size:14px;line-height:1.6}
+@media(max-width:1023px){
+ .fb-over{padding:12px}
+ .fb-win{height:auto;max-height:100%}
+ .fb-hd,.fb-warn,.fb-body,.fb-ft{display:none!important}
+ .fb-deskonly{display:flex}
 }
-.fb-sec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:10px;margin-bottom:12px}
-.fb-sech{display:flex;align-items:center;gap:4px;margin-bottom:8px}
-.fb-sech input{flex:1 1 0;min-width:0;min-height:36px;padding:4px 10px;font-weight:700;font-size:calc(14px*var(--k,1))}
-.fb-mini{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:28px;padding:0 4px;border:1px solid var(--line);border-radius:var(--r1);background:var(--soft);color:var(--ink);font:inherit;font-size:12px;cursor:pointer;flex:none}
-.fb-mini:hover{border-color:var(--accent);color:var(--accent)}
+/* 桌面創作軟體高密度控制項覆寫（僅作用於建構器視窗內部，不影響全站長輩介面） */
+.fb-win input:not([type=checkbox]):not([type=radio]),.fb-win select,.fb-win textarea{min-height:30px;padding:4px 9px;font-size:12.5px;border-radius:7px;line-height:1.4}
+.fb-win textarea{padding:6px 9px}
+.fb-win .btn{min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:7px;font-weight:600}
+.fb-win .lab{font-size:11.5px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+.fb-win .f{gap:4px}
+.fb-win .note{font-size:12px}
+.fb-win .opts{gap:6px}
+.fb-win .opts label{min-height:28px;padding:3px 10px;font-size:12px;border-radius:7px;white-space:normal;line-height:1.3}
+.fb-win .seg{padding:2px;border-radius:8px;min-height:0}
+.fb-win .seg::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n,3));border-radius:6px}
+.fb-win .seg button{min-height:26px;padding:0 12px;font-size:12px;border-radius:6px}
+.fb-win .tplbox{padding:10px;border-radius:8px}
+/* 頂部軟體標題工具列 */
+.fb-hd{height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
+.fb-hd-l{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 0}
+.fb-dots{display:inline-flex;gap:5px;flex:none;margin-right:2px}
+.fb-dots i{width:9px;height:9px;border-radius:50%;display:block;opacity:.75}
+.fb-dots i:nth-child(1){background:#ff5f57}.fb-dots i:nth-child(2){background:#febc2e}.fb-dots i:nth-child(3){background:#28c840}
+.fb-hd h3{margin:0;font-size:13.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--pill);background:var(--soft);border:1px solid var(--line);color:var(--mute);font-size:11.5px;white-space:nowrap;flex:none}
+.fb-hd-c{flex:none}
+.fb-hd-r{display:flex;align-items:center;gap:6px;flex:none}
+.fb-hd select.fb-pre{width:146px;min-height:28px;padding:3px 8px;font-size:12px}
+.fb-hd .fb-en{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap;padding:4px 8px;border-radius:7px;background:var(--soft);border:1px solid var(--line);height:30px}
+.fb-hd .fb-en input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
+.fb-warn{padding:6px 14px;background:var(--coralbg);color:var(--coral);border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;flex:0 0 auto}
+/* 三欄 IDE 工作區：左大綱 240px ｜ 中間預覽畫布 1fr ｜ 右側屬性檢視器 340px */
+.fb-body{flex:1 1 0;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr) 340px;overflow:hidden}
+.fb-col{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-right:1px solid var(--line)}
+.fb-col:last-child{border-right:0}
+.fb-colh{height:34px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);font-size:11.5px;font-weight:700;color:var(--mute);letter-spacing:.03em}
+.fb-scroll{flex:1 1 0;min-height:0;overflow:auto;padding:10px}
+/* 左側大綱 */
+.fb-sec{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.fb-sech{display:flex;align-items:center;gap:3px;margin-bottom:6px}
+.fb-sech input{flex:1 1 0;min-width:0;min-height:26px!important;padding:2px 7px!important;font-weight:700;font-size:12.5px!important;border-radius:6px!important}
+.fb-mini{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--mute);font:inherit;font-size:11px;cursor:pointer;flex:none}
+.fb-mini:hover{border-color:var(--line);background:var(--soft);color:var(--ink)}
 .fb-mini.del:hover{border-color:var(--coral);color:var(--coral);background:var(--coralbg)}
-.fb-mini:disabled{opacity:.35;pointer-events:none}
-.fb-flist{display:grid;gap:6px;margin-bottom:8px}
-.fb-fitem{display:flex;align-items:center;gap:4px;padding:7px 8px;border:1px solid var(--line);border-radius:var(--r1);background:var(--bg);cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
-.fb-fitem:hover{border-color:var(--accent)}
+.fb-mini:disabled{opacity:.28;pointer-events:none}
+.fb-flist{display:grid;gap:3px;margin-bottom:6px}
+.fb-fitem{display:flex;align-items:center;gap:4px;padding:5px 6px;border:1px solid transparent;border-radius:6px;background:transparent;cursor:pointer;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
+.fb-fitem:hover{background:var(--soft)}
 .fb-fitem.on{border-color:var(--accent);background:var(--lime)}
-.fb-fmeta{flex:1 1 0;min-width:0;display:grid;gap:2px}
-.fb-flab{font-weight:600;font-size:calc(14px*var(--k,1));color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fb-fsub{font-size:calc(12px*var(--k,1));color:var(--mute);display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fb-tag{display:inline-block;padding:1px 6px;border-radius:var(--pill);background:var(--fill);color:var(--mute);font-size:calc(11px*var(--k,1));font-weight:600;flex:none}
+.fb-fmeta{flex:1 1 0;min-width:0;display:grid;gap:1px}
+.fb-flab{font-weight:600;font-size:12.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-fsub{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-tag{display:inline-block;padding:0 5px;border-radius:4px;background:var(--fill);color:var(--mute);font-size:10.5px;font-weight:600;flex:none;line-height:1.5}
 .fb-fitem.on .fb-tag{background:var(--surface);color:var(--accent)}
-.fb-addrow{display:flex;gap:6px;align-items:center}
-.fb-addrow select{flex:1 1 0;min-width:0;min-height:36px;padding:4px 8px;font-size:calc(14px*var(--k,1))}
-.fb-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:14px;display:grid;gap:12px;margin-bottom:14px}
-.fb-card h4{margin:0;font-size:calc(16px*var(--k,1));font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.fb-card .g2{grid-template-columns:1fr;gap:10px}
-@media(min-width:1360px){.fb-card .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.fb-card .opts label{white-space:normal;line-height:1.35}
-.fb-subrow{display:grid;grid-template-columns:1fr;gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--r1);background:var(--soft)}
-.fb-subrow-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.fb-subrow-top input,.fb-subrow-top select{min-height:38px;padding:6px 8px;font-size:calc(14px*var(--k,1))}
-.fb-toklist{display:grid;gap:8px}
-.fb-tok{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r1);background:var(--surface);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.fb-addrow{display:flex;gap:4px;align-items:center;padding-top:4px;border-top:1px dashed var(--line)}
+.fb-addrow select{flex:1 1 0;min-width:0;min-height:26px!important;padding:2px 6px!important;font-size:12px!important}
+.fb-addrow .btn{min-height:26px!important;padding:2px 8px!important;font-size:11.5px!important}
+/* 中間畫布舞台（點陣格背景＋縮放／裝置切換＋點選選取） */
+.fb-canvas{background-color:var(--bg);background-image:radial-gradient(color-mix(in srgb,var(--ink) 11%,transparent) 1px,transparent 1px);background-size:16px 16px;padding:18px}
+.fb-stage{margin:0 auto;max-width:740px;transition:max-width .2s var(--ease)}
+.fb-stage.mob{max-width:390px}
+.fb-stage.z85{zoom:.85}
+.fb-stage.z75{zoom:.75}
+.fb-stage .sheet{margin-bottom:12px;box-shadow:0 4px 20px rgb(0 0 0 / .12);border:1px solid var(--line)}
+.fb-stage .fields{grid-template-columns:1fr}
+.fb-stage .scroll{overflow-x:auto}
+.fb-stage .cl,.fb-stage .gt{min-width:440px}
+.fb-stage [data-wrap]{border-radius:8px;padding:6px;margin:-6px;border:1.5px solid transparent;cursor:pointer;transition:border-color .12s var(--ease),background-color .12s var(--ease)}
+.fb-stage [data-wrap]:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.fb-stage [data-wrap].fb-sel-wrap{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.fb-ctools{display:flex;align-items:center;gap:6px}
+.fb-cbtn{height:22px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--mute);font:inherit;font-size:11px;cursor:pointer}
+.fb-cbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--lime);color:var(--accent);font-weight:700}
+/* 右側屬性檢視器 */
+.fb-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:9px;margin-bottom:10px}
+.fb-card h4{margin:0;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fb-card .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.fb-subrow{display:grid;gap:5px;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--soft)}
+.fb-subrow-top{display:flex;gap:4px;align-items:center}
+.fb-subrow-top input,.fb-subrow-top select{min-height:26px!important;padding:2px 6px!important;font-size:12px!important}
+.fb-tokgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.fb-tok{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
 .fb-tok:hover{border-color:var(--accent);background:var(--lime)}
-.fb-tok code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:calc(13px*var(--k,1));color:var(--accent);font-weight:600;word-break:break-all}
-.fb-tok span{font-size:calc(13px*var(--k,1));color:var(--mute);flex:none}
-.fb-json{width:100%;min-height:380px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:calc(13px*var(--k,1));line-height:1.5;padding:12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--ink);resize:vertical}
-.fb-prev .sheet{margin-bottom:14px}
-.fb-prev .fields{grid-template-columns:1fr}
-.fb-prev .scroll{overflow-x:auto}
-.fb-prev .cl,.fb-prev .gt{min-width:460px}
+.fb-tok code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap;flex:none}
+.fb-tok span{font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-json{width:100%;min-height:460px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px!important;line-height:1.5;padding:10px!important;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);resize:vertical}
+/* 底部狀態列 */
+.fb-ft{height:26px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;background:var(--surface);border-top:1px solid var(--line);font-size:11px;color:var(--mute)}
+.fb-ft b{color:var(--ok);font-weight:600}
 </style>
 <style>
 /* 共用元件（UiKit）：搜尋框、下拉選單。所有頁面都用這一份，改這裡就全站一起變。
@@ -1085,7 +1123,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn danger" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.19.0</span></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" type="button" onclick="pwDialog()">改密碼</button><button class="btn danger" type="button" onclick="logout()">登出</button><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.19.1</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -2083,6 +2121,7 @@ function fbDefaultField(type,schema){
  return {k,label,type};
 }
 async function admBuilder(f,onSaved){
+ if(window.innerWidth<1024){toast("表單欄位建構器僅支援電腦版操作（螢幕寬度需 1024px 以上）","err");return}
  let init;
  try{init=await call("getFormSchema",f.no)}catch(er){toast(errText(er),"err");return}
  let staffList=[];
@@ -2092,7 +2131,7 @@ async function admBuilder(f,onSaved){
  const origKeys=new Set();
  (init.schema.sections||[]).forEach(s=>(s.fields||[]).forEach(fd=>{if(fd.k)origKeys.add(fd.k)}));
  let sel={s:0,f:schema.sections[0]&&schema.sections[0].fields.length?0:-1};
- let rtab="prev", mtab="outline", enableReady=!init.ready, saving=false;
+ let rtab="prev", pdev="desk", pzoom="z85", enableReady=!init.ready, saving=false;
  const prevData={};
  const ov=document.createElement("div");
  ov.className="fb-over";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","表單欄位建構器");
@@ -2132,64 +2171,75 @@ async function admBuilder(f,onSaved){
   }));
   return {sys,flds};
  };
- const renderPreview=()=>{
-  const oldR=R;
-  const simData={};
-  schema.sections.forEach(s=>s.fields.forEach(fd=>{
-   if(prevData[fd.k]!==undefined)simData[fd.k]=prevData[fd.k];
-   else if(fd.auto==="today")simData[fd.k]=(S.boot&&S.boot.today)||"2026-01-01";
-   else if(fd.auto==="now")simData[fd.k]=nowHM();
-   else if(fd.auto==="me")simData[fd.k]=(S.boot&&S.boot.who&&S.boot.who.name)||staffList[0].name;
-  }));
-  const html=schema.sections.map(s=>{
-   const vis=s.fields.filter(fd=>shown(fd,simData));
-   return `<section class="sheet"><h2>${esc(s.title||"（未命名區段）")}</h2><div class="fields">${vis.length?vis.map(fd=>fieldHtml(fd,simData[fd.k],false,staffList)).join(""):'<p class="note">這個區段還沒有欄位，請從左側新增。</p>'}</div></section>`;
-  }).join("");
-  R=oldR;
-  return `<div class="fb-prev" id="fb_prevbox"><p class="note" style="margin:0 0 10px">這是同仁實際看到的填寫頁樣式，可以直接試點確認版面與顯示條件。</p>${html}</div>`;
- };
- const bindPreview=pane=>{
-  const box=$("#fb_prevbox",pane);if(!box)return;
-  const sync=()=>{const p=$("#fb_right",ov);if(p&&rtab==="prev"){p.innerHTML=renderRight();bindRight(p)}};
-  box.addEventListener("change",e=>{
-   const t=e.target;
-   if(t.dataset.k){
-    if(t.dataset.multi){prevData[t.dataset.k]=$$(`[data-k="${t.dataset.k}"]:checked`,box).map(x=>x.value)}
-    else prevData[t.dataset.k]=t.value;
-    sync();
-   }else if(t.dataset.cl){
-    const o=prevData[t.dataset.cl]=prevData[t.dataset.cl]||{};
-    (o[t.dataset.it]=o[t.dataset.it]||{}).v=t.value;
-   }
-  });
-  box.addEventListener("input",e=>{
-   const t=e.target;
-   if(t.dataset.k&&!t.dataset.multi&&t.type!=="radio"){prevData[t.dataset.k]=t.value}
-   else if(t.dataset.cln){const o=prevData[t.dataset.cln]=prevData[t.dataset.cln]||{};(o[t.dataset.it]=o[t.dataset.it]||{}).note=t.value}
-  });
- };
- const renderRight=()=>{
-  const tabs=`<div class="seg" id="fb_rtab" role="group" aria-label="右側檢視" style="margin-bottom:14px">
-   <button type="button" data-rt="prev" aria-pressed="${rtab==="prev"}">即時預覽</button>
-   <button type="button" data-rt="tok" aria-pressed="${rtab==="tok"}">Word 佔位符</button>
-   <button type="button" data-rt="json" aria-pressed="${rtab==="json"}">JSON</button>
-  </div>`;
-  if(rtab==="prev")return tabs+renderPreview();
+ const renderCenter=()=>{
+  if(rtab==="prev"){
+   const oldR=R, cf=curField(), simData={};
+   schema.sections.forEach(s=>s.fields.forEach(fd=>{
+    if(prevData[fd.k]!==undefined)simData[fd.k]=prevData[fd.k];
+    else if(fd.auto==="today")simData[fd.k]=(S.boot&&S.boot.today)||"2026-01-01";
+    else if(fd.auto==="now")simData[fd.k]=nowHM();
+    else if(fd.auto==="me")simData[fd.k]=(S.boot&&S.boot.who&&S.boot.who.name)||staffList[0].name;
+   }));
+   const html=schema.sections.map(s=>{
+    const vis=s.fields.filter(fd=>shown(fd,simData));
+    return `<section class="sheet"><h2>${esc(s.title||"（未命名區段）")}</h2><div class="fields">${vis.length?vis.map(fd=>fieldHtml(fd,simData[fd.k],false,staffList)).join(""):'<p class="note">這個區段還沒有欄位，請從左側新增。</p>'}</div></section>`;
+   }).join("");
+   R=oldR;
+   const stageCls=`fb-stage${pdev==="mob"?" mob":""}${pzoom?" "+pzoom:""}`;
+   return `<div class="${stageCls}" id="fb_prevbox">${html}</div>`;
+  }
   if(rtab==="tok"){
    const {sys,flds}=collectTokens();
-   const mk=arr=>arr.map(([tok,desc])=>`<button type="button" class="fb-tok" data-copy="${esc(tok)}"><code>${esc(tok)}</code><span>${esc(desc)}</span></button>`).join("");
-   return `${tabs}<p class="note" style="margin:0 0 10px">點一下任一佔位符即可複製，貼到 Word 範本裡即可在匯出時自動帶入。表格欄位請放在範本表格的「樣板列」中。</p>
-    <div class="fb-card"><h4>表單欄位佔位符</h4><div class="fb-toklist">${flds.length?mk(flds):'<p class="note">目前沒有可用欄位。</p>'}</div></div>
-    <div class="fb-card"><h4>系統共用佔位符</h4><div class="fb-toklist">${mk(sys)}</div></div>`;
+   const mk=arr=>arr.map(([tok,desc])=>`<button type="button" class="fb-tok" data-copy="${esc(tok)}"><code>${esc(tok)}</code><span title="${esc(desc)}">${esc(desc)}</span></button>`).join("");
+   return `<div style="max-width:780px;margin:0 auto;display:grid;gap:12px">
+    <p class="note" style="margin:0">點一下任一佔位符即可複製，貼到 Word 範本裡即可在匯出時自動帶入。表格欄位請放在範本表格的「樣板列」中。</p>
+    <div class="fb-card"><h4>表單欄位佔位符</h4><div class="fb-tokgrid">${flds.length?mk(flds):'<p class="note">目前沒有可用欄位。</p>'}</div></div>
+    <div class="fb-card"><h4>系統共用佔位符</h4><div class="fb-tokgrid">${mk(sys)}</div></div></div>`;
   }
-  return `${tabs}<p class="note" style="margin:0 0 10px">可以直接複製備份，或貼上其他表單的欄位設定 JSON 後按「套用 JSON」。</p>
+  return `<div style="max-width:780px;margin:0 auto;display:grid;gap:8px">
+   <p class="note" style="margin:0">可直接複製備份，或貼上其他表單的欄位設定 JSON 後按「套用 JSON」。</p>
    <textarea class="fb-json" id="fb_json" spellcheck="false">${esc(JSON.stringify(schema,null,2))}</textarea>
-   <div class="err" id="fb_jerr" role="alert" style="margin-top:8px"></div>
-   <div class="row" style="margin-top:10px"><button type="button" class="btn gray" id="fb_jcopy">複製 JSON</button><button type="button" class="btn" id="fb_japply">套用 JSON</button></div>`;
+   <div class="err" id="fb_jerr" role="alert"></div>
+   <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn gray" id="fb_jcopy">複製 JSON</button><button type="button" class="btn" id="fb_japply">套用 JSON</button></div></div>`;
  };
- const bindRight=pane=>{
-  $$("#fb_rtab button",pane).forEach(b=>b.onclick=()=>{rtab=b.dataset.rt;pane.innerHTML=renderRight();segSync();bindRight(pane)});
-  if(rtab==="prev")bindPreview(pane);
+ const markSelectedWrap=()=>{
+  const cf=curField(), box=$("#fb_prevbox",ov);if(!box)return;
+  $$("[data-wrap]",box).forEach(w=>w.classList.toggle("fb-sel-wrap",!!cf&&w.dataset.wrap===cf.k));
+ };
+ const bindCenter=pane=>{
+  const box=$("#fb_prevbox",pane);
+  if(rtab==="prev"&&box){
+   markSelectedWrap();
+   box.addEventListener("click",e=>{
+    const w=e.target.closest("[data-wrap]");if(!w)return;
+    const hit=allFields().find(x=>x.fd.k===w.dataset.wrap);
+    if(hit&&(sel.s!==hit.si||sel.f!==hit.fi)){
+     sel={s:hit.si,f:hit.fi};
+     const ol=$("#fb_left",ov), ins=$("#fb_insp",ov);
+     if(ol){ol.innerHTML=renderLeft();bindLeft(ol)}
+     if(ins){ins.innerHTML=renderProps();bindProps(ins)}
+     markSelectedWrap();
+     const badge=$("#fb_itp",ov);if(badge)badge.textContent=FB_TYPE_NAME[hit.fd.type||"text"]||"";
+    }
+   });
+   const syncPrev=()=>{pane.innerHTML=renderCenter();bindCenter(pane)};
+   box.addEventListener("change",e=>{
+    const t=e.target;
+    if(t.dataset.k){
+     if(t.dataset.multi){prevData[t.dataset.k]=$$(`[data-k="${t.dataset.k}"]:checked`,box).map(x=>x.value)}
+     else prevData[t.dataset.k]=t.value;
+     syncPrev();
+    }else if(t.dataset.cl){
+     const o=prevData[t.dataset.cl]=prevData[t.dataset.cl]||{};
+     (o[t.dataset.it]=o[t.dataset.it]||{}).v=t.value;
+    }
+   });
+   box.addEventListener("input",e=>{
+    const t=e.target;
+    if(t.dataset.k&&!t.dataset.multi&&t.type!=="radio"){prevData[t.dataset.k]=t.value}
+    else if(t.dataset.cln){const o=prevData[t.dataset.cln]=prevData[t.dataset.cln]||{};(o[t.dataset.it]=o[t.dataset.it]||{}).note=t.value}
+   });
+  }
   if(rtab==="tok")$$("[data-copy]",pane).forEach(b=>b.onclick=async()=>{
    try{await navigator.clipboard.writeText(b.dataset.copy);toast("已複製 "+b.dataset.copy)}
    catch(e){toast("請手動複製："+b.dataset.copy)}
@@ -2208,8 +2258,8 @@ async function admBuilder(f,onSaved){
  const renderProps=()=>{
   const fd=curField();
   const formOpt=`<div class="fb-card"><h4>表單整體設定</h4>
-   <div class="opts"><label><input type="checkbox" id="fb_mexp" ${schema.monthExport?"checked":""}><span>啟用「輸出月彙整」按鈕</span></label></div><p class="note" style="margin:-6px 0 0">適合每日或每週填寫的表單。</p></div>`;
-  if(!fd)return `${formOpt}<div class="empty"><b>尚未選取欄位</b>點選左側任一欄位進行編輯，或在區段底部新增欄位。</div>`;
+   <div class="opts"><label><input type="checkbox" id="fb_mexp" ${schema.monthExport?"checked":""}><span>啟用「輸出月彙整」按鈕</span></label></div></div>`;
+  if(!fd)return `${formOpt}<div class="empty" style="padding:20px"><b>尚未選取欄位</b>點選左側或畫布中的欄位即可編輯屬性。</div>`;
   const tp=fd.type||"text", otherFields=allFields().filter(x=>x.fd!==fd&&x.fd.type!=="note"&&x.fd.type!=="files"&&x.fd.type!=="table"&&x.fd.type!=="checklist");
   const showK=fd.show?fd.show.k:"", showVal=fd.show?(fd.show.in?fd.show.in.join("、"):(fd.show.eq||"")):"";
   let extra="";
@@ -2217,15 +2267,15 @@ async function admBuilder(f,onSaved){
    extra=`<div class="f"><label class="lab" for="fp_text">說明內容</label><textarea id="fp_text" rows="4">${esc(fd.text||"")}</textarea></div>`;
   }else if(tp==="number"){
    extra=`<div class="g2">
-    <div class="f"><label class="lab" for="fp_unit">單位（選填）</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="例：°C、人、次"></div>
+    <div class="f"><label class="lab" for="fp_unit">單位</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="°C、人、次"></div>
     <div class="f"><label class="lab" for="fp_min">最小值</label><input id="fp_min" type="number" step="any" value="${fd.min==null?"":esc(fd.min)}"></div>
     <div class="f"><label class="lab" for="fp_max">最大值</label><input id="fp_max" type="number" step="any" value="${fd.max==null?"":esc(fd.max)}"></div>
    </div><div class="opts"><label><input type="checkbox" id="fp_int" ${fd.int?"checked":""}><span>只能填整數</span></label></div>`;
   }else if(tp==="date"){
-   extra=`<div class="g2">
-    <div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="today" ${fd.auto==="today"?"selected":""}>今天日期</option></select></div>
-    <div class="f"><label class="lab" for="fp_dmin">最早可選（YYYY-MM-DD 或 today）</label><input id="fp_dmin" value="${esc(fd.min||"")}" placeholder="例：2025-01-01 或 today"></div>
-    <div class="f"><label class="lab" for="fp_dmax">最晚可選（YYYY-MM-DD 或 today）</label><input id="fp_dmax" value="${esc(fd.max||"")}" placeholder="例：today"></div>
+   extra=`<div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="today" ${fd.auto==="today"?"selected":""}>今天日期</option></select></div>
+   <div class="g2">
+    <div class="f"><label class="lab" for="fp_dmin">最早可選</label><input id="fp_dmin" value="${esc(fd.min||"")}" placeholder="YYYY-MM-DD / today"></div>
+    <div class="f"><label class="lab" for="fp_dmax">最晚可選</label><input id="fp_dmax" value="${esc(fd.max||"")}" placeholder="today"></div>
    </div>`;
   }else if(tp==="time"){
    extra=`<div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="now" ${fd.auto==="now"?"selected":""}>目前時間</option></select></div>`;
@@ -2235,80 +2285,79 @@ async function admBuilder(f,onSaved){
   }else if(tp==="text"||tp==="textarea"){
    extra=`<div class="g2">
     <div class="f"><label class="lab" for="fp_maxLen">最多字數</label><input id="fp_maxLen" type="number" min="1" value="${fd.maxLen==null?"":esc(fd.maxLen)}"></div>
-    ${tp==="text"?`<div class="f"><label class="lab" for="fp_unit">單位（選填）</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="例：公分"></div>`:""}
+    ${tp==="text"?`<div class="f"><label class="lab" for="fp_unit">單位</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="例：公分"></div>`:""}
    </div>
    ${tp==="text"?`<div class="opts"><label><input type="checkbox" id="fp_digits" ${fd.digits?"checked":""}><span>只能填數字</span></label></div>`:""}
    <div class="g2">
-    <div class="f"><label class="lab" for="fp_pat">正規表示式格式（選填）</label><input id="fp_pat" value="${esc(fd.pattern||"")}" placeholder="例：^09\\d{8}$"></div>
-    <div class="f"><label class="lab" for="fp_pmsg">格式錯誤提示</label><input id="fp_pmsg" value="${esc(fd.patternMsg||"")}" placeholder="例：請填 09 開頭 10 碼"></div>
+    <div class="f"><label class="lab" for="fp_pat">正規表示式</label><input id="fp_pat" value="${esc(fd.pattern||"")}" placeholder="^09\\d{8}$"></div>
+    <div class="f"><label class="lab" for="fp_pmsg">格式錯誤提示</label><input id="fp_pmsg" value="${esc(fd.patternMsg||"")}" placeholder="格式不符提示"></div>
    </div>`;
   }else if(tp==="radio"||tp==="checks"||tp==="select"){
-   extra=`<div class="f"><label class="lab" for="fp_opts">選項清單（每行一個選項）</label><textarea id="fp_opts" rows="4">${esc((fd.options||[]).join("\n"))}</textarea></div>`;
+   extra=`<div class="f"><label class="lab" for="fp_opts">選項清單（每行一個）</label><textarea id="fp_opts" rows="4">${esc((fd.options||[]).join("\n"))}</textarea></div>`;
   }else if(tp==="checklist"){
    const items=fd.items||[];
    extra=`<div class="g2">
     <div class="f"><label class="lab" for="fp_opts">結果選項（每行一個）</label><textarea id="fp_opts" rows="3">${esc((fd.options||["符合","不符合","不適用"]).join("\n"))}</textarea></div>
-    <div class="f"><label class="lab" for="fp_noteOn">異常需填說明的選項</label><input id="fp_noteOn" value="${esc(fd.noteOn||"")}" placeholder="例：不符合"></div>
+    <div class="f"><label class="lab" for="fp_noteOn">異常需說明選項</label><input id="fp_noteOn" value="${esc(fd.noteOn||"")}" placeholder="例：不符合"></div>
    </div>
    <div class="f"><span class="lab">檢查項目（共 ${items.length} 項）</span>
-    <div style="display:grid;gap:8px">${items.map((it,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
-     <input data-ci="${idx}" data-ck="g" value="${esc(it.g||"")}" placeholder="分組（選填）" style="width:110px">
-     <input data-ci="${idx}" data-ck="k" value="${esc(it.k||"")}" placeholder="代碼" style="width:82px">
-     <input data-ci="${idx}" data-ck="label" value="${esc(it.label||"")}" placeholder="項目名稱" style="flex:1 1 160px">
+    <div style="display:grid;gap:6px">${items.map((it,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
+     <input data-ci="${idx}" data-ck="g" value="${esc(it.g||"")}" placeholder="分組" style="flex:1 1 0;min-width:0">
+     <input data-ci="${idx}" data-ck="k" value="${esc(it.k||"")}" placeholder="代碼" style="width:66px;flex:none">
      <button type="button" class="fb-mini" data-cmv="${idx}:-1" ${idx===0?"disabled":""} aria-label="上移">↑</button>
      <button type="button" class="fb-mini" data-cmv="${idx}:1" ${idx===items.length-1?"disabled":""} aria-label="下移">↓</button>
      <button type="button" class="fb-mini del" data-cdel="${idx}" aria-label="刪除">✕</button>
-    </div></div>`).join("")}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="btn ghost" id="fp_cadd">＋ 新增檢查項目</button></div>
+    </div><input data-ci="${idx}" data-ck="label" value="${esc(it.label||"")}" placeholder="項目名稱"></div>`).join("")}</div>
+    <div style="margin-top:6px"><button type="button" class="btn ghost" id="fp_cadd" style="width:100%">＋ 新增檢查項目</button></div>
    </div>
-   <details class="tplbox"><summary style="cursor:pointer;font-weight:600">批次貼上檢查項目（支援「分組｜項目名稱」）</summary>
-    <p class="note" style="margin:8px 0">每行一項，可用「｜」區分分組與項目名稱（例：<code>滅火器｜壓力表在綠色區域</code>）。套用後會取代上方項目清單。</p>
-    <textarea id="fp_bulk" rows="5" placeholder="滅火器｜壓力表在綠色區域&#10;滅火器｜插銷與封條完好&#10;警報設備｜火警受信總機正常"></textarea>
-    <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="fp_bulkgo">套用批次項目</button></div>
+   <details class="tplbox"><summary style="cursor:pointer;font-weight:600;font-size:12px">批次貼上檢查項目（分組｜項目名稱）</summary>
+    <p class="note" style="margin:6px 0">每行一項，可用「｜」區分分組與項目。套用後取代上方清單。</p>
+    <textarea id="fp_bulk" rows="4" placeholder="滅火器｜壓力表在綠色區域&#10;警報設備｜火警受信總機正常"></textarea>
+    <div style="margin-top:6px;display:flex;justify-content:flex-end"><button type="button" class="btn ghost" id="fp_bulkgo">套用批次項目</button></div>
    </details>`;
   }else if(tp==="table"){
    const cols=fd.cols||[];
-   extra=`<div class="f"><label class="lab" for="fp_rows">固定列名稱（每行一列；留白＝填寫時可自由「＋ 加一列」）</label><textarea id="fp_rows" rows="3" placeholder="例：&#10;一樓&#10;二樓">${esc((fd.rows||[]).join("\n"))}</textarea></div>
+   extra=`<div class="f"><label class="lab" for="fp_rows">固定列名稱（每行一列；留白＝自由加列）</label><textarea id="fp_rows" rows="2" placeholder="一樓&#10;二樓">${esc((fd.rows||[]).join("\n"))}</textarea></div>
    <div class="f"><span class="lab">表格欄位（共 ${cols.length} 欄）</span>
-    <div style="display:grid;gap:8px">${cols.map((c,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
-     <input data-ti="${idx}" data-tk="k" value="${esc(c.k||"")}" placeholder="代碼" style="width:76px">
-     <input data-ti="${idx}" data-tk="label" value="${esc(c.label||"")}" placeholder="欄名" style="flex:1 1 110px">
-     <select data-ti="${idx}" data-tk="type" style="width:104px">${[["text","文字"],["number","數字"],["date","日期"],["time","時間"],["select","選項"]].map(([a,b])=>`<option value="${a}" ${(c.type||"text")===a?"selected":""}>${b}</option>`).join("")}</select>
-     <label style="display:inline-flex;align-items:center;gap:4px;font-size:calc(13px*var(--k,1))"><input type="checkbox" data-ti="${idx}" data-tk="req" ${c.req?"checked":""}>必填</label>
+    <div style="display:grid;gap:6px">${cols.map((c,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
+     <input data-ti="${idx}" data-tk="k" value="${esc(c.k||"")}" placeholder="代碼" style="width:58px;flex:none">
+     <input data-ti="${idx}" data-tk="label" value="${esc(c.label||"")}" placeholder="欄名" style="flex:1 1 0;min-width:0">
      <button type="button" class="fb-mini" data-tmv="${idx}:-1" ${idx===0?"disabled":""} aria-label="上移">↑</button>
      <button type="button" class="fb-mini" data-tmv="${idx}:1" ${idx===cols.length-1?"disabled":""} aria-label="下移">↓</button>
      <button type="button" class="fb-mini del" data-tdel="${idx}" ${cols.length<=1?"disabled":""} aria-label="刪除">✕</button>
-    </div>${c.type==="select"?`<input data-ti="${idx}" data-tk="options" value="${esc((c.options||[]).join("、"))}" placeholder="選項以頓號「、」分隔，例：✓、×">`:""}${c.type==="number"?`<div class="g2"><input data-ti="${idx}" data-tk="min" type="number" step="any" value="${c.min==null?"":esc(c.min)}" placeholder="最小值"><input data-ti="${idx}" data-tk="max" type="number" step="any" value="${c.max==null?"":esc(c.max)}" placeholder="最大值"></div>`:""}</div>`).join("")}</div>
-    <div style="margin-top:8px"><button type="button" class="btn ghost" id="fp_tadd">＋ 新增表格欄</button></div>
+    </div><div class="fb-subrow-top">
+     <select data-ti="${idx}" data-tk="type" style="flex:1 1 0">${[["text","文字"],["number","數字"],["date","日期"],["time","時間"],["select","選項"]].map(([a,b])=>`<option value="${a}" ${(c.type||"text")===a?"selected":""}>${b}</option>`).join("")}</select>
+     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;flex:none"><input type="checkbox" data-ti="${idx}" data-tk="req" ${c.req?"checked":""}>必填</label>
+    </div>${c.type==="select"?`<input data-ti="${idx}" data-tk="options" value="${esc((c.options||[]).join("、"))}" placeholder="選項以「、」分隔，例：✓、×">`:""}${c.type==="number"?`<div class="g2"><input data-ti="${idx}" data-tk="min" type="number" step="any" value="${c.min==null?"":esc(c.min)}" placeholder="最小值"><input data-ti="${idx}" data-tk="max" type="number" step="any" value="${c.max==null?"":esc(c.max)}" placeholder="最大值"></div>`:""}</div>`).join("")}</div>
+    <div style="margin-top:6px"><button type="button" class="btn ghost" id="fp_tadd" style="width:100%">＋ 新增表格欄</button></div>
    </div>`;
   }
-  const keyWarn=init.hasRecords&&!origKeys.has(fd.k)?`<p class="note" style="color:var(--coral);margin:4px 0 0">提醒：這是新代碼；若您是修改舊欄位代碼，歷史紀錄將對應不到舊值。</p>`:"";
-  return `${formOpt}<div class="fb-card"><h4>欄位屬性 <span class="fb-tag">${esc(FB_TYPE_NAME[tp]||tp)}</span></h4>
+  const keyWarn=init.hasRecords&&!origKeys.has(fd.k)?`<p class="note" style="color:var(--coral);margin:2px 0 0">提醒：更改舊欄位代碼會導致歷史紀錄對不到舊值。</p>`:"";
+  return `<div class="fb-card"><h4>基本屬性</h4>
    <div class="g2">
     <div class="f"><label class="lab" for="fp_label">欄位名稱</label><input id="fp_label" value="${esc(fd.label||"")}"></div>
-    <div class="f"><label class="lab" for="fp_k">欄位代碼（Word 佔位符用）</label><input id="fp_k" value="${esc(fd.k||"")}">${keyWarn}</div>
-   </div>
+    <div class="f"><label class="lab" for="fp_k">欄位代碼</label><input id="fp_k" value="${esc(fd.k||"")}"></div>
+   </div>${keyWarn}
    <div class="g2">
     <div class="f"><label class="lab" for="fp_type">欄位類型</label><select id="fp_type">${FB_TYPES.map(([a,b])=>`<option value="${a}" ${a===tp?"selected":""}>${b}</option>`).join("")}</select></div>
-    ${tp!=="note"?`<div class="f"><label class="lab" for="fp_hint">欄位說明提示（選填）</label><input id="fp_hint" value="${esc(fd.hint||"")}" placeholder="顯示在欄位標題旁"></div>`:""}
+    ${tp!=="note"?`<div class="f"><label class="lab" for="fp_hint">補充提示</label><input id="fp_hint" value="${esc(fd.hint||"")}" placeholder="顯示在標題旁"></div>`:""}
    </div>
    ${tp!=="note"?`<div class="opts">
     <label><input type="checkbox" id="fp_req" ${fd.req?"checked":""}><span>必填</span></label>
-    <label><input type="checkbox" id="fp_wide" ${fd.wide?"checked":""}><span>跨兩欄（全寬顯示）</span></label>
+    <label><input type="checkbox" id="fp_wide" ${fd.wide?"checked":""}><span>跨兩欄全寬</span></label>
    </div>`:""}
    ${extra}
-   <div class="tplbox" style="display:grid;gap:8px">
-    <span class="lab" style="font-size:calc(14px*var(--k,1))">條件顯示（選填）</span>
-    <div class="g2">
-     <div class="f"><label class="lab" for="fp_showk" style="font-size:calc(13px*var(--k,1))">當某欄位</label><select id="fp_showk"><option value="">永遠顯示</option>${otherFields.map(x=>`<option value="${esc(x.fd.k)}" ${x.fd.k===showK?"selected":""}>${esc(x.fd.label)} (${esc(x.fd.k)})</option>`).join("")}</select></div>
-     <div class="f"><label class="lab" for="fp_showv" style="font-size:calc(13px*var(--k,1))">等於此值才顯示（多值用、分隔）</label><input id="fp_showv" value="${esc(showVal)}" placeholder="例：異常" ${showK?"":"disabled"}></div>
-    </div>
+   <div class="tplbox" style="display:grid;gap:6px">
+    <span class="lab">條件顯示（選填）</span>
+    <div class="f"><label class="lab" for="fp_showk">當某欄位</label><select id="fp_showk"><option value="">永遠顯示</option>${otherFields.map(x=>`<option value="${esc(x.fd.k)}" ${x.fd.k===showK?"selected":""}>${esc(x.fd.label)} (${esc(x.fd.k)})</option>`).join("")}</select></div>
+    <div class="f"><label class="lab" for="fp_showv">等於此值才顯示（多值用、分隔）</label><input id="fp_showv" value="${esc(showVal)}" placeholder="例：異常" ${showK?"":"disabled"}></div>
    </div>
-  </div>`;
+  </div>${formOpt}`;
  };
  const syncSide=()=>{
-  const p=$("#fb_right",ov);if(p){p.innerHTML=renderRight();segSync();bindRight(p)}
+  const c=$("#fb_center",ov);if(c){c.innerHTML=renderCenter();bindCenter(c)}
   const ol=$("#fb_left",ov);if(ol){ol.innerHTML=renderLeft();bindLeft(ol)}
+  const cnt=$("#fb_cnt",ov);if(cnt)cnt.textContent=`${schema.sections.length} 區段 · ${allFields().length} 欄位`;
  };
  const bindProps=pane=>{
   const mexp=$("#fb_mexp",pane);
@@ -2354,7 +2403,6 @@ async function admBuilder(f,onSaved){
    syncSide();
   };
   if(sk){sk.onchange=updShow;sv.oninput=updShow}
-  // Checklist items bindings
   $$("[data-ci]",pane).forEach(el2=>{
    const idx=Number(el2.dataset.ci),ck=el2.dataset.ck;
    el2.oninput=()=>{const it=fd.items[idx];if(!it)return;if(ck==="g"){if(el2.value.trim())it.g=el2.value.trim();else delete it.g}else it[ck]=el2.value.trim();syncSide()};
@@ -2376,7 +2424,6 @@ async function admBuilder(f,onSaved){
    });
    draw();toast(`已套用 ${fd.items.length} 項檢查項目`);
   };
-  // Table cols bindings
   $$("[data-ti]",pane).forEach(el2=>{
    const idx=Number(el2.dataset.ti),tk=el2.dataset.tk;
    const h=()=>{
@@ -2411,19 +2458,19 @@ async function admBuilder(f,onSaved){
      <button type="button" class="fb-mini" data-fmv="${si}:${fi}:1" ${fi===s.fields.length-1?"disabled":""} aria-label="欄位下移">↓</button>
      <button type="button" class="fb-mini del" data-fdel="${si}:${fi}" aria-label="刪除欄位">✕</button>
     </div>`;
-   }).join("")||'<p class="note" style="margin:4px 0">此區段尚無欄位</p>'}</div>
+   }).join("")||'<p class="note" style="margin:2px 4px">此區段尚無欄位</p>'}</div>
    <div class="fb-addrow">
     <select data-addt="${si}" aria-label="選擇要新增的欄位類型">${FB_TYPES.map(([a,b])=>`<option value="${a}">${b}</option>`).join("")}</select>
-    <button type="button" class="btn ghost" data-addf="${si}" style="min-height:38px;padding:6px 12px">＋ 新增</button>
+    <button type="button" class="btn ghost" data-addf="${si}">＋ 新增</button>
    </div>
-  </div>`).join("")+`<button type="button" class="btn ghost" id="fb_addsec" style="width:100%">＋ 新增區段</button>`;
+  </div>`).join("");
  };
  const bindLeft=pane=>{
-  $$("[data-stitle]",pane).forEach(inp=>inp.oninput=()=>{schema.sections[Number(inp.dataset.stitle)].title=inp.value;const p=$("#fb_right",ov);if(p&&rtab==="prev"){p.innerHTML=renderRight();segSync();bindRight(p)}});
+  $$("[data-stitle]",pane).forEach(inp=>inp.oninput=()=>{schema.sections[Number(inp.dataset.stitle)].title=inp.value;const c=$("#fb_center",ov);if(c&&rtab==="prev"){c.innerHTML=renderCenter();bindCenter(c)}});
   $$("[data-smv]",pane).forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.smv.split(":").map(Number),j=i+d;if(j<0||j>=schema.sections.length)return;[schema.sections[i],schema.sections[j]]=[schema.sections[j],schema.sections[i]];if(sel.s===i)sel.s=j;else if(sel.s===j)sel.s=i;draw()});
   $$("[data-sdel]",pane).forEach(b=>b.onclick=()=>{if(schema.sections.length<=1)return;schema.sections.splice(Number(b.dataset.sdel),1);clampSel();draw()});
   $$("[data-pick]",pane).forEach(el2=>{
-   const goPick=()=>{const [s,fi]=el2.dataset.pick.split(":").map(Number);sel={s,f:fi};mtab="props";draw()};
+   const goPick=()=>{const [s,fi]=el2.dataset.pick.split(":").map(Number);sel={s,f:fi};draw()};
    el2.onclick=e=>{if(e.target.closest("button"))return;goPick()};
    el2.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();goPick()}};
   });
@@ -2433,33 +2480,68 @@ async function admBuilder(f,onSaved){
    const si=Number(b.dataset.addf),tp=$(`[data-addt="${si}"]`,pane).value;
    const nf=fbDefaultField(tp,schema);
    schema.sections[si].fields.push(nf);
-   sel={s:si,f:schema.sections[si].fields.length-1};mtab="props";draw();
+   sel={s:si,f:schema.sections[si].fields.length-1};draw();
   });
-  $("#fb_addsec",pane).onclick=()=>{schema.sections.push({title:"新區段",fields:[]});sel={s:schema.sections.length-1,f:-1};draw()};
  };
  const draw=()=>{
   clampSel();
-  ov.innerHTML=`<div class="fb-hd">
-   <h3>表單欄位建構器：${esc(init.name)}</h3>
-   <div class="fb-acts">
-    <select class="fb-pre" id="fb_preset" aria-label="從內建表單複製結構"><option value="">複製既有表單結構…</option>${(init.builtInPresets||[]).map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
-    <label class="fb-en"><input type="checkbox" id="fb_en" ${enableReady?"checked":""}><span>儲存並開放填寫</span></label>
-    <button type="button" class="btn gray" id="fb_cancel">取消</button>
-    <button type="button" class="btn" id="fb_save" ${saving?"disabled":""}>${saving?"儲存中…":"儲存欄位設定"}</button>
+  const cf=curField();
+  ov.innerHTML=`<div class="fb-win">
+   <div class="fb-deskonly">
+    <h4>表單欄位建構器僅支援電腦版操作</h4>
+    <p>請使用電腦或將瀏覽器視窗拉寬至 1024px 以上，即可開啟完整三欄視覺化編輯與畫布預覽。</p>
+    <button type="button" class="btn" id="fb_deskclose">返回表單設定</button>
    </div>
-  </div>
-  ${init.hasRecords?'<div class="fb-warn">注意：這張表單已有歷史填寫紀錄。若修改或刪除既有欄位代碼，舊紀錄在檢視或匯出時將對應不到舊資料；建議保留原代碼，只改名稱、順序或新增欄位。</div>':""}
-  <div class="fb-mtabs"><div class="seg" id="fb_mtab" role="group" aria-label="切換面板">
-   <button type="button" data-mt="outline" aria-pressed="${mtab==="outline"}">區段與欄位</button>
-   <button type="button" data-mt="props" aria-pressed="${mtab==="props"}">欄位屬性</button>
-   <button type="button" data-mt="right" aria-pressed="${mtab==="right"}">預覽／佔位符</button>
-  </div></div>
-  <div class="fb-body">
-   <div class="fb-pane${mtab==="outline"?" on":""}" id="fb_left">${renderLeft()}</div>
-   <div class="fb-pane${mtab==="props"?" on":""}" id="fb_mid">${renderProps()}</div>
-   <div class="fb-pane${mtab==="right"?" on":""}" id="fb_right">${renderRight()}</div>
+   <div class="fb-hd">
+    <div class="fb-hd-l">
+     <span class="fb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+     <h3 title="${esc(init.name)}">${esc(init.name)}</h3>
+     <span class="fb-pill" id="fb_cnt">${schema.sections.length} 區段 · ${allFields().length} 欄位</span>
+    </div>
+    <div class="fb-hd-c"><div class="seg" id="fb_rtab" role="group" aria-label="工作模式">
+     <button type="button" data-rt="prev" aria-pressed="${rtab==="prev"}">畫布預覽</button>
+     <button type="button" data-rt="tok" aria-pressed="${rtab==="tok"}">Word 佔位符</button>
+     <button type="button" data-rt="json" aria-pressed="${rtab==="json"}">JSON</button>
+    </div></div>
+    <div class="fb-hd-r">
+     <select class="fb-pre" id="fb_preset" aria-label="複製既有表單結構"><option value="">複製範本…</option>${(init.builtInPresets||[]).map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
+     <label class="fb-en"><input type="checkbox" id="fb_en" ${enableReady?"checked":""}><span>開放填寫</span></label>
+     <button type="button" class="btn gray" id="fb_cancel">取消</button>
+     <button type="button" class="btn" id="fb_save" ${saving?"disabled":""}>${saving?"儲存中…":"儲存"}</button>
+    </div>
+   </div>
+   ${init.hasRecords?'<div class="fb-warn">注意：此表單已有歷史紀錄，建議保留既有欄位代碼，僅調整名稱、順序或新增欄位。</div>':""}
+   <div class="fb-body">
+    <aside class="fb-col">
+     <div class="fb-colh"><span>大綱</span><button type="button" class="fb-cbtn" id="fb_addsec">＋ 區段</button></div>
+     <div class="fb-scroll" id="fb_left">${renderLeft()}</div>
+    </aside>
+    <section class="fb-col">
+     <div class="fb-colh">
+      <span>${rtab==="prev"?"互動預覽畫布":rtab==="tok"?"Word 範本佔位符":"JSON 原始設定"}</span>
+      ${rtab==="prev"?`<div class="fb-ctools">
+       <button type="button" class="fb-cbtn" data-dev="desk" aria-pressed="${pdev==="desk"}">桌機</button>
+       <button type="button" class="fb-cbtn" data-dev="mob" aria-pressed="${pdev==="mob"}">手機</button>
+       <span style="opacity:.3">|</span>
+       <button type="button" class="fb-cbtn" data-zm="z75" aria-pressed="${pzoom==="z75"}">75%</button>
+       <button type="button" class="fb-cbtn" data-zm="z85" aria-pressed="${pzoom==="z85"}">85%</button>
+       <button type="button" class="fb-cbtn" data-zm="" aria-pressed="${pzoom===""}">100%</button>
+      </div>`:""}
+     </div>
+     <div class="fb-scroll${rtab==="prev"?" fb-canvas":""}" id="fb_center">${renderCenter()}</div>
+    </section>
+    <aside class="fb-col">
+     <div class="fb-colh"><span>屬性檢視器</span><span class="fb-tag" id="fb_itp">${cf?esc(FB_TYPE_NAME[cf.type||"text"]||cf.type):""}</span></div>
+     <div class="fb-scroll" id="fb_insp">${renderProps()}</div>
+    </aside>
+   </div>
+   <div class="fb-ft">
+    <span><b>●</b> 電腦版表單建構器</span>
+    <span>點選畫布欄位可切換右側屬性 · Esc 關閉</span>
+   </div>
   </div>`;
   segSync();
+  $("#fb_deskclose",ov).onclick=close;
   $("#fb_cancel",ov).onclick=close;
   $("#fb_en",ov).onchange=e=>{enableReady=e.target.checked};
   $("#fb_preset",ov).onchange=e=>{
@@ -2469,7 +2551,10 @@ async function admBuilder(f,onSaved){
    sel={s:0,f:schema.sections[0]&&schema.sections[0].fields.length?0:-1};
    draw();toast("已載入「"+p.name+"」的欄位結構（尚未儲存）");
   };
-  $$("#fb_mtab button",ov).forEach(b=>b.onclick=()=>{mtab=b.dataset.mt;draw()});
+  $$("#fb_rtab button",ov).forEach(b=>b.onclick=()=>{rtab=b.dataset.rt;draw()});
+  $$("[data-dev]",ov).forEach(b=>b.onclick=()=>{pdev=b.dataset.dev;draw()});
+  $$("[data-zm]",ov).forEach(b=>b.onclick=()=>{pzoom=b.dataset.zm;draw()});
+  $("#fb_addsec",ov).onclick=()=>{schema.sections.push({title:"新區段",fields:[]});sel={s:schema.sections.length-1,f:-1};draw()};
   $("#fb_save",ov).onclick=async()=>{
    if(saving)return;
    saving=true;const sb=$("#fb_save",ov);sb.disabled=true;sb.textContent="儲存中…";
@@ -2478,13 +2563,13 @@ async function admBuilder(f,onSaved){
     close();toast(enableReady?"已儲存欄位設定並開放填寫":"已儲存欄位設定");
     if(onSaved)await onSaved();
    }catch(er){
-    saving=false;if(sb.isConnected){sb.disabled=false;sb.textContent="儲存欄位設定"}
+    saving=false;if(sb.isConnected){sb.disabled=false;sb.textContent="儲存"}
     toast(errText(er),"err");
    }
   };
   bindLeft($("#fb_left",ov));
-  bindProps($("#fb_mid",ov));
-  bindRight($("#fb_right",ov));
+  bindCenter($("#fb_center",ov));
+  bindProps($("#fb_insp",ov));
  };
  draw();
 }
