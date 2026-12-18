@@ -469,3 +469,8 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **表單設定對話框送出流程（`apps-script/Index.html`）**：移除 `admForms` 編輯送出的樂觀更新與提前關閉，改為等待 `saveFormConfig` 成功後才關閉視窗與重繪，失敗時保留輸入並在對話框內顯示錯誤訊息。
 - **僅傳送異動的基本欄位（`apps-script/Index.html`）**：`saveFormConfig` payload 僅在 `item`、`cycle`、`resp`、`sup` 與原值不同時才帶入，避免舊有非標準格式評鑑項次阻擋其他設定儲存。
 - **回歸測試與版本更新**：`tests/review.test.js` 新增「代修只限送審或待複核：已核可的紀錄不能代修」測試；`VERSION` 升至 `2.18.0`（同步記錄於 `VERSION-HISTORY.md`），並以 `node scripts/build-pages.js` 重建頁面與 `Version.gs`。
+
+### 2026-12-18 — 手機頁首滑動收起、人員卡片標籤同列（v2.18.1）
+- **頁首（`apps-script/Index.html`）**：600px 以下往下滑超過 8px 收起品牌列（logo、標題、帳號鈕），頁籤保持固定在最上方；往上滑或回到頂端時恢復。用 `transform` 位移避免內容跳動；帳號選單或彈窗開著時不收起；寬度回到 600px 以上自動還原。
+- **人員卡片**：600px 以下姓名／職稱在左、職位與狀態標籤在右同一列，標籤多時在右側換行；姓名最長 8 字省略。
+- 已用本機預覽（375px 深色）實測，桌機版不受影響。`npm test` 47/47。
