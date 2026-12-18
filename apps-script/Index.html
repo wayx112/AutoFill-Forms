@@ -506,6 +506,8 @@ html{-webkit-tap-highlight-color:transparent}
 .tpl-ico .ic-tray{transform-origin:12px 18px}
 .tpl-ico .ic-arr{transform-origin:12px 11px}
 .tpl-ico .ic-re{transform-origin:12px 13.2px}
+.tpl-ico .ic-ok,.tpl-ico .ic-err{transform-origin:12px 12px;opacity:0}
+.tpl-ico .ic-ok path,.tpl-ico .ic-err path{stroke-dasharray:1.2;stroke-dashoffset:1.2}
 .tplbtn:not(.on) .ic-re{opacity:0}
 .tplbtn.on .ic-tray,.tplbtn.on .ic-arr{opacity:0}
 /* 首次上傳動畫：箭頭從盒子往上跳出、往右轉圈圈 */
@@ -514,18 +516,37 @@ html{-webkit-tap-highlight-color:transparent}
 .tplbtn.busy.from-box .ic-re{animation:tplReIn .24s .24s var(--ease) both,tplSpin .85s .24s linear infinite}
 /* 重新上傳動畫：略過從盒子跳出，直接順時針轉圈圈 */
 .tplbtn.busy.from-re .ic-re{opacity:1;animation:tplSpin .85s linear infinite}
-/* 上傳完成動畫：箭頭投回箱子裡，再變成重新上傳圖示 */
-.tplbtn.on.done .ic-tray{animation:tplTrayCatch .92s var(--ease) both}
-.tplbtn.on.done .ic-arr{animation:tplArrDrop .92s var(--ease) both}
-.tplbtn.on.done .ic-re{animation:tplReSettle .92s var(--ease) both}
+/* 上傳成功動畫：箭頭投回箱子裡 → 綠色打勾畫出 → 收成灰色重新上傳圖示 */
+.tplbtn.on.done-ok{pointer-events:none;animation:tplBgOk 1.6s var(--ease) both}
+.tplbtn.on.done-ok .ic-tray{animation:tplTrayCatch 1.6s var(--ease) both}
+.tplbtn.on.done-ok .ic-arr{animation:tplArrDrop 1.6s var(--ease) both}
+.tplbtn.on.done-ok .ic-ok{animation:tplOkWrap 1.6s var(--ease) both}
+.tplbtn.on.done-ok .ic-ok path{animation:tplOkDraw 1.6s var(--ease) both}
+.tplbtn.on.done-ok .ic-re{animation:tplReSettle 1.6s var(--ease) both}
+/* 上傳失敗動畫：紅色打叉畫出並微震 → 回到原按鈕圖示 */
+.tplbtn.done-err{pointer-events:none;animation:tplBgErr 1.3s var(--ease) both}
+.tplbtn.done-err .ic-err{animation:tplErrWrap 1.3s var(--ease) both}
+.tplbtn.done-err .ic-err .x1{animation:tplErrX1 1.3s var(--ease) both}
+.tplbtn.done-err .ic-err .x2{animation:tplErrX2 1.3s var(--ease) both}
+.tplbtn.done-err:not(.on) .ic-tray,.tplbtn.done-err:not(.on) .ic-arr{animation:tplBackIdle 1.3s var(--ease) both}
+.tplbtn.done-err.on .ic-re{animation:tplBackRe 1.3s var(--ease) both}
 @keyframes tplTrayOut{to{opacity:0;transform:translateY(3px)}}
 @keyframes tplArrLaunch{0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}45%{opacity:1;transform:translate(0,-5px) rotate(18deg) scale(.96)}82%{opacity:.75;transform:translate(3px,-5px) rotate(95deg) scale(.82)}100%{opacity:0;transform:translate(4px,-2px) rotate(125deg) scale(.68)}}
 @keyframes tplReIn{0%{opacity:0;transform:scale(.76)}100%{opacity:1;transform:scale(1)}}
 @keyframes tplSpin{to{transform:rotate(360deg)}}
-@keyframes tplTrayCatch{0%{opacity:0;transform:translateY(3px)}16%{opacity:1;transform:translateY(0)}40%{opacity:1;transform:translateY(1.5px)}52%{opacity:1;transform:translateY(0)}66%{opacity:0;transform:scale(.85)}100%{opacity:0}}
-@keyframes tplArrDrop{0%{opacity:0;transform:translateY(-8px) rotate(180deg) scale(.82)}16%{opacity:1;transform:translateY(-5px) rotate(180deg) scale(1)}40%{opacity:1;transform:translateY(2px) rotate(180deg) scale(1)}52%{opacity:1;transform:translateY(0) rotate(180deg) scale(1)}66%{opacity:0;transform:translateY(1px) rotate(180deg) scale(.8)}100%{opacity:0}}
-@keyframes tplReSettle{0%,56%{opacity:0;transform:rotate(-70deg) scale(.72)}84%{opacity:1;transform:rotate(10deg) scale(1.06)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
-@media (prefers-reduced-motion:reduce){.tplbtn.busy .ic-tray,.tplbtn.busy .ic-arr,.tplbtn.busy .ic-re,.tplbtn.on.done .ic-tray,.tplbtn.on.done .ic-arr,.tplbtn.on.done .ic-re{animation:none!important}.tplbtn.busy{opacity:.6}}
+@keyframes tplBgOk{0%,30%{background:var(--fill);color:var(--mute)}38%,78%{background:var(--okbg);color:var(--ok)}86%,100%{background:var(--fill);color:var(--mute)}}
+@keyframes tplTrayCatch{0%{opacity:0;transform:translateY(3px)}9%{opacity:1;transform:translateY(0)}22%{opacity:1;transform:translateY(1.5px)}29%{opacity:1;transform:translateY(0)}36%,100%{opacity:0;transform:scale(.84)}}
+@keyframes tplArrDrop{0%{opacity:0;transform:translateY(-8px) rotate(180deg) scale(.82)}9%{opacity:1;transform:translateY(-5px) rotate(180deg) scale(1)}22%{opacity:1;transform:translateY(2px) rotate(180deg) scale(1)}29%{opacity:1;transform:translateY(0) rotate(180deg) scale(1)}36%,100%{opacity:0;transform:translateY(1px) rotate(180deg) scale(.8)}}
+@keyframes tplOkWrap{0%,34%{opacity:0;transform:scale(.72)}42%{opacity:1;transform:scale(1.08)}50%,75%{opacity:1;transform:scale(1)}83%,100%{opacity:0;transform:scale(.78)}}
+@keyframes tplOkDraw{0%,36%{stroke-dashoffset:1.2}54%,100%{stroke-dashoffset:0}}
+@keyframes tplReSettle{0%,79%{opacity:0;transform:rotate(-68deg) scale(.72)}93%{opacity:1;transform:rotate(10deg) scale(1.06)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
+@keyframes tplBgErr{0%,75%{background:var(--coralbg);color:var(--coral)}20%{transform:translateX(0)}26%{transform:translateX(-3px)}32%{transform:translateX(3px)}38%{transform:translateX(-2px)}44%{transform:translateX(1.5px)}50%{transform:translateX(0)}88%,100%{transform:translateX(0)}}
+@keyframes tplErrWrap{0%,3%{opacity:0;transform:scale(.82)}10%,72%{opacity:1;transform:scale(1)}82%,100%{opacity:0;transform:scale(.78)}}
+@keyframes tplErrX1{0%,4%{stroke-dashoffset:1.2}20%,100%{stroke-dashoffset:0}}
+@keyframes tplErrX2{0%,16%{stroke-dashoffset:1.2}32%,100%{stroke-dashoffset:0}}
+@keyframes tplBackIdle{0%,78%{opacity:0;transform:scale(.78)}100%{opacity:1;transform:scale(1)}}
+@keyframes tplBackRe{0%,78%{opacity:0;transform:rotate(-55deg) scale(.76)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.tplbtn.busy .ic-tray,.tplbtn.busy .ic-arr,.tplbtn.busy .ic-re,.tplbtn.on.done-ok,.tplbtn.on.done-ok g,.tplbtn.on.done-ok path,.tplbtn.done-err,.tplbtn.done-err g,.tplbtn.done-err path{animation:none!important}.tplbtn.busy{opacity:.6}}
 @media (min-width:600px) and (max-width:1179px){
  #fcl tr{padding:12px 20px;gap:6px 14px}
 }
@@ -1511,10 +1532,10 @@ async function admRules(f){
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
  let justDone="";
- const TPL_SVG='<svg class="tpl-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2.3"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g></svg>';
+ const TPL_SVG='<svg class="tpl-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2.3"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g><g class="ic-ok" stroke-width="2.6"><path d="M5.5 12.5L10 17L18.5 7.5" pathLength="1"/></g><g class="ic-err" stroke-width="2.6"><path class="x1" d="M7 7L17 17" pathLength="1"/><path class="x2" d="M17 7L7 17" pathLength="1"/></g></svg>';
  // 範本欄：狀態膠囊＋圓形圖示鈕。未上傳＝灰膠囊＋玫瑰圓鈕（上傳）；已上傳＝綠膠囊＋灰圓鈕（旋轉重新上傳）
  const tplCell=f=>{const t=f.tpl?`重新上傳範本（目前：${f.tplName||f.tplType||"已上傳"}）`:"上傳範本";
-  const doneCls=justDone===String(f.no)&&f.tpl?" done":"";
+  const doneCls=justDone===String(f.no)&&f.tpl?" done-ok":"";
   return `<td class="tplc"><div class="tpl-wrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><label class="tplbtn${f.tpl?" on":""}${doneCls}" role="button" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}：${esc(f.name)}">${TPL_SVG}<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label></div></td>`};
  const draw=()=>{
   const scope=list.filter(f=>st.cov?!f.sys:f.sys);
@@ -1522,14 +1543,16 @@ function admForms(el,list){
   const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
   $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:right">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td><div class="fc-title"><span class="note nw fc-code">${f.item?`${esc(f.item)}・${esc(f.no)}`:esc(f.no)}</span><span class="fc-name" title="${esc(f.name)}">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div></td><td class="nw" title="${esc(f.cycles.join("、")+(f.schedText?"（"+f.schedText+"）":""))}">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
    <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="pill s-未填">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names" title="${esc(f.assignees.join("、"))}">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names" title="${esc(f.reviewers.join("、"))}">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td>${tplCell(f)}</tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
-  if(justDone){const dn=$(".tplbtn.done",el);justDone="";if(dn)setTimeout(()=>dn.classList.remove("done"),980)}
+  if(justDone){const dn=$(".tplbtn.done-ok",el);justDone="";if(dn)setTimeout(()=>dn.classList.remove("done-ok"),1680)}
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{
    const file=i.files[0];if(!file)return;
    const lb=i.closest("label"),wasOn=lb.classList.contains("on");
+   lb.classList.remove("done-ok","done-err");
    lb.classList.add("busy",wasOn?"from-re":"from-box");
    const t0=Date.now(),x=await upTpl(i.dataset.tup,file);
-   if(x){const w=(wasOn?450:850)-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));list=x;justDone=String(i.dataset.tup);draw()}
-   else{lb.classList.remove("busy","from-box","from-re");i.value=""}
+   const w=(wasOn?450:850)-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));
+   if(x){list=x;justDone=String(i.dataset.tup);draw()}
+   else{lb.classList.remove("busy","from-box","from-re");lb.classList.add("done-err");i.value="";setTimeout(()=>lb.classList.remove("done-err"),1360)}
   });
   $$(".tplbtn",el).forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();if(!b.classList.contains("busy"))b.querySelector("input").click()}});
   $$("tr[data-no]",el).forEach(tr=>tr.onclick=e=>{if(e.target.closest("a,label,button"))return;edit(list.find(f=>f.no===tr.dataset.no))});
