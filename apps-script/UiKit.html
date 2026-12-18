@@ -3,7 +3,8 @@
    由 Index.html 的 include('UiKit') 樣板載入；GitHub Pages 版由 scripts/build-pages.js 直接嵌入。 */
 input[type=search]{border-radius:var(--pill);padding:10px 18px;min-height:var(--tap);border-color:var(--line)}
 .fq{font-size:18px;min-height:var(--tap);padding:10px 18px;border-color:var(--line)}
-select{appearance:none;-webkit-appearance:none;border-radius:var(--pill);border-color:var(--line);padding:10px 44px 10px 18px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a817c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px 16px}
+select{appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;border-radius:var(--pill);border-color:var(--line);padding:10px 44px 10px 18px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a817c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px 16px}
+select::-ms-expand{display:none}
 </style>
 <script>
 /* 平板：點輸入框、下拉選單以外的地方就收起鍵盤（讓焦點離開輸入框） */
@@ -114,8 +115,8 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 @media(max-width:600px){
  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select{padding-left:16px;padding-right:16px}select{padding-right:40px}textarea{padding:10px 16px}
  .opts label,.cl .ck label,.optb{min-height:44px;padding:6px 12px;font-size:calc(15px*var(--k,1))}
- .optrow,.cl .ck,.opts{gap:6px}
- .tick{width:40px;height:40px;min-height:40px;font-size:calc(20px*var(--k,1))}.tick.txt{width:auto;padding:0 10px;font-size:calc(14px*var(--k,1))}
+ .optrow,.cl .ck,.opts{gap:8px}
+ .tick{width:44px;height:44px;min-height:44px;font-size:calc(20px*var(--k,1))}.tick.txt{width:auto;padding:0 10px;font-size:calc(14px*var(--k,1))}
  .scroll:has(> .cl),.scroll:has(> .gt){padding:0 14px}
  .cl tr{gap:8px;padding:12px 0}.cl td{padding:0}.cl td.nt{min-width:0}.cl td.nt input{width:100%}
  .cl tr.g{padding:16px 0 0;border-bottom:0}.cl tr.g td{padding:0}

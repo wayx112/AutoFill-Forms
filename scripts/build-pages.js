@@ -18,7 +18,7 @@ function build() {
   const eol = html.includes('\r\n') ? '\r\n' : '\n';
   const head = [
     '<!-- 這個檔案由 scripts/build-pages.js 從 apps-script/Index.html 產生，請改 Index.html 後重新產生 -->',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
     '<meta name="robots" content="noindex">',
     '<meta name="theme-color" content="#e07b7f">',
     '<link rel="icon" type="image/svg+xml" href="favicon.svg">',

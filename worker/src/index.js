@@ -6,7 +6,7 @@ import { makeGas } from './gas.js';
 import { Book, applyOps, mirrorOps } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'syncCalendar', 'installTriggers',
-  'getSettings', 'saveSettings', 'saveFormConfig', 'saveFieldRules', 'connectWorker']);
+  'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord']);
 
 function cors(env, req) {
@@ -87,7 +87,7 @@ async function handleApi(req, env, ctx, h) {
     let res;
     if (fn === 'login') res = gas.login(args[0], args[1]);
     else if (fn === 'firstLogin') res = gas.firstLogin(args[0], args[1], args[2]);
-    else if (GAS_FNS.has(fn)) {
+    else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
       const s = gas.session_(q.tok);
       if (!s) throw new Error('need_login');
       const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
