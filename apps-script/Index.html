@@ -503,7 +503,7 @@ html{-webkit-tap-highlight-color:transparent}
 .tplbtn:not(.on):hover{background:color-mix(in srgb,var(--lime) 78%,var(--accent))}
 .tplbtn.on{background:var(--fill);color:var(--mute)}
 .tplbtn.on:hover{background:color-mix(in srgb,var(--fill) 72%,var(--ink));color:var(--ink)}
-.tplbtn.busy{pointer-events:none}
+.tplbtn.busy,.tplbtn:not(.on).busy{background:var(--fill);color:var(--mute);pointer-events:none}
 .tpl-ico{overflow:visible}
 .tpl-ico g{transform-box:view-box}
 .tpl-ico .ic-tray{transform-origin:12px 18px}
