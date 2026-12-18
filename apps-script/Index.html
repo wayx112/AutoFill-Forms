@@ -1626,7 +1626,7 @@ function admForms(el,list){
  };
  const CYCLE_OPTS=["每日","每週","每月","每季","每半年","每年","發生時","新入住","退住時","有需求時"];
  const cycleField=(id,val)=>{const v=String(val||"").trim(),isStd=!v||CYCLE_OPTS.includes(v);
-  return `<select id="${id}_sel" name="cycleSel">${CYCLE_OPTS.map(c=>`<option value="${c}" ${c===v?"selected":""}>${c}</option>`).join("")}<option value="__custom__" ${!isStd?"selected":""}>自訂…</option></select><input id="${id}" name="cycle" value="${esc(v)}" placeholder="輸入自訂週期（可用、分隔）" style="${isStd?"display:none;":""}margin-top:6px">`};
+  return `<select id="${id}_sel" name="cycleSel">${v?"":'<option value="" selected>（未設定）</option>'}${CYCLE_OPTS.map(c=>`<option value="${c}" ${c===v?"selected":""}>${c}</option>`).join("")}<option value="__custom__" ${!isStd?"selected":""}>自訂…</option></select><input id="${id}" name="cycle" value="${esc(v)}" placeholder="輸入自訂週期（可用、分隔）" style="${isStd?"display:none;":""}margin-top:6px">`};
  const bindCycle=(m,id)=>{const s=$("#"+id+"_sel",m),i=$("#"+id,m);if(!s||!i)return;
   if(!i.value&&s.value!=="__custom__")i.value=s.value;
   s.onchange=()=>{if(s.value==="__custom__"){i.style.display="";i.focus()}else{i.style.display="none";i.value=s.value}}};
@@ -1688,8 +1688,9 @@ function admForms(el,list){
    if(vCyc!==(f.cycles||[]).join("、"))payload.cycle=vCyc;
    if(vResp!==String(f.resp||""))payload.resp=vResp;
    if(vSup!==String(f.sup||""))payload.sup=vSup;
-   try{list=await call("saveFormConfig",payload);m.remove();draw();toast("已儲存")}
-   catch(er){$("#ferr",m).textContent=errText(er);saving=false;sb.disabled=false;sb.textContent="儲存"}};
+   if(payload.cycle!=null&&payload.item==null)payload.item=vItem;
+   try{list=await call("saveFormConfig",payload);if(m.isConnected)m.remove();if(el.isConnected)draw();toast("已儲存")}
+   catch(er){if(m.isConnected){$("#ferr",m).textContent=errText(er);saving=false;sb.disabled=false;sb.textContent="儲存"}else toast("儲存失敗："+errText(er),"err")}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
   <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" enterkeyhint="search" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;

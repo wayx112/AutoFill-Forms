@@ -447,7 +447,7 @@ function diffData_(schema, oldD, newD) {
         fd.items.forEach(function (it) {
           var ov = oa[it.k] || {}, nv = nb[it.k] || {};
           if (JSON.stringify(ov) !== JSON.stringify(nv)) {
-            out.push((it.label || it.k) + '：「' + [ov.v, ov.note].filter(Boolean).join('／') + '」→「' + [nv.v, nv.note].filter(Boolean).join('／') + '」');
+            out.push((it.label || it.k) + '：「' + fmtVal_([ov.v, ov.note].filter(Boolean).join('／')) + '」→「' + fmtVal_([nv.v, nv.note].filter(Boolean).join('／')) + '」');
           }
         });
       } else if (fd.type === 'table') {
@@ -476,8 +476,8 @@ function saveRecord(o) {
     var f = formOf_(r ? r.no : o.no);
     var isCoEdit = !!(r && o.action === 'coedit');
     if (isCoEdit) {
-      if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
       if (!canReview_(f, r) && !canCheck_(r) && SESSION_.level < LV.系統管理員) throw new Error('forbidden');
+      if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
     } else {
       if (!canFill_(f)) throw new Error('forbidden');
       if (r && (r.status === ST.ok || r.status === ST.chk) && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
