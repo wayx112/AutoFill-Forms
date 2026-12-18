@@ -273,6 +273,7 @@ function apiTable_() { return {
   getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
   getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker,
   getFieldRules: getFieldRules, saveFieldRules: saveFieldRules,
+  getFormSchema: getFormSchema, saveFormSchema: saveFormSchema,
   addFormItem: addFormItem, deleteFormItem: deleteFormItem
 }; }
 /** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */

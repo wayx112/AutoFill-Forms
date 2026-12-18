@@ -645,6 +645,66 @@ h1,h2,h3,.note,.sub,.hint{text-wrap:pretty}
 .fo-row{flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}.fo-txt{display:grid;gap:2px;min-width:0;flex:1 1 auto}.fo-txt .hint{display:block}.sw.ios{width:116px!important;flex:0 0 auto}.sw.ios>label{min-height:44px!important;padding:4px 0!important}.sw.ios>label:has(input:checked){color:var(--ink)!important;opacity:1}.sw.ios>label{color:var(--ink)!important;opacity:.78}
 @media (min-width:600px){.sw.ios{width:144px!important}.sw.ios>label{min-height:38px!important;padding:2px 0!important}}
 .btn,.chip,.pill,.seg button,.tab{white-space:nowrap}
+/* 視覺化表單欄位建構器（Phase 2，沿用 DESIGN.md 語意色與字級倍率 --k） */
+.fb-over{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.fb-hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
+.fb-hd h3{margin:0;font-size:calc(17px*var(--k,1));font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 180px}
+.fb-hd .fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.fb-hd .fb-acts .btn{min-height:38px;padding:6px 12px;font-size:calc(14px*var(--k,1))}
+.fb-hd select.fb-pre{width:170px;max-width:100%;min-height:38px;padding:6px 10px;font-size:calc(14px*var(--k,1))}
+.fb-hd .fb-en{display:inline-flex;align-items:center;gap:6px;font-size:calc(13px*var(--k,1));color:var(--ink);cursor:pointer;white-space:nowrap;padding:4px 8px;border-radius:var(--r2);background:var(--soft)}
+.fb-hd .fb-en input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.fb-warn{padding:10px 18px;background:var(--coralbg);color:var(--coral);border-bottom:1px solid var(--line);font-size:calc(14px*var(--k,1));line-height:1.5;flex:0 0 auto}
+.fb-mtabs{display:flex;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
+.fb-mtabs .seg{width:100%}
+.fb-body{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr;overflow:hidden}
+.fb-pane{overflow:auto;padding:14px;min-height:0;display:none}
+.fb-pane.on{display:block}
+@media(min-width:960px){
+ .fb-hd{flex-wrap:nowrap;justify-content:space-between}
+ .fb-hd h3{flex:1 1 0;min-width:140px}
+ .fb-hd .fb-acts{flex-wrap:nowrap;flex:none}
+ .fb-mtabs{display:none}
+ .fb-body{grid-template-columns:268px minmax(320px,1fr) minmax(320px,1.08fr)}
+ .fb-pane{display:block!important;border-right:1px solid var(--line)}
+ .fb-pane:last-child{border-right:0}
+}
+.fb-sec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:10px;margin-bottom:12px}
+.fb-sech{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.fb-sech input{flex:1 1 0;min-width:0;min-height:36px;padding:4px 10px;font-weight:700;font-size:calc(14px*var(--k,1))}
+.fb-mini{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:28px;padding:0 4px;border:1px solid var(--line);border-radius:var(--r1);background:var(--soft);color:var(--ink);font:inherit;font-size:12px;cursor:pointer;flex:none}
+.fb-mini:hover{border-color:var(--accent);color:var(--accent)}
+.fb-mini.del:hover{border-color:var(--coral);color:var(--coral);background:var(--coralbg)}
+.fb-mini:disabled{opacity:.35;pointer-events:none}
+.fb-flist{display:grid;gap:6px;margin-bottom:8px}
+.fb-fitem{display:flex;align-items:center;gap:4px;padding:7px 8px;border:1px solid var(--line);border-radius:var(--r1);background:var(--bg);cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.fb-fitem:hover{border-color:var(--accent)}
+.fb-fitem.on{border-color:var(--accent);background:var(--lime)}
+.fb-fmeta{flex:1 1 0;min-width:0;display:grid;gap:2px}
+.fb-flab{font-weight:600;font-size:calc(14px*var(--k,1));color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-fsub{font-size:calc(12px*var(--k,1));color:var(--mute);display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-tag{display:inline-block;padding:1px 6px;border-radius:var(--pill);background:var(--fill);color:var(--mute);font-size:calc(11px*var(--k,1));font-weight:600;flex:none}
+.fb-fitem.on .fb-tag{background:var(--surface);color:var(--accent)}
+.fb-addrow{display:flex;gap:6px;align-items:center}
+.fb-addrow select{flex:1 1 0;min-width:0;min-height:36px;padding:4px 8px;font-size:calc(14px*var(--k,1))}
+.fb-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:14px;display:grid;gap:12px;margin-bottom:14px}
+.fb-card h4{margin:0;font-size:calc(16px*var(--k,1));font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fb-card .g2{grid-template-columns:1fr;gap:10px}
+@media(min-width:1360px){.fb-card .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.fb-card .opts label{white-space:normal;line-height:1.35}
+.fb-subrow{display:grid;grid-template-columns:1fr;gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--r1);background:var(--soft)}
+.fb-subrow-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fb-subrow-top input,.fb-subrow-top select{min-height:38px;padding:6px 8px;font-size:calc(14px*var(--k,1))}
+.fb-toklist{display:grid;gap:8px}
+.fb-tok{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r1);background:var(--surface);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.fb-tok:hover{border-color:var(--accent);background:var(--lime)}
+.fb-tok code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:calc(13px*var(--k,1));color:var(--accent);font-weight:600;word-break:break-all}
+.fb-tok span{font-size:calc(13px*var(--k,1));color:var(--mute);flex:none}
+.fb-json{width:100%;min-height:380px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:calc(13px*var(--k,1));line-height:1.5;padding:12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--ink);resize:vertical}
+.fb-prev .sheet{margin-bottom:14px}
+.fb-prev .fields{grid-template-columns:1fr}
+.fb-prev .scroll{overflow-x:auto}
+.fb-prev .cl,.fb-prev .gt{min-width:460px}
 </style>
 <?!= include('UiKit') ?>
 </head><body>
@@ -721,7 +781,7 @@ const ERR={timeout:"伺服器 90 秒沒有回應，請重新整理再試一次�
 wrong_code:"帳號或首次登入代碼不正確。",expired_code:"首次登入代碼已過期或錯誤次數已達上限，請洽系統管理員重新產生。",has_pw:"這個帳號已經設定過密碼了。",locked:"錯誤次數太多，請 10 分鐘後再試。",no_role:"這個帳號沒有設定系統職位，請系統管理員設定。",
  no_form:"找不到這張表單。",has_records:"這張表單已有填寫紀錄，不能刪除，請改用「停用」。",dup_item:"已有同名同項次的表單，請換一個名稱或項次。",bad_item:"項次代碼格式不對，請填像 A7 這樣的代碼，或留白。",no_name:"請填表單名稱。",no_period:"找不到這一期，可能已經變更週期設定，請回到表單重新選擇。",no_schema:"這張表單還沒有建立填寫頁。",no_rec:"找不到這筆紀錄，可能已被刪除。",locked_rec:"這份已核可，不能再修改。",
  need_comment:"退回時請寫意見。",too_big:"檔案太大（上限 10 MB）。",bad_type:"只能上傳圖片或 PDF。",bad_pw:"密碼至少 6 個字。",bad_id:"帳號請用 2–40 個英文字母、數字或 . _ -。",
- dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。"};
+ dup_id:"這個帳號已經有人用了。",self_reset:"不能重設自己的密碼，請找另一位系統管理員。",no_account:"找不到這個人員，可能已被刪除，請重新整理。",bad_name:"請填姓名。",need_id:"設定密碼前請先填帳號。",bad_email:"Email 格式不正確。",bad_title:"職務名稱不正確。",bad_tpl_type:"範本只能是 Word、Excel、PDF 或圖片。",sync_failed:"同步到 Cloudflare 失敗，請確認網址和金鑰。",gas_only:"這個功能要在 Google 端執行，請稍後再試。",convert_failed:"Word／Excel 轉檔失敗，請再試一次，或先在雲端硬碟開成 Google 文件後貼上網址。",no_file:"找不到這個雲端硬碟檔案，或沒有權限開啟。",bad_setting:"設定值格式不正確。",bad_period:"期別不正確。",no_month:"這張表沒有月彙整。",bad_schema:"表單欄位設定格式不正確，請檢查區段標題、欄位代碼是否重複，或選項／正規表示式語法。"};
 function errText(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,"");if(/^[\[{]/.test(m))return"操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。";if(/^missing:/.test(m))return"還有必填欄位沒填："+m.slice(8);if(/^rule:/.test(m))return"有內容不符規定，請修正後再送出："+m.slice(5);if(/^rule_bad:/.test(m))return m.slice(9);const k=Object.keys(ERR).find(k=>new RegExp("\\b"+k+"\\b").test(m));return k?ERR[k]:("發生錯誤："+m)}
 // 呼叫後端：網頁放在 GitHub Pages 時（有 API_URL）用 fetch 直接打 Apps Script 的 doPost；
 // 從 Apps Script 網址開啟時沿用 google.script.run。Content-Type 用 text/plain，瀏覽器不會先發 CORS 預檢。
@@ -1629,6 +1689,437 @@ async function admRules(f){
   try{await call("saveFieldRules",{no:f.no,rules});m.remove();toast("已儲存填寫限制")}
   catch(er){$("#rerr",m).textContent=errText(er)}};
 }
+const FB_TYPES=[
+ ["text","單行文字"],["textarea","多行文字"],["number","數字"],["date","日期"],["time","時間"],
+ ["radio","單選按鈕"],["checks","多選核取"],["select","下拉選單"],["staff","人員選擇"],
+ ["checklist","檢查表"],["table","表格"],["files","附件上傳"],["note","說明文字"]
+];
+const FB_TYPE_NAME=Object.fromEntries(FB_TYPES);
+function fbUniqueKey(schema,base){
+ const used=new Set();
+ (schema.sections||[]).forEach(s=>(s.fields||[]).forEach(f=>{if(f.k)used.add(f.k)}));
+ let k=base||"field",i=1;
+ while(used.has(k)){k=(base||"field")+"_"+(++i)}
+ return k;
+}
+function fbDefaultField(type,schema){
+ const k=fbUniqueKey(schema,{text:"txt",textarea:"memo",number:"num",date:"date",time:"time",radio:"opt",checks:"chk",select:"sel",staff:"who",checklist:"items",table:"tbl",files:"files",note:"note"}[type]||"field");
+ const label=FB_TYPE_NAME[type]||"欄位";
+ if(type==="radio"||type==="checks"||type==="select")return {k,label,type,options:["選項一","選項二"]};
+ if(type==="checklist")return {k,label:"檢查項目",type,options:["符合","不符合","不適用"],noteOn:"不符合",req:true,items:[{k:"i1",g:"",label:"第一項檢查內容"}]};
+ if(type==="table")return {k,label:"明細表格",type,cols:[{k:"c1",label:"項目",type:"text"},{k:"c2",label:"結果",type:"select",options:["✓","×"]}]};
+ if(type==="note")return {k,label:"說明",type,text:"請在此填寫說明文字"};
+ if(type==="date")return {k,label:"日期",type,auto:"today"};
+ if(type==="time")return {k,label:"時間",type};
+ if(type==="staff")return {k,label:"人員",type};
+ return {k,label,type};
+}
+async function admBuilder(f,onSaved){
+ let init;
+ try{init=await call("getFormSchema",f.no)}catch(er){toast(errText(er),"err");return}
+ let staffList=[];
+ try{const sp=await call("listStaffPage");staffList=(sp.list||[]).filter(x=>x.on).map(x=>({name:x.name,title:x.title||x.role||""}))}catch(e){}
+ if(!staffList.length)staffList=[{name:(S.boot&&S.boot.who&&S.boot.who.name)||"王小明",title:"社工"}];
+ let schema=JSON.parse(JSON.stringify(init.schema));
+ const origKeys=new Set();
+ (init.schema.sections||[]).forEach(s=>(s.fields||[]).forEach(fd=>{if(fd.k)origKeys.add(fd.k)}));
+ let sel={s:0,f:schema.sections[0]&&schema.sections[0].fields.length?0:-1};
+ let rtab="prev", mtab="outline", enableReady=!init.ready, saving=false;
+ const prevData={};
+ const ov=document.createElement("div");
+ ov.className="fb-over";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","表單欄位建構器");
+ document.body.appendChild(ov);
+ const close=()=>{document.removeEventListener("keydown",onKey);ov.remove()};
+ const onKey=e=>{if(e.key==="Escape"&&!dtCur){e.preventDefault();close()}};
+ document.addEventListener("keydown",onKey);
+ const allFields=()=>schema.sections.flatMap((s,si)=>s.fields.map((fd,fi)=>({s,si,fd,fi})));
+ const curField=()=>schema.sections[sel.s]&&schema.sections[sel.s].fields[sel.f]||null;
+ const clampSel=()=>{
+  if(!schema.sections.length)schema.sections.push({title:"基本資料",fields:[]});
+  if(sel.s>=schema.sections.length)sel.s=schema.sections.length-1;
+  if(sel.s<0)sel.s=0;
+  const fl=schema.sections[sel.s].fields;
+  if(sel.f>=fl.length)sel.f=fl.length-1;
+ };
+ const collectTokens=()=>{
+  const sys=[
+   ["{{機構名稱}}","機構名稱"],["{{表單名稱}}","表單名稱"],["{{期別}}","期別／日期"],
+   ["{{填寫人}}","填寫人姓名"],["{{填寫日期}}","填寫日期"],
+   ["{{審核人}}","審核人姓名"],["{{審核日期}}","審核日期"],["{{審核意見}}","審核意見"]
+  ];
+  const flds=[];
+  schema.sections.forEach(s=>s.fields.forEach(fd=>{
+   if(fd.type==="note")return;
+   if(fd.type==="checklist"){
+    (fd.items||[]).forEach(it=>{
+     flds.push([`{{${fd.k}.${it.k}}}`,`${fd.label}・${it.label}（結果）`]);
+     flds.push([`{{${fd.k}.${it.k}.說明}}`,`${fd.label}・${it.label}（說明）`]);
+    });
+   }else if(fd.type==="table"){
+    (fd.cols||[]).forEach(c=>flds.push([`{{${fd.k}.${c.k}}}`,`表格樣板列：${fd.label}・${c.label}`]));
+   }else{
+    flds.push([`{{${fd.k}}}`,fd.label]);
+    if(fd.type==="radio"||fd.type==="checks")flds.push([`{{${fd.k}:框}}`,`${fd.label}（■／□ 勾選框）`]);
+   }
+  }));
+  return {sys,flds};
+ };
+ const renderPreview=()=>{
+  const oldR=R;
+  const simData={};
+  schema.sections.forEach(s=>s.fields.forEach(fd=>{
+   if(prevData[fd.k]!==undefined)simData[fd.k]=prevData[fd.k];
+   else if(fd.auto==="today")simData[fd.k]=(S.boot&&S.boot.today)||"2026-01-01";
+   else if(fd.auto==="now")simData[fd.k]=nowHM();
+   else if(fd.auto==="me")simData[fd.k]=(S.boot&&S.boot.who&&S.boot.who.name)||staffList[0].name;
+  }));
+  const html=schema.sections.map(s=>{
+   const vis=s.fields.filter(fd=>shown(fd,simData));
+   return `<section class="sheet"><h2>${esc(s.title||"（未命名區段）")}</h2><div class="fields">${vis.length?vis.map(fd=>fieldHtml(fd,simData[fd.k],false,staffList)).join(""):'<p class="note">這個區段還沒有欄位，請從左側新增。</p>'}</div></section>`;
+  }).join("");
+  R=oldR;
+  return `<div class="fb-prev" id="fb_prevbox"><p class="note" style="margin:0 0 10px">這是同仁實際看到的填寫頁樣式，可以直接試點確認版面與顯示條件。</p>${html}</div>`;
+ };
+ const bindPreview=pane=>{
+  const box=$("#fb_prevbox",pane);if(!box)return;
+  const sync=()=>{const p=$("#fb_right",ov);if(p&&rtab==="prev"){p.innerHTML=renderRight();bindRight(p)}};
+  box.addEventListener("change",e=>{
+   const t=e.target;
+   if(t.dataset.k){
+    if(t.dataset.multi){prevData[t.dataset.k]=$$(`[data-k="${t.dataset.k}"]:checked`,box).map(x=>x.value)}
+    else prevData[t.dataset.k]=t.value;
+    sync();
+   }else if(t.dataset.cl){
+    const o=prevData[t.dataset.cl]=prevData[t.dataset.cl]||{};
+    (o[t.dataset.it]=o[t.dataset.it]||{}).v=t.value;
+   }
+  });
+  box.addEventListener("input",e=>{
+   const t=e.target;
+   if(t.dataset.k&&!t.dataset.multi&&t.type!=="radio"){prevData[t.dataset.k]=t.value}
+   else if(t.dataset.cln){const o=prevData[t.dataset.cln]=prevData[t.dataset.cln]||{};(o[t.dataset.it]=o[t.dataset.it]||{}).note=t.value}
+  });
+ };
+ const renderRight=()=>{
+  const tabs=`<div class="seg" id="fb_rtab" role="group" aria-label="右側檢視" style="margin-bottom:14px">
+   <button type="button" data-rt="prev" aria-pressed="${rtab==="prev"}">即時預覽</button>
+   <button type="button" data-rt="tok" aria-pressed="${rtab==="tok"}">Word 佔位符</button>
+   <button type="button" data-rt="json" aria-pressed="${rtab==="json"}">JSON</button>
+  </div>`;
+  if(rtab==="prev")return tabs+renderPreview();
+  if(rtab==="tok"){
+   const {sys,flds}=collectTokens();
+   const mk=arr=>arr.map(([tok,desc])=>`<button type="button" class="fb-tok" data-copy="${esc(tok)}"><code>${esc(tok)}</code><span>${esc(desc)}</span></button>`).join("");
+   return `${tabs}<p class="note" style="margin:0 0 10px">點一下任一佔位符即可複製，貼到 Word 範本裡即可在匯出時自動帶入。表格欄位請放在範本表格的「樣板列」中。</p>
+    <div class="fb-card"><h4>表單欄位佔位符</h4><div class="fb-toklist">${flds.length?mk(flds):'<p class="note">目前沒有可用欄位。</p>'}</div></div>
+    <div class="fb-card"><h4>系統共用佔位符</h4><div class="fb-toklist">${mk(sys)}</div></div>`;
+  }
+  return `${tabs}<p class="note" style="margin:0 0 10px">可以直接複製備份，或貼上其他表單的欄位設定 JSON 後按「套用 JSON」。</p>
+   <textarea class="fb-json" id="fb_json" spellcheck="false">${esc(JSON.stringify(schema,null,2))}</textarea>
+   <div class="err" id="fb_jerr" role="alert" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:10px"><button type="button" class="btn gray" id="fb_jcopy">複製 JSON</button><button type="button" class="btn" id="fb_japply">套用 JSON</button></div>`;
+ };
+ const bindRight=pane=>{
+  $$("#fb_rtab button",pane).forEach(b=>b.onclick=()=>{rtab=b.dataset.rt;pane.innerHTML=renderRight();segSync();bindRight(pane)});
+  if(rtab==="prev")bindPreview(pane);
+  if(rtab==="tok")$$("[data-copy]",pane).forEach(b=>b.onclick=async()=>{
+   try{await navigator.clipboard.writeText(b.dataset.copy);toast("已複製 "+b.dataset.copy)}
+   catch(e){toast("請手動複製："+b.dataset.copy)}
+  });
+  if(rtab==="json"){
+   $("#fb_jcopy",pane).onclick=async()=>{try{await navigator.clipboard.writeText($("#fb_json",pane).value);toast("已複製 JSON")}catch(e){toast("複製失敗","err")}};
+   $("#fb_japply",pane).onclick=()=>{
+    try{
+     const parsed=JSON.parse($("#fb_json",pane).value);
+     if(!parsed||!Array.isArray(parsed.sections)||!parsed.sections.length)throw new Error("sections 不能為空");
+     schema=parsed;sel={s:0,f:schema.sections[0].fields.length?0:-1};draw();toast("已套用 JSON");
+    }catch(er){$("#fb_jerr",pane).textContent="JSON 格式不正確："+(er.message||er)}
+   };
+  }
+ };
+ const renderProps=()=>{
+  const fd=curField();
+  const formOpt=`<div class="fb-card"><h4>表單整體設定</h4>
+   <div class="opts"><label><input type="checkbox" id="fb_mexp" ${schema.monthExport?"checked":""}><span>啟用「輸出月彙整」按鈕</span></label></div><p class="note" style="margin:-6px 0 0">適合每日或每週填寫的表單。</p></div>`;
+  if(!fd)return `${formOpt}<div class="empty"><b>尚未選取欄位</b>點選左側任一欄位進行編輯，或在區段底部新增欄位。</div>`;
+  const tp=fd.type||"text", otherFields=allFields().filter(x=>x.fd!==fd&&x.fd.type!=="note"&&x.fd.type!=="files"&&x.fd.type!=="table"&&x.fd.type!=="checklist");
+  const showK=fd.show?fd.show.k:"", showVal=fd.show?(fd.show.in?fd.show.in.join("、"):(fd.show.eq||"")):"";
+  let extra="";
+  if(tp==="note"){
+   extra=`<div class="f"><label class="lab" for="fp_text">說明內容</label><textarea id="fp_text" rows="4">${esc(fd.text||"")}</textarea></div>`;
+  }else if(tp==="number"){
+   extra=`<div class="g2">
+    <div class="f"><label class="lab" for="fp_unit">單位（選填）</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="例：°C、人、次"></div>
+    <div class="f"><label class="lab" for="fp_min">最小值</label><input id="fp_min" type="number" step="any" value="${fd.min==null?"":esc(fd.min)}"></div>
+    <div class="f"><label class="lab" for="fp_max">最大值</label><input id="fp_max" type="number" step="any" value="${fd.max==null?"":esc(fd.max)}"></div>
+   </div><div class="opts"><label><input type="checkbox" id="fp_int" ${fd.int?"checked":""}><span>只能填整數</span></label></div>`;
+  }else if(tp==="date"){
+   extra=`<div class="g2">
+    <div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="today" ${fd.auto==="today"?"selected":""}>今天日期</option></select></div>
+    <div class="f"><label class="lab" for="fp_dmin">最早可選（YYYY-MM-DD 或 today）</label><input id="fp_dmin" value="${esc(fd.min||"")}" placeholder="例：2025-01-01 或 today"></div>
+    <div class="f"><label class="lab" for="fp_dmax">最晚可選（YYYY-MM-DD 或 today）</label><input id="fp_dmax" value="${esc(fd.max||"")}" placeholder="例：today"></div>
+   </div>`;
+  }else if(tp==="time"){
+   extra=`<div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="now" ${fd.auto==="now"?"selected":""}>目前時間</option></select></div>`;
+  }else if(tp==="staff"){
+   extra=`<div class="opts"><label><input type="checkbox" id="fp_multi" ${fd.multi?"checked":""}><span>可多選同仁</span></label></div>
+    <div class="f"><label class="lab" for="fp_auto">自動帶入</label><select id="fp_auto"><option value="" ${!fd.auto?"selected":""}>不自動帶入</option><option value="me" ${fd.auto==="me"?"selected":""}>登入者本人</option></select></div>`;
+  }else if(tp==="text"||tp==="textarea"){
+   extra=`<div class="g2">
+    <div class="f"><label class="lab" for="fp_maxLen">最多字數</label><input id="fp_maxLen" type="number" min="1" value="${fd.maxLen==null?"":esc(fd.maxLen)}"></div>
+    ${tp==="text"?`<div class="f"><label class="lab" for="fp_unit">單位（選填）</label><input id="fp_unit" value="${esc(fd.unit||"")}" placeholder="例：公分"></div>`:""}
+   </div>
+   ${tp==="text"?`<div class="opts"><label><input type="checkbox" id="fp_digits" ${fd.digits?"checked":""}><span>只能填數字</span></label></div>`:""}
+   <div class="g2">
+    <div class="f"><label class="lab" for="fp_pat">正規表示式格式（選填）</label><input id="fp_pat" value="${esc(fd.pattern||"")}" placeholder="例：^09\\d{8}$"></div>
+    <div class="f"><label class="lab" for="fp_pmsg">格式錯誤提示</label><input id="fp_pmsg" value="${esc(fd.patternMsg||"")}" placeholder="例：請填 09 開頭 10 碼"></div>
+   </div>`;
+  }else if(tp==="radio"||tp==="checks"||tp==="select"){
+   extra=`<div class="f"><label class="lab" for="fp_opts">選項清單（每行一個選項）</label><textarea id="fp_opts" rows="4">${esc((fd.options||[]).join("\n"))}</textarea></div>`;
+  }else if(tp==="checklist"){
+   const items=fd.items||[];
+   extra=`<div class="g2">
+    <div class="f"><label class="lab" for="fp_opts">結果選項（每行一個）</label><textarea id="fp_opts" rows="3">${esc((fd.options||["符合","不符合","不適用"]).join("\n"))}</textarea></div>
+    <div class="f"><label class="lab" for="fp_noteOn">異常需填說明的選項</label><input id="fp_noteOn" value="${esc(fd.noteOn||"")}" placeholder="例：不符合"></div>
+   </div>
+   <div class="f"><span class="lab">檢查項目（共 ${items.length} 項）</span>
+    <div style="display:grid;gap:8px">${items.map((it,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
+     <input data-ci="${idx}" data-ck="g" value="${esc(it.g||"")}" placeholder="分組（選填）" style="width:110px">
+     <input data-ci="${idx}" data-ck="k" value="${esc(it.k||"")}" placeholder="代碼" style="width:82px">
+     <input data-ci="${idx}" data-ck="label" value="${esc(it.label||"")}" placeholder="項目名稱" style="flex:1 1 160px">
+     <button type="button" class="fb-mini" data-cmv="${idx}:-1" ${idx===0?"disabled":""} aria-label="上移">↑</button>
+     <button type="button" class="fb-mini" data-cmv="${idx}:1" ${idx===items.length-1?"disabled":""} aria-label="下移">↓</button>
+     <button type="button" class="fb-mini del" data-cdel="${idx}" aria-label="刪除">✕</button>
+    </div></div>`).join("")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="btn ghost" id="fp_cadd">＋ 新增檢查項目</button></div>
+   </div>
+   <details class="tplbox"><summary style="cursor:pointer;font-weight:600">批次貼上檢查項目（支援「分組｜項目名稱」）</summary>
+    <p class="note" style="margin:8px 0">每行一項，可用「｜」區分分組與項目名稱（例：<code>滅火器｜壓力表在綠色區域</code>）。套用後會取代上方項目清單。</p>
+    <textarea id="fp_bulk" rows="5" placeholder="滅火器｜壓力表在綠色區域&#10;滅火器｜插銷與封條完好&#10;警報設備｜火警受信總機正常"></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="fp_bulkgo">套用批次項目</button></div>
+   </details>`;
+  }else if(tp==="table"){
+   const cols=fd.cols||[];
+   extra=`<div class="f"><label class="lab" for="fp_rows">固定列名稱（每行一列；留白＝填寫時可自由「＋ 加一列」）</label><textarea id="fp_rows" rows="3" placeholder="例：&#10;一樓&#10;二樓">${esc((fd.rows||[]).join("\n"))}</textarea></div>
+   <div class="f"><span class="lab">表格欄位（共 ${cols.length} 欄）</span>
+    <div style="display:grid;gap:8px">${cols.map((c,idx)=>`<div class="fb-subrow"><div class="fb-subrow-top">
+     <input data-ti="${idx}" data-tk="k" value="${esc(c.k||"")}" placeholder="代碼" style="width:76px">
+     <input data-ti="${idx}" data-tk="label" value="${esc(c.label||"")}" placeholder="欄名" style="flex:1 1 110px">
+     <select data-ti="${idx}" data-tk="type" style="width:104px">${[["text","文字"],["number","數字"],["date","日期"],["time","時間"],["select","選項"]].map(([a,b])=>`<option value="${a}" ${(c.type||"text")===a?"selected":""}>${b}</option>`).join("")}</select>
+     <label style="display:inline-flex;align-items:center;gap:4px;font-size:calc(13px*var(--k,1))"><input type="checkbox" data-ti="${idx}" data-tk="req" ${c.req?"checked":""}>必填</label>
+     <button type="button" class="fb-mini" data-tmv="${idx}:-1" ${idx===0?"disabled":""} aria-label="上移">↑</button>
+     <button type="button" class="fb-mini" data-tmv="${idx}:1" ${idx===cols.length-1?"disabled":""} aria-label="下移">↓</button>
+     <button type="button" class="fb-mini del" data-tdel="${idx}" ${cols.length<=1?"disabled":""} aria-label="刪除">✕</button>
+    </div>${c.type==="select"?`<input data-ti="${idx}" data-tk="options" value="${esc((c.options||[]).join("、"))}" placeholder="選項以頓號「、」分隔，例：✓、×">`:""}${c.type==="number"?`<div class="g2"><input data-ti="${idx}" data-tk="min" type="number" step="any" value="${c.min==null?"":esc(c.min)}" placeholder="最小值"><input data-ti="${idx}" data-tk="max" type="number" step="any" value="${c.max==null?"":esc(c.max)}" placeholder="最大值"></div>`:""}</div>`).join("")}</div>
+    <div style="margin-top:8px"><button type="button" class="btn ghost" id="fp_tadd">＋ 新增表格欄</button></div>
+   </div>`;
+  }
+  const keyWarn=init.hasRecords&&!origKeys.has(fd.k)?`<p class="note" style="color:var(--coral);margin:4px 0 0">提醒：這是新代碼；若您是修改舊欄位代碼，歷史紀錄將對應不到舊值。</p>`:"";
+  return `${formOpt}<div class="fb-card"><h4>欄位屬性 <span class="fb-tag">${esc(FB_TYPE_NAME[tp]||tp)}</span></h4>
+   <div class="g2">
+    <div class="f"><label class="lab" for="fp_label">欄位名稱</label><input id="fp_label" value="${esc(fd.label||"")}"></div>
+    <div class="f"><label class="lab" for="fp_k">欄位代碼（Word 佔位符用）</label><input id="fp_k" value="${esc(fd.k||"")}">${keyWarn}</div>
+   </div>
+   <div class="g2">
+    <div class="f"><label class="lab" for="fp_type">欄位類型</label><select id="fp_type">${FB_TYPES.map(([a,b])=>`<option value="${a}" ${a===tp?"selected":""}>${b}</option>`).join("")}</select></div>
+    ${tp!=="note"?`<div class="f"><label class="lab" for="fp_hint">欄位說明提示（選填）</label><input id="fp_hint" value="${esc(fd.hint||"")}" placeholder="顯示在欄位標題旁"></div>`:""}
+   </div>
+   ${tp!=="note"?`<div class="opts">
+    <label><input type="checkbox" id="fp_req" ${fd.req?"checked":""}><span>必填</span></label>
+    <label><input type="checkbox" id="fp_wide" ${fd.wide?"checked":""}><span>跨兩欄（全寬顯示）</span></label>
+   </div>`:""}
+   ${extra}
+   <div class="tplbox" style="display:grid;gap:8px">
+    <span class="lab" style="font-size:calc(14px*var(--k,1))">條件顯示（選填）</span>
+    <div class="g2">
+     <div class="f"><label class="lab" for="fp_showk" style="font-size:calc(13px*var(--k,1))">當某欄位</label><select id="fp_showk"><option value="">永遠顯示</option>${otherFields.map(x=>`<option value="${esc(x.fd.k)}" ${x.fd.k===showK?"selected":""}>${esc(x.fd.label)} (${esc(x.fd.k)})</option>`).join("")}</select></div>
+     <div class="f"><label class="lab" for="fp_showv" style="font-size:calc(13px*var(--k,1))">等於此值才顯示（多值用、分隔）</label><input id="fp_showv" value="${esc(showVal)}" placeholder="例：異常" ${showK?"":"disabled"}></div>
+    </div>
+   </div>
+  </div>`;
+ };
+ const syncSide=()=>{
+  const p=$("#fb_right",ov);if(p){p.innerHTML=renderRight();segSync();bindRight(p)}
+  const ol=$("#fb_left",ov);if(ol){ol.innerHTML=renderLeft();bindLeft(ol)}
+ };
+ const bindProps=pane=>{
+  const mexp=$("#fb_mexp",pane);
+  if(mexp)mexp.onchange=()=>{if(mexp.checked)schema.monthExport=true;else delete schema.monthExport;syncSide()};
+  const fd=curField();if(!fd)return;
+  const on=(id,fn)=>{const x=$("#"+id,pane);if(x){x.oninput=fn;x.onchange=fn}};
+  on("fp_label",e=>{fd.label=e.target.value;syncSide()});
+  on("fp_k",e=>{fd.k=e.target.value.trim();syncSide()});
+  const ft=$("#fp_type",pane);
+  if(ft)ft.onchange=()=>{
+   const nt=ft.value;fd.type=nt;
+   if((nt==="radio"||nt==="checks"||nt==="select")&&(!fd.options||!fd.options.length))fd.options=["選項一","選項二"];
+   if(nt==="checklist"){if(!fd.options||!fd.options.length)fd.options=["符合","不符合","不適用"];if(!fd.items||!fd.items.length)fd.items=[{k:"i1",g:"",label:"第一項檢查內容"}]}
+   if(nt==="table"&&(!fd.cols||!fd.cols.length))fd.cols=[{k:"c1",label:"項目",type:"text"},{k:"c2",label:"結果",type:"select",options:["✓","×"]}];
+   if(nt==="note"&&!fd.text)fd.text=fd.label||"說明文字";
+   draw();
+  };
+  on("fp_hint",e=>{const v=e.target.value.trim();if(v)fd.hint=v;else delete fd.hint;syncSide()});
+  on("fp_req",e=>{if(e.target.checked)fd.req=true;else delete fd.req;syncSide()});
+  on("fp_wide",e=>{if(e.target.checked)fd.wide=true;else delete fd.wide;syncSide()});
+  on("fp_text",e=>{fd.text=e.target.value;syncSide()});
+  on("fp_unit",e=>{const v=e.target.value.trim();if(v)fd.unit=v;else delete fd.unit;syncSide()});
+  on("fp_min",e=>{const v=e.target.value.trim();if(v==="")delete fd.min;else fd.min=Number(v);syncSide()});
+  on("fp_max",e=>{const v=e.target.value.trim();if(v==="")delete fd.max;else fd.max=Number(v);syncSide()});
+  on("fp_int",e=>{if(e.target.checked)fd.int=true;else delete fd.int;syncSide()});
+  on("fp_dmin",e=>{const v=e.target.value.trim();if(v)fd.min=v;else delete fd.min;syncSide()});
+  on("fp_dmax",e=>{const v=e.target.value.trim();if(v)fd.max=v;else delete fd.max;syncSide()});
+  on("fp_auto",e=>{const v=e.target.value;if(v)fd.auto=v;else delete fd.auto;syncSide()});
+  on("fp_multi",e=>{if(e.target.checked)fd.multi=true;else delete fd.multi;syncSide()});
+  on("fp_maxLen",e=>{const v=e.target.value.trim();if(v==="")delete fd.maxLen;else fd.maxLen=Math.max(1,Math.floor(Number(v)));syncSide()});
+  on("fp_digits",e=>{if(e.target.checked)fd.digits=true;else delete fd.digits;syncSide()});
+  on("fp_pat",e=>{const v=e.target.value.trim();if(v)fd.pattern=v;else delete fd.pattern;syncSide()});
+  on("fp_pmsg",e=>{const v=e.target.value.trim();if(v)fd.patternMsg=v;else delete fd.patternMsg;syncSide()});
+  on("fp_opts",e=>{fd.options=e.target.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);syncSide()});
+  on("fp_noteOn",e=>{const v=e.target.value.trim();if(v)fd.noteOn=v;else delete fd.noteOn;syncSide()});
+  on("fp_rows",e=>{const arr=e.target.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(arr.length)fd.rows=arr;else delete fd.rows;syncSide()});
+  const sk=$("#fp_showk",pane),sv=$("#fp_showv",pane);
+  const updShow=()=>{
+   const k=sk.value;sv.disabled=!k;
+   if(!k){delete fd.show;syncSide();return}
+   const vals=sv.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
+   fd.show=vals.length>1?{k,in:vals}:{k,eq:vals[0]||""};
+   syncSide();
+  };
+  if(sk){sk.onchange=updShow;sv.oninput=updShow}
+  // Checklist items bindings
+  $$("[data-ci]",pane).forEach(el2=>{
+   const idx=Number(el2.dataset.ci),ck=el2.dataset.ck;
+   el2.oninput=()=>{const it=fd.items[idx];if(!it)return;if(ck==="g"){if(el2.value.trim())it.g=el2.value.trim();else delete it.g}else it[ck]=el2.value.trim();syncSide()};
+  });
+  $$("[data-cmv]",pane).forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.cmv.split(":").map(Number),j=i+d;if(j<0||j>=fd.items.length)return;[fd.items[i],fd.items[j]]=[fd.items[j],fd.items[i]];draw()});
+  $$("[data-cdel]",pane).forEach(b=>b.onclick=()=>{fd.items.splice(Number(b.dataset.cdel),1);draw()});
+  const cadd=$("#fp_cadd",pane);
+  if(cadd)cadd.onclick=()=>{const n=(fd.items||[]).length+1;let k="i"+n;while((fd.items||[]).some(x=>x.k===k))k="i"+(++n);fd.items=fd.items||[];fd.items.push({k,g:"",label:"新檢查項目"});draw()};
+  const bgo=$("#fp_bulkgo",pane);
+  if(bgo)bgo.onclick=()=>{
+   const lines=($("#fp_bulk",pane).value||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   if(!lines.length){toast("請先貼上至少一行項目","err");return}
+   fd.items=lines.map((line,idx)=>{
+    const parts=line.split(/[｜|]/);
+    const g=parts.length>1?parts[0].trim():"", label=(parts.length>1?parts.slice(1).join("｜"):parts[0]).trim();
+    const o={k:"i"+(idx+1),label:label||("項目"+(idx+1))};
+    if(g)o.g=g;
+    return o;
+   });
+   draw();toast(`已套用 ${fd.items.length} 項檢查項目`);
+  };
+  // Table cols bindings
+  $$("[data-ti]",pane).forEach(el2=>{
+   const idx=Number(el2.dataset.ti),tk=el2.dataset.tk;
+   const h=()=>{
+    const c=fd.cols[idx];if(!c)return;
+    if(tk==="req"){if(el2.checked)c.req=true;else delete c.req;syncSide()}
+    else if(tk==="type"){c.type=el2.value;if(c.type==="select"&&(!c.options||!c.options.length))c.options=["✓","×"];draw()}
+    else if(tk==="options"){c.options=el2.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);syncSide()}
+    else if(tk==="min"||tk==="max"){const v=el2.value.trim();if(v==="")delete c[tk];else c[tk]=Number(v);syncSide()}
+    else{c[tk]=el2.value.trim();syncSide()}
+   };
+   el2.oninput=h;el2.onchange=h;
+  });
+  $$("[data-tmv]",pane).forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.tmv.split(":").map(Number),j=i+d;if(j<0||j>=fd.cols.length)return;[fd.cols[i],fd.cols[j]]=[fd.cols[j],fd.cols[i]];draw()});
+  $$("[data-tdel]",pane).forEach(b=>b.onclick=()=>{if(fd.cols.length<=1)return;fd.cols.splice(Number(b.dataset.tdel),1);draw()});
+  const tadd=$("#fp_tadd",pane);
+  if(tadd)tadd.onclick=()=>{const n=(fd.cols||[]).length+1;let k="c"+n;while((fd.cols||[]).some(x=>x.k===k))k="c"+(++n);fd.cols.push({k,label:"新欄位",type:"text"});draw()};
+ };
+ const renderLeft=()=>{
+  return schema.sections.map((s,si)=>`<div class="fb-sec">
+   <div class="fb-sech">
+    <input data-stitle="${si}" value="${esc(s.title||"")}" aria-label="區段標題" placeholder="區段標題">
+    <button type="button" class="fb-mini" data-smv="${si}:-1" ${si===0?"disabled":""} aria-label="區段上移">↑</button>
+    <button type="button" class="fb-mini" data-smv="${si}:1" ${si===schema.sections.length-1?"disabled":""} aria-label="區段下移">↓</button>
+    <button type="button" class="fb-mini del" data-sdel="${si}" ${schema.sections.length<=1?"disabled":""} aria-label="刪除區段">✕</button>
+   </div>
+   <div class="fb-flist">${s.fields.map((fd,fi)=>{
+    const active=sel.s===si&&sel.f===fi;
+    return `<div class="fb-fitem${active?" on":""}" data-pick="${si}:${fi}" tabindex="0">
+     <div class="fb-fmeta"><div class="fb-flab">${esc(fd.label||fd.text||"（未命名）")}${fd.req?' <span class="req">*</span>':""}</div>
+     <div class="fb-fsub"><span class="fb-tag">${esc(FB_TYPE_NAME[fd.type||"text"]||fd.type)}</span><span>${esc(fd.k)}</span></div></div>
+     <button type="button" class="fb-mini" data-fmv="${si}:${fi}:-1" ${fi===0?"disabled":""} aria-label="欄位上移">↑</button>
+     <button type="button" class="fb-mini" data-fmv="${si}:${fi}:1" ${fi===s.fields.length-1?"disabled":""} aria-label="欄位下移">↓</button>
+     <button type="button" class="fb-mini del" data-fdel="${si}:${fi}" aria-label="刪除欄位">✕</button>
+    </div>`;
+   }).join("")||'<p class="note" style="margin:4px 0">此區段尚無欄位</p>'}</div>
+   <div class="fb-addrow">
+    <select data-addt="${si}" aria-label="選擇要新增的欄位類型">${FB_TYPES.map(([a,b])=>`<option value="${a}">${b}</option>`).join("")}</select>
+    <button type="button" class="btn ghost" data-addf="${si}" style="min-height:38px;padding:6px 12px">＋ 新增</button>
+   </div>
+  </div>`).join("")+`<button type="button" class="btn ghost" id="fb_addsec" style="width:100%">＋ 新增區段</button>`;
+ };
+ const bindLeft=pane=>{
+  $$("[data-stitle]",pane).forEach(inp=>inp.oninput=()=>{schema.sections[Number(inp.dataset.stitle)].title=inp.value;const p=$("#fb_right",ov);if(p&&rtab==="prev"){p.innerHTML=renderRight();segSync();bindRight(p)}});
+  $$("[data-smv]",pane).forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.smv.split(":").map(Number),j=i+d;if(j<0||j>=schema.sections.length)return;[schema.sections[i],schema.sections[j]]=[schema.sections[j],schema.sections[i]];if(sel.s===i)sel.s=j;else if(sel.s===j)sel.s=i;draw()});
+  $$("[data-sdel]",pane).forEach(b=>b.onclick=()=>{if(schema.sections.length<=1)return;schema.sections.splice(Number(b.dataset.sdel),1);clampSel();draw()});
+  $$("[data-pick]",pane).forEach(el2=>{
+   const goPick=()=>{const [s,fi]=el2.dataset.pick.split(":").map(Number);sel={s,f:fi};mtab="props";draw()};
+   el2.onclick=e=>{if(e.target.closest("button"))return;goPick()};
+   el2.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();goPick()}};
+  });
+  $$("[data-fmv]",pane).forEach(b=>b.onclick=e=>{e.stopPropagation();const [si,fi,d]=b.dataset.fmv.split(":").map(Number),arr=schema.sections[si].fields,j=fi+d;if(j<0||j>=arr.length)return;[arr[fi],arr[j]]=[arr[j],arr[fi]];if(sel.s===si&&sel.f===fi)sel.f=j;draw()});
+  $$("[data-fdel]",pane).forEach(b=>b.onclick=e=>{e.stopPropagation();const [si,fi]=b.dataset.fdel.split(":").map(Number);schema.sections[si].fields.splice(fi,1);clampSel();draw()});
+  $$("[data-addf]",pane).forEach(b=>b.onclick=()=>{
+   const si=Number(b.dataset.addf),tp=$(`[data-addt="${si}"]`,pane).value;
+   const nf=fbDefaultField(tp,schema);
+   schema.sections[si].fields.push(nf);
+   sel={s:si,f:schema.sections[si].fields.length-1};mtab="props";draw();
+  });
+  $("#fb_addsec",pane).onclick=()=>{schema.sections.push({title:"新區段",fields:[]});sel={s:schema.sections.length-1,f:-1};draw()};
+ };
+ const draw=()=>{
+  clampSel();
+  ov.innerHTML=`<div class="fb-hd">
+   <h3>表單欄位建構器：${esc(init.name)}</h3>
+   <div class="fb-acts">
+    <select class="fb-pre" id="fb_preset" aria-label="從內建表單複製結構"><option value="">複製既有表單結構…</option>${(init.builtInPresets||[]).map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
+    <label class="fb-en"><input type="checkbox" id="fb_en" ${enableReady?"checked":""}><span>儲存並開放填寫</span></label>
+    <button type="button" class="btn gray" id="fb_cancel">取消</button>
+    <button type="button" class="btn" id="fb_save" ${saving?"disabled":""}>${saving?"儲存中…":"儲存欄位設定"}</button>
+   </div>
+  </div>
+  ${init.hasRecords?'<div class="fb-warn">注意：這張表單已有歷史填寫紀錄。若修改或刪除既有欄位代碼，舊紀錄在檢視或匯出時將對應不到舊資料；建議保留原代碼，只改名稱、順序或新增欄位。</div>':""}
+  <div class="fb-mtabs"><div class="seg" id="fb_mtab" role="group" aria-label="切換面板">
+   <button type="button" data-mt="outline" aria-pressed="${mtab==="outline"}">區段與欄位</button>
+   <button type="button" data-mt="props" aria-pressed="${mtab==="props"}">欄位屬性</button>
+   <button type="button" data-mt="right" aria-pressed="${mtab==="right"}">預覽／佔位符</button>
+  </div></div>
+  <div class="fb-body">
+   <div class="fb-pane${mtab==="outline"?" on":""}" id="fb_left">${renderLeft()}</div>
+   <div class="fb-pane${mtab==="props"?" on":""}" id="fb_mid">${renderProps()}</div>
+   <div class="fb-pane${mtab==="right"?" on":""}" id="fb_right">${renderRight()}</div>
+  </div>`;
+  segSync();
+  $("#fb_cancel",ov).onclick=close;
+  $("#fb_en",ov).onchange=e=>{enableReady=e.target.checked};
+  $("#fb_preset",ov).onchange=e=>{
+   const i=e.target.value;if(i==="")return;
+   const p=init.builtInPresets[Number(i)];if(!p)return;
+   schema=JSON.parse(JSON.stringify(p.schema));
+   sel={s:0,f:schema.sections[0]&&schema.sections[0].fields.length?0:-1};
+   draw();toast("已載入「"+p.name+"」的欄位結構（尚未儲存）");
+  };
+  $$("#fb_mtab button",ov).forEach(b=>b.onclick=()=>{mtab=b.dataset.mt;draw()});
+  $("#fb_save",ov).onclick=async()=>{
+   if(saving)return;
+   saving=true;const sb=$("#fb_save",ov);sb.disabled=true;sb.textContent="儲存中…";
+   try{
+    await call("saveFormSchema",{no:init.no,schema,enableReady});
+    close();toast(enableReady?"已儲存欄位設定並開放填寫":"已儲存欄位設定");
+    if(onSaved)await onSaved();
+   }catch(er){
+    saving=false;if(sb.isConnected){sb.disabled=false;sb.textContent="儲存欄位設定"}
+    toast(errText(er),"err");
+   }
+  };
+  bindLeft($("#fb_left",ov));
+  bindProps($("#fb_mid",ov));
+  bindRight($("#fb_right",ov));
+ };
+ draw();
+}
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
  let justDone="";
@@ -1696,7 +2187,7 @@ function admForms(el,list){
     </div>
    </div>
    <div class="f"><label class="lab" for="fc_fmt">預設輸出格式</label><select id="fc_fmt" name="fmt">${["PDF","Word","兩者"].map(x=>`<option ${x===f.fmt?"selected":""}>${x}</option>`).join("")}</select></div>
-   <div class="err" id="ferr" role="alert"></div><div class="row"><button type="button" class="btn danger" id="fc_del">刪除項次</button><button type="button" class="btn gray" data-x>取消</button>${f.hasSchema?'<button type="button" class="btn ghost" id="fc_rules">填寫限制…</button>':""}<button class="btn" id="fc_save">儲存</button></div></form>`);
+   <div class="err" id="ferr" role="alert"></div><div class="row"><button type="button" class="btn danger" id="fc_del">刪除項次</button><button type="button" class="btn gray" data-x>取消</button><button type="button" class="btn ghost" id="fc_builder">${f.hasSchema?"編輯表單欄位…":"建立填寫頁…"}</button>${f.hasSchema?'<button type="button" class="btn ghost" id="fc_rules">填寫限制…</button>':""}<button class="btn" id="fc_save">儲存</button></div></form>`);
   $(".modal-in",m).classList.add("wide");
   bindCycle(m,"fc_cyc");
   const updPrev=()=>{
@@ -1713,6 +2204,7 @@ function admForms(el,list){
   };
   ["scStart","scN","scU","scDom","scMd"].forEach(k=>{const el2=$(`[name="${k}"]`,m);if(el2){el2.addEventListener("input",updPrev);el2.addEventListener("change",updPrev)}});
   if(f.hasSchema)$("#fc_rules",m).onclick=()=>admRules(f);
+  $("#fc_builder",m).onclick=()=>{if(m.isConnected)m.remove();admBuilder(f,async()=>{list=await call("listFormConfig");if(el.isConnected)draw()})};
   $("#fc_del",m).onclick=async e=>{const b=e.currentTarget;if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="再按一次確定刪除";return}
    b.disabled=true;try{list=await call("deleteFormItem",{no:f.no});m.remove();toast("已刪除項次");draw()}catch(er){$("#ferr",m).textContent=errText(er);b.disabled=false}};
   getStaff().then(sl=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,f.assignees); pickStaff(m,"review",sl,f.reviewers); });
