@@ -462,3 +462,10 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - **上傳動畫**：首次上傳時箭頭從盒子往上跳出、往右轉圈圈；上傳成功後箭頭投回箱子裡 → 綠色打勾（`✓`）畫出 → 收成灰色重新上傳圖示（`↻`）；上傳失敗時紅色打叉（`✕`）畫出並微震 → 回到原按鈕；重新上傳略過跳出盒子那段，直接轉圈圈，成功／失敗同樣走打勾／打叉收尾（尊重 `prefers-reduced-motion`）。`<label role="button" tabindex="0">`，Enter／空白鍵可開選檔。
 - **欄寬（≥1180px 表格）**：填寫人、審核人固定為兩個三字人名寬（`calc(138px*var(--k,1) + 24px)`），人名 `nowrap` 不拆字，最多顯示 2 排（超過以 `…` 省略，滑過顯示完整名單）。
 - `node scripts/build-pages.js` 已跑、`npm test` 44/44。尚未部署 Apps Script（需要時跑 `scripts/一鍵更新.ps1`）。
+
+### 2026-12-18 — PR #106 審查修正（v2.18.0）
+- **代修狀態限制（`apps-script/Data.gs`）**：`saveRecord` 的 `isCoEdit` 分支在權限檢查前新增狀態驗證，僅允許「送審」或「待複核」紀錄執行代修，已核可等其他狀態一律回傳 `locked_rec`。
+- **歷程字數上限（`apps-script/Data.gs`）**：`pushHistory_` 在保留最新 50 筆之後，補上序列化長度超過 40,000 字元時逐筆移除最舊紀錄的保護（至少保留 1 筆），避免超出試算表儲存格 50,000 字元上限。
+- **表單設定對話框送出流程（`apps-script/Index.html`）**：移除 `admForms` 編輯送出的樂觀更新與提前關閉，改為等待 `saveFormConfig` 成功後才關閉視窗與重繪，失敗時保留輸入並在對話框內顯示錯誤訊息。
+- **僅傳送異動的基本欄位（`apps-script/Index.html`）**：`saveFormConfig` payload 僅在 `item`、`cycle`、`resp`、`sup` 與原值不同時才帶入，避免舊有非標準格式評鑑項次阻擋其他設定儲存。
+- **回歸測試與版本更新**：`tests/review.test.js` 新增「代修只限送審或待複核：已核可的紀錄不能代修」測試；`VERSION` 升至 `2.18.0`（同步記錄於 `VERSION-HISTORY.md`），並以 `node scripts/build-pages.js` 重建頁面與 `Version.gs`。

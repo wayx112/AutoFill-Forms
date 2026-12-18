@@ -7,7 +7,7 @@ var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
 var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
-                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '內容', '內容2', '內容3', '內容4'];
+                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', '內容', '內容2', '內容3', '內容4'];
 var REC_BIG = ['內容', '內容2', '內容3', '內容4'];        // 表單全文，列表用不到
 var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可', chk: '待複核' };
 
@@ -135,12 +135,14 @@ function recRows_() {
   if (MEMO_.recs) return MEMO_.recs;
   var t = recTable_(), rows = rows_(t, REC_BIG), lazy = !!t.lazy;
   MEMO_.recs = rows.filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
+    var hist = [];
+    try { var hp = JSON.parse(str_(r['歷程']) || '[]'); if (hp instanceof Array) hist = hp; } catch (e) {}
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
              label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
              submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewerId: str_(r['審核人帳號']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
              checker: str_(r['複核人']), checked: str_(r['複核時間']),
-             files: str_(r['輸出檔']), summary: str_(r['摘要']),
+             files: str_(r['輸出檔']), summary: str_(r['摘要']), history: hist,
              _json: lazy ? null : [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
   });
   return MEMO_.recs;
@@ -408,7 +410,10 @@ function openRecord(q) {
     form: formMeta_(f), schema: f.schema, staff: staffNames_(),
     rec: r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' },
     data: r ? dataOf_(r) : {}, prev: prev, me: SESSION_.name,
-    can: { edit: editable, review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)), del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
+    can: { edit: editable, review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
+           coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && (canReview_(f, r) || canCheck_(r) || SESSION_.level >= LV.系統管理員),
+           comment: !!r && (SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id)),
+           del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
            export: !!r }
   };
 }
@@ -422,15 +427,61 @@ function periodByLabel_(cycle, label) {
 function staffNames_() { return pickable_().map(function (a) { return { name: a.name, title: a.title }; }); }
 function newRecord(no) { return openRecord({ no: no, isNew: true }); }
 
-/** 存檔：action = 'draft'（存草稿）或 'submit'（送審）。 */
+/** 比對代修前後的欄位變更摘要（給審核時間軸顯示）。 */
+function fmtVal_(v) {
+  if (v == null || v === '') return '（空）';
+  if (v instanceof Array) return v.length ? v.map(function (x) { return typeof x === 'object' ? JSON.stringify(x) : String(x); }).join('、').slice(0, 60) : '（空）';
+  if (typeof v === 'object') return JSON.stringify(v).slice(0, 60);
+  return String(v).slice(0, 60);
+}
+function diffData_(schema, oldD, newD) {
+  var out = [];
+  oldD = oldD || {}; newD = newD || {};
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (fd) {
+      if (!fd.k || fd.type === 'note') return;
+      var a = oldD[fd.k], b = newD[fd.k];
+      if (JSON.stringify(a == null ? '' : a) === JSON.stringify(b == null ? '' : b)) return;
+      if (fd.type === 'checklist' && fd.items) {
+        var oa = a || {}, nb = b || {};
+        fd.items.forEach(function (it) {
+          var ov = oa[it.k] || {}, nv = nb[it.k] || {};
+          if (JSON.stringify(ov) !== JSON.stringify(nv)) {
+            out.push((it.label || it.k) + '：「' + fmtVal_([ov.v, ov.note].filter(Boolean).join('／')) + '」→「' + fmtVal_([nv.v, nv.note].filter(Boolean).join('／')) + '」');
+          }
+        });
+      } else if (fd.type === 'table') {
+        out.push('修改「' + (fd.label || fd.k) + '」表格內容');
+      } else {
+        out.push((fd.label || fd.k) + '：「' + fmtVal_(a) + '」→「' + fmtVal_(b) + '」');
+      }
+    });
+  });
+  return out.slice(0, 15);
+}
+function pushHistory_(r, entry) {
+  var h = (r && r.history ? r.history.slice() : []);
+  h.push(entry);
+  if (h.length > 50) h = h.slice(-50);
+  while (JSON.stringify(h).length > 40000 && h.length > 1) h.shift();
+  return JSON.stringify(h);
+}
+
+/** 存檔：action = 'draft'（存草稿）、'submit'（送審）或 'coedit'（審核者／管理者代修）。 */
 function saveRecord(o) {
   o = o || {};
   return withLock_(function () {
     MEMO_.recs = null;
     var r = o.id ? recOf_(o.id) : null;
     var f = formOf_(r ? r.no : o.no);
-    if (!canFill_(f)) throw new Error('forbidden');
-    if (r && (r.status === ST.ok || r.status === ST.chk) && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
+    var isCoEdit = !!(r && o.action === 'coedit');
+    if (isCoEdit) {
+      if (!canReview_(f, r) && !canCheck_(r) && SESSION_.level < LV.系統管理員) throw new Error('forbidden');
+      if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
+    } else {
+      if (!canFill_(f)) throw new Error('forbidden');
+      if (r && (r.status === ST.ok || r.status === ST.chk) && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
+    }
     var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
     var data = cleanData_(f.schema, o.data);
     if (!r) {
@@ -454,9 +505,17 @@ function saveRecord(o) {
       if (bad.length) throw new Error('rule:' + bad.join('、'));
     }
     var json = JSON.stringify(data), now = now_();
-    var status = submit ? (reviewOff_() ? ST.ok : ST.sub) : (r && (r.status === ST.sub || r.status === ST.chk) ? r.status : (r && r.status === ST.ok ? ST.ok : ST.draft));
-    var fields = { '期別': label, '狀態': status, '填寫人帳號': SESSION_.id, '填寫人': SESSION_.name, '更新時間': now, '摘要': summaryOf_(f.schema, data), json: json };
-    if (submit) { fields['送審時間'] = now; fields['審核意見'] = ''; }
+    var oldData = r && (isCoEdit || (r.status === ST.sub && r.by && r.by !== SESSION_.id)) ? dataOf_(r) : null;
+    var diffs = oldData ? diffData_(f.schema, oldData, data) : [];
+    var status = isCoEdit ? r.status : (submit ? (reviewOff_() ? ST.ok : ST.sub) : (r && (r.status === ST.sub || r.status === ST.chk) ? r.status : (r && r.status === ST.ok ? ST.ok : ST.draft)));
+    var keepBy = !!(r && r.by && r.by !== SESSION_.id && (isCoEdit || r.status === ST.sub || r.status === ST.chk || r.status === ST.ok));
+    var fields = { '期別': label, '狀態': status, '填寫人帳號': keepBy ? r.by : SESSION_.id, '填寫人': keepBy ? r.byName : SESSION_.name, '更新時間': now, '摘要': summaryOf_(f.schema, data), json: json };
+    if (submit) {
+      fields['送審時間'] = now; fields['審核意見'] = '';
+      fields['歷程'] = pushHistory_(r, { at: now, by: SESSION_.name, role: SESSION_.role, act: keepBy ? '代修並送審' : '送審', msg: String(o.editNote || '').trim().slice(0, 300), diffs: diffs });
+    } else if (isCoEdit || (keepBy && diffs.length)) {
+      fields['歷程'] = pushHistory_(r, { at: now, by: SESSION_.name, role: SESSION_.role, act: '代修', msg: String(o.editNote || '').trim().slice(0, 300), diffs: diffs });
+    }
     if (submit && reviewOff_()) { fields['審核人'] = ''; fields['審核人帳號'] = ''; fields['審核時間'] = now; }
     var id;
     if (r) {
@@ -470,14 +529,14 @@ function saveRecord(o) {
       writeRec_(row, fields);
     }
     MEMO_.recs = null;
-    log_(submit ? '送審' : '存檔', f.name + ' ' + label, '紀錄 ' + id);
+    log_(isCoEdit ? '代修' : (submit ? '送審' : '存檔'), f.name + ' ' + label, isCoEdit ? (diffs.join('；') || '無欄位變更') : ('紀錄 ' + id));
     if (submit && !reviewOff_()) try { notifyReviewers_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
 }
 
 /**
- * 審核：ok=true 核可；false 退回（要附意見）。
+ * 審核：ok=true 核可；false 退回（要附意見）；'comment' 純留言不改變狀態。
  * 「管理者審核需他人複核」開啟時，管理員核可的紀錄先變成「待複核」，由另一位管理員按核可才定案。
  */
 function reviewRecord(id, ok, comment) {
@@ -486,11 +545,21 @@ function reviewRecord(id, ok, comment) {
     var r = recOf_(id);
     if (!r) throw new Error('no_rec');
     var f = formOf_(r.no);
+    comment = String(comment || '').trim().slice(0, 1000);
+    if (ok === 'comment') {
+      if (!comment) throw new Error('need_comment');
+      if (!(SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id))) throw new Error('forbidden');
+      var nowC = now_();
+      writeRec_(r.row, { '歷程': pushHistory_(r, { at: nowC, by: SESSION_.name, role: SESSION_.role, act: '留言', msg: comment }) });
+      MEMO_.recs = null;
+      log_('審核留言', f.name + ' ' + r.label, comment);
+      return openRecord({ id: id });
+    }
     var checking = r.status === ST.chk;
     if (checking ? !canCheck_(r) : (r.status !== ST.sub || !canReview_(f, r))) throw new Error('forbidden');
-    comment = String(comment || '').trim().slice(0, 1000);
     if (!ok && !comment) throw new Error('need_comment');
     var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
+    var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id) && SESSION_.level >= LV.主任;
     var fields, act;
     if (checking) {
       // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
@@ -498,12 +567,13 @@ function reviewRecord(id, ok, comment) {
                   : Object.assign({ '狀態': ST.back, '審核意見': comment }, who);
       act = ok ? '複核核可' : '複核退回';
     } else if (ok && adminReview_() && SESSION_.level >= LV.管理員) {
-      fields = Object.assign({ '狀態': ST.chk, '審核意見': '' }, who);
-      act = '審核（待複核）';
+      fields = Object.assign({ '狀態': ST.chk, '審核意見': comment }, who);
+      act = proxy ? '代審（待複核）' : '審核（待複核）';
     } else {
       fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': comment }, who);
-      act = ok ? '核可' : '退回';
+      act = ok ? (proxy ? '代審核可' : '核可') : '退回';
     }
+    fields['歷程'] = pushHistory_(r, { at: now, by: SESSION_.name, role: SESSION_.role, act: act, msg: comment });
     writeRec_(r.row, fields);
     MEMO_.recs = null;
     log_(act, f.name + ' ' + r.label, comment);
@@ -587,12 +657,29 @@ function listFormConfig() {
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
   });
 }
-/** 存一張表的設定：啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
+/** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
 function saveFormConfig(o) {
   need_(LV.系統管理員);
   o = o || {};
   return withLock_(function () {
-    var f = formOf_(o.no), t = table_(FORMS_SHEET, FORM_EXTRA);
+    var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
+    var f = formOf_(o.no), t = table_(FORMS_SHEET, head);
+    if (o.name != null) {
+      var nm0 = String(o.name).trim();
+      if (!nm0) throw new Error('no_name');
+      t.sh.getRange(f.row, t.col['表單名稱']).setNumberFormat('@').setValue(nm0);
+    }
+    if (o.item != null) {
+      var its = String(o.item).trim().toUpperCase().split(/[、,，\/\s]+/).filter(Boolean);
+      if (its.some(function (x) { return !/^[A-Z]\d+$/.test(x); })) throw new Error('bad_item');
+      t.sh.getRange(f.row, t.col['評鑑項次']).setNumberFormat('@').setValue(its.join('、'));
+    }
+    if (o.cycle != null) {
+      t.sh.getRange(f.row, t.col['週期']).setNumberFormat('@').setValue(String(o.cycle).trim());
+      if (t.col['其他週期']) t.sh.getRange(f.row, t.col['其他週期']).setNumberFormat('@').setValue('');
+    }
+    if (o.resp != null) t.sh.getRange(f.row, t.col['負責單位']).setNumberFormat('@').setValue(String(o.resp).trim());
+    if (o.sup != null) t.sh.getRange(f.row, t.col['督促協助單位']).setNumberFormat('@').setValue(String(o.sup).trim());
     if (o.ready != null) t.sh.getRange(f.row, t.col['啟用填寫']).setValue(o.ready ? '' : '否');
     if (o.tpl != null) {
       var id = String(o.tpl).replace(/^.*\/d\/([\w-]+).*$/, '$1').replace(/^.*[?&]id=([\w-]+).*$/, '$1').trim(), nm = '', ty = '';
@@ -612,9 +699,9 @@ function saveFormConfig(o) {
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
       var row = cur ? cur._row : Math.max(at.sh.getLastRow(), 1) + 1;
-      at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
+      at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, o.name ? String(o.name).trim() : f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
-    log_('表單設定', f.name, JSON.stringify(o));
+    log_('表單設定', o.name ? String(o.name).trim() : f.name, JSON.stringify(o));
     MEMO_ = {};
     return listFormConfig();
   });

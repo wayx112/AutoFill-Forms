@@ -78,3 +78,47 @@ test('關閉審核：送出即定案，審核待辦與審核權限都隱藏', ()
   assert.strictEqual(h.api(admin, 'reviewQueue').length, 0);
   assert.throws(() => h.api(admin, 'reviewRecord', saved.rec.id, true, ''), /forbidden/);
 });
+
+test('審核留言、管理者代修與歷程紀錄：保留原填寫人並記錄差異', () => {
+  const h = setup(false);
+  const wang = h.login('wang', 'pass1234').token, admin = h.login('admin', 'pass1234').token;
+  const saved = submitDaily(h, wang);
+  assert.strictEqual(saved.rec.history.length, 1);
+  assert.strictEqual(saved.rec.history[0].act, '送審');
+  // 純留言不改狀態
+  const commented = h.api(admin, 'reviewRecord', saved.rec.id, 'comment', '請確認冷氣濾網');
+  assert.strictEqual(commented.rec.status, '送審');
+  assert.strictEqual(commented.rec.history.length, 2);
+  assert.strictEqual(commented.rec.history[1].act, '留言');
+  assert.strictEqual(commented.rec.history[1].msg, '請確認冷氣濾網');
+  // 管理者代修：原填寫人保留，並記錄欄位變更差異
+  const editedData = Object.assign({}, saved.data, { time: '09:30' });
+  const coedited = h.api(admin, 'saveRecord', { id: saved.rec.id, data: editedData, action: 'coedit', editNote: '協助更正時間' });
+  assert.strictEqual(coedited.rec.status, '送審');
+  assert.strictEqual(coedited.rec.byName, '王又生', '代修保留原填寫人');
+  assert.strictEqual(coedited.rec.history.length, 3);
+  assert.strictEqual(coedited.rec.history[2].act, '代修');
+  assert.ok(coedited.rec.history[2].diffs.length >= 1, '記錄欄位差異');
+});
+
+test('表單設定可修改項次／週期／單位與指定填寫人／審核人', () => {
+  const h = setup(false);
+  const admin = h.login('admin', 'pass1234').token;
+  const list = h.api(admin, 'saveFormConfig', { no: '211', item: 'C9', cycle: '每週', resp: '副主任', sup: '主任', fill: 'wang', review: 'chu' });
+  const f = list.find(x => x.no === '211');
+  assert.strictEqual(f.item, 'C9');
+  assert.deepStrictEqual(f.cycles, ['每週']);
+  assert.strictEqual(f.resp, '副主任');
+  assert.strictEqual(f.sup, '主任');
+  assert.ok(f.assignees.includes('王又生'), '手動指定填寫人應正確對應');
+  assert.ok(f.reviewers.includes('朱淑靜'), '手動指定審核人應正確對應');
+});
+
+test('代修只限送審或待複核：已核可的紀錄不能代修', () => {
+  const h = setup(false);
+  const wang = h.login('wang', 'pass1234').token, chu = h.login('chu', 'pass1234').token;
+  const saved = submitDaily(h, wang);
+  h.api(chu, 'reviewRecord', saved.rec.id, true, '');
+  const editedData = Object.assign({}, saved.data, { time: '11:11' });
+  assert.throws(() => h.api(chu, 'saveRecord', { id: saved.rec.id, data: editedData, action: 'coedit' }), /locked_rec/);
+});
