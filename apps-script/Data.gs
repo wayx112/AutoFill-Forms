@@ -463,6 +463,7 @@ function pushHistory_(r, entry) {
   var h = (r && r.history ? r.history.slice() : []);
   h.push(entry);
   if (h.length > 50) h = h.slice(-50);
+  while (JSON.stringify(h).length > 40000 && h.length > 1) h.shift();
   return JSON.stringify(h);
 }
 
@@ -475,6 +476,7 @@ function saveRecord(o) {
     var f = formOf_(r ? r.no : o.no);
     var isCoEdit = !!(r && o.action === 'coedit');
     if (isCoEdit) {
+      if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
       if (!canReview_(f, r) && !canCheck_(r) && SESSION_.level < LV.系統管理員) throw new Error('forbidden');
     } else {
       if (!canFill_(f)) throw new Error('forbidden');

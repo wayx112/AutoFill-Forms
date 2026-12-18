@@ -1680,15 +1680,16 @@ function admForms(el,list){
    b.disabled=true;try{list=await call("deleteFormItem",{no:f.no});m.remove();toast("已刪除項次");draw()}catch(er){$("#ferr",m).textContent=errText(er);b.disabled=false}};
   getStaff().then(sl=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,f.assignees); pickStaff(m,"review",sl,f.reviewers); });
   let saving=false;
-  $("#ff",m).onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;const F=e.target,sb=$("#fc_save",m);sb.disabled=true;sb.textContent="儲存中…";
+  $("#ff",m).onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;const F=e.target,sb=$("#fc_save",m);sb.disabled=true;sb.textContent="儲存中…";$("#ferr",m).textContent="";
    const sched={start:F.scStart.value.trim(),interval:F.scN.value.trim()?F.scN.value.trim()+F.scU.value:"",dom:F.scDom.value.trim(),md:F.scMd.value.trim()};
-   const payload={no:f.no,item:F.item.value.trim(),cycle:F.cycle.value.trim(),resp:F.resp.value.trim(),sup:F.sup.value.trim(),ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,fmt:F.fmt.value,sched};
-   const snap=JSON.parse(JSON.stringify(list));
-   const idx=list.findIndex(x=>x.no===f.no);
-   if(idx>=0){const cur=Object.assign({},list[idx]);cur.item=payload.item.toUpperCase();cur.cycles=payload.cycle?payload.cycle.split(/[、,，\/\s]+/).filter(Boolean):[];cur.resp=payload.resp;cur.sup=payload.sup;if(payload.ready!=null)cur.ready=payload.ready;cur.fmt=payload.fmt;cur.sched=sched;cur.schedText=$("#scPrev",m).textContent==="目前使用預設週期規則"?"":$("#scPrev",m).textContent;cur.assign=(payload.fill||payload.review)?{fill:payload.fill,review:payload.review}:null;if(payload.fill&&staffCache)cur.assignees=payload.fill.split(/[、,，]/).map(v=>v.trim()).filter(Boolean).map(v=>{const a=staffCache.find(s=>s.id===v||s.name===v);return a?a.name:v});if(payload.review&&staffCache)cur.reviewers=payload.review.split(/[、,，]/).map(v=>v.trim()).filter(Boolean).map(v=>{const a=staffCache.find(s=>s.id===v||s.name===v);return a?a.name:v});list[idx]=cur}
-   m.remove();draw();toast("已套用，同步中…");
-   try{list=await call("saveFormConfig",payload);draw();toast("✓ 已儲存")}
-   catch(er){list=snap;draw();toast("儲存失敗："+errText(er),"err")}};
+   const payload={no:f.no,ready:F.ready?F.ready.checked:null,fill:F.fill.value,review:F.review.value,fmt:F.fmt.value,sched};
+   const vItem=F.item.value.trim(),vCyc=F.cycle.value.trim(),vResp=F.resp.value.trim(),vSup=F.sup.value.trim();
+   if(vItem.toUpperCase()!==String(f.item||"").toUpperCase())payload.item=vItem;
+   if(vCyc!==(f.cycles||[]).join("、"))payload.cycle=vCyc;
+   if(vResp!==String(f.resp||""))payload.resp=vResp;
+   if(vSup!==String(f.sup||""))payload.sup=vSup;
+   try{list=await call("saveFormConfig",payload);m.remove();draw();toast("已儲存")}
+   catch(er){$("#ferr",m).textContent=errText(er);saving=false;sb.disabled=false;sb.textContent="儲存"}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
   <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" enterkeyhint="search" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;

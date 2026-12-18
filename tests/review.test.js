@@ -113,3 +113,12 @@ test('表單設定可修改項次／週期／單位與指定填寫人／審核�
   assert.ok(f.assignees.includes('王又生'), '手動指定填寫人應正確對應');
   assert.ok(f.reviewers.includes('朱淑靜'), '手動指定審核人應正確對應');
 });
+
+test('代修只限送審或待複核：已核可的紀錄不能代修', () => {
+  const h = setup(false);
+  const wang = h.login('wang', 'pass1234').token, chu = h.login('chu', 'pass1234').token;
+  const saved = submitDaily(h, wang);
+  h.api(chu, 'reviewRecord', saved.rec.id, true, '');
+  const editedData = Object.assign({}, saved.data, { time: '11:11' });
+  assert.throws(() => h.api(chu, 'saveRecord', { id: saved.rec.id, data: editedData, action: 'coedit' }), /locked_rec/);
+});
