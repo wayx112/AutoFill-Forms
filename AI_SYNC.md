@@ -469,3 +469,15 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **表單設定對話框送出流程（`apps-script/Index.html`）**：移除 `admForms` 編輯送出的樂觀更新與提前關閉，改為等待 `saveFormConfig` 成功後才關閉視窗與重繪，失敗時保留輸入並在對話框內顯示錯誤訊息。
 - **僅傳送異動的基本欄位（`apps-script/Index.html`）**：`saveFormConfig` payload 僅在 `item`、`cycle`、`resp`、`sup` 與原值不同時才帶入，避免舊有非標準格式評鑑項次阻擋其他設定儲存。
 - **回歸測試與版本更新**：`tests/review.test.js` 新增「代修只限送審或待複核：已核可的紀錄不能代修」測試；`VERSION` 升至 `2.18.0`（同步記錄於 `VERSION-HISTORY.md`），並以 `node scripts/build-pages.js` 重建頁面與 `Version.gs`。
+
+### 2026-12-18 — Antigravity：剝離「階段二」視覺化表單欄位建構器（分支 `feat/form-schema-builder`，v2.19.0）
+- **定位與範圍**：基於最新 `claude/project-thread-vvwvgy`（`16a7641`，v2.18.0）單獨剝離並實作「視覺化表單欄位建構器」，**完整保留 v2.18.0 原生單檔 `Index.html` 架構與 PR #106 全部功能**（不包含 React 重寫與 Liquid Glass 動態玻璃，該實驗原型仍僅保留於本機 `feat/react-liquid-glass` 分支未推送）。
+- **後端 API（`apps-script/Data.gs`、`apps-script/Code.gs`）**：
+  - 新增 `getFormSchema(no)` 與 `saveFormSchema({ no, schema, enableReady })`（皆限系統管理員，並註冊於 `apiTable_()`；故意不放進 `READ_FNS` 以確保開啟編輯器時永遠讀取最新設定）。
+  - 沿用試算表 `表單清單` 既有 `欄位設定`、`啟用填寫` 與 `修改紀錄` 欄位，**不新增任何工作表或欄名**；因不呼叫任何 Google Drive/Calendar/Mail 服務，未加入 `GAS_ONLY` / `GAS_FNS`，於 **Cloudflare Worker D1 快速寫入** 與 Apps Script 雙端皆可直接運作。
+  - `validateSchema_` 嚴格檢查區段非空、欄位代碼唯一、選項／檢查項目／表格欄完整、正規表示式合法與總長不超過 `CHUNK`（45,000 字），不合法回傳 `bad_schema`。
+- **原生建構器介面（`apps-script/Index.html`）**：
+  - 在「管理 › 表單設定」點選任一表單開啟編輯視窗，新增「編輯表單欄位…」／「建立填寫頁…」按鈕（保留原有「填寫限制…」按鈕）。
+  - 桌機三欄／手機平板三頁籤操作：左側區段與欄位大綱（支援全 13 種欄位類型新增／上下排序／刪除）、中間欄位屬性設定（含檢查表「分組｜項目名稱」批次貼上、表格固定列與欄位設定、條件顯示 `show`、表單 `monthExport` 開關）、右側即時預覽（直接復用 `fieldHtml()`）、Word 範本佔位符一鍵複製（對齊 `Export.gs` 語法如 `{{k:框}}`、`{{k.ik.說明}}`、`{{k.ck}}`）與 JSON 匯入匯出。
+  - 支援從內建 `FORM_DEFS` 複製既有表單結構、一鍵「儲存並開放填寫」，以及偵測既有歷史紀錄時顯示保護提醒。
+- **測試與建置**：新增 `tests/schema.test.js`，執行 `node scripts/build-pages.js` 更新 `docs/index.html` 與 `apps-script/Version.gs`，全套單元測試與本機預覽瀏覽器實測皆通過。合併後可依 CI 自動部署 Worker 與 Apps Script。

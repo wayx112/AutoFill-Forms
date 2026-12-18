@@ -826,6 +826,108 @@ function saveFieldRules(o) {
   });
 }
 
+/** 驗證表單欄位設定（schema）結構；回傳欄位總數，不合法直接丟 bad_schema。 */
+function validateSchema_(s) {
+  if (!s || typeof s !== 'object' || !Array.isArray(s.sections) || !s.sections.length) {
+    throw new Error('bad_schema');
+  }
+  var seen = {}, totalFields = 0;
+  var okTypes = { text: 1, textarea: 1, number: 1, date: 1, time: 1, radio: 1, checks: 1, select: 1, staff: 1, files: 1, note: 1, checklist: 1, table: 1 };
+  s.sections.forEach(function (sec) {
+    if (!sec || typeof sec !== 'object' || !String(sec.title || '').trim() || !Array.isArray(sec.fields)) {
+      throw new Error('bad_schema');
+    }
+    sec.fields.forEach(function (fd) {
+      if (!fd || typeof fd !== 'object') throw new Error('bad_schema');
+      var k = String(fd.k || '').trim();
+      if (!k || seen[k]) throw new Error('bad_schema');
+      seen[k] = 1;
+      var tp = fd.type || 'text';
+      if (!okTypes[tp]) throw new Error('bad_schema');
+      if (tp !== 'note' && !String(fd.label || '').trim()) throw new Error('bad_schema');
+      if (fd.pattern) {
+        try { new RegExp(String(fd.pattern)); } catch (e) { throw new Error('bad_schema'); }
+      }
+      if (tp === 'radio' || tp === 'checks' || tp === 'select') {
+        if (!Array.isArray(fd.options) || !fd.options.length) throw new Error('bad_schema');
+      }
+      if (tp === 'checklist') {
+        if (!Array.isArray(fd.options) || !fd.options.length || !Array.isArray(fd.items)) throw new Error('bad_schema');
+        var itemSeen = {};
+        fd.items.forEach(function (it) {
+          var ik = it && String(it.k || '').trim();
+          if (!ik || itemSeen[ik] || !String(it.label || '').trim()) throw new Error('bad_schema');
+          itemSeen[ik] = 1;
+        });
+      }
+      if (tp === 'table') {
+        if (!Array.isArray(fd.cols) || !fd.cols.length) throw new Error('bad_schema');
+        var colSeen = {};
+        fd.cols.forEach(function (c) {
+          var ck = c && String(c.k || '').trim();
+          if (!ck || colSeen[ck] || !String(c.label || '').trim()) throw new Error('bad_schema');
+          colSeen[ck] = 1;
+          if (c.pattern) {
+            try { new RegExp(String(c.pattern)); } catch (e) { throw new Error('bad_schema'); }
+          }
+        });
+      }
+      totalFields++;
+    });
+  });
+  return totalFields;
+}
+
+/** 讀取一張表的完整欄位設定（視覺化表單欄位建構器用）：含既有設定或空白範本、是否有歷史紀錄、內建表單範本清單。 */
+function getFormSchema(no) {
+  need_(LV.系統管理員);
+  var f = formOf_(no);
+  var hasRecords = recRows_().some(function (r) { return r.no === f.no; });
+  var t = table_(FORMS_SHEET, FORM_EXTRA);
+  var rawCustom = str_(t.sh.getRange(f.row, t.col['欄位設定']).getValues()[0][0]);
+  var defaultSchema = {
+    sections: [{
+      title: '基本資料',
+      fields: [
+        { k: 'date', label: '日期', type: 'date', auto: 'today', req: true },
+        { k: 'who', label: '填寫人', type: 'staff', auto: 'me', req: true }
+      ]
+    }]
+  };
+  var builtInPresets = Object.keys(FORM_DEFS).sort().map(function (name) {
+    return { name: name, schema: FORM_DEFS[name] };
+  });
+  return {
+    no: f.no,
+    name: f.name,
+    hasRecords: hasRecords,
+    hasCustom: !!rawCustom,
+    ready: f.ready,
+    schema: f.schema ? JSON.parse(JSON.stringify(f.schema)) : defaultSchema,
+    builtInPresets: builtInPresets
+  };
+}
+
+/** 儲存一張表的完整欄位設定 JSON 到表單清單「欄位設定」；enableReady 為 true 時同步開放填寫。 */
+function saveFormSchema(o) {
+  need_(LV.系統管理員);
+  o = o || {};
+  return withLock_(function () {
+    var f = formOf_(o.no);
+    var totalFields = validateSchema_(o.schema);
+    var json = JSON.stringify(o.schema);
+    if (json.length > CHUNK) throw new Error('bad_schema');
+    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(json);
+    if (o.enableReady === true) {
+      t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
+    }
+    log_('欄位設定', f.name, o.schema.sections.length + ' 區段／' + totalFields + ' 欄位' + (o.enableReady === true ? '（開放填寫）' : ''));
+    MEMO_ = {};
+    return getFormSchema(o.no);
+  });
+}
+
 /** 範本類型：文件（Google 文件，可自動填入）、試算表、PDF、圖片、其他。 */
 function typeOfMime_(m) {
   m = String(m || '');
