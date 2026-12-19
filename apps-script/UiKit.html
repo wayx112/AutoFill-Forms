@@ -360,3 +360,156 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
   document.addEventListener("focusout",function(e){if(cur&&e.target===cur)close(false)},true);
 })();
 </script>
+<style>
+/* ===== 展開式動態圖示膠囊工具列（.apill / .apb）：平時以俐落圖示排列，滑過或聚焦時平滑展開文字，危險動作紅底，完成時 morph 成綠勾確認 ===== */
+.apill{display:inline-flex;align-items:center;gap:2px;padding:4px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgb(0 0 0 / .04),0 4px 12px rgb(0 0 0 / .05);max-width:100%;vertical-align:middle}
+.apill.sm{padding:3px}
+.apill.bare{background:transparent;border-color:transparent;box-shadow:none;padding:0}
+.apb{appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;height:40px;min-width:40px;padding:0 11px;border:0;border-radius:var(--pill);background:transparent;color:var(--ink);font:inherit;font-size:calc(15px*var(--k,1));font-weight:600;line-height:1;text-decoration:none;cursor:pointer;user-select:none;-webkit-user-select:none;transition:background-color .24s var(--ease),color .2s var(--ease),padding .32s cubic-bezier(.22,1,.36,1),transform .14s var(--ease)}
+.apill.sm .apb{height:34px;min-width:34px;padding:0 8px;font-size:calc(13.5px*var(--k,1))}
+.apb:hover:not(:disabled):not(.open):not(.done){background:color-mix(in srgb,var(--fill) 55%,transparent)}
+.apb:active:not(:disabled){transform:scale(.95)}
+.apb:disabled{opacity:.42;cursor:not-allowed}
+.apb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.apb-i{position:relative;width:18px;height:18px;flex:none;display:inline-flex;align-items:center;justify-content:center}
+.apill.sm .apb-i{width:16px;height:16px}
+.apb-ic,.apb-ck{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%}
+.apb-ic svg,.apb-ck svg{width:100%;height:100%;display:block}
+.apb-ic{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .18s var(--ease)}
+.apb-ck{position:absolute;inset:0;opacity:0;transform:scale(.45) rotate(-14deg);transition:transform .32s cubic-bezier(.22,1.25,.36,1),opacity .2s var(--ease)}
+.apb-ck path{stroke-dasharray:26;stroke-dashoffset:26;transition:stroke-dashoffset .34s .06s cubic-bezier(.22,1,.36,1)}
+.apb-w{display:inline-grid;grid-template-columns:0fr;opacity:0;margin-left:0;transition:grid-template-columns .32s cubic-bezier(.22,1,.36,1),opacity .22s var(--ease),margin-left .32s cubic-bezier(.22,1,.36,1)}
+.apb-l{overflow:hidden;white-space:nowrap;min-width:0;transform:translateX(-4px);transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.apb.open,.apb.done{padding:0 15px 0 12px;background:var(--fill);color:var(--ink)}
+.apill.sm .apb.open,.apill.sm .apb.done{padding:0 12px 0 10px}
+.apb.open .apb-w,.apb.done .apb-w{grid-template-columns:1fr;opacity:1;margin-left:7px}
+.apill.sm .apb.open .apb-w,.apill.sm .apb.done .apb-w{margin-left:5px}
+.apb.open .apb-l,.apb.done .apb-l{transform:translateX(0)}
+.apb.primary.open{background:var(--lime);color:var(--accent)}
+.apb.ok.open{background:var(--okbg);color:var(--ok)}
+.apb.danger{color:var(--mute)}
+.apb.danger:hover:not(:disabled),.apb.danger.open{background:var(--coralbg);color:var(--coral)}
+.apb[aria-pressed=true]{color:var(--accent)}
+.apb[aria-pressed=true].open{background:var(--lime);color:var(--accent)}
+.apb.done{background:var(--okbg)!important;color:var(--ok)!important}
+.apb.done .apb-ic{opacity:0;transform:scale(.4) rotate(12deg)}
+.apb.done .apb-ck{opacity:1;transform:scale(1) rotate(0)}
+.apb.done .apb-ck path{stroke-dashoffset:0}
+.apb.spin .apb-ic svg{animation:apbSpin .85s linear infinite}
+@keyframes apbSpin{to{transform:rotate(360deg)}}
+/* 導覽頁籤與管理側欄圖示 */
+.nav-ic{width:17px;height:17px;flex:none;display:inline-flex;align-items:center;justify-content:center;opacity:.82}
+.nav-ic svg{width:100%;height:100%;display:block}
+.tab[aria-current=page] .nav-ic,.side a[aria-current=page] .nav-ic{opacity:1;color:var(--accent)}
+@media (max-width:599px){
+ .apill{flex-wrap:wrap;border-radius:var(--r3)}
+ .actions .apill{width:100%;justify-content:center}
+ .apb{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){
+ .apb,.apb-ic,.apb-ck,.apb-ck path,.apb-w,.apb-l{transition:none!important;animation:none!important}
+}
+</style>
+<script>
+/* 全站統一線條圖示與動態展開膠囊控制（.apill / .apb） */
+(function(){
+  var P={
+    save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+    send:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+    msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    ok:'<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+    back:'<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+    pdf:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/>',
+    doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+    trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    plus:'<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
+    blocks:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>',
+    sliders:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>',
+    shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
+    x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2.5 2.5"/>',
+    logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/>',
+    ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+    checkall:'<path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/>',
+    wand:'<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>',
+    userplus:'<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/>',
+    users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    todo:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    forms:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>',
+    review:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
+    chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+    cog:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    duty:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+    log:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+    alert:'<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    undo:'<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+    check:'<polyline points="20 6 9 17 4 12"/>'
+  };
+  var CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P.check+'</svg>';
+  function ic(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[k]||P.edit)+'</svg>'}
+  window.icSvg=ic;
+  window.navIc=function(k){return '<span class="nav-ic" aria-hidden="true">'+ic(k)+'</span>'};
+  window.apb=function(icon,label,opts){
+    opts=opts||{};
+    var tag=opts.tag||"button",cls="apb"+(opts.cls?" "+opts.cls:"")+(opts.open?" open":"");
+    var attr=(tag==="button"?' type="'+(opts.type||"button")+'"':"")
+      +(opts.id?' id="'+opts.id+'"':"")
+      +(opts.attrs?" "+opts.attrs:"")
+      +(opts.done?' data-done="'+opts.done+'"':"")
+      +(opts.title?' title="'+opts.title+'"':' title="'+label+'"')
+      +' aria-label="'+(opts.aria||label)+'"';
+    return '<'+tag+' class="'+cls+'"'+attr+'><span class="apb-i" aria-hidden="true"><span class="apb-ic">'+ic(icon)+'</span><span class="apb-ck">'+CK+'</span></span><span class="apb-w"><span class="apb-l" data-orig="'+label+'">'+label+'</span></span>'+(opts.extra||"")+'</'+tag+'>';
+  };
+  window.apbLabel=function(el,txt){
+    if(!el)return;
+    var l=el.querySelector&&el.querySelector(".apb-l");
+    if(l)l.textContent=txt;else el.textContent=txt;
+  };
+  window.apillDone=function(el,txt,ms){
+    if(!el)return;
+    var bar=el.closest&&el.closest(".apill");
+    if(bar)bar.querySelectorAll(".apb.open").forEach(function(x){if(x!==el)x.classList.remove("open")});
+    var l=el.querySelector(".apb-l"),orig=(l&&l.dataset.orig)||(l&&l.textContent)||"";
+    clearTimeout(el._apT);
+    el.classList.remove("spin");
+    el.classList.add("open","done");
+    if(l)l.textContent=txt||el.dataset.done||"已完成";
+    el._apT=setTimeout(function(){
+      el.classList.remove("done");
+      if(l&&orig)l.textContent=orig;
+    },ms||1350);
+  };
+  function openOne(b){
+    var bar=b&&b.closest&&b.closest(".apill");
+    if(!bar||b.disabled||bar.querySelector(".apb.done"))return;
+    bar.querySelectorAll(".apb.open").forEach(function(x){if(x!==b)x.classList.remove("open")});
+    b.classList.add("open");
+  }
+  document.addEventListener("pointerover",function(e){
+    if(e.pointerType==="touch")return;
+    var b=e.target.closest&&e.target.closest(".apill .apb");
+    if(b)openOne(b);
+  });
+  document.addEventListener("pointerout",function(e){
+    var bar=e.target.closest&&e.target.closest(".apill.auto-fold");
+    if(!bar||bar.contains(e.relatedTarget)||bar.querySelector(".apb.done"))return;
+    bar.querySelectorAll(".apb.open").forEach(function(x){x.classList.remove("open")});
+  });
+  document.addEventListener("focusin",function(e){
+    var b=e.target.closest&&e.target.closest(".apill .apb");
+    if(b)openOne(b);
+  });
+  document.addEventListener("focusout",function(e){
+    var bar=e.target.closest&&e.target.closest(".apill.auto-fold");
+    if(!bar||bar.contains(e.relatedTarget)||bar.querySelector(".apb.done"))return;
+    bar.querySelectorAll(".apb.open").forEach(function(x){x.classList.remove("open")});
+  });
+})();
+</script>
