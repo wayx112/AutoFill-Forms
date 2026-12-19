@@ -515,3 +515,8 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **根因確認**：GitHub Actions 的 `Deploy Apps Script (clasp)` 因尚未設定 `CLASPRC_JSON`、`APPS_SCRIPT_ID`、`APPS_SCRIPT_DEPLOYMENT_ID` 而每次略過（但 workflow 仍回傳綠燈），導致 Google Apps Script 線上仍停在舊版，尚未套用 v2.20.0 的 `Sync.gs` 修正與範本自動解析。
 - **修正**：`readTemplateBlocks_` 讀取 Excel（Google 試算表）範本時於 `spreadsheets.currentonly` 權限下自動改走已授權的 Drive CSV 匯出 API + `Utilities.parseCsv`；`uploadTemplate` 額外顯式標記 `CAPTURE_.grid[FORMS_SHEET] = 1`。
 - **部署**：透過本機 `scripts/一鍵更新.ps1` 執行 `clasp push --force` 與 `clasp update-deployment` 更新線上 Apps Script Web App。
+
+### 2026-12-19 — Antigravity：範本自動解析擴充支援 PDF OCR 與全 13 種題型（v2.21.0）
+- **支援 PDF／圖片自動對應填寫頁（`apps-script/Data.gs`、`Index.html`）**：上傳 PDF 或圖片範本時，保留原檔並以 Drive v3 `files.copy`（`ocrLanguage=zh-Hant`）轉成暫存 Google 文件解析段落與表格後移至垃圾桶；桌面建構器「從範本解析」按鈕同步開放 PDF／圖片範本。
+- **全 13 種題型與驗證規則解析（`parseTemplateBlocks_`）**：支援章節分區（`一、…`）、`*` 必填、起訖雙日期／雙時間拆分、字數／數值範圍／整數／純數字／手機與身分證格式、`選項：…` 下拉、`○`/`☐` 單選複選、`僅於上方勾選「…」時顯示` 條件題、`staff` 單／多選、`【填寫說明】` note、`【附件／照片】` files、分組檢核表、固定列 `✓ / ×` 與人數矩陣表、動態明細表（含 `上午／下午` 與 `☐` 欄），並自動略過紙本簽章表。
+- **測試與部署**：`tests/schema.test.js` 新增 8 區段 13 題型綜合測試與 PDF OCR 上傳測試，並同步以 `scripts/一鍵更新.ps1` 部署至 Google Apps Script。
