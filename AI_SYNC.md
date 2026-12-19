@@ -608,3 +608,9 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **全站 491 處固定 `px` 轉 `rem`（16 支 `.tsx` 元件）**：
   - 將全站 `text-[Npx]`、`min-h-[Npx]`、`min-w-[Npx]`、`size-[Npx]`、`rounded-[Npx]` 與卡片格線 `minmax` 全面轉為等值 `rem`；移除 `AppHeader.tsx` 重複的 `isSmall` 手動像素覆寫，避免雙重縮小。
   - 「標準（`--k: 1`）」維持與 `v3.0.3` 100% 像素一致；「大（`1.12`）／特大（`1.25`）」亦同步等比放大全站按鈕與空間。
+
+### 2026-12-19 — Antigravity：修正捲動後彈窗／表單建構器未釘在可視畫面（v3.0.5）
+- **根因**：`.af-enter` 使用 `animation-fill-mode: both` 搭配 `@keyframes af-up`（含 `transform: translateY(0)`），導致動畫結束後仍永久保留 `transform` 並建立 CSS containing block，把內部的 `position: fixed` 視窗鎖在長列表區塊頂部而非螢幕視窗。
+- **雙重修復**：
+  - `ModalShell`（`Adaptive.tsx`）、`FormBuilderModal.tsx`、`DateTimePicker.tsx` 全面改以 `createPortal(..., document.body)` 渲染，確保遮罩覆蓋全螢幕（含頁首與左側欄）且視窗永遠置中釘在可視範圍；加入支援多層計數的 `useBodyScrollLock()` 防止背景跟著捲動。
+  - `tokens.css` 的 `.af-enter`、`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop` 改用 `animation-fill-mode: backwards`，進場結束即釋放 `transform`。

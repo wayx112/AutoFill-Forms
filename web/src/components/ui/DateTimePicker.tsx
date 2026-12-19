@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -156,13 +157,14 @@ export function DateTimePicker({
         </button>
       </div>
 
-      {open && (
-        <div
-          className="af-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:block sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setOpen(false)
-          }}
-        >
+      {open &&
+        createPortal(
+          <div
+            className="af-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:block sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpen(false)
+            }}
+          >
           <div
             role="dialog"
             aria-modal="true"
@@ -359,8 +361,9 @@ export function DateTimePicker({
               </>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   )
 }

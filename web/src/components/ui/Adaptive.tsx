@@ -1,4 +1,25 @@
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+
+let bodyLockCount = 0
+let prevBodyOverflow = ''
+
+/** 鎖定背景頁面捲動（支援多層巢狀彈窗計數） */
+export function useBodyScrollLock() {
+  useEffect(() => {
+    if (bodyLockCount === 0) {
+      prevBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    bodyLockCount++
+    return () => {
+      bodyLockCount = Math.max(0, bodyLockCount - 1)
+      if (bodyLockCount === 0) {
+        document.body.style.overflow = prevBodyOverflow
+      }
+    }
+  }, [])
+}
 
 export interface SegOption {
   value: string
@@ -288,6 +309,8 @@ export function ModalShell({
   wide?: boolean
   children: ReactNode
 }) {
+  useBodyScrollLock()
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -296,7 +319,7 @@ export function ModalShell({
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
       className="af-fade fixed inset-0 z-50 grid place-items-end bg-black/45 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-5"
       onClick={(e) => {
@@ -328,6 +351,7 @@ export function ModalShell({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
