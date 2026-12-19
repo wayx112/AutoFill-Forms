@@ -172,9 +172,9 @@ export function AppHeader({
           </div>
         )}
         <div
-          className={`flex w-full flex-wrap items-center gap-x-5 gap-y-1 px-[clamp(16px,2vw,32px)] ${
-            isSmall ? 'pt-1.5 pb-1' : 'pt-2.5 pb-1.5'
-          } lg:flex-nowrap lg:pb-2`}
+          className={`flex w-full flex-wrap items-center gap-x-5 gap-y-0 px-[clamp(16px,2vw,32px)] ${
+            isSmall ? 'pt-1.5' : 'pt-2'
+          } lg:flex-nowrap`}
         >
           <button
             type="button"
@@ -182,7 +182,7 @@ export function AppHeader({
             aria-label="回到首頁"
             className={`flex shrink-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left transition-all ${
               hideBrand ? 'hidden lg:flex' : ''
-            } ${isSmall ? 'min-h-[36px]' : 'min-h-[44px]'}`}
+            } ${isSmall ? 'min-h-[36px] pb-1' : 'min-h-[44px] pb-1.5 lg:pb-2'}`}
           >
             <img
               src="./logo.svg"
@@ -221,23 +221,26 @@ export function AppHeader({
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(t.value)}
-                    className={`relative inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent whitespace-nowrap transition ${
-                      isSmall ? 'min-h-[36px] px-2 text-[13px]' : 'min-h-[44px] px-2.5 text-[15px] sm:px-3.5 sm:text-[17px]'
+                    className={`af-tab relative inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent leading-none whitespace-nowrap transition ${
+                      isSmall ? 'min-h-[38px] px-2 text-[13px]' : 'min-h-[48px] px-2.5 text-[15px] sm:px-3.5 sm:text-[17px]'
                     } ${
                       active
                         ? 'font-semibold text-[var(--ink)]'
                         : 'font-normal text-[var(--mute)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    <span className={active ? 'text-[var(--accent)]' : 'opacity-80'}>{t.icon}</span>
-                    {t.label}
+                    <span
+                      className={`inline-flex shrink-0 items-center justify-center ${
+                        active ? 'text-[var(--accent)]' : 'opacity-80'
+                      }`}
+                    >
+                      {t.icon}
+                    </span>
+                    <span className="leading-none">{t.label}</span>
                     {t.badge != null && (
                       <span className="inline-block min-w-[20px] rounded-full bg-[var(--coral)] px-1.5 text-center text-[12px] leading-[20px] font-bold text-white">
                         {t.badge}
                       </span>
-                    )}
-                    {active && (
-                      <span className="absolute right-2.5 bottom-0 left-2.5 h-[2px] rounded-full bg-[var(--accent)]" />
                     )}
                   </button>
                 </div>
@@ -262,7 +265,7 @@ export function AppHeader({
               <span className="hidden sm:inline">{boot.who.name}</span>
             </button>
             {menuOpen && (
-              <div className="absolute right-0 z-40 mt-2 w-[min(320px,calc(100vw-32px))] rounded-[20px] border border-[var(--popborder)] bg-[var(--surface)] p-5 shadow-[var(--popsh)]">
+              <div className="af-pop absolute right-0 z-40 mt-2 w-[min(320px,calc(100vw-32px))] rounded-[20px] border border-[var(--popborder)] bg-[var(--surface)] p-5 shadow-[var(--popsh)]">
                 <p className="m-0 text-[15px] text-[var(--mute)]">
                   {boot.who.name}｜{boot.who.role}
                 </p>

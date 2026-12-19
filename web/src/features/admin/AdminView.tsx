@@ -37,20 +37,22 @@ export function AdminView({ sub, today, onNavigate, onOptsChanged }: AdminViewPr
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => onNavigate(`admin/${s.id}`)}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-full border-0 px-4 py-2.5 text-left transition lg:w-full lg:items-start lg:rounded-2xl ${
+              className={`flex cursor-pointer items-center gap-2.5 rounded-full border-0 px-4 py-2.5 text-left transition active:scale-[0.98] lg:w-full lg:rounded-xl ${
                 active
                   ? 'bg-[var(--lime)] font-bold text-[var(--accent)]'
                   : 'bg-[var(--fill)] text-[var(--ink)] hover:bg-[var(--soft)] lg:bg-transparent'
               }`}
             >
-              <Icon className="size-4 shrink-0" />
-              <span className="min-w-0 truncate text-[16px]">{s.label}</span>
+              <span className="inline-flex size-5 shrink-0 items-center justify-center">
+                <Icon className="size-[18px]" />
+              </span>
+              <span className="min-w-0 truncate text-[16px] leading-snug">{s.label}</span>
             </button>
           )
         })}
       </nav>
 
-      <section className="flex min-w-0 flex-col gap-4">
+      <section key={current.id} className="af-enter flex min-w-0 flex-col gap-4">
         <h2 className="m-0 text-[24px] font-bold text-[var(--ink)]">{current.label}</h2>
         {current.id === 'staff' && <AdminStaffTab />}
         {current.id === 'duties' && <AdminDutiesTab />}

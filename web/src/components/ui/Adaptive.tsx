@@ -298,7 +298,7 @@ export function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-end bg-black/45 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-5"
+      className="af-fade fixed inset-0 z-50 grid place-items-end bg-black/45 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -307,7 +307,7 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[20px] sm:p-6 ${
+        className={`af-modal-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[20px] sm:p-6 ${
           wide ? 'sm:max-w-[680px]' : 'sm:max-w-[520px]'
         }`}
       >

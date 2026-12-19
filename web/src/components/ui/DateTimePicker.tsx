@@ -158,7 +158,7 @@ export function DateTimePicker({
 
       {open && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-3 backdrop-blur-[2px] sm:block sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+          className="af-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:block sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false)
           }}
@@ -170,9 +170,9 @@ export function DateTimePicker({
             style={
               pos
                 ? { position: 'fixed', left: pos.left, top: pos.top, width: kind === 'date' ? 320 : 280 }
-                : { width: 'min(340px, 100%)' }
+                : { width: 'min(420px, 100%)' }
             }
-            className="rounded-[20px] border border-[var(--popborder)] bg-[var(--surface)] p-4 shadow-[var(--popsh)]"
+            className="af-dtpop rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 shadow-[var(--popsh)] sm:rounded-[20px]"
           >
             {kind === 'date' ? (
               <>

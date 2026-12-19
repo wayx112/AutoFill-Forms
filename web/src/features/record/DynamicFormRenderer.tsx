@@ -52,6 +52,13 @@ export function DynamicFormRenderer({
   const [tickCounts, setTickCounts] = useState<Record<string, number>>({})
   const bumpTick = (k: string) => setTickCounts((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
+  const popEl = (el: HTMLElement | null) => {
+    if (!el) return
+    el.classList.remove('af-tickpop')
+    void el.offsetWidth
+    el.classList.add('af-tickpop')
+  }
+
   const setField = (k: string, v: unknown) => {
     onChange({ ...data, [k]: v })
   }
@@ -83,9 +90,10 @@ export function DynamicFormRenderer({
           type="button"
           disabled={readOnly}
           aria-label={`${c.label}：${strVal || '未填'}`}
-          onClick={() => {
+          onClick={(e) => {
             const next = idx + 1 < opts.length ? opts[idx + 1] : ''
             setCell(next)
+            popEl(e.currentTarget)
           }}
           className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 font-bold transition active:scale-95 disabled:cursor-default ${
             sym ? 'w-11 text-[20px]' : 'px-3.5 text-[15px]'
@@ -268,30 +276,62 @@ export function DynamicFormRenderer({
           </select>
         )}
 
-        {/* 6. radio */}
-        {fd.type === 'radio' && (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={fd.label}>
-            {(fd.options || []).map((o) => {
-              const active = val === o
-              return (
-                <button
-                  key={o}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={readOnly}
-                  onClick={() => setField(fd.k, o)}
-                  className={`af-opt-pill big ${active ? 'on' : ''}`}
-                >
-                  <span>
-                    {active && '✓ '}
-                    {o}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {/* 6. radio（2 選項＝滑動切換膠囊 .af-sw，3+ 選項＝均分置中膠囊） */}
+        {fd.type === 'radio' &&
+          ((fd.options || []).length === 2 ? (() => {
+            const opts = fd.options || []
+            const selIdx = opts.indexOf(String(val ?? ''))
+            return (
+              <div
+                className={`af-sw${selIdx < 0 ? ' empty' : ''}`}
+                style={{ '--sw-i': Math.max(selIdx, 0) } as React.CSSProperties}
+                role="radiogroup"
+                aria-label={fd.label}
+              >
+                {opts.map((o, oi) => {
+                  const active = selIdx === oi
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={readOnly}
+                      onClick={() => setField(fd.k, o)}
+                      className={active ? 'on' : ''}
+                    >
+                      <span>{o}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })() : (
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={fd.label}>
+              {(fd.options || []).map((o) => {
+                const active = val === o
+                return (
+                  <button
+                    key={o}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={readOnly}
+                    onClick={(e) => {
+                      setField(fd.k, o)
+                      popEl(e.currentTarget)
+                    }}
+                    className={`af-opt-pill big ${active ? 'on' : ''}`}
+                  >
+                    <span>
+                      {active && '✓ '}
+                      {o}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
 
         {/* 7. checks */}
         {fd.type === 'checks' && (
@@ -305,9 +345,10 @@ export function DynamicFormRenderer({
                   type="button"
                   aria-pressed={active}
                   disabled={readOnly}
-                  onClick={() => {
+                  onClick={(e) => {
                     const next = active ? cur.filter((x) => x !== o) : [...cur, o]
                     setField(fd.k, next)
+                    popEl(e.currentTarget)
                   }}
                   className={`af-opt-pill ${active ? 'on' : ''}`}
                 >
@@ -486,24 +527,58 @@ export function DynamicFormRenderer({
                           {it.label}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-1.5">
-                          {opts.map((o, oi) => {
-                            const active = entry.v === o
-                            const tone = oi === 0 ? 'ok' : o === bad ? 'bad' : 'brand'
+                          {opts.length === 2 ? (() => {
+                            const selIdx = opts.indexOf(entry.v || '')
+                            const toneCls =
+                              selIdx === 0 ? ' tone-ok' : selIdx >= 0 && opts[selIdx] === bad ? ' tone-bad' : ''
                             return (
-                              <button
-                                key={o}
-                                type="button"
-                                disabled={readOnly}
-                                aria-pressed={active}
-                                onClick={() => setItem(it.k, { v: o })}
-                                className={`min-h-[44px] min-w-[76px] cursor-pointer rounded-full border-0 px-3.5 text-[15px] font-semibold transition active:scale-95 disabled:cursor-default ${pillBtnCls(active, tone)}`}
+                              <div
+                                className={`af-sw sm${selIdx < 0 ? ' empty' : ''}${toneCls}`}
+                                style={{ '--sw-i': Math.max(selIdx, 0) } as React.CSSProperties}
+                                role="radiogroup"
+                                aria-label={it.label}
                               >
-                                {active && oi === 0 && '✓ '}
-                                {active && o === bad && '✕ '}
-                                {o}
-                              </button>
+                                {opts.map((o, oi) => {
+                                  const active = selIdx === oi
+                                  return (
+                                    <button
+                                      key={o}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={active}
+                                      disabled={readOnly}
+                                      onClick={() => setItem(it.k, { v: o })}
+                                      className={active ? 'on' : ''}
+                                    >
+                                      <span>{o}</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
                             )
-                          })}
+                          })() : (
+                            opts.map((o, oi) => {
+                              const active = entry.v === o
+                              const tone = oi === 0 ? 'ok' : o === bad ? 'bad' : 'brand'
+                              return (
+                                <button
+                                  key={o}
+                                  type="button"
+                                  disabled={readOnly}
+                                  aria-pressed={active}
+                                  onClick={(e) => {
+                                    setItem(it.k, { v: o })
+                                    popEl(e.currentTarget)
+                                  }}
+                                  className={`min-h-[44px] min-w-[76px] cursor-pointer rounded-full border-0 px-3.5 text-[15px] font-semibold transition active:scale-95 disabled:cursor-default ${pillBtnCls(active, tone)}`}
+                                >
+                                  {active && oi === 0 && '✓ '}
+                                  {active && o === bad && '✕ '}
+                                  {o}
+                                </button>
+                              )
+                            })
+                          )}
                         </div>
                       </div>
                       {showNote && (

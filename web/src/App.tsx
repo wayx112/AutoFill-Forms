@@ -186,7 +186,9 @@ export default function App() {
             {formatError(bootQuery.error)}
           </div>
         ) : (
-          renderMain(boot)
+          <div key={head === 'admin' ? 'admin' : head === 'review' ? 'review' : route} className="af-enter">
+            {renderMain(boot)}
+          </div>
         )}
       </main>
 
