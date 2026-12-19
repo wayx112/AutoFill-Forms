@@ -558,3 +558,19 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **修正（`apps-script/UiKit.html`、`apps-script/Index.html`）**：
   - `UiKit.html` 改以 `<path pathLength="1"/>` 並於 `apillDone` 先強制 reflow 再於下一影格加上 `.done`，讓全站綠勾確實平滑描繪；新增 `data-def="1"` 與 `resetBar()`，滑鼠／焦點移開任何 `.apill` 時平滑歸位回預設按鈕（或於列表列收合）。
   - 表單設定列右側上傳鈕（`.tpl-apb`）完整接回 `TPL_SVG` 首次跳出轉圈、重傳旋轉、箭頭投回箱子與綠色打勾描繪動畫，結束後自動恢復「重傳範本」並視游標位置收合。
+
+### 2026-12-19 — Antigravity：階段一前端架構現代化升級（v3.0.0，不含 Liquid Glass UI）
+- **架構升級（`web/` → `docs/`）**：
+  - 將原先單一巨型 `apps-script/Index.html` 前端正式模組化為 **`web/`（React 19 + TypeScript + Vite 8 + TanStack Query + Tailwind CSS v4 + Zod + Lucide Icons + PWA `manifest.webmanifest` / `sw.js`）**。
+  - **完全不含 Liquid Glass UI / WebGL / `@ui-sdk`**，保留雙福寶原版深淺色暖色系高對比視覺與超輕量打包產物（總 gzip 約 140 KB）。
+  - `scripts/build-pages.js` 改由 Vite 建置 `web/` 產出至 `docs/` 並同步更新 `apps-script/Version.gs`。
+  - `apps-script/Index.html` 改為精簡跳轉頁，導向 GitHub Pages，結束過去兩套前端並行維護的負擔；既有後端（`apps-script/*.gs`、`worker/src/index.js`）維持原狀零變動。
+- **100% 對齊 v2.22.1 全功能**：
+  - 全站線條圖示導覽、`ActionPill` / `ActionPillBtn` 展開式動態膠囊工具列（含滑鼠移開自動歸位、`pathLength="1"` 綠勾描繪動畫）與 `TplUploadBtn`（保留完整 `TPL_SVG` 箭頭跳出／投回／打勾動畫與上傳自動解析）。
+  - 填寫頁完整支援 13 種題型、選項膠囊置中防溢出（`.af-opt-pill`）、本機草稿暫存還原、審核留言（`can.comment`）、管理者代修（`can.coedit`）與審核修改歷程時間軸（`rec.history`）。
+  - 管理頁「表單設定」與「新增項次」採用合併式「填寫人（負責單位）／審核人（督促協助單位）」挑選器並直接同步 `listDuties()` 清單（濾除「個人卷宗NO-29」等雜質）。
+  - 電腦版專用（≥1024px）懸浮三欄式「視覺化表單欄位建構器」（左大綱、中點陣畫布含電腦／手機與 75%/85%/100% 縮放、右屬性／Word 佔位符／JSON 檢視器與「從範本解析」）。
+  - 手機版頁首下捲收起品牌列、總覽 5 張 KPI 卡完整 2px 選中框（`.af-fig-strip.five`）、以及手機限定「小」緊湊模式（`data-small="1"`）。
+- **驗證與分支狀態**：
+  - `npm --prefix web run typecheck` 0 錯誤、`node scripts/build-pages.js` 建置成功、`node --test tests/*.test.js` 全數 **53 / 53** 通過，並完成桌面（`1280×800`）與手機（`390×844`）全流程瀏覽器 E2E 驗證（0 console error）。
+  - 本機 `feat/react-liquid-glass` 分支原封不動保留，方便日後若要選配 Liquid Glass 參考。

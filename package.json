@@ -1,10 +1,12 @@
 {
   "name": "autofill-forms",
   "private": true,
-  "description": "雙福寶佛門老人長期照顧機構 例行表單系統（Google Apps Script）",
+  "description": "雙福寶佛門老人長期照顧機構 例行表單系統（React 19 + TypeScript + Vite + Cloudflare Worker / Google Apps Script）",
   "scripts": {
     "test": "TZ=Asia/Taipei node --test tests/*.test.js",
     "preview": "TZ=Asia/Taipei node tests/preview.js",
+    "dev:web": "npm --prefix web run dev",
+    "typecheck": "npm --prefix web run typecheck",
     "deploy": "scripts/deploy.sh",
     "pages": "node scripts/build-pages.js"
   }
