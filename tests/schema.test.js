@@ -114,3 +114,131 @@ test('saveFormSchema 拒絕不合法結構（空區段、重複代碼、錯誤�
     schema: { sections: [{ title: '無欄', fields: [{ k: 'tb', label: '表格', type: 'table', cols: [] }] }] }
   }), /bad_schema/);
 });
+
+test('parseTemplateBlocks_ 自動解析段落、檢查表、鍵值表、明細表與佔位符', () => {
+  const { h } = boot();
+  const parse = (blocks, name) => JSON.parse(JSON.stringify(h.run(`parseTemplateBlocks_(${JSON.stringify(blocks)}, ${JSON.stringify(name || '')})`)));
+
+  // 1) 段落＋分組檢查表
+  const s1 = parse([
+    { t: 'p', text: '測試檢查表' },
+    { t: 'p', text: '檢查日期：　年　月　日　　填寫人：______' },
+    { t: 'p', text: '檢查項目' },
+    {
+      t: 'table',
+      rows: [
+        ['項目', '正常', '異常', '說明'],
+        ['用火', '', '', ''],
+        ['瓦斯開關已關閉', '', '', ''],
+        ['用電', '', '', ''],
+        ['延長線未過載', '', '', '']
+      ]
+    }
+  ], '測試檢查表');
+  assert.ok(s1 && s1.sections.length === 2);
+  assert.strictEqual(s1.sections[0].fields[0].type, 'date');
+  assert.strictEqual(s1.sections[0].fields[1].type, 'staff');
+  const cl = s1.sections[1].fields[0];
+  assert.strictEqual(cl.type, 'checklist');
+  assert.deepStrictEqual(cl.options, ['正常', '異常']);
+  assert.strictEqual(cl.noteOn, '異常');
+  assert.strictEqual(cl.items.length, 2);
+  assert.strictEqual(cl.items[0].g, '用火');
+  assert.strictEqual(cl.items[1].g, '用電');
+
+  // 2) 四欄鍵值表（含 □ 單選）
+  const s2 = parse([
+    {
+      t: 'table',
+      rows: [
+        ['發生日期', '', '填寫人', ''],
+        ['總評', '□正常 □異常', '備註', '']
+      ]
+    }
+  ]);
+  assert.ok(s2 && s2.sections[0].fields.length === 4);
+  assert.strictEqual(s2.sections[0].fields[2].type, 'radio');
+  assert.deepStrictEqual(s2.sections[0].fields[2].options, ['正常', '異常']);
+  assert.strictEqual(s2.sections[0].fields[3].type, 'textarea');
+
+  // 3) 明確 {{佔位符}} 範本保留原代碼
+  const s3 = parse([
+    { t: 'p', text: '日期：{{date}}  結果：{{result:框}}' },
+    { t: 'p', text: '{{chk.i1}} {{chk.i1.說明}}' }
+  ]);
+  assert.ok(s3);
+  const ks = s3.sections[0].fields.map(f => f.k);
+  assert.ok(ks.includes('date') && ks.includes('result') && ks.includes('chk'));
+
+  // 4) 明細表格自動推斷欄型別
+  const s4 = parse([
+    { t: 'table', rows: [['日期', '室溫', '確認'], ['', '', '']] }
+  ]);
+  assert.strictEqual(s4.sections[0].fields[0].type, 'table');
+  assert.deepStrictEqual(s4.sections[0].fields[0].cols.map(c => c.type), ['date', 'number', 'select']);
+});
+
+test('uploadTemplate 寫入 D1 同步 ops（即使 setNumberFormat 回傳新代理）且無填寫頁時自動解析建立', () => {
+  const { h, admin } = boot();
+  const list = h.api(admin, 'addFormItem', { item: 'T1', name: '測試表單', cycle: '發生時', resp: '副主任' });
+  const created = list.find(x => x.name === '測試表單');
+  assert.strictEqual(created.hasSchema, false);
+
+  // 模擬 Apps Script V8：setNumberFormat 回傳新物件（o !== x），測試 capSheet_ 仍能攔到 setValue 並輸出表單清單 ops
+  const formsSh = h.sheets['表單清單'];
+  const origGetRange = formsSh.getRange.bind(formsSh);
+  formsSh.getRange = (r, c, nr, nc) => {
+    const rg = origGetRange(r, c, nr, nc);
+    rg.setNumberFormat = () => ({ setValue: v => rg.setValue(v), setValues: v => rg.setValues(v) });
+    return rg;
+  };
+  // 模擬 Google Docs 轉換後的範本內容
+  const mkText = s => ({ getText: () => s });
+  const mkP = s => ({ getType: () => 'PARAGRAPH', asText: () => mkText(s) });
+  const mkTbl = rows => ({
+    getType: () => 'TABLE',
+    asTable: () => ({
+      getNumRows: () => rows.length,
+      getRow: r => ({ getNumCells: () => rows[r].length, getCell: c => mkText(rows[r][c]) })
+    })
+  });
+  const docChildren = [
+    mkP('日期：____    填寫人：____'),
+    mkTbl([['項目', '符合', '不符合', '說明'], ['消防設備正常', '', '', '']])
+  ];
+  h.ctx.DocumentApp = {
+    ElementType: { PARAGRAPH: 'PARAGRAPH', LIST_ITEM: 'LIST_ITEM', TABLE: 'TABLE' },
+    openById: () => ({
+      getBody: () => ({ getNumChildren: () => docChildren.length, getChild: i => docChildren[i] })
+    })
+  };
+  // 透過 syncPost_('_call') 模擬 Worker 轉呼 uploadTemplate
+  h.run("props_().setProperty('syncKey', '01234567890123456789abcdef')");
+  const b64 = Buffer.from('docx-bytes').toString('base64');
+  const out = h.run(`syncPost_(${JSON.stringify({
+    key: '01234567890123456789abcdef',
+    fn: '_call',
+    user: 'admin',
+    name: 'uploadTemplate',
+    args: [{ no: created.no, name: '測試表單.docx', type: '', b64 }]
+  })})`);
+
+  // 1) ops 一定要包含表單清單 grid（不能漏同步導致回到頁面變未上傳）
+  const formsOp = out.ops.find(op => op.t === 'grid' && op.sheet === '表單清單');
+  assert.ok(formsOp, 'uploadTemplate 的 _call 回傳必須包含表單清單 grid ops 給 D1 寫回');
+  const head = formsOp.grid[0];
+  const row = formsOp.grid.find(r => String(r[0]) === String(created.no));
+  assert.strictEqual(row[head.indexOf('範本檔ID')], 'DOC1');
+  assert.strictEqual(row[head.indexOf('範本檔名')], '測試表單.docx');
+  assert.ok(row[head.indexOf('欄位設定')], '應自動寫入解析後的欄位設定 JSON');
+
+  // 2) 回傳的表單清單裡該表應已上傳且自動建立填寫頁
+  const after = out.res.find(x => x.no === created.no);
+  assert.strictEqual(after.tpl, 'DOC1');
+  assert.strictEqual(after.hasSchema, true);
+  assert.strictEqual(after.ready, true);
+
+  // 3) parseTemplateSchema API 可重複解析供建構器預覽
+  const parsed = h.api(admin, 'parseTemplateSchema', created.no);
+  assert.ok(parsed.count >= 3);
+});

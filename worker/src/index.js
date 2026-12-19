@@ -5,7 +5,7 @@
 import { makeGas } from './gas.js';
 import { Book, applyOps, mirrorOps } from './shim.js';
 
-const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'syncCalendar', 'installTriggers',
+const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord']);
 
@@ -90,6 +90,8 @@ async function handleApi(req, env, ctx, h) {
     else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
       const s = gas.session_(q.tok);
       if (!s) throw new Error('need_login');
+      // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
+      if (book.kv.get('pend')) await afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []);
       const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
       if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
       res = x.res;
