@@ -531,3 +531,9 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - `.opts label` 設 `flex:0 0 auto`、`.opts label::before, .opts label>span` 設 `flex:0 0 auto; min-width:auto`，防止內層文字盒被壓縮造成左右不對稱。
   - `.opts.big label`、`.cl .ck label`、`.optb`（含表格選項與平板檢查表）將 `min-width: 4.5em / 4em` 改為 `min-width: max-content`，寬度充足時依然平均分寬、太窄時自動換行且永不截切或溢出。
   - `fieldHtml()` 將 3 個以上選項的 `radio` 與 `checks` 預設跨全寬（`.f.wide`），2 選項滑動切換維持單欄精簡排法。
+
+### 2026-12-19 — Antigravity：修正手機版「總覽」數字卡選中框被裁切（v2.21.3）
+- **根因**：`button.fig[aria-pressed=true]` 原用 `outline: 2px solid var(--accent); outline-offset: 2px` 畫在卡片外 4px 處，而手機版（`<600px`）五張以上 `.figs` 採 `overflow-x: auto` 且上下無留白、未設 `scroll-padding-inline`，導致選中紅框上下被捲動區截斷只剩左右兩弧，且 `scroll-snap-align: start` 把第一張卡拉齊最左邊一起切掉。
+- **修正（`apps-script/Index.html`）**：
+  - `button.fig[aria-pressed=true]` 改為 `border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--sh1)`，選中改以卡片本身圓角 2px 實心強調框呈現，永不外凸被裁切。
+  - 手機版橫向滑動 `.figs:has(> :nth-child(5))` 補上 `scroll-padding-inline: var(--gutter)` 與上下 `4px` 留白（`padding: 4px var(--gutter); margin: -4px calc(var(--gutter)*-1) 20px`），卡片對齊「總覽」標題且陰影／焦點框完整顯示。
