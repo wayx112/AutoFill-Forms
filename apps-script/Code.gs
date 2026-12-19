@@ -277,7 +277,7 @@ function apiTable_() { return {
   addFormItem: addFormItem, deleteFormItem: deleteFormItem
 }; }
 /** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
-var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, overview: 1,
+var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, reviewHistory: 1, overview: 1,
                  listAccounts: 1, listStaffPage: 1, listDuties: 1, getSettings: 1, getLog: 1, listFormConfig: 1 };
 function api(tok, fn, args) {
   var table = apiTable_();
