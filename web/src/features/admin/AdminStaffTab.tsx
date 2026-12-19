@@ -107,7 +107,7 @@ export function AdminStaffTab() {
           aria-label="篩選系統職位"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="af-select w-auto min-w-[140px]"
+          className="af-select w-auto min-w-[8.75rem]"
         >
           <option value="">所有職位</option>
           {ROLES.map((r) => (
@@ -129,7 +129,7 @@ export function AdminStaffTab() {
               key={c || 'all'}
               type="button"
               onClick={() => setCampFilter(c)}
-              className={`min-h-[40px] cursor-pointer rounded-full border px-3.5 text-[14px] font-semibold ${
+              className={`min-h-[2.5rem] cursor-pointer rounded-full border px-3.5 text-[0.875rem] font-semibold ${
                 active
                   ? 'border-transparent bg-[var(--lime)] text-[var(--accent)]'
                   : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]'
@@ -166,16 +166,16 @@ export function AdminStaffTab() {
             onClick={() => setFigFilter(f.k)}
             className={`af-fig-btn${figFilter === f.k ? ' on' : ''}`}
           >
-            <b className={`block tabular-nums text-[28px] leading-tight ${f.warn ? 'text-[var(--coral)]' : ''}`}>
+            <b className={`block tabular-nums text-[1.75rem] leading-tight ${f.warn ? 'text-[var(--coral)]' : ''}`}>
               {f.n}
             </b>
-            <span className="text-[14px] text-[var(--mute)]">{f.l}</span>
+            <span className="text-[0.875rem] text-[var(--mute)]">{f.l}</span>
           </button>
         ))}
       </div>
 
       {emptyCampuses.length > 0 && !kw && !roleFilter && (
-        <p className="m-0 text-[14px] text-[var(--mute)]">
+        <p className="m-0 text-[0.875rem] text-[var(--mute)]">
           尚無人員的院區：{emptyCampuses.join('、')}。新增人員時選擇院區即可加入。
         </p>
       )}
@@ -193,23 +193,23 @@ export function AdminStaffTab() {
           })
           return (
             <section key={c} className="mt-2 flex flex-col gap-3">
-              <h3 className="m-0 flex items-baseline gap-2 text-[20px] font-bold text-[var(--ink)]">
+              <h3 className="m-0 flex items-baseline gap-2 text-[1.25rem] font-bold text-[var(--ink)]">
                 {c}
-                <span className="text-[14px] font-normal text-[var(--mute)]">{ps.length} 人</span>
+                <span className="text-[0.875rem] font-normal text-[var(--mute)]">{ps.length} 人</span>
               </h3>
               {Object.keys(depts)
                 .sort((x, y) => Number(x === '未分部門') - Number(y === '未分部門') || x.localeCompare(y, 'zh-Hant'))
                 .map((d) => (
                   <div key={d} className="flex flex-col gap-2">
-                    <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[15px] font-semibold text-[var(--mute)]">
+                    <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[0.9375rem] font-semibold text-[var(--mute)]">
                       <span>
                         {d} ({depts[d].length})
                       </span>
                       {d === '管理員' && (
-                        <span className="text-[13px] font-normal">只管理，不列入填寫名單</span>
+                        <span className="text-[0.8125rem] font-normal">只管理，不列入填寫名單</span>
                       )}
                     </h4>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
                       {depts[d]
                         .sort((x, y) => ri(x.role) - ri(y.role) || x.name.localeCompare(y.name, 'zh-Hant'))
                         .map((a) => (
@@ -222,43 +222,43 @@ export function AdminStaffTab() {
                             }`}
                           >
                             <span
-                              className={`grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-bold ${roleBadgeCls(a.role)}`}
+                              className={`grid size-11 shrink-0 place-items-center rounded-full text-[0.9375rem] font-bold ${roleBadgeCls(a.role)}`}
                             >
                               {String(a.name || '?').trim().slice(-2)}
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-baseline justify-between gap-2">
-                                <b className="truncate text-[17px] text-[var(--ink)]">{a.name}</b>
-                                <span className="shrink-0 text-right text-[11px] leading-tight text-[var(--mute)] tabular-nums">
+                                <b className="truncate text-[1.0625rem] text-[var(--ink)]">{a.name}</b>
+                                <span className="shrink-0 text-right text-[0.6875rem] leading-tight text-[var(--mute)] tabular-nums">
                                   {a.last ? `最後登入 ${a.last.slice(0, 10)}` : '尚未登入'}
                                 </span>
                               </div>
-                              <span className="block text-[14px] text-[var(--mute)]">
+                              <span className="block text-[0.875rem] text-[var(--mute)]">
                                 {a.title || '（未填職稱）'}
                               </span>
                               <div className="mt-1.5 flex flex-wrap gap-1">
-                                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${roleBadgeCls(a.role)}`}>
+                                <span className={`rounded-full px-2 py-0.5 text-[0.75rem] font-semibold ${roleBadgeCls(a.role)}`}>
                                   {a.role || '不能登入'}
                                 </span>
                                 {!a.on && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]">
+                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]">
                                     離職
                                   </span>
                                 )}
                                 {a.role && !a.hasPw && (
-                                  <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[12px] font-semibold text-[var(--coral)]">
+                                  <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.75rem] font-semibold text-[var(--coral)]">
                                     {a.hasCode ? '已發首次代碼' : '未設密碼'}
                                   </span>
                                 )}
                                 {a.role && !a.email && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]">
+                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]">
                                     沒有 Email
                                   </span>
                                 )}
                                 {a.titles && (
                                   <span
                                     title={`對應總表職稱：${a.titles}`}
-                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]"
+                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]"
                                   >
                                     負責：{a.titles}
                                   </span>
@@ -274,7 +274,7 @@ export function AdminStaffTab() {
           )
         })}
 
-      <p className="m-0 text-[13px] text-[var(--mute)]">
+      <p className="m-0 text-[0.8125rem] text-[var(--mute)]">
         院區清單在「系統設定」修改。帳號與密碼也可以直接在試算表「員工」工作表填寫，密碼會自動加密。
       </p>
 
@@ -297,13 +297,13 @@ export function AdminStaffTab() {
           title={codeModal.head ? `${codeModal.head}：首次登入代碼` : '首次登入代碼'}
           onClose={() => setCodeModal(null)}
         >
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             請把以下 4 位數字代碼交給 <b>{codeModal.fc.name}</b>（帳號 <code>{codeModal.fc.id}</code>）。
             <b>代碼只顯示這一次</b>，7 天內有效（至 {codeModal.fc.expires.slice(0, 16)}），用過即失效，錯 5 次自動作廢。
             {codeModal.fc.emailed ? '已同步寄送到同仁 Email。' : ''}
             {codeModal.head ? '舊密碼已失效。' : ''}
           </p>
-          <div className="my-4 rounded-2xl bg-[var(--soft)] py-4 text-center font-mono text-[40px] font-black tracking-[10px] text-[var(--accent)]">
+          <div className="my-4 rounded-2xl bg-[var(--soft)] py-4 text-center font-mono text-[2.5rem] font-black tracking-[10px] text-[var(--accent)]">
             {codeModal.fc.code}
           </div>
           <div className="flex justify-end">
@@ -465,15 +465,15 @@ function StaffEditModal({
         <form onSubmit={handleSave} className="flex flex-col gap-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">姓名</span>
+              <span className="text-[0.9375rem] font-semibold">姓名</span>
               <input required value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">職稱</span>
+              <span className="text-[0.9375rem] font-semibold">職稱</span>
               <input value={title} onChange={(e) => setTitle(e.target.value)} className="af-input" />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">院區</span>
+              <span className="text-[0.9375rem] font-semibold">院區</span>
               <select value={campus} onChange={(e) => setCampus(e.target.value)} className="af-select">
                 <option value="">（未設定）</option>
                 {campuses.map((c) => (
@@ -484,7 +484,7 @@ function StaffEditModal({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">部門</span>
+              <span className="text-[0.9375rem] font-semibold">部門</span>
               <input
                 value={dept}
                 list="staff-dept-list"
@@ -497,17 +497,17 @@ function StaffEditModal({
                   <option key={d} value={d} />
                 ))}
               </datalist>
-              <span className="text-[12px] text-[var(--mute)]">
+              <span className="text-[0.75rem] text-[var(--mute)]">
                 填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務名單
               </span>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">帳號</span>
+              <span className="text-[0.9375rem] font-semibold">帳號</span>
               <input value={id} onChange={(e) => setId(e.target.value)} className="af-input" />
             </label>
             {!member.hasPw && (
               <label className="flex flex-col gap-1">
-                <span className="text-[15px] font-semibold">密碼（留白＝由同仁首次登入自設）</span>
+                <span className="text-[0.9375rem] font-semibold">密碼（留白＝由同仁首次登入自設）</span>
                 <input
                   type="password"
                   value={pw}
@@ -518,7 +518,7 @@ function StaffEditModal({
               </label>
             )}
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">系統職位</span>
+              <span className="text-[0.9375rem] font-semibold">系統職位</span>
               <select value={role} onChange={(e) => setRole(e.target.value)} className="af-select">
                 <option value="">（不能登入）</option>
                 {ROLES.map((r) => (
@@ -529,18 +529,18 @@ function StaffEditModal({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">Email</span>
+              <span className="text-[0.9375rem] font-semibold">Email</span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="af-input" />
-              <span className="text-[12px] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
+              <span className="text-[0.75rem] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
             </label>
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
+            <span className="text-[0.9375rem] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
             <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2 text-[16px] font-semibold">
+          <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">
             <input
               type="checkbox"
               checked={on}
@@ -550,7 +550,7 @@ function StaffEditModal({
             在職（可以登入）
           </label>
 
-          {err && <p className="m-0 text-[15px] font-semibold text-[var(--coral)]">{err}</p>}
+          {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
           <div className="mt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line)] pt-4">
             <ActionPill>
@@ -591,7 +591,7 @@ function StaffEditModal({
       {/* 重設密碼雙模式視窗 */}
       {resetStep === 'choose' && (
         <ModalShell title={`重設 ${member.name} 的密碼`} onClose={() => setResetStep('none')}>
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             請選一種方式。兩種都會讓目前的密碼<b>立即失效</b>，已登入的裝置也會被登出。待辦、已填紀錄與負責的表單都不會變動。
           </p>
           <div className="mt-4 flex flex-col gap-2.5">
@@ -622,11 +622,11 @@ function StaffEditModal({
 
       {resetStep === 'admin' && (
         <ModalShell title="直接設定新密碼" onClose={() => setResetStep('none')}>
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             請設定 <b>{member.name}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。
           </p>
           <label className="my-3 flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold">新密碼</span>
+            <span className="text-[0.9375rem] font-semibold">新密碼</span>
             <AdaptiveInput
               type={showAdminPw ? 'text' : 'password'}
               autoComplete="new-password"
@@ -645,7 +645,7 @@ function StaffEditModal({
               }
             />
           </label>
-          {resetErr && <p className="m-0 mb-2 text-[14px] font-semibold text-[var(--coral)]">{resetErr}</p>}
+          {resetErr && <p className="m-0 mb-2 text-[0.875rem] font-semibold text-[var(--coral)]">{resetErr}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <ActionBtn variant="clear" onClick={() => setResetStep('choose')}>
               返回
@@ -659,8 +659,8 @@ function StaffEditModal({
 
       {resetStep === 'self' && (
         <ModalShell title="讓同仁自己設定？" onClose={() => setResetStep('none')}>
-          <p className="mt-0 text-[15px]">執行後：</p>
-          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[15px]">
+          <p className="mt-0 text-[0.9375rem]">執行後：</p>
+          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[0.9375rem]">
             <li>
               <b>{member.name}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。
             </li>
@@ -672,7 +672,7 @@ function StaffEditModal({
               待辦、已填紀錄與負責的表單<b>都不會變動</b>。
             </li>
           </ul>
-          {resetErr && <p className="m-0 mt-2 text-[14px] font-semibold text-[var(--coral)]">{resetErr}</p>}
+          {resetErr && <p className="m-0 mt-2 text-[0.875rem] font-semibold text-[var(--coral)]">{resetErr}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <ActionBtn variant="clear" onClick={() => setResetStep('choose')}>
               取消
@@ -687,10 +687,10 @@ function StaffEditModal({
       {/* 設為離職確認視窗 */}
       {resignConfirm && (
         <ModalShell title="設為離職？" onClose={() => setResignConfirm(false)}>
-          <p className="mt-0 text-[15px]">
+          <p className="mt-0 text-[0.9375rem]">
             執行後，<b>{member.name}</b> 會：
           </p>
-          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[15px]">
+          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[0.9375rem]">
             <li>
               立即<b>無法登入</b>，已登入的裝置也會被登出。
             </li>
@@ -699,7 +699,7 @@ function StaffEditModal({
             </li>
             <li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li>
           </ul>
-          <p className="text-[13px] text-[var(--mute)]">
+          <p className="text-[0.8125rem] text-[var(--mute)]">
             如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。
           </p>
           <div className="mt-4 flex justify-end gap-2">

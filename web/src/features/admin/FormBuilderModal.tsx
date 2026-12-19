@@ -357,10 +357,10 @@ export function FormBuilderModal({
       }}
     >
       {/* 小螢幕提醒：僅開放電腦端操作 */}
-      <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[22px] border border-[var(--popborder)] bg-[var(--surface)] p-6 text-center shadow-2xl lg:hidden">
+      <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] p-6 text-center shadow-2xl lg:hidden">
         <Monitor className="size-10 text-[var(--accent)]" />
-        <h3 className="m-0 text-[20px] font-bold text-[var(--ink)]">請在電腦上使用欄位建構器</h3>
-        <p className="m-0 text-[15px] text-[var(--mute)]">
+        <h3 className="m-0 text-[1.25rem] font-bold text-[var(--ink)]">請在電腦上使用欄位建構器</h3>
+        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
           視覺化表單欄位建構器採用三欄創作視窗設計，需在寬度 1024px 以上的電腦螢幕操作。
         </p>
         <ActionBtn variant="primary" size="md" onClick={onClose}>
@@ -369,7 +369,7 @@ export function FormBuilderModal({
       </div>
 
       {/* 電腦端懸浮 Studio 創作視窗 */}
-      <div className="hidden h-[min(90vh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[22px] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
+      <div className="hidden h-[min(90vh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
         {/* 頂部 Studio 標題列 */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -380,8 +380,8 @@ export function FormBuilderModal({
             </span>
             <Sparkles className="size-4 shrink-0 text-[var(--accent)]" />
             <div className="flex min-w-0 items-center gap-2.5">
-              <h2 className="m-0 truncate text-[17px] font-bold text-[var(--ink)]">{formName}</h2>
-              <span className="shrink-0 rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--mute)]">
+              <h2 className="m-0 truncate text-[1.0625rem] font-bold text-[var(--ink)]">{formName}</h2>
+              <span className="shrink-0 rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-[0.75rem] font-semibold tabular-nums text-[var(--mute)]">
                 {schema.sections.length} 區段 · {allFieldsFlat.length} 欄位
               </span>
             </div>
@@ -402,7 +402,7 @@ export function FormBuilderModal({
                   }
                   e.target.value = ''
                 }}
-                className="af-select min-h-[38px] w-auto max-w-[200px] py-1 text-[13px]"
+                className="af-select min-h-[2.375rem] w-auto max-w-[200px] py-1 text-[0.8125rem]"
               >
                 <option value="">複製既有表單結構…</option>
                 {payload.builtInPresets.map((p) => (
@@ -413,7 +413,7 @@ export function FormBuilderModal({
               </select>
             )}
 
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--soft)] px-3 py-1.5 text-[13px] font-semibold">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--soft)] px-3 py-1.5 text-[0.8125rem] font-semibold">
               <input
                 type="checkbox"
                 checked={enableReady}
@@ -448,13 +448,13 @@ export function FormBuilderModal({
         </div>
 
         {payload?.hasRecords && (
-          <div className="border-b border-[var(--line)] bg-[var(--warnbg)] px-5 py-1.5 text-[12px] font-semibold text-[var(--warn)]">
+          <div className="border-b border-[var(--line)] bg-[var(--warnbg)] px-5 py-1.5 text-[0.75rem] font-semibold text-[var(--warn)]">
             注意：此表單已有歷史填寫紀錄，建議保留既有欄位代碼（k），僅調整名稱、順序或新增欄位。
           </div>
         )}
 
         {err && (
-          <div className="border-b border-[var(--coral)]/30 bg-[var(--coralbg)] px-5 py-2 text-[13px] font-semibold text-[var(--coral)]">
+          <div className="border-b border-[var(--coral)]/30 bg-[var(--coralbg)] px-5 py-2 text-[0.8125rem] font-semibold text-[var(--coral)]">
             ！{err}
           </div>
         )}
@@ -468,11 +468,11 @@ export function FormBuilderModal({
             {/* 左欄：區段與欄位大綱 */}
             <aside className="flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
               <div className="flex items-center justify-between">
-                <b className="text-[14px] text-[var(--ink)]">區段與欄位</b>
+                <b className="text-[0.875rem] text-[var(--ink)]">區段與欄位</b>
                 <button
                   type="button"
                   onClick={addSection}
-                  className="af-btn af-btn-tinted min-h-[32px] px-2.5 py-1 text-[12px]"
+                  className="af-btn af-btn-tinted min-h-[2rem] px-2.5 py-1 text-[0.75rem]"
                 >
                   <Plus className="size-3.5" />
                   加區段
@@ -495,7 +495,7 @@ export function FormBuilderModal({
                         value={sec.title}
                         onFocus={() => setSelSec(si)}
                         onChange={(e) => updateSection(si, { title: e.target.value })}
-                        className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-[14px] font-bold text-[var(--ink)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none"
+                        className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-[0.875rem] font-bold text-[var(--ink)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -536,7 +536,7 @@ export function FormBuilderModal({
                               setSelField(fi)
                               setRightTab('props')
                             }}
-                            className={`flex cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-[13px] transition ${
+                            className={`flex cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-[0.8125rem] transition ${
                               active
                                 ? 'bg-[var(--accent)] text-[var(--onaccent)]'
                                 : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -591,7 +591,7 @@ export function FormBuilderModal({
 
               {/* 新增欄位積木 */}
               <div className="border-t border-[var(--line)] pt-2.5">
-                <p className="mt-0 mb-1.5 text-[12px] font-semibold text-[var(--mute)]">
+                <p className="mt-0 mb-1.5 text-[0.75rem] font-semibold text-[var(--mute)]">
                   加入欄位到「{currentSection?.title}」：
                 </p>
                 <div className="flex flex-wrap gap-1">
@@ -600,7 +600,7 @@ export function FormBuilderModal({
                       key={t}
                       type="button"
                       onClick={() => addField(t)}
-                      className="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--lime)]"
+                      className="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[0.75rem] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--lime)]"
                     >
                       ＋{FIELD_TYPE_LABELS[t].split('（')[0]}
                     </button>
@@ -617,7 +617,7 @@ export function FormBuilderModal({
                 backgroundSize: '18px 18px',
               }}
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/90 px-4 py-2 text-[13px]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/90 px-4 py-2 text-[0.8125rem]">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -645,7 +645,7 @@ export function FormBuilderModal({
                   </button>
                 </div>
 
-                <span className="text-[12px] text-[var(--mute)]">點選畫布欄位可切換右側屬性 · Esc 關閉</span>
+                <span className="text-[0.75rem] text-[var(--mute)]">點選畫布欄位可切換右側屬性 · Esc 關閉</span>
 
                 <div className="flex items-center gap-1">
                   {([75, 85, 100] as const).map((z) => (
@@ -653,7 +653,7 @@ export function FormBuilderModal({
                       key={z}
                       type="button"
                       onClick={() => setZoom(z)}
-                      className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
+                      className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums ${
                         zoom === z
                           ? 'bg-[var(--lime)] text-[var(--accent)]'
                           : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
@@ -712,7 +712,7 @@ export function FormBuilderModal({
                       key={tab.k}
                       type="button"
                       onClick={() => setRightTab(tab.k)}
-                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1.5 text-[13px] font-semibold transition ${
+                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1.5 text-[0.8125rem] font-semibold transition ${
                         active
                           ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm'
                           : 'bg-transparent text-[var(--mute)] hover:text-[var(--ink)]'
@@ -727,7 +727,7 @@ export function FormBuilderModal({
 
               {rightTab === 'props' && (
                 <>
-                  <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--mute)]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-[var(--mute)]">
                     <input
                       type="checkbox"
                       checked={!!schema.monthExport}
@@ -738,39 +738,39 @@ export function FormBuilderModal({
                   </label>
 
                   {!currentField || selField == null ? (
-                    <div className="rounded-2xl bg-[var(--soft)] p-6 text-center text-[14px] text-[var(--mute)]">
+                    <div className="rounded-2xl bg-[var(--soft)] p-6 text-center text-[0.875rem] text-[var(--mute)]">
                       點選左側大綱或中間畫布欄位，即可編輯屬性。
                     </div>
                   ) : (
                     <div className="flex flex-col gap-3">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[13px] font-semibold">欄位標題</span>
+                        <span className="text-[0.8125rem] font-semibold">欄位標題</span>
                         <input
                           type="text"
                           value={currentField.label}
                           onChange={(e) => updateField(selSec, selField, { label: e.target.value })}
-                          className="af-input min-h-[40px] text-[14px]"
+                          className="af-input min-h-[2.5rem] text-[0.875rem]"
                         />
                       </label>
 
                       <div className="grid grid-cols-2 gap-2">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[13px] font-semibold">代號（k）</span>
+                          <span className="text-[0.8125rem] font-semibold">代號（k）</span>
                           <input
                             type="text"
                             value={currentField.k}
                             onChange={(e) => updateField(selSec, selField, { k: e.target.value.trim() })}
-                            className="af-input min-h-[40px] font-mono text-[13px]"
+                            className="af-input min-h-[2.5rem] font-mono text-[0.8125rem]"
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="text-[13px] font-semibold">類型</span>
+                          <span className="text-[0.8125rem] font-semibold">類型</span>
                           <select
                             value={currentField.type || 'text'}
                             onChange={(e) =>
                               updateField(selSec, selField, { type: e.target.value as FieldType })
                             }
-                            className="af-select min-h-[40px] text-[13px]"
+                            className="af-select min-h-[2.5rem] text-[0.8125rem]"
                           >
                             {FIELD_TYPES.map((t) => (
                               <option key={t} value={t}>
@@ -782,7 +782,7 @@ export function FormBuilderModal({
                       </div>
 
                       <label className="flex flex-col gap-1">
-                        <span className="text-[13px] font-semibold">自動帶入</span>
+                        <span className="text-[0.8125rem] font-semibold">自動帶入</span>
                         <select
                           value={currentField.auto || ''}
                           onChange={(e) =>
@@ -790,7 +790,7 @@ export function FormBuilderModal({
                               auto: (e.target.value || undefined) as FieldDef['auto'],
                             })
                           }
-                          className="af-select min-h-[40px] text-[13px]"
+                          className="af-select min-h-[2.5rem] text-[0.8125rem]"
                         >
                           <option value="">不自動帶入</option>
                           <option value="me">登入者姓名</option>
@@ -800,7 +800,7 @@ export function FormBuilderModal({
                       </label>
 
                       <div className="flex flex-wrap gap-3">
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
                           <input
                             type="checkbox"
                             checked={!!currentField.req}
@@ -809,7 +809,7 @@ export function FormBuilderModal({
                           />
                           必填
                         </label>
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
                           <input
                             type="checkbox"
                             checked={!!currentField.wide}
@@ -819,7 +819,7 @@ export function FormBuilderModal({
                           佔滿整列
                         </label>
                         {currentField.type === 'staff' && (
-                          <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                          <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
                             <input
                               type="checkbox"
                               checked={!!currentField.multi}
@@ -832,24 +832,24 @@ export function FormBuilderModal({
                       </div>
 
                       <label className="flex flex-col gap-1">
-                        <span className="text-[13px] font-semibold">提示文字</span>
+                        <span className="text-[0.8125rem] font-semibold">提示文字</span>
                         <input
                           type="text"
                           value={currentField.hint || ''}
                           onChange={(e) =>
                             updateField(selSec, selField, { hint: e.target.value || undefined })
                           }
-                          className="af-input min-h-[40px] text-[14px]"
+                          className="af-input min-h-[2.5rem] text-[0.875rem]"
                         />
                       </label>
 
                       {currentField.type === 'note' && (
                         <label className="flex flex-col gap-1">
-                          <span className="text-[13px] font-semibold">說明內容</span>
+                          <span className="text-[0.8125rem] font-semibold">說明內容</span>
                           <textarea
                             value={currentField.text || ''}
                             onChange={(e) => updateField(selSec, selField, { text: e.target.value })}
-                            className="af-textarea min-h-[84px] text-[14px]"
+                            className="af-textarea min-h-[5.25rem] text-[0.875rem]"
                           />
                         </label>
                       )}
@@ -858,7 +858,7 @@ export function FormBuilderModal({
                         <div className="flex flex-col gap-2">
                           <div className="grid grid-cols-3 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">單位</span>
+                              <span className="text-[0.75rem] font-semibold">單位</span>
                               <input
                                 type="text"
                                 value={currentField.unit || ''}
@@ -866,11 +866,11 @@ export function FormBuilderModal({
                                 onChange={(e) =>
                                   updateField(selSec, selField, { unit: e.target.value || undefined })
                                 }
-                                className="af-input min-h-[38px] px-2 text-[13px]"
+                                className="af-input min-h-[2.375rem] px-2 text-[0.8125rem]"
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">最小值</span>
+                              <span className="text-[0.75rem] font-semibold">最小值</span>
                               <input
                                 type="number"
                                 step="any"
@@ -880,11 +880,11 @@ export function FormBuilderModal({
                                     min: e.target.value === '' ? undefined : Number(e.target.value),
                                   })
                                 }
-                                className="af-input min-h-[38px] px-2 text-[13px]"
+                                className="af-input min-h-[2.375rem] px-2 text-[0.8125rem]"
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">最大值</span>
+                              <span className="text-[0.75rem] font-semibold">最大值</span>
                               <input
                                 type="number"
                                 step="any"
@@ -894,11 +894,11 @@ export function FormBuilderModal({
                                     max: e.target.value === '' ? undefined : Number(e.target.value),
                                   })
                                 }
-                                className="af-input min-h-[38px] px-2 text-[13px]"
+                                className="af-input min-h-[2.375rem] px-2 text-[0.8125rem]"
                               />
                             </label>
                           </div>
-                          <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold">
+                          <label className="flex cursor-pointer items-center gap-1.5 text-[0.8125rem] font-semibold">
                             <input
                               type="checkbox"
                               checked={!!currentField.int}
@@ -913,7 +913,7 @@ export function FormBuilderModal({
                       {currentField.type === 'date' && (
                         <div className="grid grid-cols-2 gap-2">
                           <label className="flex flex-col gap-1">
-                            <span className="text-[12px] font-semibold">最早可選</span>
+                            <span className="text-[0.75rem] font-semibold">最早可選</span>
                             <input
                               type="text"
                               value={currentField.min != null ? String(currentField.min) : ''}
@@ -923,11 +923,11 @@ export function FormBuilderModal({
                                   min: e.target.value.trim() || undefined,
                                 })
                               }
-                              className="af-input min-h-[38px] px-2.5 text-[12px]"
+                              className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
                             />
                           </label>
                           <label className="flex flex-col gap-1">
-                            <span className="text-[12px] font-semibold">最晚可選</span>
+                            <span className="text-[0.75rem] font-semibold">最晚可選</span>
                             <input
                               type="text"
                               value={currentField.max != null ? String(currentField.max) : ''}
@@ -937,7 +937,7 @@ export function FormBuilderModal({
                                   max: e.target.value.trim() || undefined,
                                 })
                               }
-                              className="af-input min-h-[38px] px-2.5 text-[12px]"
+                              className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
                             />
                           </label>
                         </div>
@@ -949,7 +949,7 @@ export function FormBuilderModal({
                         <div className="flex flex-col gap-2">
                           <div className="grid grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">最多字數</span>
+                              <span className="text-[0.75rem] font-semibold">最多字數</span>
                               <input
                                 type="number"
                                 min={1}
@@ -959,12 +959,12 @@ export function FormBuilderModal({
                                     maxLen: e.target.value ? Number(e.target.value) : undefined,
                                   })
                                 }
-                                className="af-input min-h-[38px] px-2.5 text-[13px]"
+                                className="af-input min-h-[2.375rem] px-2.5 text-[0.8125rem]"
                               />
                             </label>
                             {currentField.type !== 'textarea' && (
                               <label className="flex flex-col gap-1">
-                                <span className="text-[12px] font-semibold">單位</span>
+                                <span className="text-[0.75rem] font-semibold">單位</span>
                                 <input
                                   type="text"
                                   value={currentField.unit || ''}
@@ -972,13 +972,13 @@ export function FormBuilderModal({
                                   onChange={(e) =>
                                     updateField(selSec, selField, { unit: e.target.value || undefined })
                                   }
-                                  className="af-input min-h-[38px] px-2.5 text-[13px]"
+                                  className="af-input min-h-[2.375rem] px-2.5 text-[0.8125rem]"
                                 />
                               </label>
                             )}
                           </div>
                           {currentField.type !== 'textarea' && (
-                            <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold">
+                            <label className="flex cursor-pointer items-center gap-1.5 text-[0.8125rem] font-semibold">
                               <input
                                 type="checkbox"
                                 checked={!!currentField.digits}
@@ -992,7 +992,7 @@ export function FormBuilderModal({
                           )}
                           <div className="grid grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">正規表示式</span>
+                              <span className="text-[0.75rem] font-semibold">正規表示式</span>
                               <input
                                 type="text"
                                 value={currentField.pattern || ''}
@@ -1002,11 +1002,11 @@ export function FormBuilderModal({
                                     pattern: e.target.value.trim() || undefined,
                                   })
                                 }
-                                className="af-input min-h-[38px] px-2.5 font-mono text-[12px]"
+                                className="af-input min-h-[2.375rem] px-2.5 font-mono text-[0.75rem]"
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[12px] font-semibold">格式錯誤提示</span>
+                              <span className="text-[0.75rem] font-semibold">格式錯誤提示</span>
                               <input
                                 type="text"
                                 value={currentField.patternMsg || ''}
@@ -1016,7 +1016,7 @@ export function FormBuilderModal({
                                     patternMsg: e.target.value.trim() || undefined,
                                   })
                                 }
-                                className="af-input min-h-[38px] px-2.5 text-[12px]"
+                                className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
                               />
                             </label>
                           </div>
@@ -1028,7 +1028,7 @@ export function FormBuilderModal({
                         currentField.type === 'select' ||
                         currentField.type === 'checklist') && (
                         <label className="flex flex-col gap-1">
-                          <span className="text-[13px] font-semibold">選項（用「、」分隔）</span>
+                          <span className="text-[0.8125rem] font-semibold">選項（用「、」分隔）</span>
                           <input
                             type="text"
                             value={(currentField.options || []).join('、')}
@@ -1040,7 +1040,7 @@ export function FormBuilderModal({
                                   .filter(Boolean),
                               })
                             }
-                            className="af-input min-h-[40px] text-[13px]"
+                            className="af-input min-h-[2.5rem] text-[0.8125rem]"
                           />
                         </label>
                       )}
@@ -1048,7 +1048,7 @@ export function FormBuilderModal({
                       {currentField.type === 'checklist' && (
                         <div className="flex flex-col gap-2.5 rounded-2xl bg-[var(--bg)] p-3">
                           <label className="flex flex-col gap-1">
-                            <span className="text-[12px] font-semibold">異常必填說明值</span>
+                            <span className="text-[0.75rem] font-semibold">異常必填說明值</span>
                             <input
                               type="text"
                               value={currentField.noteOn || ''}
@@ -1056,11 +1056,11 @@ export function FormBuilderModal({
                                 updateField(selSec, selField, { noteOn: e.target.value || undefined })
                               }
                               placeholder="例：異常"
-                              className="af-input min-h-[36px] text-[13px]"
+                              className="af-input min-h-[2.25rem] text-[0.8125rem]"
                             />
                           </label>
                           <div className="flex items-center justify-between">
-                            <span className="text-[12px] font-semibold text-[var(--mute)]">
+                            <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
                               檢查項目（{currentField.items?.length || 0} 項）
                             </span>
                             <button
@@ -1073,7 +1073,7 @@ export function FormBuilderModal({
                                   items: [...items, { k: `i${n}`, g: '', label: '新檢查項目' }],
                                 })
                               }}
-                              className="af-btn af-btn-tinted min-h-[28px] px-2 py-0.5 text-[12px]"
+                              className="af-btn af-btn-tinted min-h-[1.75rem] px-2 py-0.5 text-[0.75rem]"
                             >
                               ＋ 新增項目
                             </button>
@@ -1104,7 +1104,7 @@ export function FormBuilderModal({
                                         )
                                         updateField(selSec, selField, { items: next })
                                       }}
-                                      className="af-input min-h-[30px] flex-1 px-2 py-0.5 text-[12px]"
+                                      className="af-input min-h-[1.875rem] flex-1 px-2 py-0.5 text-[0.75rem]"
                                     />
                                     <input
                                       type="text"
@@ -1116,7 +1116,7 @@ export function FormBuilderModal({
                                         )
                                         updateField(selSec, selField, { items: next })
                                       }}
-                                      className="af-input min-h-[30px] w-14 px-1.5 py-0.5 font-mono text-[11px]"
+                                      className="af-input min-h-[1.875rem] w-14 px-1.5 py-0.5 font-mono text-[0.6875rem]"
                                     />
                                     <button
                                       type="button"
@@ -1158,7 +1158,7 @@ export function FormBuilderModal({
                                       )
                                       updateField(selSec, selField, { items: next })
                                     }}
-                                    className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                    className="af-input min-h-[1.875rem] px-2 py-0.5 text-[0.75rem]"
                                   />
                                 </div>
                               )
@@ -1168,7 +1168,7 @@ export function FormBuilderModal({
                             value={bulkChecklistText}
                             onChange={(e) => setBulkChecklistText(e.target.value)}
                             placeholder={'批次貼上（每行一項，可寫 分組｜項目）'}
-                            className="af-textarea min-h-[64px] text-[12px]"
+                            className="af-textarea min-h-[4rem] text-[0.75rem]"
                           />
                           <ActionBtn variant="tinted" size="sm" onClick={applyBulkChecklist}>
                             批次加入項目
@@ -1179,7 +1179,7 @@ export function FormBuilderModal({
                       {currentField.type === 'table' && (
                         <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-semibold">
+                            <span className="text-[0.8125rem] font-semibold">
                               表格欄位（{currentField.cols?.length || 0} 欄）
                             </span>
                             <button
@@ -1195,7 +1195,7 @@ export function FormBuilderModal({
                                   ],
                                 })
                               }}
-                              className="af-btn af-btn-tinted min-h-[30px] px-2.5 py-0.5 text-[12px]"
+                              className="af-btn af-btn-tinted min-h-[1.875rem] px-2.5 py-0.5 text-[0.75rem]"
                             >
                               ＋ 加欄
                             </button>
@@ -1224,14 +1224,14 @@ export function FormBuilderModal({
                                     value={c.k}
                                     placeholder="代碼"
                                     onChange={(e) => patchCol({ k: e.target.value.trim() })}
-                                    className="af-input min-h-[30px] w-14 px-1.5 py-0.5 font-mono text-[11px]"
+                                    className="af-input min-h-[1.875rem] w-14 px-1.5 py-0.5 font-mono text-[0.6875rem]"
                                   />
                                   <input
                                     type="text"
                                     value={c.label}
                                     placeholder="欄名"
                                     onChange={(e) => patchCol({ label: e.target.value })}
-                                    className="af-input min-h-[30px] flex-1 px-2 py-0.5 text-[12px]"
+                                    className="af-input min-h-[1.875rem] flex-1 px-2 py-0.5 text-[0.75rem]"
                                   />
                                   <button
                                     type="button"
@@ -1275,7 +1275,7 @@ export function FormBuilderModal({
                                         options: t === 'select' ? c.options || ['✓', '✕'] : undefined,
                                       })
                                     }}
-                                    className="af-select min-h-[32px] flex-1 px-2 py-0.5 text-[12px]"
+                                    className="af-select min-h-[2rem] flex-1 px-2 py-0.5 text-[0.75rem]"
                                   >
                                     <option value="text">文字</option>
                                     <option value="number">數字</option>
@@ -1283,7 +1283,7 @@ export function FormBuilderModal({
                                     <option value="time">時間</option>
                                     <option value="select">選項／打勾</option>
                                   </select>
-                                  <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[12px]">
+                                  <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[0.75rem]">
                                     <input
                                       type="checkbox"
                                       checked={!!c.req}
@@ -1306,7 +1306,7 @@ export function FormBuilderModal({
                                           .filter(Boolean),
                                       })
                                     }
-                                    className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                    className="af-input min-h-[1.875rem] px-2 py-0.5 text-[0.75rem]"
                                   />
                                 )}
                                 {c.type === 'number' && (
@@ -1321,7 +1321,7 @@ export function FormBuilderModal({
                                           min: e.target.value === '' ? undefined : Number(e.target.value),
                                         })
                                       }
-                                      className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                      className="af-input min-h-[1.875rem] px-2 py-0.5 text-[0.75rem]"
                                     />
                                     <input
                                       type="number"
@@ -1333,7 +1333,7 @@ export function FormBuilderModal({
                                           max: e.target.value === '' ? undefined : Number(e.target.value),
                                         })
                                       }
-                                      className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                      className="af-input min-h-[1.875rem] px-2 py-0.5 text-[0.75rem]"
                                     />
                                   </div>
                                 )}
@@ -1341,7 +1341,7 @@ export function FormBuilderModal({
                             )
                           })}
                           <label className="flex flex-col gap-1">
-                            <span className="text-[12px] text-[var(--mute)]">固定列（留白＝可加列）</span>
+                            <span className="text-[0.75rem] text-[var(--mute)]">固定列（留白＝可加列）</span>
                             <input
                               type="text"
                               value={(currentField.rows || []).join('、')}
@@ -1356,7 +1356,7 @@ export function FormBuilderModal({
                                 })
                               }}
                               placeholder="例：1樓、2樓、3樓"
-                              className="af-input min-h-[36px] text-[12px]"
+                              className="af-input min-h-[2.25rem] text-[0.75rem]"
                             />
                           </label>
                         </div>
@@ -1365,7 +1365,7 @@ export function FormBuilderModal({
                       {/* 條件顯示 */}
                       <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[12px] font-semibold text-[var(--mute)]">
+                          <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
                             條件顯示（依其他欄位值）
                           </span>
                           <select
@@ -1376,7 +1376,7 @@ export function FormBuilderModal({
                                 show: k ? { k, eq: currentField.show?.eq || '' } : undefined,
                               })
                             }}
-                            className="af-select min-h-[36px] text-[13px]"
+                            className="af-select min-h-[2.25rem] text-[0.8125rem]"
                           >
                             <option value="">永遠顯示</option>
                             {allFieldsFlat
@@ -1409,7 +1409,7 @@ export function FormBuilderModal({
                                     : { k: currentField.show!.k, eq: vals[0] || '' },
                               })
                             }}
-                            className="af-input min-h-[36px] text-[13px]"
+                            className="af-input min-h-[2.25rem] text-[0.8125rem]"
                           />
                         )}
                       </div>
@@ -1420,7 +1420,7 @@ export function FormBuilderModal({
 
               {rightTab === 'tokens' && (
                 <div className="flex flex-col gap-2">
-                  <p className="m-0 text-[13px] text-[var(--mute)]">
+                  <p className="m-0 text-[0.8125rem] text-[var(--mute)]">
                     點一下即可複製，貼進 Word / Google 文件範本自動帶入：
                   </p>
                   {placeholders.map((p) => (
@@ -1433,10 +1433,10 @@ export function FormBuilderModal({
                       }}
                       className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-left hover:bg-[var(--soft)]"
                     >
-                      <code className="font-mono text-[13px] font-bold text-[var(--accent)]">
+                      <code className="font-mono text-[0.8125rem] font-bold text-[var(--accent)]">
                         {p.token}
                       </code>
-                      <span className="flex-1 truncate text-[12px] text-[var(--mute)]">{p.desc}</span>
+                      <span className="flex-1 truncate text-[0.75rem] text-[var(--mute)]">{p.desc}</span>
                       <Copy className="size-3.5 shrink-0 text-[var(--mute)]" />
                     </button>
                   ))}
@@ -1448,7 +1448,7 @@ export function FormBuilderModal({
                   <textarea
                     value={jsonDraft}
                     onChange={(e) => setJsonDraft(e.target.value)}
-                    className="af-textarea min-h-[420px] font-mono text-[12px]"
+                    className="af-textarea min-h-[420px] font-mono text-[0.75rem]"
                   />
                   <div className="flex justify-end gap-2">
                     <ActionBtn

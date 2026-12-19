@@ -77,9 +77,9 @@ export function FormDetailView({
       </div>
 
       <div>
-        <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">{f.name}</h2>
-        <p className="mt-1.5 mb-0 text-[15px] text-[var(--mute)]">{metaParts.join('｜')}</p>
-        {f.note && <p className="mt-1 mb-0 text-[14px] text-[var(--mute)]">備註：{f.note}</p>}
+        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">{f.name}</h2>
+        <p className="mt-1.5 mb-0 text-[0.9375rem] text-[var(--mute)]">{metaParts.join('｜')}</p>
+        {f.note && <p className="mt-1 mb-0 text-[0.875rem] text-[var(--mute)]">備註：{f.note}</p>}
       </div>
 
       {!f.event ? (
@@ -103,7 +103,7 @@ export function FormDetailView({
                   aria-label="選擇彙整月份"
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
-                  className="af-input w-auto min-w-[168px]"
+                  className="af-input w-auto min-w-[10.5rem]"
                 />
                 <ActionPill>
                   <ActionPillBtn
@@ -120,10 +120,10 @@ export function FormDetailView({
             )}
           </div>
 
-          <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-            <table className="w-full border-collapse text-left text-[16px]">
+          <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+            <table className="w-full border-collapse text-left text-[1rem]">
               <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+                <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                   <th className="px-5 py-3.5">期別</th>
                   <th className="px-5 py-3.5">應完成日</th>
                   <th className="px-5 py-3.5">狀態</th>
@@ -176,10 +176,10 @@ export function FormDetailView({
           )}
 
           {x.records.length ? (
-            <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-              <table className="w-full border-collapse text-left text-[16px]">
+            <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+              <table className="w-full border-collapse text-left text-[1rem]">
                 <thead>
-                  <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+                  <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                     <th className="px-5 py-3.5">日期</th>
                     <th className="px-5 py-3.5">摘要</th>
                     <th className="px-5 py-3.5">狀態</th>
@@ -209,8 +209,8 @@ export function FormDetailView({
               </table>
             </div>
           ) : (
-            <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-              <b className="mb-1 block text-[20px] text-[var(--ink)]">還沒有紀錄</b>
+            <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+              <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">還沒有紀錄</b>
               有發生時按「新增一筆」。
             </div>
           )}
@@ -219,7 +219,7 @@ export function FormDetailView({
 
       {filesModal && (
         <ModalShell title="已輸出" onClose={() => setFilesModal(null)}>
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             檔案已存到雲端「例行表單輸出」資料夾。
           </p>
           <div className="my-4 flex flex-col gap-2">

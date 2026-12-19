@@ -41,7 +41,7 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">審核</h2>
+        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">審核</h2>
         <SegmentedTabs
           ariaLabel="審核分頁"
           size="md"
@@ -58,10 +58,10 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
         queueQuery.isLoading ? (
           <PageSkeleton />
         ) : queueQuery.data && queueQuery.data.length > 0 ? (
-          <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-            <table className="w-full border-collapse text-left text-[16px]">
+          <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+            <table className="w-full border-collapse text-left text-[1rem]">
               <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+                <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                   <th className="px-5 py-3.5">表單</th>
                   <th className="px-5 py-3.5">期別／日期</th>
                   <th className="px-5 py-3.5">摘要</th>
@@ -89,8 +89,8 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
             </table>
           </div>
         ) : (
-          <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-            <b className="mb-1 block text-[20px] text-[var(--ink)]">沒有待審核的表單</b>
+          <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+            <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">沒有待審核的表單</b>
             <p className="mt-0 mb-4">同仁送出表單後會顯示在這裡。</p>
             <ActionBtn variant="tinted" size="md" onClick={() => onNavigate('todo')}>
               前往我的待辦
@@ -123,8 +123,8 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
             )
             if (!rows.length) {
               return (
-                <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-                  <b className="mb-1 block text-[20px] text-[var(--ink)]">
+                <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+                  <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">
                     {histQuery.data?.length ? '沒有符合的紀錄' : '還沒有已核准或已退回的紀錄'}
                   </b>
                   {histQuery.data?.length ? '試試換個關鍵字。' : '審核過的表單會顯示在這裡。'}
@@ -132,10 +132,10 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
               )
             }
             return (
-              <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-                <table className="w-full border-collapse text-left text-[16px]">
+              <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+                <table className="w-full border-collapse text-left text-[1rem]">
                   <thead>
-                    <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+                    <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                       <th className="px-5 py-3.5">表單</th>
                       <th className="px-5 py-3.5">期別</th>
                       <th className="px-5 py-3.5">結果</th>

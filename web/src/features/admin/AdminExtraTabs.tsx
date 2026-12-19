@@ -47,7 +47,7 @@ export function AdminDutiesTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[15px] text-[var(--mute)]">
+      <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
         表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -80,10 +80,10 @@ export function AdminDutiesTab() {
           onClick={() => setOnlyEmpty(false)}
           className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
         >
-          <b className="block tabular-nums text-[28px] leading-tight text-[var(--ink)]">
+          <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
             {pg.duties.length}
           </b>
-          <span className="text-[14px] text-[var(--mute)]">職務</span>
+          <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
         </button>
         <button
           type="button"
@@ -92,13 +92,13 @@ export function AdminDutiesTab() {
           className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
         >
           <b
-            className={`block tabular-nums text-[28px] leading-tight ${
+            className={`block tabular-nums text-[1.75rem] leading-tight ${
               noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
             }`}
           >
             {noneCount}
           </b>
-          <span className="text-[14px] text-[var(--mute)]">有表單但沒人負責</span>
+          <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
         </button>
       </div>
 
@@ -112,9 +112,9 @@ export function AdminDutiesTab() {
               !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
             }`}
           >
-            <div className="min-w-[200px]">
-              <b className="block text-[17px] text-[var(--ink)]">{d.title}</b>
-              <span className="text-[14px] text-[var(--mute)]">
+            <div className="min-w-[12.5rem]">
+              <b className="block text-[1.0625rem] text-[var(--ink)]">{d.title}</b>
+              <span className="text-[0.875rem] text-[var(--mute)]">
                 {[
                   d.resp
                     ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
@@ -133,7 +133,7 @@ export function AdminDutiesTab() {
                   .map((a) => (
                     <span
                       key={a!.row}
-                      className="rounded-full bg-[var(--lime)] px-3 py-0.5 text-[14px] font-semibold text-[var(--ink)]"
+                      className="rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
                     >
                       {a!.name}
                     </span>
@@ -142,7 +142,7 @@ export function AdminDutiesTab() {
                 <StatusPill status="還沒有人" late />
               )}
             </div>
-            <span className="text-[15px] font-bold text-[var(--accent)]">變更 ›</span>
+            <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
           </button>
         ))}
       </div>
@@ -223,16 +223,16 @@ function DutyEditModal({
   return (
     <ModalShell title={duty.title} wide onClose={onClose}>
       <div className="flex flex-col gap-3.5">
-        <p className="m-0 text-[14px] text-[var(--mute)]">
+        <p className="m-0 text-[0.875rem] text-[var(--mute)]">
           勾選負責這個職務的人，可以選多位。
           {duty.resp
             ? `他們會在「我的待辦」看到 ${duty.resp} 張「負責單位」是${duty.title}的表，也會收到提醒。`
             : ''}
         </p>
         <label className="flex flex-col gap-1">
-          <span className="text-[15px] font-semibold">職務名稱</span>
+          <span className="text-[0.9375rem] font-semibold">職務名稱</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
-          <span className="text-[12px] text-[var(--mute)]">
+          <span className="text-[0.75rem] text-[var(--mute)]">
             改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
           </span>
         </label>
@@ -248,11 +248,11 @@ function DutyEditModal({
           {groups.length ? (
             groups.map(([g, people]) => (
               <div key={g} className="mb-3 last:mb-0">
-                <h4 className="m-0 mb-1 px-2 text-[13px] font-bold text-[var(--mute)]">{g}</h4>
+                <h4 className="m-0 mb-1 px-2 text-[0.8125rem] font-bold text-[var(--mute)]">{g}</h4>
                 {people.map((a) => (
                   <label
                     key={a.row}
-                    className="flex min-h-[42px] cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-[var(--soft)]"
+                    className="flex min-h-[2.625rem] cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-[var(--soft)]"
                   >
                     <input
                       type="checkbox"
@@ -261,16 +261,16 @@ function DutyEditModal({
                       className="size-5 accent-[var(--accent)]"
                     />
                     <b>{a.name}</b>
-                    <span className="text-[14px] text-[var(--mute)]">{a.title}</span>
+                    <span className="text-[0.875rem] text-[var(--mute)]">{a.title}</span>
                   </label>
                 ))}
               </div>
             ))
           ) : (
-            <p className="m-0 py-4 text-center text-[14px] text-[var(--mute)]">沒有符合的同仁</p>
+            <p className="m-0 py-4 text-center text-[0.875rem] text-[var(--mute)]">沒有符合的同仁</p>
           )}
         </div>
-        {err && <p className="m-0 text-[15px] font-semibold text-[var(--coral)]">{err}</p>}
+        {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
         <div className="flex justify-end">
           <ActionPill>
             <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
@@ -411,18 +411,18 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       {BOOL_GROUPS.map((grp) => (
         <section
           key={grp.title}
-          className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+          className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
         >
-          <h3 className="m-0 mb-1 text-[19px] font-bold">{grp.title}</h3>
-          {grp.desc && <p className="m-0 mb-3 text-[14px] text-[var(--mute)]">{grp.desc}</p>}
+          <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">{grp.title}</h3>
+          {grp.desc && <p className="m-0 mb-3 text-[0.875rem] text-[var(--mute)]">{grp.desc}</p>}
           <div className="mt-2 divide-y divide-[var(--line)]">
             {grp.items.map(([k, label, hint]) => {
               const on = (curVals[k] || '否') === '是'
               return (
                 <div key={k} className="flex items-center justify-between gap-4 py-3">
                   <div>
-                    <div className="text-[16px] font-semibold text-[var(--ink)]">{label}</div>
-                    <div className="text-[14px] text-[var(--mute)]">{hint}</div>
+                    <div className="text-[1rem] font-semibold text-[var(--ink)]">{label}</div>
+                    <div className="text-[0.875rem] text-[var(--mute)]">{hint}</div>
                   </div>
                   <div className="inline-flex shrink-0 rounded-full bg-[var(--fill)] p-1">
                     {['是', '否'].map((o) => {
@@ -432,7 +432,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                           key={o}
                           type="button"
                           onClick={() => void toggleOpt(k, o)}
-                          className={`min-h-[38px] min-w-[52px] cursor-pointer rounded-full border-0 text-[14px] font-semibold ${
+                          className={`min-h-[2.375rem] min-w-[3.25rem] cursor-pointer rounded-full border-0 text-[0.875rem] font-semibold ${
                             active ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'bg-transparent text-[var(--mute)]'
                           }`}
                         >
@@ -449,15 +449,15 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       ))}
 
       {/* 職位審核層級表 */}
-      <section className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
-        <h3 className="m-0 mb-1 text-[19px] font-bold">職位審核層級表</h3>
-        <p className="m-0 mb-4 text-[14px] text-[var(--mute)]">
+      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+        <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">職位審核層級表</h3>
+        <p className="m-0 mb-4 text-[0.875rem] text-[var(--mute)]">
           職級越高權限越大；高階主管代審或代修時，系統都會自動記入表單底部的審核與修改紀錄。
         </p>
         <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
-          <table className="w-full border-collapse text-left text-[15px]">
+          <table className="w-full border-collapse text-left text-[0.9375rem]">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[13px] text-[var(--mute)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.8125rem] text-[var(--mute)]">
                 <th className="px-4 py-2.5">職級</th>
                 <th className="px-4 py-2.5">系統職位</th>
                 <th className="px-4 py-2.5">審核與操作權限</th>
@@ -480,28 +480,28 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         </div>
       </section>
 
-      <section className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
-        <h3 className="m-0 mb-4 text-[19px] font-bold">通知與排程</h3>
+      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+        <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">通知與排程</h3>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[var(--line)] p-3.5 sm:col-span-2">
-              <span className="block text-[13px] font-semibold text-[var(--mute)]">網站網址</span>
+              <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">網站網址</span>
               {s.url ? (
                 <a
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 block break-all text-[14px] font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
+                  className="mt-1 block break-all text-[0.875rem] font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
                 >
                   {s.url}
                 </a>
               ) : (
-                <span className="text-[14px] text-[var(--mute)]">部署後才會有</span>
+                <span className="text-[0.875rem] text-[var(--mute)]">部署後才會有</span>
               )}
             </div>
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] p-3.5">
               <div>
-                <span className="block text-[13px] font-semibold text-[var(--mute)]">每日排程</span>
+                <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">每日排程</span>
                 <div className="mt-1">
                   <StatusPill status={s.trigger ? '已安裝' : '尚未安裝'} />
                 </div>
@@ -527,8 +527,8 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
               </ActionPill>
             </div>
             <div className="flex flex-col justify-center rounded-2xl border border-[var(--line)] p-3.5">
-              <span className="text-[13px] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
-              <b className="mt-1 text-[20px] tabular-nums text-[var(--ink)]">
+              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
+              <b className="mt-1 text-[1.25rem] tabular-nums text-[var(--ink)]">
                 {s.quota < 0 ? '—' : `${s.quota} 封`}
               </b>
             </div>
@@ -540,8 +540,8 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                 <Calendar className="size-5" />
               </span>
               <div className="min-w-0">
-                <b className="block text-[16px]">日曆提醒</b>
-                <span className="text-[14px] text-[var(--mute)]">
+                <b className="block text-[1rem]">日曆提醒</b>
+                <span className="text-[0.875rem] text-[var(--mute)]">
                   {s.calendar
                     ? '已建立「例行表單提醒」日曆，各表的期限會自動加入。'
                     : '尚未建立。按「同步日曆」第一次建立。'}
@@ -589,8 +589,8 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
             className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--line)] p-4 sm:grid-cols-2"
           >
             <div className="sm:col-span-2">
-              <b className="text-[16px]">Cloudflare 快速後端</b>
-              <p className="m-0 text-[14px] text-[var(--mute)]">
+              <b className="text-[1rem]">Cloudflare 快速後端</b>
+              <p className="m-0 text-[0.875rem] text-[var(--mute)]">
                 {s.worker
                   ? `已連接：${s.worker}。按「重新同步」會把試算表整份重送一次。`
                   : '連接後，網站日常讀寫改由 Cloudflare 處理（更快），試算表仍是可直接編輯的副本。'}
@@ -637,16 +637,16 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
 
       <form
         onSubmit={saveAllValues}
-        className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+        className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
       >
-        <h3 className="m-0 mb-4 text-[19px] font-bold">機構與資料夾設定值</h3>
+        <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">機構與資料夾設定值</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {SETTING_KEYS.map((k) => (
             <label
               key={k}
               className={`flex flex-col gap-1 ${/資料夾/.test(k) ? 'sm:col-span-2' : ''}`}
             >
-              <span className="text-[15px] font-semibold">{k}</span>
+              <span className="text-[0.9375rem] font-semibold">{k}</span>
               {k === '通知方式' ? (
                 <select
                   value={curVals[k] || '日曆'}
@@ -674,7 +674,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                   className="af-input"
                 />
               )}
-              {s.notes[k] && <span className="text-[13px] text-[var(--mute)]">{s.notes[k]}</span>}
+              {s.notes[k] && <span className="text-[0.8125rem] text-[var(--mute)]">{s.notes[k]}</span>}
             </label>
           ))}
         </div>
@@ -697,7 +697,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       {/* 日曆同步詳細結果彈窗 */}
       {calModal && (
         <ModalShell title="日曆已同步" onClose={() => setCalModal(null)}>
-          <div className="flex flex-col gap-2.5 text-[15px]">
+          <div className="flex flex-col gap-2.5 text-[0.9375rem]">
             <p className="m-0">
               新增 <b>{calModal.created || 0}</b> 個、更新 <b>{calModal.updated || 0}</b> 個、移除{' '}
               <b>{calModal.removed || 0}</b> 個重複事件。
@@ -715,22 +715,22 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
               </p>
             )}
             {calModal.shared && calModal.shared.length > 0 && (
-              <p className="m-0 text-[14px] text-[var(--mute)]">
+              <p className="m-0 text-[0.875rem] text-[var(--mute)]">
                 已分享日曆給 {calModal.shared.length} 位管理員（{calModal.shared.join('、')}）。
               </p>
             )}
             {calModal.noEmail && calModal.noEmail.length > 0 && (
-              <p className="m-0 text-[14px] text-[var(--coral)]">
+              <p className="m-0 text-[0.875rem] text-[var(--coral)]">
                 以下人員沒有 Email，收不到提醒：{calModal.noEmail.join('、')}。請到「人員」補上。
               </p>
             )}
             {calModal.shareNoEmail && calModal.shareNoEmail.length > 0 && (
-              <p className="m-0 text-[14px] text-[var(--mute)]">
+              <p className="m-0 text-[0.875rem] text-[var(--mute)]">
                 這些管理員沒有 Email，無法自動分享日曆：{calModal.shareNoEmail.join('、')}。
               </p>
             )}
             {calModal.shareErrors && calModal.shareErrors.length > 0 && (
-              <p className="m-0 text-[14px] text-[var(--coral)]">
+              <p className="m-0 text-[0.875rem] text-[var(--coral)]">
                 部分分享失敗（已記入提醒紀錄）：{calModal.shareErrors.join('、')}。
               </p>
             )}
@@ -775,8 +775,8 @@ export function AdminLogTab() {
   if (isLoading || !logs) return <PageSkeleton />
   if (!logs.length) {
     return (
-      <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-        <b className="mb-1 block text-[20px] text-[var(--ink)]">目前還沒有修改紀錄</b>
+      <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+        <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">目前還沒有修改紀錄</b>
         人員、表單設定或紀錄異動時會記在這裡。
       </div>
     )
@@ -804,7 +804,7 @@ export function AdminLogTab() {
           aria-label="動作類型"
           value={act}
           onChange={(e) => setAct(e.target.value)}
-          className="af-select w-auto min-w-[160px]"
+          className="af-select w-auto min-w-[10rem]"
         >
           <option value="">所有動作</option>
           {acts.map((a) => (
@@ -815,7 +815,7 @@ export function AdminLogTab() {
         </select>
       </div>
 
-      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[22px] border border-[var(--line)] bg-[var(--surface)]">
+      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)]">
         {rows.map((r, i) => {
           const open = expanded === i
           const detail = humanLogDetail(r[5] || '')
@@ -824,7 +824,7 @@ export function AdminLogTab() {
               key={i}
               type="button"
               onClick={() => setExpanded(open ? null : i)}
-              className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 border-0 bg-transparent px-4 py-3 text-left text-[15px] hover:bg-[var(--soft)]/60"
+              className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 border-0 bg-transparent px-4 py-3 text-left text-[0.9375rem] hover:bg-[var(--soft)]/60"
             >
               <span className="shrink-0 tabular-nums text-[var(--mute)]">{r[0]}</span>
               <span className="shrink-0 font-semibold text-[var(--ink)]">{r[2] || r[1]}</span>
