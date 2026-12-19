@@ -931,7 +931,9 @@ function pwDialog(){
 function pwEye(root){const EYE_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEOFF_='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';$$('input[type=password]',root).forEach(i=>{if(i.parentNode.classList.contains("pwbox"))return;const w=document.createElement("div");w.className="pwbox";i.parentNode.insertBefore(w,i);w.appendChild(i);
  const b=document.createElement("button");b.type="button";b.className="eye";b.innerHTML=EYE_;b.setAttribute("aria-label","顯示密碼");b.title="顯示密碼";w.appendChild(b);
  b.onclick=()=>{const on=i.type==="password";i.type=on?"text":"password";b.innerHTML=on?EYEOFF_:EYE_;const t=on?"隱藏密碼":"顯示密碼";b.setAttribute("aria-label",t);b.title=t;i.focus()}})}
-/** 合併單位與人員的單一選擇器：負責單位＝填寫人、督促協助單位＝審核人；下拉可選「單位／職稱（自動對應）」或「個別同仁」，亦可自訂單位。 */
+const cleanTitle=t=>String(t||"").replace(/個人卷宗.*$/,"").replace(/^NO-?\d+$/i,"").replace(/[？?（）()]/g,"").replace(/總表未列|簽到對象/g,"").trim();
+const splitTitles=s=>[...new Set(String(s||"").split(/[、,，\/\n\s]+/).map(cleanTitle).filter(Boolean))];
+/** 合併單位與人員的單一選擇器：負責單位＝填寫人、督促協助單位＝審核人；下拉依「職務負責人」清單顯示單位／職稱（自動對應）或個別同仁，亦可自訂單位。 */
 function pickStaff(m,name,list,autoNames,unitName,units){
  const inp=$(`[name=${name}]`,m); if(!inp) return;
  const uinp=unitName?$(`[name=${unitName}]`,m):null;
@@ -940,12 +942,12 @@ function pickStaff(m,name,list,autoNames,unitName,units){
  const idOf=n=>{const a=list.find(x=>x.name===n&&x.on!==false)||list.find(x=>x.name===n);return a?(a.id||a.name):n};
  const nameOf=v=>{const a=byKey(v);return a?a.name:v};
  const auto=(autoNames||[]).filter(Boolean);
- const unitList=[...new Set((units||[]).concat((uinp?uinp.value:"").split(/[、,，\/\s]+/)).map(x=>x.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));
+ const unitList=[...new Set([...(units||[]).map(cleanTitle),...splitTitles(uinp?uinp.value:"")].filter(Boolean))];
  const activeStaff=list.filter(a=>a.on!==false&&a.dept!=="管理員");
  const matchByUnits=us=>{
   if(!us.length)return [];
   let ms=activeStaff.filter(a=>{
-   const ts=String(a.titles||a.title||"").split(/[、,，\/\s]+/).map(x=>x.trim()).filter(Boolean);
+   const ts=splitTitles(a.titles||"");
    return ts.some(t=>us.includes(t));
   });
   if(isRev)ms=ms.filter(a=>(a.level||0)>=2||/副主任|主任|管理員/.test(a.role||""));
@@ -963,7 +965,7 @@ function pickStaff(m,name,list,autoNames,unitName,units){
  const chips=document.createElement("div"); chips.className="chips";
  const hint=document.createElement("div"); hint.className="note"; hint.style.fontSize="calc(13px*var(--k,1))";
  const curP=()=>inp.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
- const curU=()=>uinp?uinp.value.split(/[、,，\/\s]+/).map(x=>x.trim()).filter(Boolean):[];
+ const curU=()=>uinp?splitTitles(uinp.value):[];
  const save=(ps,us)=>{inp.value=ps.join("、");if(uinp)uinp.value=us.join("、");draw()};
  const draw=()=>{
   const ps=curP(), us=curU();
@@ -973,7 +975,7 @@ function pickStaff(m,name,list,autoNames,unitName,units){
   }else if(us.length){
    chips.innerHTML=us.map(u=>`<button type="button" class="chip auto-chip" data-rmu="${esc(u)}" aria-label="移除單位 ${esc(u)}">${esc(u)} <span class="note">單位</span> ✕</button>`).join("");
    const ms=matchByUnits(us);
-   hint.textContent=ms.length?`自動對應同仁：${ms.join("、")}`:"尚未對應到任何同仁（請於「人員」設定對應職稱，或改選個別同仁）";
+   hint.textContent=ms.length?`自動對應同仁：${ms.join("、")}`:"尚未對應到任何同仁（請於「職務負責人」設定，或改選個別同仁）";
   }else if(auto.length&&isRev){
    chips.innerHTML=auto.map(n=>`<button type="button" class="chip auto-chip" data-rm-auto="${esc(n)}" title="未指定時預設由主任審核" aria-label="移除預設審核人 ${esc(n)}">${esc(n)} <span class="note">預設</span> ✕</button>`).join("");
   }else{
@@ -981,7 +983,7 @@ function pickStaff(m,name,list,autoNames,unitName,units){
   }
  };
  const addCustomUnit=()=>{
-  const ci=$("input",cuWrap), v=ci.value.trim(); if(!v)return;
+  const ci=$("input",cuWrap), v=cleanTitle(ci.value); if(!v)return;
   const us=curU(); if(!us.includes(v))us.push(v);
   ci.value=""; cuWrap.style.display="none";
   save([],us);
@@ -2334,12 +2336,13 @@ function admForms(el,list){
  const bindCycle=(m,id)=>{const s=$("#"+id+"_sel",m),i=$("#"+id,m);if(!s||!i)return;
   if(!i.value&&s.value!=="__custom__")i.value=s.value;
   s.onchange=()=>{if(s.value==="__custom__"){i.style.display="";i.focus()}else{i.style.display="none";i.value=s.value}}};
- const allUnits=()=>{const u=new Set();list.forEach(x=>[x.resp,x.sup].forEach(s=>String(s||"").split(/[、,，\/\s]+/).filter(Boolean).forEach(t=>u.add(t))));return [...u].sort((a,b)=>a.localeCompare(b,"zh-Hant"))};
- let staffCache=null;
+ const fallbackUnits=()=>{const u=new Set();list.forEach(x=>[x.resp,x.sup].forEach(s=>splitTitles(s).forEach(t=>u.add(t))));return [...u]};
+ let staffCache=null,dutyCache=null;
  const getStaff=()=>staffCache?Promise.resolve(staffCache):call("listStaffPage").then(x=>(staffCache=x.list||[])).catch(()=>[]);
+ const getDuties=()=>dutyCache?Promise.resolve(dutyCache):call("listDuties").then(x=>(dutyCache=(x&&x.duties||[]).map(d=>d.title).filter(Boolean))).catch(()=>fallbackUnits());
  const edit=f=>{
   const sc=f.sched||{},ivM=String(sc.interval||"").match(/^(\d+)\s*(天|週|月|年)$/);
-  const ivN=ivM?ivM[1]:"",ivU=ivM?ivM[2]:"月",units=allUnits(),cycStr=(f.cycles||[]).join("、");
+  const ivN=ivM?ivM[1]:"",ivU=ivM?ivM[2]:"月",cycStr=(f.cycles||[]).join("、");
   const m=modal(`<h3>${esc(f.name)}</h3><form id="ff" style="display:grid;gap:12px">
    <div class="g2">
     <div class="f"><label class="lab" for="fc_item">評鑑項次（組別）</label><input id="fc_item" name="item" value="${esc(f.item||"")}" placeholder="例：A1"></div>
@@ -2380,7 +2383,7 @@ function admForms(el,list){
   $("#fc_builder",m).onclick=()=>{if(m.isConnected)m.remove();admBuilder(f,async()=>{list=await call("listFormConfig");if(el.isConnected)draw()})};
   $("#fc_del",m).onclick=async e=>{const b=e.currentTarget;if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="再按一次確定刪除";return}
    b.disabled=true;try{list=await call("deleteFormItem",{no:f.no});m.remove();toast("已刪除項次");draw()}catch(er){$("#ferr",m).textContent=errText(er);b.disabled=false}};
-  getStaff().then(sl=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,f.assignees,"resp",units); pickStaff(m,"review",sl,f.reviewers,"sup",units); });
+  Promise.all([getStaff(),getDuties()]).then(([sl,units])=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,f.assignees,"resp",units); pickStaff(m,"review",sl,f.reviewers,"sup",units); });
   let saving=false;
   $("#ff",m).onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;const F=e.target,sb=$("#fc_save",m);sb.disabled=true;sb.textContent="儲存中…";$("#ferr",m).textContent="";
    const sched={start:F.scStart.value.trim(),interval:F.scN.value.trim()?F.scN.value.trim()+F.scU.value:"",dom:F.scDom.value.trim(),md:F.scMd.value.trim()};
@@ -2391,14 +2394,14 @@ function admForms(el,list){
    if(vResp!==String(f.resp||""))payload.resp=vResp;
    if(vSup!==String(f.sup||""))payload.sup=vSup;
    if(payload.cycle!=null&&payload.item==null)payload.item=vItem;
-   try{list=await call("saveFormConfig",payload);if(m.isConnected)m.remove();if(el.isConnected)draw();toast("已儲存")}
+   try{list=await call("saveFormConfig",payload);dutyCache=null;if(m.isConnected)m.remove();if(el.isConnected)draw();toast("已儲存")}
    catch(er){if(m.isConnected){$("#ferr",m).textContent=errText(er);saving=false;sb.disabled=false;sb.textContent="儲存"}else toast("儲存失敗："+errText(er),"err")}};
  };
  el.innerHTML=`<p class="note">「未對應」表示負責單位對不到任何同仁：請到「人員」把該職稱（例如：防火管理人）加到某人的「對應總表職稱」，或在這裡指定填寫人。</p>
   <div class="bar"><button type="button" class="chip" id="fcov" aria-pressed="false">看凱琳的表單</button><button type="button" class="btn" id="fadd">＋ 新增項次</button><input type="search" id="fq" class="fq" enterkeyhint="search" placeholder="搜尋表單、人員、項次" aria-label="搜尋表單"><div class="seg" id="ftplseg" role="group" aria-label="範本篩選"><button type="button" data-v="" aria-pressed="true">全部範本</button><button type="button" data-v="yes" aria-pressed="false">已上傳</button><button type="button" data-v="no" aria-pressed="false">未上傳</button></div><span class="note" id="tplcount"></span></div><div class="scroll" id="fcl"></div>`;
  $$("#ftplseg button").forEach(b=>b.onclick=()=>{st.tpl=b.dataset.v;$$("#ftplseg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));segSync();draw()});
  $("#fcov").onclick=e=>{st.cov=!st.cov;e.target.setAttribute("aria-pressed",st.cov);draw()};
- $("#fadd").onclick=()=>{const units=allUnits();const m=modal(`<h3>新增項次</h3><form id="fadf" style="display:grid;gap:12px">
+ $("#fadd").onclick=()=>{const m=modal(`<h3>新增項次</h3><form id="fadf" style="display:grid;gap:12px">
   <div class="g2">
    <div class="f"><label class="lab" for="fa_item">評鑑項次（選填）</label><input id="fa_item" name="item" placeholder="例：A7"></div>
    <div class="f"><label class="lab" for="fa_cycle_sel">週期</label>${cycleField("fa_cycle","每月")}</div>
@@ -2409,9 +2412,9 @@ function admForms(el,list){
   <div class="err" id="ferr" role="alert"></div>
   <div class="row"><button type="button" class="btn gray" data-x>取消</button><button class="btn" id="fa_go" type="submit">新增</button></div></form>`);
   bindCycle(m,"fa_cycle");
-  getStaff().then(sl=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,[],"resp",units); pickStaff(m,"review",sl,[],"sup",units); });
+  Promise.all([getStaff(),getDuties()]).then(([sl,units])=>{ if(!m.isConnected) return; pickStaff(m,"fill",sl,[],"resp",units); pickStaff(m,"review",sl,[],"sup",units); });
   $("#fadf",m).onsubmit=async e=>{e.preventDefault();const F=e.target,b=$("#fa_go",m);if(b.disabled)return;b.disabled=true;b.textContent="新增中…";
-   try{list=await call("addFormItem",{item:F.item.value,name:F.name.value,cycle:F.cycle.value,resp:F.resp.value,sup:F.sup.value,fill:F.fill.value,review:F.review.value});m.remove();toast("已新增項次");draw()}
+   try{list=await call("addFormItem",{item:F.item.value,name:F.name.value,cycle:F.cycle.value,resp:F.resp.value,sup:F.sup.value,fill:F.fill.value,review:F.review.value});dutyCache=null;m.remove();toast("已新增項次");draw()}
    catch(er){$("#ferr",m).textContent=errText(er);b.disabled=false;b.textContent="新增"}}};
  $("#fq").oninput=e=>{st.q=e.target.value.trim().toLowerCase();draw()};
  segSync();draw();

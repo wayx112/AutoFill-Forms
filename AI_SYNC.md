@@ -537,3 +537,10 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **修正（`apps-script/Index.html`）**：
   - `button.fig[aria-pressed=true]` 改為 `border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--sh1)`，選中改以卡片本身圓角 2px 實心強調框呈現，永不外凸被裁切。
   - 手機版橫向滑動 `.figs:has(> :nth-child(5))` 補上 `scroll-padding-inline: var(--gutter)` 與上下 `4px` 留白（`padding: 4px var(--gutter); margin: -4px calc(var(--gutter)*-1) 20px`），卡片對齊「總覽」標題且陰影／焦點框完整顯示。
+
+### 2026-12-19 — Antigravity：表單設定單位下拉同步「職務負責人」清單（v2.21.4）
+- **根因**：`admForms` 原先自己從表單列字串拆出 `allUnits()`，未經 `cleanTitle_` 過濾也未呼叫 `listDuties`，導致試算表殘留字樣（如「個人卷宗NO-29」）出現在下拉選單、僅在「職務負責人」出現的職務（如「開發總監」）缺席，且預覽對應同仁時誤退回比對 `a.title`（職稱）而非 `a.titles`（對應總表職稱）。
+- **修正（`apps-script/Index.html`）**：
+  - 補齊與後端 `Auth.gs` 一致的 `cleanTitle` / `splitTitles`（濾除 `個人卷宗.*`、`NO-29`、括號與 `總表未列`/`簽到對象`）。
+  - `admForms` 開啟編輯與新增項次視窗時同步呼叫 `listDuties()`，下拉選單依「職務負責人」實際清單與順序呈現；儲存／新增後清掉快取重新同步。
+  - `pickStaff` 的 `matchByUnits` 改只比對 `a.titles`（與後端 `byTitles_` 一致），即時反映「職務負責人」的最新變更。
