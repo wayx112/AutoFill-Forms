@@ -36,6 +36,7 @@ interface FormBuilderModalProps {
   formNo: string
   formName: string
   hasTpl?: boolean
+  staffList?: { name: string; title: string }[]
   today: string
   onClose: () => void
   onSaved: () => void
@@ -75,6 +76,9 @@ function makeDefaultField(type: FieldType, existingKeys: Set<string>): FieldDef 
   if (type === 'note') {
     return { ...base, label: '填寫說明', text: '請依實際巡檢結果填寫。', wide: true }
   }
+  if (type === 'date') {
+    return { ...base, label: '日期', auto: 'today' }
+  }
   return base
 }
 
@@ -82,6 +86,7 @@ export function FormBuilderModal({
   formNo,
   formName,
   hasTpl = false,
+  staffList,
   today,
   onClose,
   onSaved,
@@ -147,6 +152,14 @@ export function FormBuilderModal({
   const currentField =
     currentSection && selField != null ? currentSection.fields[selField] || null : null
 
+  const previewStaff =
+    staffList && staffList.length
+      ? staffList
+      : [
+          { name: '王又生', title: '儲備副主任' },
+          { name: '李婕瑀', title: '護理師' },
+        ]
+
   function updateSchema(next: FormSchema) {
     setSchema(next)
     setJsonDraft(JSON.stringify(next, null, 2))
@@ -156,6 +169,16 @@ export function FormBuilderModal({
   function updateSection(si: number, patch: Partial<FormSchema['sections'][number]>) {
     const nextSecs = schema.sections.map((s, i) => (i === si ? { ...s, ...patch } : s))
     updateSchema({ ...schema, sections: nextSecs })
+  }
+
+  function moveSection(si: number, dir: -1 | 1) {
+    const to = si + dir
+    if (to < 0 || to >= schema.sections.length) return
+    const next = [...schema.sections]
+    ;[next[si], next[to]] = [next[to], next[si]]
+    updateSchema({ ...schema, sections: next })
+    if (selSec === si) setSelSec(to)
+    else if (selSec === to) setSelSec(si)
   }
 
   function updateField(si: number, fi: number, patch: Partial<FieldDef>) {
@@ -286,7 +309,7 @@ export function FormBuilderModal({
       setSelField(nextSchema.sections[0]?.fields.length ? 0 : null)
       setParseDone((n) => n + 1)
       const totalFields = nextSchema.sections.reduce((acc, s) => acc + s.fields.length, 0)
-      toast.success(`已從範本解析 ${totalFields} 個欄位`)
+      toast.success(`已從範本解析 ${totalFields} 個欄位（尚未儲存）`)
     } catch (e) {
       const msg = formatError(e)
       setErr(msg)
@@ -312,7 +335,7 @@ export function FormBuilderModal({
         schema: parsed.data,
         enableReady,
       })
-      toast.success('已儲存表單欄位設定')
+      toast.success(enableReady ? '已儲存欄位設定並開放填寫' : '已儲存欄位設定')
       onSaved()
       onClose()
     } catch (e) {
@@ -356,15 +379,11 @@ export function FormBuilderModal({
               <span className="size-2.5 rounded-full bg-[#53c25f]" />
             </span>
             <Sparkles className="size-4 shrink-0 text-[var(--accent)]" />
-            <div className="min-w-0">
-              <h2 className="m-0 truncate text-[17px] font-bold text-[var(--ink)]">
-                表單欄位建構器：{formName}
-              </h2>
-              {payload?.hasRecords && (
-                <p className="m-0 text-[12px] text-[var(--warn)]">
-                  已有歷史填寫紀錄：請避免修改既有欄位代號（k）以免舊資料對不上。
-                </p>
-              )}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h2 className="m-0 truncate text-[17px] font-bold text-[var(--ink)]">{formName}</h2>
+              <span className="shrink-0 rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--mute)]">
+                {schema.sections.length} 區段 · {allFieldsFlat.length} 欄位
+              </span>
             </div>
           </div>
 
@@ -428,6 +447,12 @@ export function FormBuilderModal({
           </div>
         </div>
 
+        {payload?.hasRecords && (
+          <div className="border-b border-[var(--line)] bg-[var(--warnbg)] px-5 py-1.5 text-[12px] font-semibold text-[var(--warn)]">
+            注意：此表單已有歷史填寫紀錄，建議保留既有欄位代碼（k），僅調整名稱、順序或新增欄位。
+          </div>
+        )}
+
         {err && (
           <div className="border-b border-[var(--coral)]/30 bg-[var(--coralbg)] px-5 py-2 text-[13px] font-semibold text-[var(--coral)]">
             ！{err}
@@ -439,7 +464,7 @@ export function FormBuilderModal({
             <PageSkeleton />
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-[256px_minmax(0,1fr)_350px]">
+          <div className="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)_356px]">
             {/* 左欄：區段與欄位大綱 */}
             <aside className="flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
               <div className="flex items-center justify-between">
@@ -474,6 +499,24 @@ export function FormBuilderModal({
                       />
                       <button
                         type="button"
+                        aria-label="區段上移"
+                        disabled={si === 0}
+                        onClick={() => moveSection(si, -1)}
+                        className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[var(--mute)] hover:bg-[var(--soft)] disabled:opacity-30"
+                      >
+                        <ArrowUp className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="區段下移"
+                        disabled={si === schema.sections.length - 1}
+                        onClick={() => moveSection(si, 1)}
+                        className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[var(--mute)] hover:bg-[var(--soft)] disabled:opacity-30"
+                      >
+                        <ArrowDown className="size-3" />
+                      </button>
+                      <button
+                        type="button"
                         aria-label="刪除區段"
                         onClick={() => removeSection(si)}
                         className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[var(--mute)] hover:bg-[var(--coralbg)] hover:text-[var(--coral)]"
@@ -501,26 +544,29 @@ export function FormBuilderModal({
                           >
                             <span className="min-w-0 flex-1 truncate font-medium">
                               {fd.label || fd.k}
+                              {fd.req && <span className="ml-0.5 text-[var(--coral)]">*</span>}
                             </span>
                             <button
                               type="button"
                               aria-label="上移"
+                              disabled={fi === 0}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 moveField(si, fi, -1)
                               }}
-                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100 disabled:opacity-25"
                             >
                               <ArrowUp className="size-3" />
                             </button>
                             <button
                               type="button"
                               aria-label="下移"
+                              disabled={fi === sec.fields.length - 1}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 moveField(si, fi, 1)
                               }}
-                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100 disabled:opacity-25"
                             >
                               <ArrowDown className="size-3" />
                             </button>
@@ -563,7 +609,7 @@ export function FormBuilderModal({
               </div>
             </aside>
 
-            {/* 中欄：點陣畫布即時預覽（點欄位可直接選取） */}
+            {/* 中欄：點陣畫布即時預覽（點欄位可直接選取並紅框高亮） */}
             <section
               className="flex min-w-0 flex-col overflow-hidden bg-[var(--bg)]"
               style={{
@@ -599,7 +645,7 @@ export function FormBuilderModal({
                   </button>
                 </div>
 
-                <span className="text-[12px] text-[var(--mute)]">點選畫布欄位可直接編輯屬性</span>
+                <span className="text-[12px] text-[var(--mute)]">點選畫布欄位可切換右側屬性 · Esc 關閉</span>
 
                 <div className="flex items-center gap-1">
                   {([75, 85, 100] as const).map((z) => (
@@ -641,10 +687,8 @@ export function FormBuilderModal({
                     data={previewData}
                     readOnly={false}
                     today={today}
-                    staff={[
-                      { name: '王又生', title: '儲備副主任' },
-                      { name: '李婕瑀', title: '護理師' },
-                    ]}
+                    staff={previewStaff}
+                    selectedFieldKey={currentField?.k}
                     onChange={setPreviewData}
                   />
                 </div>
@@ -810,63 +854,172 @@ export function FormBuilderModal({
                         </label>
                       )}
 
-                      {(currentField.type === 'number' || !currentField.type || currentField.type === 'text') && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <label className="flex flex-col gap-1">
-                            <span className="text-[13px] font-semibold">單位</span>
-                            <input
-                              type="text"
-                              value={currentField.unit || ''}
-                              onChange={(e) =>
-                                updateField(selSec, selField, { unit: e.target.value || undefined })
-                              }
-                              className="af-input min-h-[38px] text-[13px]"
-                            />
-                          </label>
-                          {currentField.type === 'number' ? (
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <label className="flex flex-col gap-1">
-                                <span className="text-[12px] font-semibold">最小</span>
-                                <input
-                                  type="number"
-                                  value={currentField.min ?? ''}
-                                  onChange={(e) =>
-                                    updateField(selSec, selField, {
-                                      min: e.target.value === '' ? undefined : Number(e.target.value),
-                                    })
-                                  }
-                                  className="af-input min-h-[38px] px-2 text-[13px]"
-                                />
-                              </label>
-                              <label className="flex flex-col gap-1">
-                                <span className="text-[12px] font-semibold">最大</span>
-                                <input
-                                  type="number"
-                                  value={currentField.max ?? ''}
-                                  onChange={(e) =>
-                                    updateField(selSec, selField, {
-                                      max: e.target.value === '' ? undefined : Number(e.target.value),
-                                    })
-                                  }
-                                  className="af-input min-h-[38px] px-2 text-[13px]"
-                                />
-                              </label>
-                            </div>
-                          ) : (
+                      {currentField.type === 'number' && (
+                        <div className="flex flex-col gap-2">
+                          <div className="grid grid-cols-3 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[13px] font-semibold">最多字數</span>
+                              <span className="text-[12px] font-semibold">單位</span>
+                              <input
+                                type="text"
+                                value={currentField.unit || ''}
+                                placeholder="℃、人"
+                                onChange={(e) =>
+                                  updateField(selSec, selField, { unit: e.target.value || undefined })
+                                }
+                                className="af-input min-h-[38px] px-2 text-[13px]"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[12px] font-semibold">最小值</span>
                               <input
                                 type="number"
+                                step="any"
+                                value={currentField.min ?? ''}
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    min: e.target.value === '' ? undefined : Number(e.target.value),
+                                  })
+                                }
+                                className="af-input min-h-[38px] px-2 text-[13px]"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[12px] font-semibold">最大值</span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={currentField.max ?? ''}
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    max: e.target.value === '' ? undefined : Number(e.target.value),
+                                  })
+                                }
+                                className="af-input min-h-[38px] px-2 text-[13px]"
+                              />
+                            </label>
+                          </div>
+                          <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={!!currentField.int}
+                              onChange={(e) => updateField(selSec, selField, { int: e.target.checked })}
+                              className="size-4 accent-[var(--accent)]"
+                            />
+                            只能填整數
+                          </label>
+                        </div>
+                      )}
+
+                      {currentField.type === 'date' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[12px] font-semibold">最早可選</span>
+                            <input
+                              type="text"
+                              value={currentField.min != null ? String(currentField.min) : ''}
+                              placeholder="YYYY-MM-DD / today"
+                              onChange={(e) =>
+                                updateField(selSec, selField, {
+                                  min: e.target.value.trim() || undefined,
+                                })
+                              }
+                              className="af-input min-h-[38px] px-2.5 text-[12px]"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[12px] font-semibold">最晚可選</span>
+                            <input
+                              type="text"
+                              value={currentField.max != null ? String(currentField.max) : ''}
+                              placeholder="today"
+                              onChange={(e) =>
+                                updateField(selSec, selField, {
+                                  max: e.target.value.trim() || undefined,
+                                })
+                              }
+                              className="af-input min-h-[38px] px-2.5 text-[12px]"
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      {(!currentField.type ||
+                        currentField.type === 'text' ||
+                        currentField.type === 'textarea') && (
+                        <div className="flex flex-col gap-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[12px] font-semibold">最多字數</span>
+                              <input
+                                type="number"
+                                min={1}
                                 value={currentField.maxLen ?? ''}
                                 onChange={(e) =>
                                   updateField(selSec, selField, {
                                     maxLen: e.target.value ? Number(e.target.value) : undefined,
                                   })
                                 }
-                                className="af-input min-h-[38px] text-[13px]"
+                                className="af-input min-h-[38px] px-2.5 text-[13px]"
                               />
                             </label>
+                            {currentField.type !== 'textarea' && (
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[12px] font-semibold">單位</span>
+                                <input
+                                  type="text"
+                                  value={currentField.unit || ''}
+                                  placeholder="例：公分"
+                                  onChange={(e) =>
+                                    updateField(selSec, selField, { unit: e.target.value || undefined })
+                                  }
+                                  className="af-input min-h-[38px] px-2.5 text-[13px]"
+                                />
+                              </label>
+                            )}
+                          </div>
+                          {currentField.type !== 'textarea' && (
+                            <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={!!currentField.digits}
+                                onChange={(e) =>
+                                  updateField(selSec, selField, { digits: e.target.checked })
+                                }
+                                className="size-4 accent-[var(--accent)]"
+                              />
+                              只能填數字
+                            </label>
                           )}
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[12px] font-semibold">正規表示式</span>
+                              <input
+                                type="text"
+                                value={currentField.pattern || ''}
+                                placeholder="^09\d{8}$"
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    pattern: e.target.value.trim() || undefined,
+                                  })
+                                }
+                                className="af-input min-h-[38px] px-2.5 font-mono text-[12px]"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[12px] font-semibold">格式錯誤提示</span>
+                              <input
+                                type="text"
+                                value={currentField.patternMsg || ''}
+                                placeholder="格式不符提示"
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    patternMsg: e.target.value.trim() || undefined,
+                                  })
+                                }
+                                className="af-input min-h-[38px] px-2.5 text-[12px]"
+                              />
+                            </label>
+                          </div>
                         </div>
                       )}
 
@@ -906,44 +1059,110 @@ export function FormBuilderModal({
                               className="af-input min-h-[36px] text-[13px]"
                             />
                           </label>
-                          <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-                            {(currentField.items || []).map((it, ii) => (
-                              <div key={it.k} className="flex items-center gap-1">
-                                <input
-                                  type="text"
-                                  value={it.g || ''}
-                                  placeholder="分組"
-                                  onChange={(e) => {
-                                    const next = (currentField.items || []).map((x, idx) =>
-                                      idx === ii ? { ...x, g: e.target.value || undefined } : x,
-                                    )
-                                    updateField(selSec, selField, { items: next })
-                                  }}
-                                  className="af-input min-h-[34px] w-16 px-2 py-0.5 text-[12px]"
-                                />
-                                <input
-                                  type="text"
-                                  value={it.label}
-                                  onChange={(e) => {
-                                    const next = (currentField.items || []).map((x, idx) =>
-                                      idx === ii ? { ...x, label: e.target.value } : x,
-                                    )
-                                    updateField(selSec, selField, { items: next })
-                                  }}
-                                  className="af-input min-h-[34px] flex-1 px-2 py-0.5 text-[12px]"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = (currentField.items || []).filter((_, idx) => idx !== ii)
-                                    updateField(selSec, selField, { items: next })
-                                  }}
-                                  className="grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] hover:text-[var(--coral)]"
+                          <div className="flex items-center justify-between">
+                            <span className="text-[12px] font-semibold text-[var(--mute)]">
+                              檢查項目（{currentField.items?.length || 0} 項）
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const items = currentField.items || []
+                                let n = items.length + 1
+                                while (items.some((x) => x.k === `i${n}`)) n++
+                                updateField(selSec, selField, {
+                                  items: [...items, { k: `i${n}`, g: '', label: '新檢查項目' }],
+                                })
+                              }}
+                              className="af-btn af-btn-tinted min-h-[28px] px-2 py-0.5 text-[12px]"
+                            >
+                              ＋ 新增項目
+                            </button>
+                          </div>
+                          <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">
+                            {(currentField.items || []).map((it, ii) => {
+                              const items = currentField.items || []
+                              const moveItem = (dir: -1 | 1) => {
+                                const j = ii + dir
+                                if (j < 0 || j >= items.length) return
+                                const next = [...items]
+                                ;[next[ii], next[j]] = [next[j], next[ii]]
+                                updateField(selSec, selField, { items: next })
+                              }
+                              return (
+                                <div
+                                  key={`${it.k}-${ii}`}
+                                  className="flex flex-col gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5"
                                 >
-                                  <Trash2 className="size-3" />
-                                </button>
-                              </div>
-                            ))}
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      value={it.g || ''}
+                                      placeholder="分組"
+                                      onChange={(e) => {
+                                        const next = items.map((x, idx) =>
+                                          idx === ii ? { ...x, g: e.target.value || undefined } : x,
+                                        )
+                                        updateField(selSec, selField, { items: next })
+                                      }}
+                                      className="af-input min-h-[30px] flex-1 px-2 py-0.5 text-[12px]"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={it.k}
+                                      placeholder="代碼"
+                                      onChange={(e) => {
+                                        const next = items.map((x, idx) =>
+                                          idx === ii ? { ...x, k: e.target.value.trim() } : x,
+                                        )
+                                        updateField(selSec, selField, { items: next })
+                                      }}
+                                      className="af-input min-h-[30px] w-14 px-1.5 py-0.5 font-mono text-[11px]"
+                                    />
+                                    <button
+                                      type="button"
+                                      aria-label="項目上移"
+                                      disabled={ii === 0}
+                                      onClick={() => moveItem(-1)}
+                                      className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] disabled:opacity-30"
+                                    >
+                                      <ArrowUp className="size-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="項目下移"
+                                      disabled={ii === items.length - 1}
+                                      onClick={() => moveItem(1)}
+                                      className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] disabled:opacity-30"
+                                    >
+                                      <ArrowDown className="size-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="刪除項目"
+                                      onClick={() => {
+                                        const next = items.filter((_, idx) => idx !== ii)
+                                        updateField(selSec, selField, { items: next })
+                                      }}
+                                      className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] hover:text-[var(--coral)]"
+                                    >
+                                      <Trash2 className="size-3" />
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={it.label}
+                                    placeholder="項目名稱"
+                                    onChange={(e) => {
+                                      const next = items.map((x, idx) =>
+                                        idx === ii ? { ...x, label: e.target.value } : x,
+                                      )
+                                      updateField(selSec, selField, { items: next })
+                                    }}
+                                    className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                  />
+                                </div>
+                              )
+                            })}
                           </div>
                           <textarea
                             value={bulkChecklistText}
@@ -960,15 +1179,19 @@ export function FormBuilderModal({
                       {currentField.type === 'table' && (
                         <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-semibold">表格欄位</span>
+                            <span className="text-[13px] font-semibold">
+                              表格欄位（{currentField.cols?.length || 0} 欄）
+                            </span>
                             <button
                               type="button"
                               onClick={() => {
                                 const cols = currentField.cols || []
+                                let n = cols.length + 1
+                                while (cols.some((x) => x.k === `c${n}`)) n++
                                 updateField(selSec, selField, {
                                   cols: [
                                     ...cols,
-                                    { k: `c${cols.length + 1}`, label: `欄位 ${cols.length + 1}`, type: 'text' },
+                                    { k: `c${n}`, label: `欄位 ${n}`, type: 'text' },
                                   ],
                                 })
                               }}
@@ -977,51 +1200,146 @@ export function FormBuilderModal({
                               ＋ 加欄
                             </button>
                           </div>
-                          {(currentField.cols || []).map((c, ci) => (
-                            <div key={ci} className="grid grid-cols-[1fr_1fr_auto] gap-1">
-                              <input
-                                type="text"
-                                value={c.label}
-                                onChange={(e) => {
-                                  const next = (currentField.cols || []).map((x, i) =>
-                                    i === ci ? { ...x, label: e.target.value } : x,
-                                  )
-                                  updateField(selSec, selField, { cols: next })
-                                }}
-                                className="af-input min-h-[34px] px-2 py-0.5 text-[12px]"
-                              />
-                              <select
-                                value={c.type || 'text'}
-                                onChange={(e) => {
-                                  const t = e.target.value as 'text' | 'number' | 'date' | 'time' | 'select'
-                                  const next = (currentField.cols || []).map((x, i) =>
-                                    i === ci
-                                      ? { ...x, type: t, options: t === 'select' ? x.options || ['✓', '✕'] : undefined }
-                                      : x,
-                                  )
-                                  updateField(selSec, selField, { cols: next })
-                                }}
-                                className="af-select min-h-[34px] px-2 py-0.5 text-[12px]"
+                          {(currentField.cols || []).map((c, ci) => {
+                            const cols = currentField.cols || []
+                            const moveCol = (dir: -1 | 1) => {
+                              const j = ci + dir
+                              if (j < 0 || j >= cols.length) return
+                              const next = [...cols]
+                              ;[next[ci], next[j]] = [next[j], next[ci]]
+                              updateField(selSec, selField, { cols: next })
+                            }
+                            const patchCol = (patch: Partial<(typeof cols)[number]>) => {
+                              const next = cols.map((x, i) => (i === ci ? { ...x, ...patch } : x))
+                              updateField(selSec, selField, { cols: next })
+                            }
+                            return (
+                              <div
+                                key={`${c.k}-${ci}`}
+                                className="flex flex-col gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2"
                               >
-                                <option value="text">文字</option>
-                                <option value="number">數字</option>
-                                <option value="date">日期</option>
-                                <option value="time">時間</option>
-                                <option value="select">打勾</option>
-                              </select>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateField(selSec, selField, {
-                                    cols: (currentField.cols || []).filter((_, i) => i !== ci),
-                                  })
-                                }
-                                className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)]"
-                              >
-                                <Trash2 className="size-3" />
-                              </button>
-                            </div>
-                          ))}
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="text"
+                                    value={c.k}
+                                    placeholder="代碼"
+                                    onChange={(e) => patchCol({ k: e.target.value.trim() })}
+                                    className="af-input min-h-[30px] w-14 px-1.5 py-0.5 font-mono text-[11px]"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={c.label}
+                                    placeholder="欄名"
+                                    onChange={(e) => patchCol({ label: e.target.value })}
+                                    className="af-input min-h-[30px] flex-1 px-2 py-0.5 text-[12px]"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label="欄上移"
+                                    disabled={ci === 0}
+                                    onClick={() => moveCol(-1)}
+                                    className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] disabled:opacity-30"
+                                  >
+                                    <ArrowUp className="size-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="欄下移"
+                                    disabled={ci === cols.length - 1}
+                                    onClick={() => moveCol(1)}
+                                    className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] disabled:opacity-30"
+                                  >
+                                    <ArrowDown className="size-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="刪欄"
+                                    disabled={cols.length <= 1}
+                                    onClick={() =>
+                                      updateField(selSec, selField, {
+                                        cols: cols.filter((_, i) => i !== ci),
+                                      })
+                                    }
+                                    className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] hover:text-[var(--coral)] disabled:opacity-30"
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <select
+                                    value={c.type || 'text'}
+                                    onChange={(e) => {
+                                      const t = e.target.value as 'text' | 'number' | 'date' | 'time' | 'select'
+                                      patchCol({
+                                        type: t,
+                                        options: t === 'select' ? c.options || ['✓', '✕'] : undefined,
+                                      })
+                                    }}
+                                    className="af-select min-h-[32px] flex-1 px-2 py-0.5 text-[12px]"
+                                  >
+                                    <option value="text">文字</option>
+                                    <option value="number">數字</option>
+                                    <option value="date">日期</option>
+                                    <option value="time">時間</option>
+                                    <option value="select">選項／打勾</option>
+                                  </select>
+                                  <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[12px]">
+                                    <input
+                                      type="checkbox"
+                                      checked={!!c.req}
+                                      onChange={(e) => patchCol({ req: e.target.checked })}
+                                      className="size-3.5 accent-[var(--accent)]"
+                                    />
+                                    必填
+                                  </label>
+                                </div>
+                                {c.type === 'select' && (
+                                  <input
+                                    type="text"
+                                    value={(c.options || []).join('、')}
+                                    placeholder="選項以「、」分隔，例：✓、×"
+                                    onChange={(e) =>
+                                      patchCol({
+                                        options: e.target.value
+                                          .split(/[、,，]+/)
+                                          .map((s) => s.trim())
+                                          .filter(Boolean),
+                                      })
+                                    }
+                                    className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                  />
+                                )}
+                                {c.type === 'number' && (
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <input
+                                      type="number"
+                                      step="any"
+                                      placeholder="最小值"
+                                      value={c.min ?? ''}
+                                      onChange={(e) =>
+                                        patchCol({
+                                          min: e.target.value === '' ? undefined : Number(e.target.value),
+                                        })
+                                      }
+                                      className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                    />
+                                    <input
+                                      type="number"
+                                      step="any"
+                                      placeholder="最大值"
+                                      value={c.max ?? ''}
+                                      onChange={(e) =>
+                                        patchCol({
+                                          max: e.target.value === '' ? undefined : Number(e.target.value),
+                                        })
+                                      }
+                                      className="af-input min-h-[30px] px-2 py-0.5 text-[12px]"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
                           <label className="flex flex-col gap-1">
                             <span className="text-[12px] text-[var(--mute)]">固定列（留白＝可加列）</span>
                             <input

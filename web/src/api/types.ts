@@ -281,3 +281,36 @@ export interface ExportFileItem {
   name: string
   url: string
 }
+
+export interface FieldRuleItem {
+  k: string
+  label: string
+  section: string
+  type: string
+  rules: {
+    req?: boolean
+    min?: string | number
+    max?: string | number
+    int?: boolean
+    maxLen?: string | number
+    digits?: boolean
+    pattern?: string
+    patternMsg?: string
+  }
+}
+
+export interface FieldRulesPayload {
+  name: string
+  fields: FieldRuleItem[]
+}
+
+export interface SyncCalendarResult {
+  created?: number
+  updated?: number
+  removed?: number
+  calendar?: string
+  shared?: string[]
+  noEmail?: string[]
+  shareNoEmail?: string[]
+  shareErrors?: string[]
+}
