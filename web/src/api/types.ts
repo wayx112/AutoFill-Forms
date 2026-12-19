@@ -1,0 +1,283 @@
+import type { FormSchema, RecordData } from '@/schemas/formSchema'
+
+export interface SessionInfo {
+  token: string
+  id: string
+  name: string
+  role: string
+  level?: number
+}
+
+export interface BootOpts {
+  roomy?: boolean
+  tickAll?: boolean
+  allReq?: boolean
+  calOn?: boolean
+  remindSys?: boolean
+  showSys?: boolean
+}
+
+export interface BootData {
+  who: {
+    id: string
+    name: string
+    role: string
+    level: number
+    titles: string
+  }
+  org: string
+  opts: BootOpts
+  can: {
+    review: boolean
+    overview: boolean
+    admin: boolean
+  }
+  today: string
+  aliases: Record<string, string>
+  todo?: TodoData
+}
+
+export interface TodoCardItem {
+  no: string
+  name: string
+  cycle: string
+  label: string
+  item?: string
+  due?: string
+  days?: number
+  status?: string
+  summary?: string
+  id?: string
+  pa?: string
+  group?: boolean
+}
+
+export interface TodoData {
+  overdue: TodoCardItem[]
+  today: TodoCardItem[]
+  soon: TodoCardItem[]
+  later: TodoCardItem[]
+  draft: TodoCardItem[]
+  back: TodoCardItem[]
+  events: { no: string; name: string; cycle: string; item?: string }[]
+  reviews: number
+}
+
+export interface FormListItem {
+  no: string
+  item: string
+  name: string
+  cycles: string[]
+  resp: string
+  sup?: string
+  assignees: string[]
+  ready: boolean
+  event: boolean
+  mine: boolean
+  sys?: boolean
+  note?: string
+}
+
+export interface OpenFormData {
+  form: FormListItem & {
+    reviewers: string[]
+    monthExport?: boolean
+  }
+  canFill: boolean
+  periods: {
+    cycle: string
+    label: string
+    due: string
+    late?: boolean
+    status?: string
+    by?: string
+    id?: string
+    pa?: string
+  }[]
+  records: {
+    id: string
+    label: string
+    summary?: string
+    status?: string
+    byName?: string
+  }[]
+}
+
+export interface RecordHistoryItem {
+  at?: string
+  by?: string
+  role?: string
+  act?: string
+  msg?: string
+  diffs?: string[]
+}
+
+export interface OpenRecordData {
+  form: {
+    no: string
+    name: string
+    event?: boolean
+    item?: string
+  }
+  rec: {
+    id?: string
+    cycle?: string
+    label?: string
+    due?: string
+    status?: string
+    byName?: string
+    updated?: string
+    submitted?: string
+    reviewer?: string
+    reviewed?: string
+    checker?: string
+    checked?: string
+    comment?: string
+    history?: RecordHistoryItem[]
+  }
+  schema: FormSchema
+  data: RecordData
+  staff: { name: string; title: string }[]
+  can: {
+    edit: boolean
+    coedit?: boolean
+    comment?: boolean
+    review: boolean
+    export: boolean
+    del: boolean
+  }
+  prev?: {
+    label: string
+    by: string
+    data: RecordData
+  } | null
+}
+
+export interface ReviewItem {
+  id: string
+  name: string
+  label: string
+  summary?: string
+  status: string
+  byName: string
+  submitted?: string
+  reviewer?: string
+  reviewed?: string
+  comment?: string
+}
+
+export interface OverviewData {
+  tot: {
+    forms: number
+    done: number
+    late: number
+    unassigned: number
+    review: number
+  }
+  rows: {
+    no: string
+    item: string
+    name: string
+    cycles: string[]
+    ready: boolean
+    event: boolean
+    count?: number
+    cur: { label: string; status: string }[]
+    late: number
+    assignees: string[]
+  }[]
+}
+
+export interface StaffMember {
+  row: number
+  name: string
+  title: string
+  campus: string
+  dept: string
+  id: string
+  role: string
+  titles: string
+  email: string
+  on: boolean
+  hasPw: boolean
+  hasCode?: boolean
+  last?: string
+}
+
+export interface StaffPageData {
+  list: StaffMember[]
+  campuses: string[]
+  org?: string
+}
+
+export interface FirstCodeResult {
+  name: string
+  id: string
+  code: string
+  expires: string
+  emailed?: boolean
+}
+
+export interface DutyItem {
+  title: string
+  resp: number
+  respSys?: number
+  sup: number
+  people: number[]
+}
+
+export interface DutiesPageData {
+  duties: DutyItem[]
+  staff: StaffMember[]
+}
+
+export interface FormConfigItem {
+  no: string
+  item: string
+  name: string
+  cycles: string[]
+  resp: string
+  sup: string
+  sys: boolean
+  hasSchema: boolean
+  ready: boolean
+  tpl?: string
+  tplName?: string
+  tplType?: string
+  fmt: string
+  sched?: {
+    start?: string
+    interval?: string
+    dom?: string
+    md?: string
+  }
+  schedText?: string
+  assign?: { fill: string; review: string } | null
+  assignees: string[]
+  reviewers: string[]
+}
+
+export interface FormSchemaPayload {
+  no: string
+  name: string
+  hasRecords: boolean
+  hasCustom: boolean
+  ready: boolean
+  schema: FormSchema
+  builtInPresets: { name: string; schema: FormSchema }[]
+}
+
+export interface SettingsPageData {
+  values: Record<string, string>
+  notes: Record<string, string>
+  url?: string
+  trigger?: boolean
+  calendar?: string
+  quota: number
+  worker?: string
+}
+
+export interface ExportFileItem {
+  name: string
+  url: string
+}

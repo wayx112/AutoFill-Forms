@@ -1,0 +1,1158 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Code2,
+  Copy,
+  FileCode2,
+  Monitor,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react'
+import { apiCall, formatError } from '@/api/client'
+import type { FormSchemaPayload } from '@/api/types'
+import {
+  extractPlaceholders,
+  FIELD_TYPE_LABELS,
+  FIELD_TYPES,
+  FormSchemaZ,
+  type FieldDef,
+  type FieldType,
+  type FormSchema,
+  type RecordData,
+} from '@/schemas/formSchema'
+import { ActionBtn, PageSkeleton } from '@/components/ui/Adaptive'
+import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+import { toast } from '@/components/ui/toast'
+import { DynamicFormRenderer } from '@/features/record/DynamicFormRenderer'
+
+interface FormBuilderModalProps {
+  formNo: string
+  formName: string
+  hasTpl?: boolean
+  today: string
+  onClose: () => void
+  onSaved: () => void
+}
+
+function makeDefaultField(type: FieldType, existingKeys: Set<string>): FieldDef {
+  let n = existingKeys.size + 1
+  while (existingKeys.has(`f${n}`)) n++
+  const k = `f${n}`
+  const base: FieldDef = { k, label: FIELD_TYPE_LABELS[type], type }
+  if (type === 'radio' || type === 'checks' || type === 'select') {
+    return { ...base, options: ['選項一', '選項二'] }
+  }
+  if (type === 'checklist') {
+    return {
+      ...base,
+      options: ['正常', '異常'],
+      noteOn: '異常',
+      req: true,
+      items: [
+        { k: 'c1', g: '檢查分組', label: '檢查項目一' },
+        { k: 'c2', g: '檢查分組', label: '檢查項目二' },
+      ],
+    }
+  }
+  if (type === 'table') {
+    return {
+      ...base,
+      add: true,
+      wide: true,
+      cols: [
+        { k: 'col1', label: '項目', type: 'text' },
+        { k: 'col2', label: '結果', type: 'select', options: ['✓', '✕'] },
+      ],
+    }
+  }
+  if (type === 'note') {
+    return { ...base, label: '填寫說明', text: '請依實際巡檢結果填寫。', wide: true }
+  }
+  return base
+}
+
+export function FormBuilderModal({
+  formNo,
+  formName,
+  hasTpl = false,
+  today,
+  onClose,
+  onSaved,
+}: FormBuilderModalProps) {
+  const [payload, setPayload] = useState<FormSchemaPayload | null>(null)
+  const [schema, setSchema] = useState<FormSchema>({
+    sections: [{ title: '基本資料', fields: [] }],
+  })
+  const [enableReady, setEnableReady] = useState(true)
+  const [selSec, setSelSec] = useState(0)
+  const [selField, setSelField] = useState<number | null>(0)
+  const [rightTab, setRightTab] = useState<'props' | 'tokens' | 'json'>('props')
+  const [canvasMode, setCanvasMode] = useState<'desktop' | 'mobile'>('desktop')
+  const [zoom, setZoom] = useState<75 | 85 | 100>(85)
+  const [previewData, setPreviewData] = useState<RecordData>({})
+  const [jsonDraft, setJsonDraft] = useState('')
+  const [bulkChecklistText, setBulkChecklistText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [parsing, setParsing] = useState(false)
+  const [parseDone, setParseDone] = useState(0)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  useEffect(() => {
+    let alive = true
+    apiCall<FormSchemaPayload>('getFormSchema', formNo)
+      .then((res) => {
+        if (!alive) return
+        setPayload(res)
+        setSchema(res.schema)
+        setEnableReady(res.ready || !res.hasCustom)
+        setSelSec(0)
+        setSelField(res.schema.sections[0]?.fields.length ? 0 : null)
+        setJsonDraft(JSON.stringify(res.schema, null, 2))
+      })
+      .catch((e) => {
+        if (alive) setErr(formatError(e))
+      })
+    return () => {
+      alive = false
+    }
+  }, [formNo])
+
+  const allFieldKeys = useMemo(() => {
+    const set = new Set<string>()
+    schema.sections.forEach((s) => s.fields.forEach((f) => set.add(f.k)))
+    return set
+  }, [schema])
+
+  const allFieldsFlat = useMemo(
+    () => schema.sections.flatMap((s) => s.fields),
+    [schema],
+  )
+
+  const currentSection = schema.sections[selSec]
+  const currentField =
+    currentSection && selField != null ? currentSection.fields[selField] || null : null
+
+  function updateSchema(next: FormSchema) {
+    setSchema(next)
+    setJsonDraft(JSON.stringify(next, null, 2))
+    setErr('')
+  }
+
+  function updateSection(si: number, patch: Partial<FormSchema['sections'][number]>) {
+    const nextSecs = schema.sections.map((s, i) => (i === si ? { ...s, ...patch } : s))
+    updateSchema({ ...schema, sections: nextSecs })
+  }
+
+  function updateField(si: number, fi: number, patch: Partial<FieldDef>) {
+    const sec = schema.sections[si]
+    if (!sec) return
+    const nextFields = sec.fields.map((f, i) => (i === fi ? { ...f, ...patch } : f))
+    updateSection(si, { fields: nextFields })
+  }
+
+  function addSection() {
+    const nextSecs = [...schema.sections, { title: `新區段 ${schema.sections.length + 1}`, fields: [] }]
+    updateSchema({ ...schema, sections: nextSecs })
+    setSelSec(nextSecs.length - 1)
+    setSelField(null)
+  }
+
+  function removeSection(si: number) {
+    if (schema.sections.length <= 1) {
+      toast.error('至少需要保留一個區段')
+      return
+    }
+    const nextSecs = schema.sections.filter((_, i) => i !== si)
+    updateSchema({ ...schema, sections: nextSecs })
+    setSelSec(Math.max(0, si - 1))
+    setSelField(null)
+  }
+
+  function addField(type: FieldType) {
+    const sec = schema.sections[selSec]
+    if (!sec) return
+    const fd = makeDefaultField(type, allFieldKeys)
+    const nextFields = [...sec.fields, fd]
+    updateSection(selSec, { fields: nextFields })
+    setSelField(nextFields.length - 1)
+    setRightTab('props')
+  }
+
+  function moveField(si: number, fi: number, dir: -1 | 1) {
+    const sec = schema.sections[si]
+    if (!sec) return
+    const to = fi + dir
+    if (to < 0 || to >= sec.fields.length) return
+    const next = [...sec.fields]
+    ;[next[fi], next[to]] = [next[to], next[fi]]
+    updateSection(si, { fields: next })
+    setSelField(to)
+  }
+
+  function deleteField(si: number, fi: number) {
+    const sec = schema.sections[si]
+    if (!sec) return
+    const next = sec.fields.filter((_, i) => i !== fi)
+    updateSection(si, { fields: next })
+    setSelField(next.length ? Math.min(fi, next.length - 1) : null)
+  }
+
+  function selectFieldByKey(key: string) {
+    for (let si = 0; si < schema.sections.length; si++) {
+      const fi = schema.sections[si].fields.findIndex((f) => f.k === key)
+      if (fi >= 0) {
+        setSelSec(si)
+        setSelField(fi)
+        setRightTab('props')
+        return
+      }
+    }
+  }
+
+  function applyBulkChecklist() {
+    if (!currentField || currentField.type !== 'checklist' || selField == null) return
+    const lines = bulkChecklistText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    if (!lines.length) return
+    const existing = currentField.items || []
+    let idx = existing.length + 1
+    let lastGroup = existing[existing.length - 1]?.g || ''
+    const added = lines.map((line) => {
+      const parts = line.split(/[｜|]/).map((s) => s.trim())
+      let g = lastGroup
+      let label = line
+      if (parts.length >= 2) {
+        g = parts[0]
+        lastGroup = g
+        label = parts.slice(1).join('｜')
+      }
+      return { k: `i${idx++}`, g: g || undefined, label }
+    })
+    updateField(selSec, selField, { items: [...existing, ...added] })
+    setBulkChecklistText('')
+    toast.success(`已批次加入 ${added.length} 個檢查項目`)
+  }
+
+  function applyJsonImport() {
+    try {
+      const raw = JSON.parse(jsonDraft)
+      const parsed = FormSchemaZ.safeParse(raw)
+      if (!parsed.success) {
+        setErr(parsed.error.issues.map((i) => i.message).join('；'))
+        return
+      }
+      setSchema(parsed.data)
+      setSelSec(0)
+      setSelField(parsed.data.sections[0]?.fields.length ? 0 : null)
+      setErr('')
+      toast.success('已套用 JSON 欄位設定')
+    } catch {
+      setErr('JSON 語法有誤，請檢查引號與逗號')
+    }
+  }
+
+  async function handleParseTemplate() {
+    setParsing(true)
+    setErr('')
+    try {
+      const res = await apiCall<{ schema?: FormSchema; sections?: FormSchema['sections'] }>(
+        'parseTemplateSchema',
+        formNo,
+      )
+      const nextSchema = res?.schema || (res?.sections ? { sections: res.sections } : null)
+      if (!nextSchema || !nextSchema.sections?.length) {
+        toast.info('範本中未解析到可用欄位，請手動調整')
+        return
+      }
+      updateSchema(nextSchema)
+      setSelSec(0)
+      setSelField(nextSchema.sections[0]?.fields.length ? 0 : null)
+      setParseDone((n) => n + 1)
+      const totalFields = nextSchema.sections.reduce((acc, s) => acc + s.fields.length, 0)
+      toast.success(`已從範本解析 ${totalFields} 個欄位`)
+    } catch (e) {
+      const msg = formatError(e)
+      setErr(msg)
+      toast.error(msg)
+    } finally {
+      setParsing(false)
+    }
+  }
+
+  async function handleSave() {
+    const parsed = FormSchemaZ.safeParse(schema)
+    if (!parsed.success) {
+      const msg = parsed.error.issues.map((i) => i.message).join('；')
+      setErr(msg)
+      toast.error(msg)
+      return
+    }
+    setSaving(true)
+    setErr('')
+    try {
+      await apiCall('saveFormSchema', {
+        no: formNo,
+        schema: parsed.data,
+        enableReady,
+      })
+      toast.success('已儲存表單欄位設定')
+      onSaved()
+      onClose()
+    } catch (e) {
+      const msg = formatError(e)
+      setErr(msg)
+      toast.error(msg)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const placeholders = useMemo(() => extractPlaceholders(schema), [schema])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[4px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      {/* 小螢幕提醒：僅開放電腦端操作 */}
+      <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[22px] border border-[var(--popborder)] bg-[var(--surface)] p-6 text-center shadow-2xl lg:hidden">
+        <Monitor className="size-10 text-[var(--accent)]" />
+        <h3 className="m-0 text-[20px] font-bold text-[var(--ink)]">請在電腦上使用欄位建構器</h3>
+        <p className="m-0 text-[15px] text-[var(--mute)]">
+          視覺化表單欄位建構器採用三欄創作視窗設計，需在寬度 1024px 以上的電腦螢幕操作。
+        </p>
+        <ActionBtn variant="primary" size="md" onClick={onClose}>
+          返回
+        </ActionBtn>
+      </div>
+
+      {/* 電腦端懸浮 Studio 創作視窗 */}
+      <div className="hidden h-[min(90vh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[22px] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
+        {/* 頂部 Studio 標題列 */}
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-5 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex items-center gap-1.5" aria-hidden="true">
+              <span className="size-2.5 rounded-full bg-[#ef6b64]" />
+              <span className="size-2.5 rounded-full bg-[#f5b942]" />
+              <span className="size-2.5 rounded-full bg-[#53c25f]" />
+            </span>
+            <Sparkles className="size-4 shrink-0 text-[var(--accent)]" />
+            <div className="min-w-0">
+              <h2 className="m-0 truncate text-[17px] font-bold text-[var(--ink)]">
+                表單欄位建構器：{formName}
+              </h2>
+              {payload?.hasRecords && (
+                <p className="m-0 text-[12px] text-[var(--warn)]">
+                  已有歷史填寫紀錄：請避免修改既有欄位代號（k）以免舊資料對不上。
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {payload && payload.builtInPresets.length > 0 && (
+              <select
+                aria-label="從範本複製結構"
+                defaultValue=""
+                onChange={(e) => {
+                  const preset = payload.builtInPresets.find((p) => p.name === e.target.value)
+                  if (preset) {
+                    updateSchema(JSON.parse(JSON.stringify(preset.schema)))
+                    setSelSec(0)
+                    setSelField(0)
+                    toast.info(`已套用「${preset.name}」欄位結構`)
+                  }
+                  e.target.value = ''
+                }}
+                className="af-select min-h-[38px] w-auto max-w-[200px] py-1 text-[13px]"
+              >
+                <option value="">複製既有表單結構…</option>
+                {payload.builtInPresets.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--soft)] px-3 py-1.5 text-[13px] font-semibold">
+              <input
+                type="checkbox"
+                checked={enableReady}
+                onChange={(e) => setEnableReady(e.target.checked)}
+                className="size-4 accent-[var(--accent)]"
+              />
+              開放填寫
+            </label>
+
+            <ActionPill sm>
+              {hasTpl && (
+                <ActionPillBtn
+                  loading={parsing}
+                  doneTick={parseDone}
+                  doneLabel="已解析"
+                  icon={<Wand2 className="size-4" />}
+                  label={parsing ? '解析中…' : '從範本解析'}
+                  onClick={() => void handleParseTemplate()}
+                />
+              )}
+              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
+              <ActionPillBtn
+                variant="primary"
+                defaultOpen
+                disabled={saving || !payload}
+                icon={<Save className="size-4" />}
+                label={saving ? '儲存中…' : '儲存'}
+                onClick={() => void handleSave()}
+              />
+            </ActionPill>
+          </div>
+        </div>
+
+        {err && (
+          <div className="border-b border-[var(--coral)]/30 bg-[var(--coralbg)] px-5 py-2 text-[13px] font-semibold text-[var(--coral)]">
+            ！{err}
+          </div>
+        )}
+
+        {!payload ? (
+          <div className="p-6">
+            <PageSkeleton />
+          </div>
+        ) : (
+          <div className="grid min-h-0 flex-1 grid-cols-[256px_minmax(0,1fr)_350px]">
+            {/* 左欄：區段與欄位大綱 */}
+            <aside className="flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
+              <div className="flex items-center justify-between">
+                <b className="text-[14px] text-[var(--ink)]">區段與欄位</b>
+                <button
+                  type="button"
+                  onClick={addSection}
+                  className="af-btn af-btn-tinted min-h-[32px] px-2.5 py-1 text-[12px]"
+                >
+                  <Plus className="size-3.5" />
+                  加區段
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {schema.sections.map((sec, si) => (
+                  <div
+                    key={si}
+                    className={`rounded-2xl border p-2.5 ${
+                      si === selSec
+                        ? 'border-[var(--accent)] bg-[var(--lime)]/30'
+                        : 'border-[var(--line)] bg-[var(--bg)]'
+                    }`}
+                  >
+                    <div className="mb-1.5 flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={sec.title}
+                        onFocus={() => setSelSec(si)}
+                        onChange={(e) => updateSection(si, { title: e.target.value })}
+                        className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-[14px] font-bold text-[var(--ink)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label="刪除區段"
+                        onClick={() => removeSection(si)}
+                        className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[var(--mute)] hover:bg-[var(--coralbg)] hover:text-[var(--coral)]"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      {sec.fields.map((fd, fi) => {
+                        const active = si === selSec && fi === selField
+                        return (
+                          <div
+                            key={`${fd.k}-${fi}`}
+                            onClick={() => {
+                              setSelSec(si)
+                              setSelField(fi)
+                              setRightTab('props')
+                            }}
+                            className={`flex cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-[13px] transition ${
+                              active
+                                ? 'bg-[var(--accent)] text-[var(--onaccent)]'
+                                : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate font-medium">
+                              {fd.label || fd.k}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="上移"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                moveField(si, fi, -1)
+                              }}
+                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                            >
+                              <ArrowUp className="size-3" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="下移"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                moveField(si, fi, 1)
+                              }}
+                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                            >
+                              <ArrowDown className="size-3" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="刪除欄位"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                deleteField(si, fi)
+                              }}
+                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 新增欄位積木 */}
+              <div className="border-t border-[var(--line)] pt-2.5">
+                <p className="mt-0 mb-1.5 text-[12px] font-semibold text-[var(--mute)]">
+                  加入欄位到「{currentSection?.title}」：
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {FIELD_TYPES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => addField(t)}
+                      className="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--lime)]"
+                    >
+                      ＋{FIELD_TYPE_LABELS[t].split('（')[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </aside>
+
+            {/* 中欄：點陣畫布即時預覽（點欄位可直接選取） */}
+            <section
+              className="flex min-w-0 flex-col overflow-hidden bg-[var(--bg)]"
+              style={{
+                backgroundImage: 'radial-gradient(var(--line) 1px, transparent 1px)',
+                backgroundSize: '18px 18px',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/90 px-4 py-2 text-[13px]">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCanvasMode('desktop')}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold ${
+                      canvasMode === 'desktop'
+                        ? 'bg-[var(--lime)] text-[var(--accent)]'
+                        : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
+                    }`}
+                  >
+                    <Monitor className="size-3.5" />
+                    電腦
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCanvasMode('mobile')}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold ${
+                      canvasMode === 'mobile'
+                        ? 'bg-[var(--lime)] text-[var(--accent)]'
+                        : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
+                    }`}
+                  >
+                    <Smartphone className="size-3.5" />
+                    手機
+                  </button>
+                </div>
+
+                <span className="text-[12px] text-[var(--mute)]">點選畫布欄位可直接編輯屬性</span>
+
+                <div className="flex items-center gap-1">
+                  {([75, 85, 100] as const).map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={() => setZoom(z)}
+                      className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
+                        zoom === z
+                          ? 'bg-[var(--lime)] text-[var(--accent)]'
+                          : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
+                      }`}
+                    >
+                      {z}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="flex-1 overflow-auto p-5"
+                onClick={(e) => {
+                  const node = (e.target as HTMLElement).closest<HTMLElement>('[data-field-key]')
+                  const fk = node?.dataset.fieldKey?.split(':')[0]
+                  if (fk) selectFieldByKey(fk)
+                }}
+              >
+                <div
+                  className="mx-auto origin-top transition-all"
+                  style={{
+                    width: canvasMode === 'mobile' ? '390px' : '100%',
+                    maxWidth: canvasMode === 'mobile' ? '390px' : '900px',
+                    transform: zoom === 100 ? undefined : `scale(${zoom / 100})`,
+                    transformOrigin: 'top center',
+                  }}
+                >
+                  <DynamicFormRenderer
+                    schema={schema}
+                    data={previewData}
+                    readOnly={false}
+                    today={today}
+                    staff={[
+                      { name: '王又生', title: '儲備副主任' },
+                      { name: '李婕瑀', title: '護理師' },
+                    ]}
+                    onChange={setPreviewData}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* 右欄：屬性檢查器 / Word 佔位符 / JSON */}
+            <aside className="flex flex-col gap-3 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4">
+              <div className="flex items-center gap-1 rounded-full bg-[var(--fill)] p-1">
+                {(
+                  [
+                    { k: 'props', label: '屬性', icon: SlidersHorizontal },
+                    { k: 'tokens', label: '佔位符', icon: FileCode2 },
+                    { k: 'json', label: 'JSON', icon: Code2 },
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon
+                  const active = rightTab === tab.k
+                  return (
+                    <button
+                      key={tab.k}
+                      type="button"
+                      onClick={() => setRightTab(tab.k)}
+                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1.5 text-[13px] font-semibold transition ${
+                        active
+                          ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm'
+                          : 'bg-transparent text-[var(--mute)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      <Icon className="size-3.5" />
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {rightTab === 'props' && (
+                <>
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--mute)]">
+                    <input
+                      type="checkbox"
+                      checked={!!schema.monthExport}
+                      onChange={(e) => updateSchema({ ...schema, monthExport: e.target.checked })}
+                      className="size-4 accent-[var(--accent)]"
+                    />
+                    每日表支援月彙整輸出
+                  </label>
+
+                  {!currentField || selField == null ? (
+                    <div className="rounded-2xl bg-[var(--soft)] p-6 text-center text-[14px] text-[var(--mute)]">
+                      點選左側大綱或中間畫布欄位，即可編輯屬性。
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[13px] font-semibold">欄位標題</span>
+                        <input
+                          type="text"
+                          value={currentField.label}
+                          onChange={(e) => updateField(selSec, selField, { label: e.target.value })}
+                          className="af-input min-h-[40px] text-[14px]"
+                        />
+                      </label>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[13px] font-semibold">代號（k）</span>
+                          <input
+                            type="text"
+                            value={currentField.k}
+                            onChange={(e) => updateField(selSec, selField, { k: e.target.value.trim() })}
+                            className="af-input min-h-[40px] font-mono text-[13px]"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[13px] font-semibold">類型</span>
+                          <select
+                            value={currentField.type || 'text'}
+                            onChange={(e) =>
+                              updateField(selSec, selField, { type: e.target.value as FieldType })
+                            }
+                            className="af-select min-h-[40px] text-[13px]"
+                          >
+                            {FIELD_TYPES.map((t) => (
+                              <option key={t} value={t}>
+                                {FIELD_TYPE_LABELS[t].split('（')[0]}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[13px] font-semibold">自動帶入</span>
+                        <select
+                          value={currentField.auto || ''}
+                          onChange={(e) =>
+                            updateField(selSec, selField, {
+                              auto: (e.target.value || undefined) as FieldDef['auto'],
+                            })
+                          }
+                          className="af-select min-h-[40px] text-[13px]"
+                        >
+                          <option value="">不自動帶入</option>
+                          <option value="me">登入者姓名</option>
+                          <option value="today">今天日期</option>
+                          <option value="now">現在時間</option>
+                        </select>
+                      </label>
+
+                      <div className="flex flex-wrap gap-3">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={!!currentField.req}
+                            onChange={(e) => updateField(selSec, selField, { req: e.target.checked })}
+                            className="size-4 accent-[var(--accent)]"
+                          />
+                          必填
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={!!currentField.wide}
+                            onChange={(e) => updateField(selSec, selField, { wide: e.target.checked })}
+                            className="size-4 accent-[var(--accent)]"
+                          />
+                          佔滿整列
+                        </label>
+                        {currentField.type === 'staff' && (
+                          <label className="flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={!!currentField.multi}
+                              onChange={(e) => updateField(selSec, selField, { multi: e.target.checked })}
+                              className="size-4 accent-[var(--accent)]"
+                            />
+                            複選
+                          </label>
+                        )}
+                      </div>
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[13px] font-semibold">提示文字</span>
+                        <input
+                          type="text"
+                          value={currentField.hint || ''}
+                          onChange={(e) =>
+                            updateField(selSec, selField, { hint: e.target.value || undefined })
+                          }
+                          className="af-input min-h-[40px] text-[14px]"
+                        />
+                      </label>
+
+                      {currentField.type === 'note' && (
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[13px] font-semibold">說明內容</span>
+                          <textarea
+                            value={currentField.text || ''}
+                            onChange={(e) => updateField(selSec, selField, { text: e.target.value })}
+                            className="af-textarea min-h-[84px] text-[14px]"
+                          />
+                        </label>
+                      )}
+
+                      {(currentField.type === 'number' || !currentField.type || currentField.type === 'text') && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[13px] font-semibold">單位</span>
+                            <input
+                              type="text"
+                              value={currentField.unit || ''}
+                              onChange={(e) =>
+                                updateField(selSec, selField, { unit: e.target.value || undefined })
+                              }
+                              className="af-input min-h-[38px] text-[13px]"
+                            />
+                          </label>
+                          {currentField.type === 'number' ? (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[12px] font-semibold">最小</span>
+                                <input
+                                  type="number"
+                                  value={currentField.min ?? ''}
+                                  onChange={(e) =>
+                                    updateField(selSec, selField, {
+                                      min: e.target.value === '' ? undefined : Number(e.target.value),
+                                    })
+                                  }
+                                  className="af-input min-h-[38px] px-2 text-[13px]"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[12px] font-semibold">最大</span>
+                                <input
+                                  type="number"
+                                  value={currentField.max ?? ''}
+                                  onChange={(e) =>
+                                    updateField(selSec, selField, {
+                                      max: e.target.value === '' ? undefined : Number(e.target.value),
+                                    })
+                                  }
+                                  className="af-input min-h-[38px] px-2 text-[13px]"
+                                />
+                              </label>
+                            </div>
+                          ) : (
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[13px] font-semibold">最多字數</span>
+                              <input
+                                type="number"
+                                value={currentField.maxLen ?? ''}
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    maxLen: e.target.value ? Number(e.target.value) : undefined,
+                                  })
+                                }
+                                className="af-input min-h-[38px] text-[13px]"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      )}
+
+                      {(currentField.type === 'radio' ||
+                        currentField.type === 'checks' ||
+                        currentField.type === 'select' ||
+                        currentField.type === 'checklist') && (
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[13px] font-semibold">選項（用「、」分隔）</span>
+                          <input
+                            type="text"
+                            value={(currentField.options || []).join('、')}
+                            onChange={(e) =>
+                              updateField(selSec, selField, {
+                                options: e.target.value
+                                  .split(/[、,，\n]+/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean),
+                              })
+                            }
+                            className="af-input min-h-[40px] text-[13px]"
+                          />
+                        </label>
+                      )}
+
+                      {currentField.type === 'checklist' && (
+                        <div className="flex flex-col gap-2.5 rounded-2xl bg-[var(--bg)] p-3">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[12px] font-semibold">異常必填說明值</span>
+                            <input
+                              type="text"
+                              value={currentField.noteOn || ''}
+                              onChange={(e) =>
+                                updateField(selSec, selField, { noteOn: e.target.value || undefined })
+                              }
+                              placeholder="例：異常"
+                              className="af-input min-h-[36px] text-[13px]"
+                            />
+                          </label>
+                          <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+                            {(currentField.items || []).map((it, ii) => (
+                              <div key={it.k} className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={it.g || ''}
+                                  placeholder="分組"
+                                  onChange={(e) => {
+                                    const next = (currentField.items || []).map((x, idx) =>
+                                      idx === ii ? { ...x, g: e.target.value || undefined } : x,
+                                    )
+                                    updateField(selSec, selField, { items: next })
+                                  }}
+                                  className="af-input min-h-[34px] w-16 px-2 py-0.5 text-[12px]"
+                                />
+                                <input
+                                  type="text"
+                                  value={it.label}
+                                  onChange={(e) => {
+                                    const next = (currentField.items || []).map((x, idx) =>
+                                      idx === ii ? { ...x, label: e.target.value } : x,
+                                    )
+                                    updateField(selSec, selField, { items: next })
+                                  }}
+                                  className="af-input min-h-[34px] flex-1 px-2 py-0.5 text-[12px]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = (currentField.items || []).filter((_, idx) => idx !== ii)
+                                    updateField(selSec, selField, { items: next })
+                                  }}
+                                  className="grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] hover:text-[var(--coral)]"
+                                >
+                                  <Trash2 className="size-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                          <textarea
+                            value={bulkChecklistText}
+                            onChange={(e) => setBulkChecklistText(e.target.value)}
+                            placeholder={'批次貼上（每行一項，可寫 分組｜項目）'}
+                            className="af-textarea min-h-[64px] text-[12px]"
+                          />
+                          <ActionBtn variant="tinted" size="sm" onClick={applyBulkChecklist}>
+                            批次加入項目
+                          </ActionBtn>
+                        </div>
+                      )}
+
+                      {currentField.type === 'table' && (
+                        <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[13px] font-semibold">表格欄位</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cols = currentField.cols || []
+                                updateField(selSec, selField, {
+                                  cols: [
+                                    ...cols,
+                                    { k: `c${cols.length + 1}`, label: `欄位 ${cols.length + 1}`, type: 'text' },
+                                  ],
+                                })
+                              }}
+                              className="af-btn af-btn-tinted min-h-[30px] px-2.5 py-0.5 text-[12px]"
+                            >
+                              ＋ 加欄
+                            </button>
+                          </div>
+                          {(currentField.cols || []).map((c, ci) => (
+                            <div key={ci} className="grid grid-cols-[1fr_1fr_auto] gap-1">
+                              <input
+                                type="text"
+                                value={c.label}
+                                onChange={(e) => {
+                                  const next = (currentField.cols || []).map((x, i) =>
+                                    i === ci ? { ...x, label: e.target.value } : x,
+                                  )
+                                  updateField(selSec, selField, { cols: next })
+                                }}
+                                className="af-input min-h-[34px] px-2 py-0.5 text-[12px]"
+                              />
+                              <select
+                                value={c.type || 'text'}
+                                onChange={(e) => {
+                                  const t = e.target.value as 'text' | 'number' | 'date' | 'time' | 'select'
+                                  const next = (currentField.cols || []).map((x, i) =>
+                                    i === ci
+                                      ? { ...x, type: t, options: t === 'select' ? x.options || ['✓', '✕'] : undefined }
+                                      : x,
+                                  )
+                                  updateField(selSec, selField, { cols: next })
+                                }}
+                                className="af-select min-h-[34px] px-2 py-0.5 text-[12px]"
+                              >
+                                <option value="text">文字</option>
+                                <option value="number">數字</option>
+                                <option value="date">日期</option>
+                                <option value="time">時間</option>
+                                <option value="select">打勾</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateField(selSec, selField, {
+                                    cols: (currentField.cols || []).filter((_, i) => i !== ci),
+                                  })
+                                }
+                                className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)]"
+                              >
+                                <Trash2 className="size-3" />
+                              </button>
+                            </div>
+                          ))}
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[12px] text-[var(--mute)]">固定列（留白＝可加列）</span>
+                            <input
+                              type="text"
+                              value={(currentField.rows || []).join('、')}
+                              onChange={(e) => {
+                                const arr = e.target.value
+                                  .split(/[、,，]+/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean)
+                                updateField(selSec, selField, {
+                                  rows: arr.length ? arr : undefined,
+                                  add: arr.length ? undefined : true,
+                                })
+                              }}
+                              placeholder="例：1樓、2樓、3樓"
+                              className="af-input min-h-[36px] text-[12px]"
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      {/* 條件顯示 */}
+                      <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[12px] font-semibold text-[var(--mute)]">
+                            條件顯示（依其他欄位值）
+                          </span>
+                          <select
+                            value={currentField.show?.k || ''}
+                            onChange={(e) => {
+                              const k = e.target.value
+                              updateField(selSec, selField, {
+                                show: k ? { k, eq: currentField.show?.eq || '' } : undefined,
+                              })
+                            }}
+                            className="af-select min-h-[36px] text-[13px]"
+                          >
+                            <option value="">永遠顯示</option>
+                            {allFieldsFlat
+                              .filter((x) => x.k !== currentField.k && x.type !== 'note')
+                              .map((x) => (
+                                <option key={x.k} value={x.k}>
+                                  {x.label}（{x.k}）
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        {currentField.show && (
+                          <input
+                            type="text"
+                            placeholder="符合的值（多個用、隔開）"
+                            value={
+                              currentField.show.in
+                                ? currentField.show.in.join('、')
+                                : currentField.show.eq || ''
+                            }
+                            onChange={(e) => {
+                              const vals = e.target.value
+                                .split(/[、,，]+/)
+                                .map((s) => s.trim())
+                                .filter(Boolean)
+                              updateField(selSec, selField, {
+                                show:
+                                  vals.length > 1
+                                    ? { k: currentField.show!.k, in: vals }
+                                    : { k: currentField.show!.k, eq: vals[0] || '' },
+                              })
+                            }}
+                            className="af-input min-h-[36px] text-[13px]"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {rightTab === 'tokens' && (
+                <div className="flex flex-col gap-2">
+                  <p className="m-0 text-[13px] text-[var(--mute)]">
+                    點一下即可複製，貼進 Word / Google 文件範本自動帶入：
+                  </p>
+                  {placeholders.map((p) => (
+                    <button
+                      key={p.token}
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(p.token)
+                        toast.success(`已複製 ${p.token}`)
+                      }}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-left hover:bg-[var(--soft)]"
+                    >
+                      <code className="font-mono text-[13px] font-bold text-[var(--accent)]">
+                        {p.token}
+                      </code>
+                      <span className="flex-1 truncate text-[12px] text-[var(--mute)]">{p.desc}</span>
+                      <Copy className="size-3.5 shrink-0 text-[var(--mute)]" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {rightTab === 'json' && (
+                <div className="flex flex-col gap-2.5">
+                  <textarea
+                    value={jsonDraft}
+                    onChange={(e) => setJsonDraft(e.target.value)}
+                    className="af-textarea min-h-[420px] font-mono text-[12px]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <ActionBtn
+                      variant="clear"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(jsonDraft)
+                        toast.success('已複製 JSON')
+                      }}
+                    >
+                      複製
+                    </ActionBtn>
+                    <ActionBtn variant="primary" size="sm" onClick={applyJsonImport}>
+                      套用 JSON
+                    </ActionBtn>
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
