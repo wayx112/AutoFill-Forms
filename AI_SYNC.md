@@ -510,3 +510,8 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **介面合併（`apps-script/Index.html`）**：表單編輯與「新增項次」視窗移除獨立的「負責單位」「督促協助單位」文字框，改為兩個統一欄位：**「填寫人（負責單位）」** 與 **「審核人（督促協助單位）」**。
 - **統一選擇器（`pickStaff`）**：同一支下拉即可選「依單位／職稱（自動對應）」、輸入自訂單位或「指定個別同仁」；選單位時即時在下方顯示對應到的同仁名單。
 - **後端相容（`apps-script/Data.gs`）**：`addFormItem` 支援選擇性傳入 `fill`／`review` 同步寫入「指派」工作表，保留所有既有試算表欄位與 API 相容性。
+
+### 2026-12-19 — Antigravity：修正 Excel 解析權限並以本機 clasp 實際部署 Apps Script（v2.20.2）
+- **根因確認**：GitHub Actions 的 `Deploy Apps Script (clasp)` 因尚未設定 `CLASPRC_JSON`、`APPS_SCRIPT_ID`、`APPS_SCRIPT_DEPLOYMENT_ID` 而每次略過（但 workflow 仍回傳綠燈），導致 Google Apps Script 線上仍停在舊版，尚未套用 v2.20.0 的 `Sync.gs` 修正與範本自動解析。
+- **修正**：`readTemplateBlocks_` 讀取 Excel（Google 試算表）範本時於 `spreadsheets.currentonly` 權限下自動改走已授權的 Drive CSV 匯出 API + `Utilities.parseCsv`；`uploadTemplate` 額外顯式標記 `CAPTURE_.grid[FORMS_SHEET] = 1`。
+- **部署**：透過本機 `scripts/一鍵更新.ps1` 執行 `clasp push --force` 與 `clasp update-deployment` 更新線上 Apps Script Web App。

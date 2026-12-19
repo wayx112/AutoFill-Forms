@@ -1241,10 +1241,27 @@ function readTemplateBlocks_(fileId, mime) {
         blocks.push({ t: 'table', rows: rows });
       }
     }
-  } else if (mime === MimeType.GOOGLE_SHEETS && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.openById) {
-    var sh = SpreadsheetApp.openById(fileId).getSheets()[0];
-    if (sh && sh.getLastRow() > 0) {
-      var vals = sh.getDataRange().getDisplayValues(), curTbl = [];
+  } else if (mime === MimeType.GOOGLE_SHEETS) {
+    var vals = null;
+    try {
+      if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.openById) {
+        var sh = SpreadsheetApp.openById(fileId).getSheets()[0];
+        if (sh && sh.getLastRow() > 0) vals = sh.getDataRange().getDisplayValues();
+      }
+    } catch (e) { vals = null; }
+    // appsscript.json 使用 spreadsheets.currentonly 時，改走已授權的 Drive CSV 匯出讀取 Excel 轉檔內容
+    if (!vals && typeof UrlFetchApp !== 'undefined' && typeof ScriptApp !== 'undefined') {
+      try {
+        var er = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '/export?mimeType=text/csv', {
+          headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+        });
+        if (er.getResponseCode() < 300 && typeof Utilities !== 'undefined' && Utilities.parseCsv) {
+          vals = Utilities.parseCsv(er.getContentText('UTF-8'));
+        }
+      } catch (e2) { vals = null; }
+    }
+    if (vals && vals.length) {
+      var curTbl = [];
       var flush = function () { if (curTbl.length) { blocks.push({ t: 'table', rows: curTbl }); curTbl = []; } };
       vals.forEach(function (r) {
         var nonEmpty = r.filter(function (x) { return String(x || '').trim(); });
@@ -1343,6 +1360,7 @@ function uploadTemplate(o) {
       t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(JSON.stringify(parsed));
       t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
     }
+    if (typeof CAPTURE_ !== 'undefined' && CAPTURE_) CAPTURE_.grid[FORMS_SHEET] = 1;
     log_('上傳範本', f.name, name + (parsedCount ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
     MEMO_ = {};
     return listFormConfig();
