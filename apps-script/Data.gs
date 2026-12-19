@@ -936,9 +936,11 @@ function saveFormSchema(o) {
 
 // ---------- 範本自動解析成表單欄位設定（Word／Excel／PDF／圖片） ----------
 var TPL_SYS_TAGS_ = { 機構名稱: 1, 表單名稱: 1, 期別: 1, 填寫人: 1, 填寫日期: 1, 審核人: 1, 審核日期: 1, 審核意見: 1 };
-var TPL_SKIP_LABELS_ = /^(核章|簽章|簽名|主管核章|主任核章|院長|主任|副主任|單位主管|承辦人|製表|頁次|編號|表單編號|填寫人簽章|家屬／同意人簽章|單位主管審核|主任／院長複核|填寫週期|標記)$/;
+var TPL_SKIP_LABELS_ = /^(核章|簽章|簽名|主管核章|主任核章|院長|主任|副主任|單位主管|承辦人|製表|頁次|編號|表單編號|填寫人簽章|家屬／同意人簽章|單位主管審核|主任／院長複核|填寫週期|標記|檢查項目|查核項目|檢核項目)$/;
 var TPL_OPT_WORDS_ = /^(符合|不符合|正常|異常|是|否|有|無|完成|未完成|已完成|合格|不合格|已完備|需補強|不適用|良|劣|良好|待改善|改善中|✓|✔|×|✕|○|△)$/;
-var TPL_TYPE_BADGE_RE_ = /\s*(?:date\s*[×x]\s*2|time\s*[×x]\s*2|radio\s*\d+選\d+|seg\s*\d+選\d+|tap\s*[✓✔]\s*[\/／]\s*[×✕]|checks\s*複選|select\s*下拉|staff\s*單選|staff\s*多選|number\s*整數|number\s*小數|show\s*條件題|textarea|checklist|pattern|digits|number|select|checks|radio|staff|files|date|time|text|note)\s*$/i;
+var TPL_TAP_CELL_RE_ = /^[✓✔√vV]\s*[\/／]\s*[×✕✗xX]$/;
+var TPL_BOX_CELL_RE_ = /^[□☐○◯◎口]$|^\[\s*\]$/;
+var TPL_TYPE_BADGE_RE_ = /\s*(?:date\s*[×x]\s*2|time\s*[×x]\s*2|radio\s*\d+選\d+|seg\s*\d+選\d+|tap\s*[✓✔√vV]\s*[\/／]\s*[×✕✗xX]|checks\s*複選|select\s*下拉|staff\s*單選|staff\s*多選|number\s*整數|number\s*小數|show\s*條件題|textarea|checklist|pattern|digits|number|select|checks|radio|staff|files|date|time|text|note)\s*$/i;
 
 function tplCleanLabel_(s) {
   var t = String(s || '').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -970,8 +972,8 @@ function tplExtractHint_(rawLabel, sample) {
 }
 function tplBoxOpts_(text) {
   var s = String(text || '').replace(/\n+/g, ' ').trim();
-  if (!/[□☐■☑○◯]/.test(s)) return null;
-  var parts = s.split(/[□☐■☑○◯]/).map(function (x) {
+  if (!/[□☐■☑○◯◎]/.test(s)) return null;
+  var parts = s.split(/[□☐■☑○◯◎]/).map(function (x) {
     return x.replace(/[（(][^）)]*請說明[^）)]*[）)]/g, '').replace(/[（(]選此項[^）)]*[）)]/g, '')
       .replace(/[：:、,，;；()\s]+$/g, '').trim();
   }).filter(function (x) { return x && x.length <= 22 && !/^其他同仁$/.test(x); });
@@ -990,8 +992,8 @@ function tplIsBlankVal_(s) {
   var raw = String(s || '').trim();
   if (!raw) return true;
   if (/^\{\{[^}]+\}\}$/.test(raw)) return true;
-  if (/^[✓✔]\s*[\/／]\s*[×✕]$/.test(raw)) return true;
-  if (/^[□☐○◯]$/.test(raw)) return true;
+  if (TPL_TAP_CELL_RE_.test(raw)) return true;
+  if (TPL_BOX_CELL_RE_.test(raw)) return true;
   if (/^(上午|早班|白天)\s*[／\/]\s*(下午|晚班|夜間)/.test(raw)) return true;
   if (/^(格式|選項|整數限制|數值範圍|一般單行文字|多行文字輸入區|選填多行文字|僅限填寫數字|▼|※|自\s*_|開始\s*_)/.test(raw)) return true;
   if (/YYYY-MM-DD|HH:MM|格式驗證|整數限制|數值範圍|選項[：:]|請選擇|預設今日|最多\s*\d+\s*字|對應系統|僅於上方勾選|僅限填寫數字|多行文字/.test(raw)) return true;
@@ -1225,7 +1227,8 @@ function tplParseTable_(rows, used, secTitle) {
         }
         if (groupCol >= 0 && row[groupCol]) curG = row[groupCol];
         var label = String(row[itemCol] || '').replace(/^\d+[、.．]\s*/, '').trim();
-        if (!label || TPL_SKIP_LABELS_.test(label)) continue;
+        var cleanItLab = tplCleanLabel_(label);
+        if (!cleanItLab || TPL_SKIP_LABELS_.test(cleanItLab)) continue;
         var it = { k: 'i' + (items.length + 1), label: label };
         if (curG) it.g = curG;
         items.push(it);
@@ -1278,14 +1281,17 @@ function tplParseTable_(rows, used, secTitle) {
       head.forEach(function (rawH, idx) {
         if (isFixed && idx === 0) return; // 固定列的第一欄是列標題（rows），不重複成輸入欄
         var lb = tplCleanLabel_(rawH);
-        if (!lb || lb.length > 24) return;
-        var sampleCell = cleanRows[1] ? cleanRows[1][idx] : '';
+        if (!lb || lb.length > 26) return;
+        var sampleCell = '';
+        for (var sr = 1; sr < cleanRows.length; sr++) {
+          if (cleanRows[sr] && cleanRows[sr][idx]) { sampleCell = cleanRows[sr][idx]; break; }
+        }
         var ch = tplExtractHint_(rawH, sampleCell);
         var ck = tplMakeKey_(lb, colUsed, 'c' + (idx + 1));
         var col = { k: ck, label: lb, type: 'text' };
-        if (ch.badge === 'tap' || /^[✓✔]\s*[\/／]\s*[×✕]$/.test(sampleCell) || /^[□☐]$/.test(sampleCell) || /符合|正常|完成|打勾|確認|檢核/.test(lb)) {
+        if (ch.badge === 'tap' || TPL_TAP_CELL_RE_.test(sampleCell) || TPL_BOX_CELL_RE_.test(sampleCell) || /符合|正常|完成|打勾|確認|檢核/.test(lb)) {
           col.type = 'select'; col.options = ['✓', '×'];
-        } else if (ch.badge === 'seg' || /^(上午|早班)\s*[／\/]\s*(下午|晚班)/.test(sampleCell)) {
+        } else if (ch.badge === 'seg' || /^(上午|早班|白天)\s*[／\/]\s*(下午|晚班|夜間)/.test(sampleCell)) {
           col.type = 'select'; col.options = sampleCell.split(/[／\/]/).map(function (x) { return x.trim(); }).filter(Boolean);
           if (col.options.length < 2) col.options = ['上午', '下午'];
         } else if (ch.badge === 'select') {
@@ -1314,9 +1320,35 @@ function tplSecHeading_(txt) {
   var t = m[1].replace(TPL_TYPE_BADGE_RE_, '').replace(/\s*(text|date|time|number|staff|radio|checks|show|textarea|note|checklist|table|files)[\s\/a-z()×+,-]*$/i, '').trim();
   return t && t.length <= 24 ? t : '';
 }
+/** 預處理：Google Drive PDF 轉檔常把章節標題列（一、…）、【填寫說明】、【附件】包進表格列，先拆回獨立段落再交給表格解析器。 */
+function tplNormalizeBlocks_(blocks) {
+  var out = [];
+  (blocks || []).forEach(function (b) {
+    if (!b || b.t !== 'table') { if (b) out.push(b); return; }
+    var buf = [];
+    var flush = function () { if (buf.length) { out.push({ t: 'table', rows: buf }); buf = []; } };
+    (b.rows || []).forEach(function (r) {
+      var cells = (r || []).map(function (c) { return String(c == null ? '' : c).replace(/\s+/g, ' ').trim(); });
+      var nonEmpty = cells.filter(function (x) { return x; });
+      if (!nonEmpty.length) return;
+      var first = nonEmpty[0];
+      var isBanner = nonEmpty.length <= 2 && !!tplSecHeading_(first) && (nonEmpty.length === 1 || /^[a-z0-9\s\/()×+✓✔√×✕,.\-–—簽核]+$/i.test(nonEmpty[1]));
+      var isSpecialNote = nonEmpty.length === 1 && (/^【[^】]*說明[^】]*】/.test(first) || /^【[^】]*(附件|照片|掃描)[^】]*】/.test(first) || /對應系統\s*files\s*欄位/.test(first));
+      if (isBanner || isSpecialNote) {
+        flush();
+        out.push({ t: 'p', text: first });
+      } else {
+        buf.push(r);
+      }
+    });
+    flush();
+  });
+  return out;
+}
 /** 從文件區塊（段落與表格）自動推測表單 schema；同時支援 Word／Excel 結構化表格與 PDF OCR 段落。 */
 function parseTemplateBlocks_(blocks, formName) {
   if (!Array.isArray(blocks) || !blocks.length) return null;
+  blocks = tplNormalizeBlocks_(blocks);
   var fromTags = tplParsePlaceholders_(blocks, {});
   if (fromTags) {
     try { validateSchema_(fromTags); return fromTags; } catch (e) {}

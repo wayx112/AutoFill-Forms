@@ -378,3 +378,95 @@ test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳�
   assert.strictEqual(resForm.ready, true, '上傳 PDF 後應自動開放填寫');
   assert.strictEqual(trashed, true, '暫存 OCR Google 文件應自動移至垃圾桶');
 });
+
+test('Google Drive PDF 轉檔把章節橫幅與說明框包進表格列時，仍能完整拆出 8 區段與 3 種表格且不漏出表頭列', () => {
+  const { h } = boot();
+  const driveBlocks = [
+    {
+      t: 'table',
+      rows: [
+        ['一、基本資料（日期、時間、單行文字、數值、單位、格式驗證、人員單選）', '', '', 'text / date / time / number / staff'],
+        ['填寫日期 * date', '____年__月__日\n格式：YYYY-MM-DD（預設今日）', '填寫時間 * time', '__時__分\n格式：HH:MM']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['三、多行文字與唯讀說明區塊', 'textarea / note'],
+        ['【填寫說明（note 唯讀提示）】高架床每二天消毒一次。', ''],
+        ['執行過程摘要 * textarea', '多行文字輸入區（建議最多 500 字）']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['四、分組檢核表（含群組小標）', '', 'checklist'],
+        ['檢查項目 *', '檢查結果（單選）', '異常／未完成說明（異常時必填）'],
+        ['群組 A：室內環境與設備', '', ''],
+        ['1. 冷氣機運作及濾網清潔', '○ 正常 ○ 異常', ''],
+        ['群組 B：室外與防災設施', '', ''],
+        ['4. 排水溝暢通無阻塞', '○ 已完備 ○ 需補強', '']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['五、固定列符號打勾矩陣表（✓ 正常 ／ × 異常 循環格 ＋ 備註欄）', '', '', '', 'table (rows + tap ✓/×)'],
+        ['房號', '打火機', '刀子', '清潔劑', '備註（異常物品與處理）'],
+        ['鳳梨房', 'v / x', '✓ / ×', '√ / ×', ''],
+        ['蘋果房', 'v / x', '✓ / ×', '√ / ×', '']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['六、固定列數值統計矩陣表（多面向 × 多等第人數輸入格）', '', '', 'table (rows + number)'],
+        ['調查面向（請填入人數）', '非常滿意', '滿意', '普通'],
+        ['伙食服務', '', '', ''],
+        ['員工服務態度', '', '', '']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['七、動態增列明細表', '', '', '', '', '', 'table (dynamic rows + add/remove)'],
+        ['日期 date', '時間 time', '住民姓名 text', '執行項目 select下拉', '時段 seg 2選1', '完成 tap ✓/×', '反應／備註 text'],
+        ['', '', '', '', '上午／下午', '口', '']
+      ]
+    },
+    {
+      t: 'table',
+      rows: [
+        ['八、佐證附件與紙本簽章區', 'files / 簽核'],
+        ['【附件／照片／紙本掃描檔浮貼區（對應系統 files 欄位）】', '']
+      ]
+    }
+  ];
+  const s = JSON.parse(JSON.stringify(h.run(`parseTemplateBlocks_(${JSON.stringify(driveBlocks)}, '全題型綜合測試表單')`)));
+  assert.strictEqual(s.sections.length, 7, '所有內嵌表格橫幅應拆成獨立章節');
+  assert.deepStrictEqual(s.sections.map(x => x.title), [
+    '基本資料', '多行文字與唯讀說明區塊', '分組檢核表',
+    '固定列符號打勾矩陣表', '固定列數值統計矩陣表', '動態增列明細表', '佐證附件與紙本簽章區'
+  ]);
+  const noteSec = s.sections[1];
+  assert.strictEqual(noteSec.fields[0].type, 'note', '單格說明列應拆成 note');
+  assert.strictEqual(noteSec.fields[1].type, 'textarea');
+  const cl = s.sections[2].fields[0];
+  assert.strictEqual(cl.type, 'checklist');
+  assert.strictEqual(cl.items.length, 2, '表頭「檢查項目 *」不可被誤當成第一個檢查項目');
+  assert.strictEqual(cl.items[0].label, '冷氣機運作及濾網清潔');
+  assert.strictEqual(cl.items[0].g, '群組 A：室內環境與設備');
+  const t5 = s.sections[3].fields[0];
+  assert.strictEqual(t5.type, 'table');
+  assert.deepStrictEqual(t5.rows, ['鳳梨房', '蘋果房']);
+  assert.deepStrictEqual(t5.cols.map(c => c.type), ['select', 'select', 'select', 'text']);
+  const t6 = s.sections[4].fields[0];
+  assert.strictEqual(t6.type, 'table');
+  assert.deepStrictEqual(t6.rows, ['伙食服務', '員工服務態度']);
+  assert.deepStrictEqual(t6.cols.map(c => c.type), ['number', 'number', 'number']);
+  const t7 = s.sections[5].fields[0];
+  assert.strictEqual(t7.type, 'table');
+  assert.strictEqual(t7.rows, undefined);
+  assert.deepStrictEqual(t7.cols.map(c => c.type), ['date', 'time', 'text', 'select', 'select', 'select', 'text']);
+  assert.strictEqual(s.sections[6].fields[0].type, 'files');
+});
