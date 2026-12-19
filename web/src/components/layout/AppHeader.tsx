@@ -44,8 +44,9 @@ export function AppHeader({
   const [pwBusy, setPwBusy] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [hideBrand, setHideBrand] = useState(false)
+  const [hideOffset, setHideOffset] = useState(0)
   const menuRef = useRef<HTMLDivElement | null>(null)
-  const lastY = useRef(0)
+  const navRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -63,21 +64,72 @@ export function AppHeader({
     }
   }, [menuOpen])
 
-  // 手機往下滑收起品牌列，保留頁籤（v2.18.1）
+  // 手機往下滑以 GPU transform 平滑收起品牌列（不改變文件高度，徹底消除大字體／觸底回彈捲動抖動）
   useEffect(() => {
-    if (!isMobile) {
+    if (!isMobile || menuOpen) {
       setHideBrand(false)
       return
     }
+    let anchorY = Math.max(0, window.scrollY)
+    let prevY = anchorY
+    let dir: -1 | 0 | 1 = 0
+    let hidden = false
+    let rafId = 0
+
+    const update = () => {
+      rafId = 0
+      const y = Math.max(0, window.scrollY)
+      const navTop = navRef.current?.offsetTop || 0
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+
+      if (navTop <= 8 || maxScroll < navTop + 40 || y <= 16) {
+        if (hidden) {
+          hidden = false
+          setHideBrand(false)
+        }
+        anchorY = y
+        prevY = y
+        dir = 0
+        return
+      }
+
+      // 忽略底部彈性回彈區，避免滑到底部回彈誤觸展開
+      if (y >= maxScroll - 24) {
+        prevY = y
+        return
+      }
+
+      const dy = y - prevY
+      prevY = y
+      if (Math.abs(dy) < 2) return
+
+      const nextDir: -1 | 1 = dy > 0 ? 1 : -1
+      if (nextDir !== dir) {
+        dir = nextDir
+        anchorY = y
+      }
+
+      if (!hidden && dir === 1 && y > navTop + 36 && y - anchorY >= 24) {
+        hidden = true
+        setHideOffset(navTop)
+        setHideBrand(true)
+        anchorY = y
+      } else if (hidden && dir === -1 && anchorY - y >= 24) {
+        hidden = false
+        setHideBrand(false)
+        anchorY = y
+      }
+    }
+
     const onScroll = () => {
-      const y = window.scrollY
-      if (y < 24 || y < lastY.current - 6) setHideBrand(false)
-      else if (y > 60 && y > lastY.current + 6 && !menuOpen) setHideBrand(true)
-      lastY.current = y
+      if (!rafId) rafId = window.requestAnimationFrame(update)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [isMobile, menuOpen])
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
+  }, [isMobile, menuOpen, effectiveFs])
 
   const tabItems: { value: string; label: string; icon: ReactNode; badge?: number; adminGroup?: boolean }[] = [
     { value: 'todo', label: '我的待辦', icon: <CheckSquare className="size-4" /> },
@@ -163,7 +215,10 @@ export function AppHeader({
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]">
+      <header
+        className="no-print sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)] transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none"
+        style={isMobile && hideBrand && hideOffset > 0 ? { transform: `translateY(-${hideOffset}px)` } : undefined}
+      >
         <div className="h-[3px] w-full bg-gradient-to-r from-[#e07b7f] to-[#f5a65b]" />
         {offline && (
           <div className="flex items-center justify-center gap-2 bg-[var(--warnbg)] px-4 py-1.5 text-[0.875rem] font-semibold text-[var(--warn)]">
@@ -176,9 +231,9 @@ export function AppHeader({
             type="button"
             onClick={() => onNavigate('todo')}
             aria-label="回到首頁"
-            className={`flex min-h-[2.75rem] shrink-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 pb-1.5 text-left transition-all lg:pb-2 ${
-              hideBrand ? 'hidden lg:flex' : ''
-            }`}
+            aria-hidden={isMobile && hideBrand ? true : undefined}
+            tabIndex={isMobile && hideBrand ? -1 : undefined}
+            className="flex min-h-[2.75rem] shrink-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 pb-1.5 text-left lg:pb-2"
           >
             <img
               src="./logo.svg"
@@ -196,6 +251,7 @@ export function AppHeader({
           </button>
 
           <nav
+            ref={navRef}
             aria-label="主要功能"
             className="order-3 flex w-full items-center gap-0.5 overflow-x-auto lg:order-2 lg:w-auto lg:gap-1"
           >
@@ -241,7 +297,8 @@ export function AppHeader({
 
           <div
             ref={menuRef}
-            className={`relative order-2 ml-auto shrink-0 lg:order-3 ${hideBrand ? 'hidden lg:block' : ''}`}
+            aria-hidden={isMobile && hideBrand ? true : undefined}
+            className="relative order-2 ml-auto shrink-0 lg:order-3"
           >
             <button
               type="button"

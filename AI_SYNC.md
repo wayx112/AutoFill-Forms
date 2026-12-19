@@ -614,3 +614,9 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **雙重修復**：
   - `ModalShell`（`Adaptive.tsx`）、`FormBuilderModal.tsx`、`DateTimePicker.tsx` 全面改以 `createPortal(..., document.body)` 渲染，確保遮罩覆蓋全螢幕（含頁首與左側欄）且視窗永遠置中釘在可視範圍；加入支援多層計數的 `useBodyScrollLock()` 防止背景跟著捲動。
   - `tokens.css` 的 `.af-enter`、`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop` 改用 `animation-fill-mode: backwards`，進場結束即釋放 `transform`。
+
+### 2026-12-19 — Antigravity：修正手機版「大／特大」上滑捲動頁首抖動（v3.0.6）
+- **根因**：`AppHeader.tsx` 原本在手機往下滑（`y > 60`）時對品牌列套用 `hidden`，瞬間移除約 `58–66px` 文件高度（在「大／特大」字體下甚至超過門檻差），造成 `window.scrollY` 瞬間被拉回 `< 24` 又展開品牌列，形成無限回流振盪抖動。
+- **修復（`AppHeader.tsx`）**：
+  - 改以 `transform: translateY(-navRef.current.offsetTop)` 滑動收起品牌列，文件高度 `scrollHeight` 全程維持 `0px` 變動，徹底杜絕回流振盪，且頁籤列精準貼齊畫面頂端 `y = 0`。
+  - 加上 `requestAnimationFrame` 節流、方向變化累計距離滯後（連續滑動 ≥ `24px` 才切換）與觸底 `24px` 彈性回彈保護區。
