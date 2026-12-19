@@ -109,7 +109,7 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
       </div>
 
       {rows.length ? (
-        <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+        <div id="fl" className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
           <table className="w-full border-collapse text-left text-[16px]">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -132,7 +132,7 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
                     className={
                       disabled
                         ? 'opacity-65'
-                        : 'cursor-pointer transition hover:bg-[var(--soft)]/60'
+                        : 'go cursor-pointer transition hover:bg-[var(--soft)]/60'
                     }
                   >
                     <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums text-[var(--mute)]">

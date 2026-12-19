@@ -58,7 +58,7 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
         queueQuery.isLoading ? (
           <PageSkeleton />
         ) : queueQuery.data && queueQuery.data.length > 0 ? (
-          <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+          <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
             <table className="w-full border-collapse text-left text-[16px]">
               <thead>
                 <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -74,9 +74,9 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
                   <tr
                     key={r.id}
                     onClick={() => onNavigate(`rec/${r.id}`)}
-                    className="cursor-pointer transition hover:bg-[var(--soft)]/60"
+                    className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
                   >
-                    <td className="px-5 py-4 font-semibold text-[var(--ink)]">{r.name}</td>
+                    <td className="st-main px-5 py-4 font-semibold text-[var(--ink)]">{r.name}</td>
                     <td className="px-5 py-4 whitespace-nowrap tabular-nums">{r.label}</td>
                     <td className="px-5 py-4 text-[var(--mute)]">{r.summary || '—'}</td>
                     <td className="px-5 py-4">{r.byName}</td>
@@ -132,7 +132,7 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
               )
             }
             return (
-              <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+              <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
                 <table className="w-full border-collapse text-left text-[16px]">
                   <thead>
                     <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -150,9 +150,9 @@ export function ReviewView({ sub, onNavigate, onReviewCount }: ReviewViewProps) 
                       <tr
                         key={r.id}
                         onClick={() => onNavigate(`rec/${r.id}`)}
-                        className="cursor-pointer transition hover:bg-[var(--soft)]/60"
+                        className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
                       >
-                        <td className="px-5 py-4 font-semibold">{r.name}</td>
+                        <td className="st-main px-5 py-4 font-semibold">{r.name}</td>
                         <td className="px-5 py-4 whitespace-nowrap tabular-nums">{r.label}</td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <StatusPill status={r.status} />

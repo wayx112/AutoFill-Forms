@@ -362,7 +362,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
   const defPdf = !defSubmit && !defCoedit && !defApprove && !defComment && !!c.export
 
   return (
-    <div className="mx-auto flex max-w-[1000px] flex-col gap-5 pb-28">
+    <div className="flex w-full flex-col gap-5 pb-28">
       <div className="no-print flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -538,8 +538,8 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       )}
 
       {/* 底部貼底工具列（Morphing Action Pill） */}
-      <div className="no-print sticky bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[16px] border-t border-[var(--line)] bg-[var(--bg)]/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="no-print sticky bottom-0 z-20 -mx-[clamp(16px,2vw,32px)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[16px] border-t border-[var(--line)] bg-[var(--bg)]/90 px-[clamp(16px,2vw,32px)] py-3 backdrop-blur-xl">
           <div className="flex flex-wrap items-center gap-3">
             {editable && check.total > 0 && (
               <div className="flex items-center gap-2.5">

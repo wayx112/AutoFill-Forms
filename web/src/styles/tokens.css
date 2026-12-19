@@ -123,6 +123,10 @@
     overflow-x: clip;
   }
 
+  th {
+    white-space: nowrap;
+  }
+
   :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
@@ -474,4 +478,116 @@ body.roomy .af-opt-pill {
 
 @media print {
   header, .no-print { display: none !important; }
+}
+
+/* ===== v2.22.1 精準對齊：表單設定（#fcl）響應式卡片／固定欄寬表 ===== */
+#fcl { overflow: hidden; overflow: clip; }
+#fcl table, #fcl tbody { display: block; width: 100%; min-width: 0 !important; }
+#fcl thead { display: none; }
+#fcl tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(82px * var(--k, 1)) max-content;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+#fcl tr:last-child { border-bottom: 0; }
+#fcl td {
+  border: 0;
+  padding: 0 !important;
+  min-width: 0 !important;
+  white-space: normal !important;
+  font-size: calc(14px * var(--k, 1));
+  color: var(--mute);
+}
+#fcl td:nth-child(1) { grid-column: 1 / -1; grid-row: 1; font-size: calc(17px * var(--k, 1)); color: var(--ink); line-height: 1.4; }
+.fc-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.fc-code { flex: none; font-size: calc(15px * var(--k, 1)); font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-name { min-width: 0; flex: 1 1 auto; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fcl td:nth-child(2) { grid-column: 1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+#fcl td:nth-child(3) { grid-column: 2; grid-row: 2; justify-self: start; }
+#fcl td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; color: var(--ink); font-size: calc(15px * var(--k, 1)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#fcl td:nth-child(4)::before { content: "填寫人："; color: var(--mute); font-size: calc(14px * var(--k, 1)); }
+#fcl td:nth-child(4) .names { display: inline; }
+#fcl td:nth-child(5) { grid-column: 1 / -1; grid-row: 4; color: var(--ink); font-size: calc(15px * var(--k, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+#fcl td:nth-child(5)::before { content: "審核人："; color: var(--mute); font-size: calc(14px * var(--k, 1)); }
+#fcl td:nth-child(5) .names { display: inline; }
+#fcl td:nth-child(5):empty { display: none; }
+#fcl td:nth-child(6) { grid-column: 3; grid-row: 2; justify-self: end; display: flex; justify-content: flex-end; }
+#fcl .names .nm { white-space: nowrap; }
+#fcl .names .nm:not(:last-child)::after { content: "、"; color: var(--mute); }
+
+@media (min-width: 1180px) {
+  #fcl table { display: table; width: 100%; table-layout: fixed; }
+  #fcl thead { display: table-header-group; }
+  #fcl tbody { display: table-row-group; }
+  #fcl tr { display: table-row; padding: 0; position: static; }
+  #fcl tbody tr { height: calc(68px * var(--k, 1)); }
+  #fcl td, #fcl th {
+    display: table-cell;
+    padding: 10px 12px !important;
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+    vertical-align: middle;
+    font-size: calc(16px * var(--k, 1));
+    color: var(--ink);
+  }
+  #fcl th { font-size: calc(15px * var(--k, 1)); color: var(--mute); white-space: nowrap !important; }
+  #fcl td { border-bottom: 1px solid var(--line); }
+  #fcl tr:last-child td { border-bottom: 0; }
+  #fcl td:nth-child(4)::before, #fcl td:nth-child(5)::before { content: none; }
+  #fcl .fc-title { align-items: center; }
+  #fcl .fc-code { width: calc(74px * var(--k, 1)); overflow: hidden; text-overflow: ellipsis; }
+  #fcl .fc-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+  #fcl td:nth-child(1), #fcl th:nth-child(1) { width: 32%; padding-left: 18px !important; font-size: inherit; }
+  #fcl td:nth-child(2), #fcl th:nth-child(2) { width: calc(72px * var(--k, 1) + 18px); white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
+  #fcl td:nth-child(3), #fcl th:nth-child(3) { width: calc(86px * var(--k, 1) + 18px); white-space: nowrap !important; }
+  #fcl td:nth-child(4), #fcl th:nth-child(4) { width: 17%; display: table-cell !important; }
+  #fcl td:nth-child(5), #fcl th:nth-child(5) { width: 11%; display: table-cell !important; }
+  #fcl td:nth-child(4) .names, #fcl td:nth-child(5) .names { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
+  #fcl td:nth-child(6), #fcl th:nth-child(6) { display: table-cell; width: auto; padding-right: 18px !important; text-align: right; white-space: nowrap !important; }
+}
+
+/* ===== v2.22.1 精準對齊：手機版（<600px）表單／總覽／審核表格轉堆疊卡片 ===== */
+@media (max-width: 599px) {
+  #fl table, #ol table, .stack-tbl table { display: block; min-width: 0 !important; }
+  #fl thead, #ol thead, .stack-tbl thead { display: none; }
+  #fl tbody, #ol tbody, .stack-tbl tbody { display: block; }
+  #fl tr, #ol tr, .stack-tbl tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  #fl tr:last-child, #ol tr:last-child, .stack-tbl tr:last-child { border-bottom: 0; }
+  #fl td, #ol td, .stack-tbl td { border: 0; padding: 0 !important; min-width: 0 !important; font-size: calc(15px * var(--k, 1)); color: var(--mute); }
+  #fl td:nth-child(2), #ol td:nth-child(2), .stack-tbl .st-main {
+    order: -1;
+    flex: 1 1 100%;
+    font-size: calc(17px * var(--k, 1));
+    font-weight: 600;
+    color: var(--ink);
+  }
+  #fl tr.go, #ol tr.go, .stack-tbl tr.go { padding-right: 32px; }
+  #fl tr.go::after, #ol tr.go::after, .stack-tbl tr.go::after {
+    content: "›";
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--mute);
+    font-size: calc(20px * var(--k, 1));
+    line-height: 1;
+  }
+  #ol tr.late, .stack-tbl tr.late { box-shadow: inset 4px 0 0 var(--coral); }
+  :root[data-small="1"] #fl tr,
+  :root[data-small="1"] #ol tr,
+  :root[data-small="1"] .stack-tbl tr,
+  :root[data-small="1"] #fcl tr { padding: 8px 12px; gap: 3px 8px; }
 }

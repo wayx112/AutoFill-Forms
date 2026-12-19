@@ -468,7 +468,7 @@ export function AdminFormsTab({ today }: { today: string }) {
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+      <div id="fcl" className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
         <table className="w-full border-collapse text-left text-[15px]">
           <thead>
             <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] text-[var(--mute)]">
@@ -477,7 +477,7 @@ export function AdminFormsTab({ today }: { today: string }) {
               <th className="px-4 py-3">填寫頁</th>
               <th className="px-4 py-3">填寫人</th>
               <th className="px-4 py-3">審核人</th>
-              <th className="px-4 py-3 text-right">範本 / 工具</th>
+              <th className="px-4 py-3 text-right">範本</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--line)]">
@@ -485,43 +485,60 @@ export function AdminFormsTab({ today }: { today: string }) {
               <tr
                 key={f.no}
                 onClick={() => setEditing(f)}
-                className="cursor-pointer transition hover:bg-[var(--soft)]/60"
+                className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
               >
-                <td className="min-w-[180px] px-4 py-3.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 text-[13px] tabular-nums text-[var(--mute)]">
+                <td>
+                  <div className="fc-title">
+                    <span className="fc-code">
                       {f.item ? `${f.item}・${f.no}` : f.no}
                     </span>
-                    <span className="font-semibold text-[var(--ink)]">{f.name}</span>
+                    <span className="fc-name" title={f.name}>
+                      {f.name}
+                      {!f.sys && <span className="ml-1 text-[13px] font-normal text-[var(--mute)]">（凱琳已有）</span>}
+                    </span>
                   </div>
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-[var(--mute)]">
+                <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
                   <div>{f.cycles.join('、') || '—'}</div>
-                  {f.schedText && <div className="text-[12px]">{f.schedText}</div>}
+                  {f.schedText && <div className="note text-[13px] text-[var(--mute)]">{f.schedText}</div>}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap">
+                <td>
                   <StatusPill
                     status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
                   />
                 </td>
-                <td className="px-4 py-3.5">
+                <td>
                   {f.assignees.length ? (
-                    <span>
-                      {f.assignees.join('、')}
+                    <div className="names" title={f.assignees.join('、')}>
+                      {f.assignees.map((n) => (
+                        <span key={n} className="nm">
+                          {n}
+                        </span>
+                      ))}
                       {f.assign?.fill && (
                         <span className="ml-1 text-[12px] text-[var(--mute)]">（指定）</span>
                       )}
-                    </span>
+                    </div>
                   ) : (
                     <StatusPill status="未對應" />
                   )}
                 </td>
-                <td className="px-4 py-3.5">{f.reviewers.join('、') || '—'}</td>
+                <td>
+                  {f.reviewers.length ? (
+                    <div className="names" title={f.reviewers.join('、')}>
+                      {f.reviewers.map((n) => (
+                        <span key={n} className="nm">
+                          {n}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </td>
                 <td
-                  className="px-4 py-3.5 text-right whitespace-nowrap"
+                  className="tplc text-right"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="inline-flex items-center gap-2">
+                  <div className="tpl-wrap inline-flex items-center justify-end gap-2">
                     <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
                     <ActionPill sm autoFold>
                       <TplUploadBtn

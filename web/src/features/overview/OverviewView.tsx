@@ -62,9 +62,6 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">總覽</h2>
-        <span className="text-[15px] text-[var(--mute)]">
-          全機構例行表單執行進度與評鑑項次覆蓋率
-        </span>
       </div>
 
       {/* 摘要數字卡：使用 .af-fig-strip.five 確保手機橫滑時 2px 選中邊框完整不裁切 */}
@@ -135,7 +132,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       </div>
 
       {rows.length ? (
-        <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+        <div id="ol" className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
           <table className="w-full border-collapse text-left text-[16px]">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -152,8 +149,8 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
                 <tr
                   key={r.no}
                   onClick={() => onNavigate(`form/${aliasOf(r.no)}`, true)}
-                  className={`cursor-pointer transition hover:bg-[var(--soft)]/60 ${
-                    r.late ? 'shadow-[inset_4px_0_0_var(--coral)]' : ''
+                  className={`go cursor-pointer transition hover:bg-[var(--soft)]/60 ${
+                    r.late ? 'late shadow-[inset_4px_0_0_var(--coral)]' : ''
                   }`}
                 >
                   <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums text-[var(--mute)]">

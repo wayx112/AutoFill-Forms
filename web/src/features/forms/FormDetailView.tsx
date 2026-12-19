@@ -120,7 +120,7 @@ export function FormDetailView({
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+          <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
             <table className="w-full border-collapse text-left text-[16px]">
               <thead>
                 <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -139,11 +139,11 @@ export function FormDetailView({
                         p.id ? `rec/${p.id}` : `fill/${f.no}/${p.cycle}/${p.label}`,
                       )
                     }
-                    className={`cursor-pointer transition hover:bg-[var(--soft)]/60 ${
-                      p.late ? 'shadow-[inset_4px_0_0_var(--coral)]' : ''
+                    className={`go cursor-pointer transition hover:bg-[var(--soft)]/60 ${
+                      p.late ? 'late shadow-[inset_4px_0_0_var(--coral)]' : ''
                     }`}
                   >
-                    <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums">
+                    <td className="st-main px-5 py-4 font-semibold whitespace-nowrap tabular-nums">
                       {p.label}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap tabular-nums text-[var(--mute)]">
@@ -176,7 +176,7 @@ export function FormDetailView({
           )}
 
           {x.records.length ? (
-            <div className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+            <div className="stack-tbl overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
               <table className="w-full border-collapse text-left text-[16px]">
                 <thead>
                   <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
@@ -191,12 +191,12 @@ export function FormDetailView({
                     <tr
                       key={r.id}
                       onClick={() => onNavigate(`rec/${r.id}`)}
-                      className="cursor-pointer transition hover:bg-[var(--soft)]/60"
+                      className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
                     >
                       <td className="px-5 py-4 whitespace-nowrap tabular-nums text-[var(--mute)]">
                         {r.label}
                       </td>
-                      <td className="px-5 py-4 font-semibold text-[var(--ink)]">
+                      <td className="st-main px-5 py-4 font-semibold text-[var(--ink)]">
                         {r.summary || r.label}
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">

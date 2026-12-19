@@ -298,7 +298,7 @@ export function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-3 backdrop-blur-[3px] sm:p-5"
+      className="fixed inset-0 z-50 grid place-items-end bg-black/45 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -307,10 +307,14 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative max-h-[90dvh] w-full overflow-y-auto rounded-[20px] border border-[var(--popborder)] bg-[var(--surface)] p-5 shadow-[var(--popsh)] sm:p-6 ${
-          wide ? 'max-w-[680px]' : 'max-w-[520px]'
+        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[20px] sm:p-6 ${
+          wide ? 'sm:max-w-[680px]' : 'sm:max-w-[520px]'
         }`}
       >
+        <span
+          aria-hidden="true"
+          className="mx-auto mb-3 block h-1 w-9 rounded-full bg-[var(--line)] sm:hidden"
+        />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="m-0 text-[22px] font-bold text-[var(--ink)]">{title}</h3>
           <button
