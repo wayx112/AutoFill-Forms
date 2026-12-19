@@ -590,3 +590,12 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - 表單設定 `#fcl` 完整還原 `>=1180px` 固定欄寬表格（純文字頓號分隔人名、不換行標頭）與 `<1180px` 格線卡片。
   - 手機版（`<600px`）表單／總覽／單一表單／審核表格改回堆疊卡片＋右側 `›` 箭頭，彈窗改回底部 Bottom Sheet（含頂部拖曳條）。
   - 管理側欄精簡為單列圖示＋標題、移除總覽標題旁多餘灰字，全站 `th` 強制不換行。
+
+### 2026-12-19 — Antigravity：還原全套 v2.22.1 動畫、深淺色漸變、圖示對齊與膠囊下拉面板（v3.0.3）
+- **對齊修復（`AdminView.tsx`、`AppHeader.tsx`）**：管理側欄移除殘留的 `lg:items-start` 改統一 `items-center` 讓圖示與中文字完全置中對齊；頁首導覽分頁圖示改 `inline-flex items-center` 消除基線偏移，紅底線貼齊 header 底部並還原 `.af-tab::after` 展開動畫與 hover 微提示。
+- **深淺色切換漸變（`prefs.tsx`、`tokens.css`）**：補回 `document.startViewTransition`（搭配 `flushSync` 與 `::view-transition-old/new(root)` `0.32s` 漸變），深淺色切換恢復絲滑交叉淡入淡出。
+- **全套 Apple 風格動畫與膠囊下拉還原（`tokens.css`、`App.tsx`、`Adaptive.tsx`、`DateTimePicker.tsx`、`DynamicFormRenderer.tsx`、`pillDropdown.ts`）**：
+  - 補回換頁／區塊／KPI 卡／表格列交錯淡入上移（`.af-enter` + `@keyframes af-up`）。
+  - 補回彈窗／Bottom Sheet／使用者選單／日期時間選擇器彈出動畫（`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop`）。
+  - 補回選項按鈕點擊彈跳（`.af-tickpop`）與二選一彈性滑動切換塊（`.af-sw`）。
+  - 補回全站統一的圓角膠囊下拉選單面板（`.dd-menu`，相容 React controlled `<select>` 與 `<optgroup>`）。

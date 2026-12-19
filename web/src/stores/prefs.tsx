@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { storage } from '@/api/client'
 
 export type ThemePref = 'light' | 'dark' | 'system'
@@ -31,6 +32,14 @@ function getIsMobile(): boolean {
   return window.matchMedia?.('(max-width: 599px)').matches ?? false
 }
 
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+function applyThemeDom(resolved: 'light' | 'dark') {
+  document.documentElement.dataset.theme = resolved
+}
+
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const saved = storage.get<StoredPrefs>('rf_prefs') || {}
   const [theme, setThemeState] = useState<ThemePref>(
@@ -61,13 +70,33 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const r = document.documentElement
-    r.dataset.theme = resolvedTheme
+    applyThemeDom(resolvedTheme)
     r.style.setProperty('--k', effectiveFs)
     r.dataset.big = Number(effectiveFs) > 1 ? '1' : ''
     if (isSmall) r.dataset.small = '1'
     else delete r.dataset.small
     storage.set('rf_prefs', { theme, fs })
   }, [theme, resolvedTheme, fs, effectiveFs, isSmall])
+
+  /** 切換深淺色時啟用 View Transition 0.32s 平滑交叉淡入淡出（還原 v2.22.1 漸變） */
+  const setTheme = useCallback(
+    (next: ThemePref) => {
+      const nextResolved = next === 'system' ? getSystemTheme() : next
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => unknown
+      }
+      if (doc.startViewTransition && !prefersReducedMotion()) {
+        doc.startViewTransition(() => {
+          applyThemeDom(nextResolved)
+          flushSync(() => setThemeState(next))
+        })
+      } else {
+        applyThemeDom(nextResolved)
+        setThemeState(next)
+      }
+    },
+    [],
+  )
 
   return (
     <PrefsContext.Provider
@@ -78,7 +107,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         effectiveFs,
         isMobile,
         isSmall,
-        setTheme: setThemeState,
+        setTheme,
         setFs: setFsState,
       }}
     >
