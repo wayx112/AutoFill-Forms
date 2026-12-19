@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowDown,
   ArrowUp,
@@ -27,7 +28,7 @@ import {
   type FormSchema,
   type RecordData,
 } from '@/schemas/formSchema'
-import { ActionBtn, PageSkeleton } from '@/components/ui/Adaptive'
+import { ActionBtn, PageSkeleton, useBodyScrollLock } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 import { DynamicFormRenderer } from '@/features/record/DynamicFormRenderer'
@@ -347,17 +348,19 @@ export function FormBuilderModal({
     }
   }
 
+  useBodyScrollLock()
+
   const placeholders = useMemo(() => extractPlaceholders(schema), [schema])
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[4px]"
+      className="af-fade fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[4px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
       {/* 小螢幕提醒：僅開放電腦端操作 */}
-      <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] p-6 text-center shadow-2xl lg:hidden">
+      <div className="af-pop flex max-w-[420px] flex-col items-center gap-3 rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] p-6 text-center shadow-2xl lg:hidden">
         <Monitor className="size-10 text-[var(--accent)]" />
         <h3 className="m-0 text-[1.25rem] font-bold text-[var(--ink)]">請在電腦上使用欄位建構器</h3>
         <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
@@ -369,7 +372,7 @@ export function FormBuilderModal({
       </div>
 
       {/* 電腦端懸浮 Studio 創作視窗 */}
-      <div className="hidden h-[min(90vh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
+      <div className="af-pop hidden h-[min(90dvh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
         {/* 頂部 Studio 標題列 */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -1471,6 +1474,7 @@ export function FormBuilderModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
