@@ -178,7 +178,7 @@ export default function App() {
         />
       )}
 
-      <main className="mx-auto max-w-[1280px] px-[var(--gutter)] pt-4 pb-24 sm:pt-6">
+      <main className="w-full px-[clamp(16px,2vw,32px)] pt-4 pb-24 sm:pt-6">
         {bootQuery.isLoading ? (
           <PageSkeleton />
         ) : bootQuery.error || !boot ? (

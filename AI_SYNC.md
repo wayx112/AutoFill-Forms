@@ -583,3 +583,10 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - **職務負責人與修改紀錄（`AdminExtraTabs.tsx`）**：補回上方兩張 KPI 快篩卡、在系統張數、變更視窗搜尋與院區・部門分組清單，以及修改紀錄 JSON 中文化格式化（`humanLogDetail`）。
   - **全站自製日期／時間選擇器（`DateTimePicker.tsx`）**：補回雙福寶風格月曆（清除／今天）與 24 小時制雙欄時間選擇器（清除／現在／確定），取代瀏覽器原生 date/time input。
   - **電腦版欄位建構器（`FormBuilderModal.tsx`）**：補回區段／檢查項目／表格欄上下移動、檢查項目代碼與個別新增、表格欄代碼／必填／選項自訂／數字上下限、文字純數字與正規表示式、數字整數、日期範圍與畫布選中欄位紅框高亮。
+
+### 2026-12-19 — Antigravity：全面還原 v2.22.1 全寬版面、響應式卡片表與精簡視覺（v3.0.2）
+- **全寬貼邊版面（`AppHeader.tsx`、`App.tsx`、`RecordView.tsx`、`TodoView.tsx`、`AdminStaffTab.tsx`）**：移除 `max-w-[1280px]` 與 `max-w-[1000px]` 限寬，恢復原版 `clamp(16px, 2vw, 32px)` 全寬貼邊，人員與待辦卡片改回 `repeat(auto-fill, minmax(min(100%, 280px), 1fr))` 自動填滿寬螢幕。
+- **1:1 對齊 `v2.22.1` 視覺細節（`tokens.css`、`AdminFormsTab.tsx`、`AdminView.tsx`、`OverviewView.tsx`、`FormsView.tsx`、`FormDetailView.tsx`、`ReviewView.tsx`、`Adaptive.tsx`）**：
+  - 表單設定 `#fcl` 完整還原 `>=1180px` 固定欄寬表格（純文字頓號分隔人名、不換行標頭）與 `<1180px` 格線卡片。
+  - 手機版（`<600px`）表單／總覽／單一表單／審核表格改回堆疊卡片＋右側 `›` 箭頭，彈窗改回底部 Bottom Sheet（含頂部拖曳條）。
+  - 管理側欄精簡為單列圖示＋標題、移除總覽標題旁多餘灰字，全站 `th` 強制不換行。

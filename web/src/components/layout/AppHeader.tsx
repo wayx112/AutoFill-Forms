@@ -172,7 +172,7 @@ export function AppHeader({
           </div>
         )}
         <div
-          className={`mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-5 gap-y-1 px-[var(--gutter)] ${
+          className={`flex w-full flex-wrap items-center gap-x-5 gap-y-1 px-[clamp(16px,2vw,32px)] ${
             isSmall ? 'pt-1.5 pb-1' : 'pt-2.5 pb-1.5'
           } lg:flex-nowrap lg:pb-2`}
         >

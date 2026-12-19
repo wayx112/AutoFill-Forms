@@ -71,7 +71,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
     return (
       <section key={id} id={`todo-sec-${id}`} className="scroll-mt-24">
         <h2 className="m-0 mb-3 text-[22px] font-bold text-[var(--ink)]">{title}</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {list.map((c, idx) => {
             const href = cardHref(c)
             return (
@@ -254,7 +254,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           {t.events.length > 0 && (
             <section>
               <h2 className="m-0 mb-3 text-[22px] font-bold text-[var(--ink)]">事件型表單</h2>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
                 {t.events.map((e) => (
                   <button
                     key={e.no}

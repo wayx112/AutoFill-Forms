@@ -209,7 +209,7 @@ export function AdminStaffTab() {
                         <span className="text-[13px] font-normal">只管理，不列入填寫名單</span>
                       )}
                     </h4>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
                       {depts[d]
                         .sort((x, y) => ri(x.role) - ri(y.role) || x.name.localeCompare(y.name, 'zh-Hant'))
                         .map((a) => (

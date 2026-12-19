@@ -43,11 +43,8 @@ export function AdminView({ sub, today, onNavigate, onOptsChanged }: AdminViewPr
                   : 'bg-[var(--fill)] text-[var(--ink)] hover:bg-[var(--soft)] lg:bg-transparent'
               }`}
             >
-              <Icon className="size-4 shrink-0 lg:mt-1" />
-              <span className="min-w-0">
-                <span className="block text-[16px]">{s.label}</span>
-                <span className="hidden text-[12px] font-normal opacity-75 lg:block">{s.desc}</span>
-              </span>
+              <Icon className="size-4 shrink-0" />
+              <span className="min-w-0 truncate text-[16px]">{s.label}</span>
             </button>
           )
         })}
