@@ -505,3 +505,8 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - 尚未建立填寫頁的表單上傳 Word／Excel 範本時，`uploadTemplate` 會自動解析並寫入「欄位設定」與開放填寫；桌面建構器工具列亦新增「從範本解析」鈕供隨時重新解析預覽。
 - **修正首次上傳動畫（`apps-script/Index.html`）**：調整選檔後等待系統對話框收起與先釋放 220ms 主執行緒再啟動 `FileReader`，並微調 `tplTrayOut`/`tplArrLaunch` 時序，讓箭頭跳出盒子轉圈圈完整呈現。
 - **測試**：`tests/schema.test.js` 新增解析器測試與模擬 Apps Script V8 `setNumberFormat` 回傳新代理物件的 D1 `ops` 回歸測試。
+
+### 2026-12-19 — Antigravity：表單設定合併「負責單位／填寫人」與「督促協助單位／審核人」（v2.20.1）
+- **介面合併（`apps-script/Index.html`）**：表單編輯與「新增項次」視窗移除獨立的「負責單位」「督促協助單位」文字框，改為兩個統一欄位：**「填寫人（負責單位）」** 與 **「審核人（督促協助單位）」**。
+- **統一選擇器（`pickStaff`）**：同一支下拉即可選「依單位／職稱（自動對應）」、輸入自訂單位或「指定個別同仁」；選單位時即時在下方顯示對應到的同仁名單。
+- **後端相容（`apps-script/Data.gs`）**：`addFormItem` 支援選擇性傳入 `fill`／`review` 同步寫入「指派」工作表，保留所有既有試算表欄位與 API 相容性。

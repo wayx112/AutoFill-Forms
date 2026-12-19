@@ -727,6 +727,12 @@ function addFormItem(o) {
     var line = []; for (var i = 0; i < width; i++) line.push('');
     Object.keys(vals).forEach(function (h) { if (t.col[h]) line[t.col[h] - 1] = vals[h]; });
     t.sh.appendRow(line);
+    var fill = String(o.fill || '').trim(), review = String(o.review || '').trim();
+    if (fill || review) {
+      var at = table_(ASSIGN_SHEET, ASSIGN_HEAD);
+      var arow = Math.max(at.sh.getLastRow(), 1) + 1;
+      at.sh.getRange(arow, 1, 1, 4).setNumberFormat('@').setValues([[no, name, fill, review]]);
+    }
     log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
     MEMO_ = {};
     return listFormConfig();

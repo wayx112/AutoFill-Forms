@@ -241,4 +241,11 @@ test('uploadTemplate 寫入 D1 同步 ops（即使 setNumberFormat 回傳新代�
   // 3) parseTemplateSchema API 可重複解析供建構器預覽
   const parsed = h.api(admin, 'parseTemplateSchema', created.no);
   assert.ok(parsed.count >= 3);
+
+  // 4) addFormItem 支援直接指定個別填寫人與審核人（合併欄位用）
+  const list2 = h.api(admin, 'addFormItem', { item: 'T2', name: '指派測試表', cycle: '每月', fill: 'wang', review: 'admin' });
+  const created2 = list2.find(x => x.name === '指派測試表');
+  assert.ok(created2);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王又生']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['許泰彬']);
 });
