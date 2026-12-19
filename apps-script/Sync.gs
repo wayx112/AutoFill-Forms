@@ -19,7 +19,7 @@ var SYNC_ROWS = '填寫紀錄';
 var SYNC_APPEND = ['修改紀錄'];
 var CAPTURE_ = null;               // 轉呼叫期間記錄改了哪些表、哪些列
 /** Cloudflare 轉呼叫時可以在這裡執行的功能（需要 Google 服務的）。 */
-var GAS_ONLY = { exportRecord: 1, exportMonth: 1, uploadFile: 1, uploadTemplate: 1, syncCalendar: 1, installTriggers: 1,
+var GAS_ONLY = { exportRecord: 1, exportMonth: 1, uploadFile: 1, uploadTemplate: 1, parseTemplateSchema: 1, syncCalendar: 1, installTriggers: 1,
                  getSettings: 1, saveSettings: 1, saveFormConfig: 1, connectWorker: 1 };
 
 function workerConf_() {
@@ -82,7 +82,9 @@ function capSheet_(sh, name) {
     if (k === 'getRange') return function (r, c, nr, nc) {
       var rg = s.getRange(r, c, nr || 1, nc || 1), px;
       px = new Proxy(rg, { get: function (x, m) {
-        if (m === 'setValue' || m === 'setValues') return function (v) { mark(r, nr || 1); x[m](v); return px; };
+        if (m === 'setValue' || m === 'setValues' || m === 'clearContent') return function () { mark(r, nr || 1); x[m].apply(x, arguments); return px; };
+        // Apps Script V8 的 Range 鏈式呼叫（如 setNumberFormat('@').setValue(...)）會回傳新代理物件，o === x 會是 false；set* 一律回傳 px 才能攔到後續寫入
+        if (typeof m === 'string' && /^set[A-Z]/.test(m) && typeof x[m] === 'function') return function () { x[m].apply(x, arguments); return px; };
         var f = x[m];
         return typeof f === 'function' ? function () { var o = f.apply(x, arguments); return o === x ? px : o; } : f;
       } });
@@ -104,6 +106,7 @@ function capSheet_(sh, name) {
   } });
 }
 function captureOps_() {
+  try { if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.flush) SpreadsheetApp.flush(); } catch (e) {}
   var ops = [];
   Object.keys(CAPTURE_.grid).forEach(function (n) { ops.push({ t: 'grid', sheet: n, grid: gridOf_(n) }); });
   var rows = Object.keys(CAPTURE_.rows).map(Number);

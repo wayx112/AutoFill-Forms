@@ -35,6 +35,7 @@ class Sheet {
   getMaxColumns() { return Math.max(this.maxCols, this.getLastColumn()); }
   insertColumnsAfter(a, n) { this.maxCols += n; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
+  getDataRange() { return this.getRange(1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
   appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
   deleteRow(r) { this.d.splice(r - 1, 1); }
   setFrozenRows() {}

@@ -495,3 +495,13 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 ### 2026-12-19 — Antigravity：修正審核頁切換重複刷新與膠囊按鈕緊貼（v2.19.2）
 - **停止重複刷新（`apps-script/Index.html`、`apps-script/Code.gs`）**：`route()` 在審核分頁間切換時保留 `#rvseg` 不清空整頁；`viewReview` 改以同一個 `.rv-bar` 與 `#rvbody` 就地切換（點擊當前分頁不重載、切到「已核准／已退回」改走 `fresh("reviewHistory", ...)` 並保留 `待審核` 筆數）；`Code.gs` 的 `READ_FNS` 補上 `reviewHistory: 1` 避免每次讀取觸發 `bumpCache_()`。
 - **修正膠囊按鈕黏在一起**：新增 `.rv-bar`（`gap: 12px; margin-bottom: 16px`），桌機（≥600px）`#rvseg` 收成精簡寬度（`width: max-content`）並與搜尋框及下方清單／空狀態卡片保持清晰間距。
+
+### 2026-12-19 — Antigravity：修正範本上傳 D1 同步與首次動畫、新增範本自動對應填寫格式（v2.20.0）
+- **修正上傳範本跳頁變「未上傳」（`apps-script/Sync.gs`、`worker/src/index.js`）**：
+  - 根因：Apps Script V8 中 `Range.setNumberFormat('@')` 會回傳新的 Java 代理物件（`o !== x`），導致 `capSheet_` 中 `.setNumberFormat('@').setValue(...)` 脫離 Proxy 追蹤，未標記 `CAPTURE_.grid['表單清單']`，Worker D1 因而未寫回 `範本檔ID`/`範本檔名`/`範本類型`。
+  - 修正：`capSheet_` 對 `set*` 一律回傳 `px` 並於 `captureOps_()` 先執行 `SpreadsheetApp.flush()`；Worker 在轉呼 `_call` 前若 `kv.pend` 有尚未抄回試算表的變更會先補送，避免剛新增的表單項次在 GAS 尚未落盤。
+- **新增 Word／Excel 範本自動解析對應填寫格式（`apps-script/Data.gs`、`Code.gs`、`Sync.gs`、`worker/src/index.js`、`Index.html`）**：
+  - 新增 `parseTemplateBlocks_`／`parseTemplateSchema_` 與管理 API `parseTemplateSchema(no)`（已加入 `GAS_ONLY` 與 `GAS_FNS`），支援辨識明確 `{{佔位符}}`、段落 `標籤：值`、分組檢查表、鍵值對表單格（含 `□` 選項）與明細表格。
+  - 尚未建立填寫頁的表單上傳 Word／Excel 範本時，`uploadTemplate` 會自動解析並寫入「欄位設定」與開放填寫；桌面建構器工具列亦新增「從範本解析」鈕供隨時重新解析預覽。
+- **修正首次上傳動畫（`apps-script/Index.html`）**：調整選檔後等待系統對話框收起與先釋放 220ms 主執行緒再啟動 `FileReader`，並微調 `tplTrayOut`/`tplArrLaunch` 時序，讓箭頭跳出盒子轉圈圈完整呈現。
+- **測試**：`tests/schema.test.js` 新增解析器測試與模擬 Apps Script V8 `setNumberFormat` 回傳新代理物件的 D1 `ops` 回歸測試。
