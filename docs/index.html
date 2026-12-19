@@ -587,53 +587,54 @@ h1,h2,h3,.note,.sub,.hint{text-wrap:pretty}
 .tplbtn:not(.on):hover{background:color-mix(in srgb,var(--lime) 78%,var(--accent))}
 .tplbtn.on{background:var(--fill);color:var(--mute)}
 .tplbtn.on:hover{background:color-mix(in srgb,var(--fill) 72%,var(--ink));color:var(--ink)}
-.tplbtn.busy,.tplbtn:not(.on).busy{background:var(--fill);color:var(--mute);pointer-events:none}
+.tplbtn.busy,.tplbtn:not(.on).busy,.tpl-apb.busy{background:var(--fill)!important;color:var(--mute)!important;pointer-events:none}
+.tpl-apb .apb-ck{display:none}
 .tpl-ico{overflow:visible}
 .tpl-ico g{transform-box:view-box}
 .tpl-ico .ic-tray{transform-origin:12px 18px}
 .tpl-ico .ic-arr{transform-origin:12px 11px}
 .tpl-ico .ic-re{transform-origin:12px 13.2px}
 .tpl-ico .ic-ok,.tpl-ico .ic-err{transform-origin:12px 12px;opacity:0}
-.tpl-ico .ic-ok path,.tpl-ico .ic-err path{stroke-dasharray:1.2;stroke-dashoffset:1.2}
-.tplbtn:not(.on) .ic-re{opacity:0}
-.tplbtn.on .ic-tray,.tplbtn.on .ic-arr{opacity:0}
+.tpl-ico .ic-ok path,.tpl-ico .ic-err path{stroke-dasharray:1.15;stroke-dashoffset:1.15}
+.tplbtn:not(.on) .ic-re,.tpl-apb:not(.on) .ic-re{opacity:0}
+.tplbtn.on .ic-tray,.tplbtn.on .ic-arr,.tpl-apb.on .ic-tray,.tpl-apb.on .ic-arr{opacity:0}
 /* 首次上傳動畫：箭頭從盒子往上跳出、往右轉圈圈 */
-.tplbtn.busy.from-box .ic-tray{animation:tplTrayOut .44s var(--ease) forwards}
-.tplbtn.busy.from-box .ic-arr{animation:tplArrLaunch .58s var(--ease) forwards}
-.tplbtn.busy.from-box .ic-re{animation:tplReIn .26s .38s var(--ease) both,tplSpin .85s .38s linear infinite}
+.tplbtn.busy.from-box .ic-tray,.tpl-apb.busy.from-box .ic-tray{animation:tplTrayOut .44s var(--ease) forwards}
+.tplbtn.busy.from-box .ic-arr,.tpl-apb.busy.from-box .ic-arr{animation:tplArrLaunch .58s var(--ease) forwards}
+.tplbtn.busy.from-box .ic-re,.tpl-apb.busy.from-box .ic-re{animation:tplReIn .26s .38s var(--ease) both,tplSpin .85s .38s linear infinite}
 /* 重新上傳動畫：略過從盒子跳出，直接順時針轉圈圈 */
-.tplbtn.busy.from-re .ic-re{opacity:1;animation:tplSpin .85s linear infinite}
-/* 上傳成功動畫：箭頭投回箱子裡 → 綠色打勾畫出 → 收成灰色重新上傳圖示 */
-.tplbtn.on.done-ok{pointer-events:none;animation:tplBgOk 1.6s var(--ease) both}
-.tplbtn.on.done-ok .ic-tray{animation:tplTrayCatch 1.6s var(--ease) both}
-.tplbtn.on.done-ok .ic-arr{animation:tplArrDrop 1.6s var(--ease) both}
-.tplbtn.on.done-ok .ic-ok{animation:tplOkWrap 1.6s var(--ease) both}
-.tplbtn.on.done-ok .ic-ok path{animation:tplOkDraw 1.6s var(--ease) both}
-.tplbtn.on.done-ok .ic-re{animation:tplReSettle 1.6s var(--ease) both}
+.tplbtn.busy.from-re .ic-re,.tpl-apb.busy.from-re .ic-re{opacity:1;animation:tplSpin .85s linear infinite}
+/* 上傳成功動畫：箭頭投回箱子裡 → 綠色打勾畫出 → 收成重新上傳圖示 */
+.tplbtn.on.done-ok,.tpl-apb.on.done-ok{pointer-events:none;animation:tplBgOk 1.7s var(--ease) both}
+.tplbtn.on.done-ok .ic-tray,.tpl-apb.on.done-ok .ic-tray{animation:tplTrayCatch 1.7s var(--ease) both}
+.tplbtn.on.done-ok .ic-arr,.tpl-apb.on.done-ok .ic-arr{animation:tplArrDrop 1.7s var(--ease) both}
+.tplbtn.on.done-ok .ic-ok,.tpl-apb.on.done-ok .ic-ok{animation:tplOkWrap 1.7s var(--ease) both}
+.tplbtn.on.done-ok .ic-ok path,.tpl-apb.on.done-ok .ic-ok path{animation:tplOkDraw 1.7s var(--ease) both}
+.tplbtn.on.done-ok .ic-re,.tpl-apb.on.done-ok .ic-re{animation:tplReSettle 1.7s var(--ease) both}
 /* 上傳失敗動畫：紅色打叉畫出並微震 → 回到原按鈕圖示 */
-.tplbtn.done-err{pointer-events:none;animation:tplBgErr 1.3s var(--ease) both}
-.tplbtn.done-err .ic-err{animation:tplErrWrap 1.3s var(--ease) both}
-.tplbtn.done-err .ic-err .x1{animation:tplErrX1 1.3s var(--ease) both}
-.tplbtn.done-err .ic-err .x2{animation:tplErrX2 1.3s var(--ease) both}
-.tplbtn.done-err:not(.on) .ic-tray,.tplbtn.done-err:not(.on) .ic-arr{animation:tplBackIdle 1.3s var(--ease) both}
-.tplbtn.done-err.on .ic-re{animation:tplBackRe 1.3s var(--ease) both}
+.tplbtn.done-err,.tpl-apb.done-err{pointer-events:none;animation:tplBgErr 1.35s var(--ease) both}
+.tplbtn.done-err .ic-err,.tpl-apb.done-err .ic-err{animation:tplErrWrap 1.35s var(--ease) both}
+.tplbtn.done-err .ic-err .x1,.tpl-apb.done-err .ic-err .x1{animation:tplErrX1 1.35s var(--ease) both}
+.tplbtn.done-err .ic-err .x2,.tpl-apb.done-err .ic-err .x2{animation:tplErrX2 1.35s var(--ease) both}
+.tplbtn.done-err:not(.on) .ic-tray,.tplbtn.done-err:not(.on) .ic-arr,.tpl-apb.done-err:not(.on) .ic-tray,.tpl-apb.done-err:not(.on) .ic-arr{animation:tplBackIdle 1.35s var(--ease) both}
+.tplbtn.done-err.on .ic-re,.tpl-apb.done-err.on .ic-re{animation:tplBackRe 1.35s var(--ease) both}
 @keyframes tplTrayOut{to{opacity:0;transform:translateY(3px)}}
 @keyframes tplArrLaunch{0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}45%{opacity:1;transform:translate(0,-5px) rotate(18deg) scale(.96)}82%{opacity:.75;transform:translate(3px,-5px) rotate(95deg) scale(.82)}100%{opacity:0;transform:translate(4px,-2px) rotate(125deg) scale(.68)}}
 @keyframes tplReIn{0%{opacity:0}100%{opacity:1}}
 @keyframes tplSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-@keyframes tplBgOk{0%,30%{background:var(--fill);color:var(--mute)}38%,78%{background:var(--okbg);color:var(--ok)}86%,100%{background:var(--fill);color:var(--mute)}}
-@keyframes tplTrayCatch{0%{opacity:0;transform:translateY(3px)}9%{opacity:1;transform:translateY(0)}22%{opacity:1;transform:translateY(1.5px)}29%{opacity:1;transform:translateY(0)}36%,100%{opacity:0;transform:scale(.84)}}
-@keyframes tplArrDrop{0%{opacity:0;transform:translateY(-8px) rotate(180deg) scale(.82)}9%{opacity:1;transform:translateY(-5px) rotate(180deg) scale(1)}22%{opacity:1;transform:translateY(2px) rotate(180deg) scale(1)}29%{opacity:1;transform:translateY(0) rotate(180deg) scale(1)}36%,100%{opacity:0;transform:translateY(1px) rotate(180deg) scale(.8)}}
-@keyframes tplOkWrap{0%,34%{opacity:0;transform:scale(.72)}42%{opacity:1;transform:scale(1.08)}50%,75%{opacity:1;transform:scale(1)}83%,100%{opacity:0;transform:scale(.78)}}
-@keyframes tplOkDraw{0%,36%{stroke-dashoffset:1.2}54%,100%{stroke-dashoffset:0}}
-@keyframes tplReSettle{0%,79%{opacity:0;transform:rotate(-68deg) scale(.72)}93%{opacity:1;transform:rotate(10deg) scale(1.06)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
+@keyframes tplBgOk{0%,28%{background:var(--fill);color:var(--ink)}36%,80%{background:var(--okbg);color:var(--ok)}89%,100%{background:var(--fill);color:var(--ink)}}
+@keyframes tplTrayCatch{0%{opacity:0;transform:translateY(3px)}9%{opacity:1;transform:translateY(0)}21%{opacity:1;transform:translateY(1.5px)}27%{opacity:1;transform:translateY(0)}34%,100%{opacity:0;transform:scale(.84)}}
+@keyframes tplArrDrop{0%{opacity:0;transform:translateY(-8px) rotate(180deg) scale(.82)}9%{opacity:1;transform:translateY(-5px) rotate(180deg) scale(1)}21%{opacity:1;transform:translateY(2px) rotate(180deg) scale(1)}27%{opacity:1;transform:translateY(0) rotate(180deg) scale(1)}34%,100%{opacity:0;transform:translateY(1px) rotate(180deg) scale(.8)}}
+@keyframes tplOkWrap{0%,33%{opacity:0;transform:scale(.68)}42%{opacity:1;transform:scale(1.08)}50%,78%{opacity:1;transform:scale(1)}85%,100%{opacity:0;transform:scale(.76)}}
+@keyframes tplOkDraw{0%,35%{stroke-dashoffset:1.15}54%,100%{stroke-dashoffset:0}}
+@keyframes tplReSettle{0%,81%{opacity:0;transform:rotate(-68deg) scale(.72)}94%{opacity:1;transform:rotate(8deg) scale(1.05)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
 @keyframes tplBgErr{0%,75%{background:var(--coralbg);color:var(--coral)}20%{transform:translateX(0)}26%{transform:translateX(-3px)}32%{transform:translateX(3px)}38%{transform:translateX(-2px)}44%{transform:translateX(1.5px)}50%{transform:translateX(0)}88%,100%{transform:translateX(0)}}
 @keyframes tplErrWrap{0%,3%{opacity:0;transform:scale(.82)}10%,72%{opacity:1;transform:scale(1)}82%,100%{opacity:0;transform:scale(.78)}}
-@keyframes tplErrX1{0%,4%{stroke-dashoffset:1.2}20%,100%{stroke-dashoffset:0}}
-@keyframes tplErrX2{0%,16%{stroke-dashoffset:1.2}32%,100%{stroke-dashoffset:0}}
+@keyframes tplErrX1{0%,4%{stroke-dashoffset:1.15}20%,100%{stroke-dashoffset:0}}
+@keyframes tplErrX2{0%,16%{stroke-dashoffset:1.15}32%,100%{stroke-dashoffset:0}}
 @keyframes tplBackIdle{0%,78%{opacity:0;transform:scale(.78)}100%{opacity:1;transform:scale(1)}}
 @keyframes tplBackRe{0%,78%{opacity:0;transform:rotate(-55deg) scale(.76)}100%{opacity:1;transform:rotate(0deg) scale(1)}}
-@media (prefers-reduced-motion:reduce){.tplbtn.busy .ic-tray,.tplbtn.busy .ic-arr,.tplbtn.busy .ic-re,.tplbtn.on.done-ok,.tplbtn.on.done-ok g,.tplbtn.on.done-ok path,.tplbtn.done-err,.tplbtn.done-err g,.tplbtn.done-err path{animation:none!important}.tplbtn.busy{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.tplbtn.busy .ic-tray,.tplbtn.busy .ic-arr,.tplbtn.busy .ic-re,.tplbtn.on.done-ok,.tplbtn.on.done-ok g,.tplbtn.on.done-ok path,.tplbtn.done-err,.tplbtn.done-err g,.tplbtn.done-err path,.tpl-apb.busy .ic-tray,.tpl-apb.busy .ic-arr,.tpl-apb.busy .ic-re,.tpl-apb.on.done-ok,.tpl-apb.on.done-ok g,.tpl-apb.on.done-ok path,.tpl-apb.done-err,.tpl-apb.done-err g,.tpl-apb.done-err path{animation:none!important}.tplbtn.busy,.tpl-apb.busy{opacity:.6}}
 @media (min-width:600px) and (max-width:1179px){
  #fcl tr{padding:12px 20px;gap:6px 14px}
 }
@@ -1184,7 +1185,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
 .apb-ic svg,.apb-ck svg{width:100%;height:100%;display:block}
 .apb-ic{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .18s var(--ease)}
 .apb-ck{position:absolute;inset:0;opacity:0;transform:scale(.45) rotate(-14deg);transition:transform .32s cubic-bezier(.22,1.25,.36,1),opacity .2s var(--ease)}
-.apb-ck path{stroke-dasharray:26;stroke-dashoffset:26;transition:stroke-dashoffset .34s .06s cubic-bezier(.22,1,.36,1)}
+.apb-ck path{stroke-dasharray:1.15;stroke-dashoffset:1.15;transition:stroke-dashoffset .42s .08s cubic-bezier(.22,1,.36,1)}
 .apb-w{display:inline-grid;grid-template-columns:0fr;opacity:0;margin-left:0;transition:grid-template-columns .32s cubic-bezier(.22,1,.36,1),opacity .22s var(--ease),margin-left .32s cubic-bezier(.22,1,.36,1)}
 .apb-l{overflow:hidden;white-space:nowrap;min-width:0;transform:translateX(-4px);transition:transform .3s cubic-bezier(.22,1,.36,1)}
 .apb.open,.apb.done{padding:0 15px 0 12px;background:var(--fill);color:var(--ink)}
@@ -1257,7 +1258,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     log:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
     alert:'<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
     undo:'<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
-    check:'<polyline points="20 6 9 17 4 12"/>'
+    check:'<path d="M5 12.5L10 17.5L19 7.5" pathLength="1"/>'
   };
   var CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P.check+'</svg>';
   function ic(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[k]||P.edit)+'</svg>'}
@@ -1266,9 +1267,11 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
   window.apb=function(icon,label,opts){
     opts=opts||{};
     var tag=opts.tag||"button",cls="apb"+(opts.cls?" "+opts.cls:"")+(opts.open?" open":"");
+    var isDef=opts.def!=null?!!opts.def:!!opts.open;
     var attr=(tag==="button"?' type="'+(opts.type||"button")+'"':"")
       +(opts.id?' id="'+opts.id+'"':"")
       +(opts.attrs?" "+opts.attrs:"")
+      +(isDef?' data-def="1"':"")
       +(opts.done?' data-done="'+opts.done+'"':"")
       +(opts.title?' title="'+opts.title+'"':' title="'+label+'"')
       +' aria-label="'+(opts.aria||label)+'"';
@@ -1279,23 +1282,37 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     var l=el.querySelector&&el.querySelector(".apb-l");
     if(l)l.textContent=txt;else el.textContent=txt;
   };
+  function barBusy(bar){return !!(bar&&bar.querySelector(".apb.done,.apb.busy,.apb.done-ok,.apb.done-err"))}
+  function resetBar(bar){
+    if(!bar||barBusy(bar))return;
+    var def=bar.querySelector('.apb[data-def="1"]');
+    bar.querySelectorAll(".apb.open").forEach(function(x){if(x!==def)x.classList.remove("open")});
+    if(def)def.classList.add("open");
+  }
+  window.apillReset=resetBar;
   window.apillDone=function(el,txt,ms){
     if(!el)return;
     var bar=el.closest&&el.closest(".apill");
     if(bar)bar.querySelectorAll(".apb.open").forEach(function(x){if(x!==el)x.classList.remove("open")});
     var l=el.querySelector(".apb-l"),orig=(l&&l.dataset.orig)||(l&&l.textContent)||"";
     clearTimeout(el._apT);
-    el.classList.remove("spin");
-    el.classList.add("open","done");
+    el.classList.remove("spin","done");
+    el.classList.add("open");
     if(l)l.textContent=txt||el.dataset.done||"已完成";
+    void el.offsetWidth;
+    requestAnimationFrame(function(){
+      if(!el.isConnected)return;
+      el.classList.add("done");
+    });
     el._apT=setTimeout(function(){
       el.classList.remove("done");
       if(l&&orig)l.textContent=orig;
-    },ms||1350);
+      if(bar&&!bar.matches(":hover"))resetBar(bar);
+    },ms||1500);
   };
   function openOne(b){
     var bar=b&&b.closest&&b.closest(".apill");
-    if(!bar||b.disabled||bar.querySelector(".apb.done"))return;
+    if(!bar||b.disabled||barBusy(bar))return;
     bar.querySelectorAll(".apb.open").forEach(function(x){if(x!==b)x.classList.remove("open")});
     b.classList.add("open");
   }
@@ -1305,18 +1322,18 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     if(b)openOne(b);
   });
   document.addEventListener("pointerout",function(e){
-    var bar=e.target.closest&&e.target.closest(".apill.auto-fold");
-    if(!bar||bar.contains(e.relatedTarget)||bar.querySelector(".apb.done"))return;
-    bar.querySelectorAll(".apb.open").forEach(function(x){x.classList.remove("open")});
+    var bar=e.target.closest&&e.target.closest(".apill");
+    if(!bar||bar.contains(e.relatedTarget)||barBusy(bar))return;
+    resetBar(bar);
   });
   document.addEventListener("focusin",function(e){
     var b=e.target.closest&&e.target.closest(".apill .apb");
     if(b)openOne(b);
   });
   document.addEventListener("focusout",function(e){
-    var bar=e.target.closest&&e.target.closest(".apill.auto-fold");
-    if(!bar||bar.contains(e.relatedTarget)||bar.querySelector(".apb.done"))return;
-    bar.querySelectorAll(".apb.open").forEach(function(x){x.classList.remove("open")});
+    var bar=e.target.closest&&e.target.closest(".apill");
+    if(!bar||bar.contains(e.relatedTarget)||bar.matches(":hover")||barBusy(bar))return;
+    resetBar(bar);
   });
 })();
 </script>
@@ -1330,7 +1347,7 @@ select[aria-expanded=true],input[aria-expanded=true]{border-color:var(--accent);
     <p style="margin:0" id="meRole" class="note"></p>
     <div class="f"><span class="lab">外觀</span><div class="seg" data-pref="theme"><button type="button" data-v="light">淺色</button><button type="button" data-v="dark">深色</button><button type="button" data-v="system">跟隨系統</button></div></div>
     <div class="f"><span class="lab">字體大小</span><div class="seg" data-pref="fs"><button type="button" data-v="0.86" class="mob-only">小</button><button type="button" data-v="1">標準</button><button type="button" data-v="1.12">大</button><button type="button" data-v="1.25">特大</button></div></div>
-    <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="apill sm" id="meActs"></div><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.22.0</span></div>
+    <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="apill sm" id="meActs"></div><span class="note" id="verLine" style="margin-left:auto;align-self:center">v2.22.1</span></div>
    </div></details>
  </div>
  <nav class="tabs" id="tabs" hidden></nav>
@@ -2017,7 +2034,7 @@ function renderHistory(){
 function renderActs(justDoneId,justDoneTxt){
  const c=R.can,r=R.rec,a=[];
  const defOpen=c.edit&&!c.coedit?"bsub":c.review?"bok":c.coedit?"bcoedit":c.export?"bpdf":"";
- const add=(id,ic,lab,cls,done)=>a.push(apb(ic,lab,{id,cls,open:id===(justDoneId||defOpen),done}));
+ const add=(id,ic,lab,cls,done)=>a.push(apb(ic,lab,{id,cls,open:id===(justDoneId||defOpen),def:id===defOpen,done}));
  if(c.coedit){add("bcoedit","edit","儲存代修","primary","已代修")}
  else if(c.edit){add("bsave","save","儲存草稿","","已儲存");add("bsub","send",r.status==="送審"?"更新並送出審核":"送出審核","primary","已送出")}
  if(c.comment){add("bcm","msg","留言","","已留言")}
@@ -2875,12 +2892,12 @@ async function admBuilder(f,onSaved){
 function admForms(el,list){
  const st={cov:false,q:"",tpl:""};
  let justDone="";
- const TPL_SVG='<svg class="tpl-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2.3"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g><g class="ic-ok" stroke-width="2.6"><path d="M5.5 12.5L10 17L18.5 7.5" pathLength="1"/></g><g class="ic-err" stroke-width="2.6"><path class="x1" d="M7 7L17 17" pathLength="1"/><path class="x2" d="M17 7L7 17" pathLength="1"/></g></svg>';
- // 範本欄：狀態膠囊＋圓形圖示鈕。未上傳＝灰膠囊＋玫瑰圓鈕（上傳）；已上傳＝綠膠囊＋灰圓鈕（旋轉重新上傳）
+ const TPL_SVG='<svg class="tpl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-tray"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g><g class="ic-arr"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/></g><g class="ic-re" stroke-width="2"><path d="M19.4 10.2A8 8 0 1 1 13.3 5.3"/><path d="M10.4 2.4L13.9 5.3L10.8 8.5"/></g><g class="ic-ok" stroke-width="2.5"><path d="M5 12.5L10 17.5L19 7.5" pathLength="1"/></g><g class="ic-err" stroke-width="2.4"><path class="x1" d="M7 7L17 17" pathLength="1"/><path class="x2" d="M17 7L7 17" pathLength="1"/></g></svg>';
+ // 範本欄：狀態膠囊＋三鍵自動收合動態膠囊（保留完整箭頭跳出／投回打勾動畫）
  const tplCell=f=>{const t=f.tpl?`重新上傳範本（目前：${f.tplName||f.tplType||"已上傳"}）`:"上傳範本";
-  const doneCls=justDone===String(f.no)&&f.tpl?" done-ok":"";
   const upLab=f.tpl?"重傳範本":"上傳範本";
-  return `<td class="tplc"><div class="tpl-wrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><div class="apill sm auto-fold">${apb(f.tpl?"refresh":"upload",upLab,{tag:"label",cls:(f.tpl?"":"primary")+(doneCls?" done":""),attrs:`role="button" tabindex="0"`,title:t,aria:`${t}：${esc(f.name)}`,done:"已上傳",extra:`<input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}">`})}${apb("blocks",f.hasSchema?"編輯欄位":"建立填寫頁",{cls:"desk-only",attrs:`data-rfb="${esc(f.no)}"`})}${apb("sliders","設定",{attrs:`data-red="${esc(f.no)}"`})}</div></div></td>`};
+  const upBtn=`<label class="apb tpl-apb${f.tpl?" on":" primary"}" role="button" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}：${esc(f.name)}"><span class="apb-i" aria-hidden="true"><span class="apb-ic">${TPL_SVG}</span></span><span class="apb-w"><span class="apb-l" data-orig="${upLab}">${upLab}</span></span><input type="file" hidden accept="${TPL_ACCEPT}" data-tup="${esc(f.no)}"></label>`;
+  return `<td class="tplc"><div class="tpl-wrap"><span class="pill ${f.tpl?"s-核可":"s-未填"}">${f.tpl?"✓ 已上傳":"未上傳"}</span><div class="apill sm auto-fold">${upBtn}${apb("blocks",f.hasSchema?"編輯欄位":"建立填寫頁",{cls:"desk-only",attrs:`data-rfb="${esc(f.no)}"`})}${apb("sliders","設定",{attrs:`data-red="${esc(f.no)}"`})}</div></div></td>`};
  const fcCode=f=>{const its=String(f.item||"").split(/[、,，\/\s]+/).filter(Boolean);
   if(!its.length)return `<span class="note fc-code">${esc(f.no)}</span>`;
   if(its.length===1)return `<span class="note fc-code">${esc(its[0])}・${esc(f.no)}</span>`;
@@ -2891,16 +2908,20 @@ function admForms(el,list){
   const up=scope.filter(f=>f.tpl).length;$("#tplcount").textContent=`範本已上傳 ${up} ／ 共 ${scope.length} 張${rows.length!==scope.length?`（目前顯示 ${rows.length} 張）`:""}`;
   $("#fcl").innerHTML=rows.length?`<table><thead><tr><th>表單</th><th>週期</th><th>填寫頁</th><th>填寫人</th><th>審核人</th><th style="text-align:right">範本</th></tr></thead><tbody>${rows.map(f=>`<tr class="go" tabindex="0" data-no="${esc(f.no)}"><td><div class="fc-title">${fcCode(f)}<span class="fc-name" title="${esc(f.name)}">${esc(f.name)}${f.sys?"":' <span class="note">（凱琳已有）</span>'}</span></div></td><td class="nw" title="${esc(f.cycles.join("、")+(f.schedText?"（"+f.schedText+"）":""))}">${esc(f.cycles.join("、"))}${f.schedText?`<div class="note" style="font-size:calc(14px*var(--k,1))">${esc(f.schedText)}</div>`:""}</td>
    <td>${f.hasSchema?(f.ready?'<span class="pill s-核可">啟用</span>':'<span class="pill s-未填">停用</span>'):'<span class="pill s-未填">尚未建立</span>'}</td><td>${f.assignees.length?`<div class="names" title="${esc(f.assignees.join("、"))}">${f.assignees.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:'<span class="pill late">未對應</span>'}${f.assign&&f.assign.fill?" <span class=\"note\">（指定）</span>":""}</td><td>${f.reviewers.length?`<div class="names" title="${esc(f.reviewers.join("、"))}">${f.reviewers.map(n=>`<span class="nm">${esc(n)}</span>`).join("")}</div>`:""}</td>${tplCell(f)}</tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:16px"><b>沒有符合的表單</b>試試清除關鍵字或切換篩選。</div>`;
-  if(justDone){const dn=$(`input[data-tup="${justDone}"]`,el);justDone="";if(dn)apillDone(dn.closest("label"),"已上傳",1500)}
+  if(justDone){const dn=$(`input[data-tup="${justDone}"]`,el);justDone="";if(dn){const lb=dn.closest("label"),bar=lb.closest(".apill");lb.classList.add("open");apbLabel(lb,"已上傳");void lb.offsetWidth;requestAnimationFrame(()=>{if(!lb.isConnected)return;lb.classList.add("done-ok")});setTimeout(()=>{if(!lb.isConnected)return;lb.classList.remove("done-ok");apbLabel(lb,"重傳範本");if(bar&&!bar.matches(":hover"))lb.classList.remove("open")},1760)}}
   $$("[data-tup]",el).forEach(i=>i.onchange=async()=>{
    const file=i.files[0];if(!file)return;
-   const lb=i.closest("label");
+   const lb=i.closest("label"),bar=lb.closest(".apill"),wasOn=lb.classList.contains("on");
    const prevForm=list.find(x=>String(x.no)===String(i.dataset.tup)),hadSchema=!!(prevForm&&prevForm.hasSchema);
-   lb.classList.add("open","spin");apbLabel(lb,"上傳中…");
+   lb.classList.remove("done-ok","done-err","busy","from-box","from-re");
+   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,wasOn?20:120)));
+   void lb.offsetWidth;
+   lb.classList.add("open","busy",wasOn?"from-re":"from-box");apbLabel(lb,"上傳中…");
+   if(!wasOn)await new Promise(r=>setTimeout(r,220));
    const t0=Date.now(),x=await upTpl(i.dataset.tup,file,null,hadSchema);
-   const w=450-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));
+   const w=(wasOn?500:950)-(Date.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w));
    if(x){list=x;justDone=String(i.dataset.tup);draw()}
-   else{lb.classList.remove("spin");apbLabel(lb,prevForm&&prevForm.tpl?"重傳範本":"上傳範本");i.value=""}
+   else{lb.classList.remove("busy","from-box","from-re");apbLabel(lb,"上傳失敗");void lb.offsetWidth;lb.classList.add("done-err");i.value="";setTimeout(()=>{if(!lb.isConnected)return;lb.classList.remove("done-err");apbLabel(lb,wasOn?"重傳範本":"上傳範本");if(bar&&!bar.matches(":hover"))lb.classList.remove("open")},1400)}
   });
   $$("[data-rfb]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();const f=list.find(x=>String(x.no)===String(b.dataset.rfb));if(f)admBuilder(f,async()=>{list=await call("listFormConfig");if(el.isConnected)draw()})});
   $$("[data-red]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();const f=list.find(x=>String(x.no)===String(b.dataset.red));if(f)edit(f)});

@@ -549,3 +549,12 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **展開式動態圖示膠囊元件（`apps-script/UiKit.html`）**：新增 `.apill`／`.apb` 共用元件與全站一致線條 SVG 圖示庫（`icSvg`、`navIc`、`apb`、`apbLabel`、`apillDone`），支援滑過／聚焦平滑展開文字（`grid-template-columns: 0fr → 1fr`）、危險動作淡紅底警示、完成時平滑切換為綠色打勾 `✓` 確認回饋，以及列表列自動收合（`.auto-fold`）。
 - **全站圖示化改造（`apps-script/Index.html`）**：頂部導覽分頁與管理側欄全面加入線條圖示；表單填寫／審核頁底部動作列、表單設定列表三鍵快速操作、表單設定／人員／職務／建構器／日曆／帳號選單與填寫頁快捷鈕統一升級為動態圖示膠囊。
 - **手機版字體大小新增「小」緊湊模式（`apps-script/Index.html`）**：於 `<600px` 手機版使用者選單字體大小新增「小（`--k: 0.86` ＋ `:root[data-small="1"]`）」，同步縮小字級、頁首、卡片、列高、輸入框與按鈕內距以容納更多內容；桌機自動隱藏「小」並維持 3 段滑塊精準對齊。
+
+### 2026-12-19 — Antigravity：修正範本上傳打勾動畫、全站綠勾描繪與膠囊移開歸位（v2.22.1）
+- **根因**：
+  1. `v2.22.0` 將表單設定上傳鈕改為靜態 `upload/refresh` 圖示並於初繪即寫入 `.done`，導致原有 `TPL_SVG` 箭頭跳出／投回與打勾描繪動畫失效。
+  2. `UiKit.html` 的打勾圖示為 `<polyline>` 卻以 `.apb-ck path` 指定 `stroke-dashoffset`，且 `apillDone` 未先觸發 reflow + `requestAnimationFrame`，造成新繪按鈕略過打勾線條動畫。
+  3. 滑鼠移開非 `.auto-fold` 膠囊（如視窗底部五鍵列）時未自動歸位回預設主按鈕（如「儲存」）。
+- **修正（`apps-script/UiKit.html`、`apps-script/Index.html`）**：
+  - `UiKit.html` 改以 `<path pathLength="1"/>` 並於 `apillDone` 先強制 reflow 再於下一影格加上 `.done`，讓全站綠勾確實平滑描繪；新增 `data-def="1"` 與 `resetBar()`，滑鼠／焦點移開任何 `.apill` 時平滑歸位回預設按鈕（或於列表列收合）。
+  - 表單設定列右側上傳鈕（`.tpl-apb`）完整接回 `TPL_SVG` 首次跳出轉圈、重傳旋轉、箭頭投回箱子與綠色打勾描繪動畫，結束後自動恢復「重傳範本」並視游標位置收合。
