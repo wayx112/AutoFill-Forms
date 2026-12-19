@@ -249,3 +249,132 @@ test('uploadTemplate 寫入 D1 同步 ops（即使 setNumberFormat 回傳新代�
   assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王又生']);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['許泰彬']);
 });
+
+test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳自動建立填寫頁）', () => {
+  const { h, admin } = boot();
+  const blocks = [
+    { t: 'p', text: '一、基本資料（日期、時間、單行文字、數值、單位、格式驗證、人員單選）' },
+    {
+      t: 'table',
+      rows: [
+        ['填寫日期 * date', '______ 年 ____ 月 ____ 日\n格式：YYYY-MM-DD（預設今日）', '填寫時間 * time', '____ 時 ____ 分（24 小時制）\n格式：HH:MM'],
+        ['起訖期間 date×2', '自 ____/____/____ 至 ____/____/____', '執行時段 time×2', '開始 ____:____ 結束 ____:____'],
+        ['住民姓名 * text', '一般單行文字（最多 20 字）', '負責人員 * staff單選', '▼ 請選擇同仁（姓名／職稱）'],
+        ['聯絡電話 pattern', '09____-______\n格式驗證：手機 09 開頭 10 碼', '身分證字號 pattern', '______________________\n格式驗證：1 碼英文＋9 碼數字'],
+        ['參與住民人數 * number整數', '____________ 人\n整數限制：0 ～ 200', '量測體溫 number小數', '____________ ℃\n數值範圍：34.0 ～ 42.0（含單位）'],
+        ['純數字編號 digits', '______________________\n僅限填寫數字（如床號／案號）', '使用設備類別 * select下拉', '▼ 請選擇\n選項：腳踏器／手足復健機／手拉架／平衡桿／助步車／腳底按摩機／其他']
+      ]
+    },
+    { t: 'p', text: '二、選項與條件展開題（單選 2 選 1、單選多項、複選、條件顯示、人員多選）' },
+    {
+      t: 'table',
+      rows: [
+        ['本次檢查結果 * radio 2選1', '○ 全部正常 ○ 有異常（選此項請填下方異常說明）'],
+        ['異常原因與處置 show條件題', '※ 條件顯示欄位：僅於上方勾選「有異常」時顯示並必填。'],
+        ['意識狀態評估 * radio 4選1', '○ 清醒 ○ 混亂 ○ 嗜睡 ○ 昏迷'],
+        ['整體滿意度 radio 5選1', '○ 非常滿意 ○ 滿意 ○ 普通 ○ 不滿意 ○ 非常不滿意'],
+        ['評估理由／導因 * checks複選', '☐ 預防跌倒 ☐ 預防自拔管路 ☐ 認知障礙 ☐ 生命徵象不穩 ☐ 虛弱無力 ☐ 其他（請說明： ）'],
+        ['參與工作人員 staff多選', '☐ 蘇怡如 ☐ 陳庭珍 ☐ 李婕瑀 ☐ 洪家貽']
+      ]
+    },
+    { t: 'p', text: '三、多行文字與唯讀說明區塊' },
+    { t: 'p', text: '【填寫說明（note 唯讀提示）】高架床每二天消毒一次；異常或未完成項目請務必於說明欄詳述原因。' },
+    {
+      t: 'table',
+      rows: [
+        ['執行過程摘要 * textarea', '多行文字輸入區（建議最多 500 字）'],
+        ['檢討與改善措施 textarea', '選填多行文字輸入區']
+      ]
+    },
+    { t: 'p', text: '四、分組檢核表' },
+    {
+      t: 'table',
+      rows: [
+        ['檢查項目 *', '檢查結果（單選）', '異常／未完成說明（異常時必填）'],
+        ['群組 A：室內環境與設備', '', ''],
+        ['1. 冷氣機運作及濾網清潔', '○ 正常 ○ 異常', ''],
+        ['2. 延長線無過載、電線無破損', '○ 正常 ○ 異常', ''],
+        ['群組 B：室外與防災設施', '', ''],
+        ['4. 排水溝暢通無阻塞', '○ 已完備 ○ 需補強', '']
+      ]
+    },
+    { t: 'p', text: '五、固定列符號打勾矩陣表' },
+    {
+      t: 'table',
+      rows: [
+        ['房號', '打火機', '刀子', '備註'],
+        ['鳳梨房', '✓ / ×', '✓ / ×', ''],
+        ['蘋果房', '✓ / ×', '✓ / ×', '']
+      ]
+    },
+    { t: 'p', text: '六、固定列數值統計矩陣表' },
+    {
+      t: 'table',
+      rows: [
+        ['調查面向（請填入人數）', '非常滿意', '滿意', '普通'],
+        ['伙食服務', '', '', ''],
+        ['員工服務態度', '', '', '']
+      ]
+    },
+    { t: 'p', text: '七、動態增列明細表' },
+    {
+      t: 'table',
+      rows: [
+        ['日期 date', '時間 time', '住民姓名 text', '執行項目 select下拉', '時段 seg 2選1', '完成 tap ✓/×', '反應／備註 text'],
+        ['', '', '', '', '上午／下午', '☐', '']
+      ]
+    },
+    { t: 'p', text: '八、佐證附件與紙本簽章區' },
+    { t: 'p', text: '【附件／照片／紙本掃描檔浮貼區（對應系統 files 欄位，支援多張圖片或 PDF，單檔上限 10 MB）】' },
+    { t: 'table', rows: [['填寫人簽章', '家屬／同意人簽章（選填）', '單位主管審核', '主任／院長複核'], ['日期：____', '日期：____', '日期：____', '日期：____']] }
+  ];
+
+  const schema = JSON.parse(JSON.stringify(h.run(`parseTemplateBlocks_(${JSON.stringify(blocks)}, '全題型綜合測試表單')`)));
+  assert.ok(schema && schema.sections.length === 8, '應解析出全部 8 個章節');
+  const all = schema.sections.flatMap(s => s.fields);
+  const byType = tp => all.filter(f => f.type === tp);
+  assert.ok(byType('date').length >= 3, '含填寫日期與起訖雙日期');
+  assert.ok(byType('time').length >= 3, '含填寫時間與執行時段雙時間');
+  assert.ok(all.some(f => f.label === '住民姓名' && f.maxLen === 20 && f.req), '住民姓名必填且限 20 字');
+  assert.ok(all.some(f => f.label === '聯絡電話' && f.pattern === '^09\\d{8}$'), '手機驗證規則');
+  assert.ok(all.some(f => f.label === '身分證字號' && f.pattern === '^[A-Z][12]\\d{8}$'), '身分證驗證規則');
+  assert.ok(all.some(f => f.label === '參與住民人數' && f.int && f.min === 0 && f.max === 200), '人數整數範圍');
+  assert.ok(all.some(f => f.label === '量測體溫' && f.min === 34 && f.max === 42), '體溫小數範圍');
+  assert.ok(all.some(f => f.label === '純數字編號' && f.digits), '純數字限制');
+  assert.ok(all.some(f => f.label === '使用設備類別' && f.type === 'select' && f.options.length === 7), '下拉選單 7 選項');
+  assert.ok(all.some(f => f.label === '異常原因與處置' && f.show && f.show.eq === '有異常' && f.req), '條件顯示與必填');
+  assert.ok(all.some(f => f.label === '評估理由／導因' && f.type === 'checks' && f.options.length >= 5), '複選題');
+  assert.ok(all.some(f => f.label === '參與工作人員' && f.type === 'staff' && f.multi), '人員多選');
+  assert.ok(byType('note').length === 1, '唯讀說明 note');
+  assert.ok(byType('checklist').length === 1 && byType('checklist')[0].items.length === 3, '分組檢核表');
+  assert.strictEqual(byType('table').length, 3, '固定列打勾、固定列人數與動態明細三種表格');
+  assert.deepStrictEqual(byType('table')[0].rows, ['鳳梨房', '蘋果房']);
+  assert.deepStrictEqual(byType('table')[0].cols[0].options, ['✓', '×']);
+  assert.deepStrictEqual(byType('table')[1].rows, ['伙食服務', '員工服務態度']);
+  assert.strictEqual(byType('table')[1].cols[0].type, 'number');
+  assert.strictEqual(byType('table')[2].rows, undefined, '動態明細表不設固定列');
+  assert.deepStrictEqual(byType('table')[2].cols.find(c => c.label === '時段').options, ['上午', '下午']);
+  assert.strictEqual(byType('files').length, 1, '佐證附件 files 欄位');
+
+  // 測試上傳 PDF（application/pdf）時透過 Drive copy OCR 自動建立填寫頁並清理暫存檔
+  const added = h.api(admin, 'addFormItem', { item: 'T9', name: 'PDF測試表單', cycle: '發生時' });
+  const target = added.find(x => x.name === 'PDF測試表單');
+  let trashed = false;
+  const origGetFile = h.ctx.DriveApp.getFileById;
+  h.ctx.DriveApp.getFileById = id => id === 'DOC1' ? { setTrashed: () => { trashed = true; }, getMimeType: () => 'application/pdf' } : origGetFile(id);
+  const mkText = s => ({ getText: () => s });
+  const docKids = [
+    { getType: () => 'PARAGRAPH', asText: () => mkText('一、基本資料') },
+    { getType: () => 'PARAGRAPH', asText: () => mkText('日期：____    填寫人：____') }
+  ];
+  h.ctx.DocumentApp = {
+    ElementType: { PARAGRAPH: 'PARAGRAPH', LIST_ITEM: 'LIST_ITEM', TABLE: 'TABLE' },
+    openById: () => ({ getBody: () => ({ getNumChildren: () => docKids.length, getChild: i => docKids[i] }) })
+  };
+  const afterPdf = h.api(admin, 'uploadTemplate', { no: target.no, name: '全題型綜合測試表單.pdf', type: 'application/pdf', b64: Buffer.from('%PDF-1.4').toString('base64') });
+  const resForm = afterPdf.find(x => x.no === target.no);
+  assert.strictEqual(resForm.tplType, 'PDF');
+  assert.strictEqual(resForm.hasSchema, true, '上傳 PDF 後應自動解析建立填寫頁');
+  assert.strictEqual(resForm.ready, true, '上傳 PDF 後應自動開放填寫');
+  assert.strictEqual(trashed, true, '暫存 OCR Google 文件應自動移至垃圾桶');
+});

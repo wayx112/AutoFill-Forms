@@ -934,37 +934,97 @@ function saveFormSchema(o) {
   });
 }
 
-// ---------- 範本自動解析成表單欄位設定（Word／Excel） ----------
+// ---------- 範本自動解析成表單欄位設定（Word／Excel／PDF／圖片） ----------
 var TPL_SYS_TAGS_ = { 機構名稱: 1, 表單名稱: 1, 期別: 1, 填寫人: 1, 填寫日期: 1, 審核人: 1, 審核日期: 1, 審核意見: 1 };
-var TPL_SKIP_LABELS_ = /^(核章|簽章|簽名|主管核章|主任核章|院長|主任|副主任|單位主管|承辦人|製表|頁次|編號|表單編號)$/;
-var TPL_OPT_WORDS_ = /^(符合|不符合|正常|異常|是|否|有|無|完成|未完成|合格|不合格|不適用|良|劣|良好|待改善|改善中|✓|✔|×|✕|○|△)$/;
+var TPL_SKIP_LABELS_ = /^(核章|簽章|簽名|主管核章|主任核章|院長|主任|副主任|單位主管|承辦人|製表|頁次|編號|表單編號|填寫人簽章|家屬／同意人簽章|單位主管審核|主任／院長複核|填寫週期|標記)$/;
+var TPL_OPT_WORDS_ = /^(符合|不符合|正常|異常|是|否|有|無|完成|未完成|已完成|合格|不合格|已完備|需補強|不適用|良|劣|良好|待改善|改善中|✓|✔|×|✕|○|△)$/;
+var TPL_TYPE_BADGE_RE_ = /\s*(?:date\s*[×x]\s*2|time\s*[×x]\s*2|radio\s*\d+選\d+|seg\s*\d+選\d+|tap\s*[✓✔]\s*[\/／]\s*[×✕]|checks\s*複選|select\s*下拉|staff\s*單選|staff\s*多選|number\s*整數|number\s*小數|show\s*條件題|textarea|checklist|pattern|digits|number|select|checks|radio|staff|files|date|time|text|note)\s*$/i;
 
 function tplCleanLabel_(s) {
-  return String(s || '').replace(/^[\s\d一二三四五六七八九十]+[、.．)\）]\s*/, '').replace(/[：:\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  var t = String(s || '').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^\d+[、.．)\）]\s*/, '').replace(/[：:\s]+$/g, '');
+  t = t.replace(TPL_TYPE_BADGE_RE_, '').replace(/\s*\*\s*$/, '').replace(/[（(][^）)]*(選填|必填|單選|複選|下拉)[^）)]*[）)]/g, '').trim();
+  return t;
+}
+function tplExtractHint_(rawLabel, sample) {
+  var all = String(rawLabel || '') + ' ' + String(sample || '');
+  var h = { req: /\*/.test(String(rawLabel || '')) || /並必填/.test(String(sample || '')), badge: '' };
+  if (/date\s*[×x]\s*2/i.test(all) || /自\s*[_＿\/]+\s*至\s*[_＿\/]+/.test(all)) h.badge = 'date2';
+  else if (/time\s*[×x]\s*2/i.test(all) || /開始\s*[_＿:]+\s*結束\s*[_＿:]+/.test(all)) h.badge = 'time2';
+  else if (/show\s*條件題|僅於上方勾選/.test(all)) h.badge = 'show';
+  else if (/staff\s*多選/i.test(all)) h.badge = 'staff_multi';
+  else if (/staff\s*單選|對應系統在職員工|請選擇同仁/i.test(all)) h.badge = 'staff';
+  else if (/checks\s*複選/i.test(all)) h.badge = 'checks';
+  else if (/radio/i.test(all)) h.badge = 'radio';
+  else if (/select\s*下拉|下拉選單/i.test(all)) h.badge = 'select';
+  else if (/textarea|多行文字/i.test(all)) h.badge = 'textarea';
+  else if (/number\s*整數|整數限制/i.test(all)) h.badge = 'number_int';
+  else if (/number\s*小數|數值範圍/i.test(all)) h.badge = 'number';
+  else if (/digits|僅限填寫數字|只能填數字/i.test(all)) h.badge = 'digits';
+  else if (/pattern|格式驗證/i.test(all)) h.badge = 'pattern';
+  else if (/\bdate\b/i.test(String(rawLabel || '')) || /YYYY-MM-DD/.test(all)) h.badge = 'date';
+  else if (/\btime\b/i.test(String(rawLabel || '')) || /HH:MM|24\s*小時制/.test(all)) h.badge = 'time';
+  else if (/tap\s*[✓✔]/i.test(all) || /^\s*[✓✔]\s*[\/／]\s*[×✕]\s*$/.test(String(sample || ''))) h.badge = 'tap';
+  else if (/seg\s*\d+選\d+/i.test(all)) h.badge = 'seg';
+  return h;
 }
 function tplBoxOpts_(text) {
-  var s = String(text || '').trim();
+  var s = String(text || '').replace(/\n+/g, ' ').trim();
   if (!/[□☐■☑○◯]/.test(s)) return null;
-  var parts = s.split(/[□☐■☑○◯]/).map(function (x) { return x.replace(/[：:、,，;；()\s]+$/g, '').trim(); }).filter(function (x) { return x && x.length <= 20; });
+  var parts = s.split(/[□☐■☑○◯]/).map(function (x) {
+    return x.replace(/[（(][^）)]*請說明[^）)]*[）)]/g, '').replace(/[（(]選此項[^）)]*[）)]/g, '')
+      .replace(/[：:、,，;；()\s]+$/g, '').trim();
+  }).filter(function (x) { return x && x.length <= 22 && !/^其他同仁$/.test(x); });
   var uniq = parts.filter(function (x, i) { return parts.indexOf(x) === i; });
-  return uniq.length >= 2 && uniq.length <= 12 ? uniq : null;
+  return uniq.length >= 2 && uniq.length <= 16 ? uniq : null;
+}
+function tplSelectOpts_(text) {
+  var s = String(text || '').replace(/\n+/g, ' ').trim();
+  var m = s.match(/選項[：:]\s*([^\n]+)/);
+  if (!m) return null;
+  var parts = m[1].split(/[／\/、,，]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x.length <= 20; });
+  var uniq = parts.filter(function (x, i) { return parts.indexOf(x) === i; });
+  return uniq.length >= 2 ? uniq : null;
 }
 function tplIsBlankVal_(s) {
-  var t = String(s || '').replace(/[\s_＿\-－─—.．/／年日月時分點°℃%％()（）【】\[\]]+/g, '');
-  return !t || /^\{\{[^}]+\}\}$/.test(String(s || '').trim());
+  var raw = String(s || '').trim();
+  if (!raw) return true;
+  if (/^\{\{[^}]+\}\}$/.test(raw)) return true;
+  if (/^[✓✔]\s*[\/／]\s*[×✕]$/.test(raw)) return true;
+  if (/^[□☐○◯]$/.test(raw)) return true;
+  if (/^(上午|早班|白天)\s*[／\/]\s*(下午|晚班|夜間)/.test(raw)) return true;
+  if (/^(格式|選項|整數限制|數值範圍|一般單行文字|多行文字輸入區|選填多行文字|僅限填寫數字|▼|※|自\s*_|開始\s*_)/.test(raw)) return true;
+  if (/YYYY-MM-DD|HH:MM|格式驗證|整數限制|數值範圍|選項[：:]|請選擇|預設今日|最多\s*\d+\s*字|對應系統|僅於上方勾選|僅限填寫數字|多行文字/.test(raw)) return true;
+  var t = raw.replace(/[\s_＿\-－─—.．/／年日月時分點°℃%％()（）【】\[\]09:：至自開始結束人小時制24]+/g, '');
+  return !t;
 }
 function tplMakeKey_(label, used, hintKey) {
   var base = hintKey || '';
   if (!base) {
     var l = String(label || '');
-    if (/日期/.test(l)) base = 'date';
+    if (/起始日期|開始日期|起日/.test(l)) base = 'startDate';
+    else if (/結束日期|迄日/.test(l)) base = 'endDate';
+    else if (/日期/.test(l)) base = 'date';
+    else if (/開始時間/.test(l)) base = 'startTime';
+    else if (/結束時間/.test(l)) base = 'endTime';
     else if (/時間|時段/.test(l)) base = 'time';
-    else if (/填寫人|檢查人|巡檢人|記錄人|紀錄人|執行人/.test(l)) base = 'who';
+    else if (/填寫人|檢查人|巡檢人|記錄人|紀錄人|執行人|負責人/.test(l)) base = 'who';
+    else if (/工作人員|參與人員/.test(l)) base = 'staff';
     else if (/住民|姓名/.test(l)) base = 'name';
-    else if (/床號|房號/.test(l)) base = 'bed';
+    else if (/電話|手機/.test(l)) base = 'phone';
+    else if (/身分證/.test(l)) base = 'idNo';
+    else if (/體溫|溫度|室溫/.test(l)) base = 'temp';
+    else if (/人數/.test(l)) base = 'count';
+    else if (/編號|床號|房號/.test(l)) base = 'code';
+    else if (/設備|類別/.test(l)) base = 'equip';
     else if (/地點|場所|樓層|區域/.test(l)) base = 'place';
     else if (/總評|結果/.test(l)) base = 'result';
-    else if (/改善|處理/.test(l)) base = 'fix';
+    else if (/意識/.test(l)) base = 'consciousness';
+    else if (/滿意度/.test(l)) base = 'satisfaction';
+    else if (/理由|導因/.test(l)) base = 'reason';
+    else if (/改善|處理|處置|異常原因/.test(l)) base = 'fix';
+    else if (/摘要/.test(l)) base = 'summary';
+    else if (/附件|佐證/.test(l)) base = 'files';
     else if (/備註|說明/.test(l)) base = 'note';
     else if (/項目|檢查/.test(l)) base = 'items';
     else base = 'f';
@@ -975,34 +1035,93 @@ function tplMakeKey_(label, used, hintKey) {
   used[k] = 1;
   return k;
 }
-function tplInferField_(label, sample, used, hintKey) {
-  var lab = tplCleanLabel_(label);
-  if (!lab || lab.length > 28 || TPL_SKIP_LABELS_.test(lab)) return null;
-  var fd = { k: tplMakeKey_(lab, used, hintKey), label: lab, type: 'text' };
-  var opts = tplBoxOpts_(sample);
-  if (opts) {
-    fd.type = /複選|多選|可多選/.test(lab) ? 'checks' : 'radio';
-    fd.options = opts;
-    return fd;
+function tplApplyRules_(fd, sample) {
+  var s = String(sample || '');
+  var ml = s.match(/最多\s*(\d+)\s*字/);
+  if (ml) fd.maxLen = Number(ml[1]);
+  if (fd.type === 'number') {
+    var rg = s.match(/(-?\d+(?:\.\d+)?)\s*[～~—-]\s*(-?\d+(?:\.\d+)?)/);
+    if (rg) { fd.min = Number(rg[1]); fd.max = Number(rg[2]); }
+    if (/整數/.test(s)) fd.int = true;
+    if (/℃|°C/.test(s) && !fd.unit) fd.unit = '°C';
+    else if (/人\b|人數/.test(s) && !fd.unit) fd.unit = '人';
   }
-  if (/日期/.test(lab) || /年\s*月\s*日/.test(String(sample || ''))) {
+  if (fd.type === 'text') {
+    if (/僅限填寫數字|只能填數字/.test(s)) fd.digits = true;
+    if (/手機.*09.*10|09_+/.test(s) || /聯絡電話|手機/.test(fd.label)) {
+      if (/手機|09/.test(s)) { fd.pattern = '^09\\d{8}$'; fd.patternMsg = '手機請填 09 開頭 10 碼'; }
+    }
+    if (/1\s*碼英文.*9\s*碼數字/.test(s) || /身分證/.test(fd.label)) {
+      fd.pattern = '^[A-Z][12]\\d{8}$'; fd.patternMsg = '身分證字號格式不對（1 個英文字母加 9 碼數字）';
+    }
+  }
+  return fd;
+}
+function tplInferFields_(rawLabel, sample, used, prevField) {
+  var h = tplExtractHint_(rawLabel, sample);
+  var lab = tplCleanLabel_(rawLabel);
+  if (!lab || lab.length > 30 || TPL_SKIP_LABELS_.test(lab)) return [];
+  // 雙日期／雙時間欄位自動拆為起、迄兩欄
+  if (h.badge === 'date2') {
+    var f1 = { k: tplMakeKey_(lab + '起始日期', used, 'startDate'), label: lab + '（起）', type: 'date' };
+    var f2 = { k: tplMakeKey_(lab + '結束日期', used, 'endDate'), label: lab + '（迄）', type: 'date' };
+    if (h.req) { f1.req = true; f2.req = true; }
+    return [f1, f2];
+  }
+  if (h.badge === 'time2') {
+    var t1 = { k: tplMakeKey_(lab + '開始時間', used, 'startTime'), label: lab + '（開始）', type: 'time' };
+    var t2 = { k: tplMakeKey_(lab + '結束時間', used, 'endTime'), label: lab + '（結束）', type: 'time' };
+    if (h.req) { t1.req = true; t2.req = true; }
+    return [t1, t2];
+  }
+  var fd = { k: tplMakeKey_(lab, used), label: lab, type: 'text' };
+  if (h.req) fd.req = true;
+  if (h.badge === 'staff_multi') { fd.type = 'staff'; fd.multi = true; return [fd]; }
+  if (h.badge === 'staff') {
+    fd.type = 'staff';
+    if (/填寫人|檢查人|負責人/.test(lab)) fd.auto = 'me';
+    return [fd];
+  }
+  var selOpts = tplSelectOpts_(sample);
+  if (selOpts || h.badge === 'select') {
+    fd.type = 'select';
+    fd.options = selOpts || ['選項一', '選項二'];
+    return [fd];
+  }
+  var boxOpts = tplBoxOpts_(sample);
+  if (boxOpts) {
+    var isChecks = h.badge === 'checks' || /複選|多選|可多選|理由|導因/.test(lab) || (/[□☐]/.test(String(sample || '')) && !/[○◯]/.test(String(sample || '')) && boxOpts.length >= 3);
+    fd.type = isChecks ? 'checks' : 'radio';
+    fd.options = boxOpts;
+    return [fd];
+  }
+  if (h.badge === 'show') {
+    fd.type = 'textarea';
+    var sm = String(sample || '').match(/勾選[「『"]([^」』"]+)[」』"]/);
+    if (sm && prevField && prevField.k) fd.show = { k: prevField.k, eq: sm[1] };
+    return [tplApplyRules_(fd, sample)];
+  }
+  if (h.badge === 'date' || /日期/.test(lab) || /年\s*[_＿]*\s*月\s*[_＿]*\s*日/.test(String(sample || ''))) {
     fd.type = 'date';
-    if (/^(填寫|檢查|巡檢|紀錄|記錄)?日期$/.test(lab)) { fd.auto = 'today'; fd.req = true; }
-  } else if (/時間|時段/.test(lab)) {
+    if (/^(填寫|檢查|巡檢|紀錄|記錄)?日期$/.test(lab) || /預設今日/.test(String(sample || ''))) fd.auto = 'today';
+  } else if (h.badge === 'time' || /時間|時段/.test(lab)) {
     fd.type = 'time';
   } else if (/填寫人|檢查人|巡檢人|記錄人|紀錄人|護理師|社工|照顧服務員|負責人/.test(lab)) {
     fd.type = 'staff';
-    if (/^(填寫|檢查|巡檢|紀錄|記錄)人/.test(lab)) { fd.auto = 'me'; fd.req = true; }
-  } else if (/備註|說明|情形|原因|處理|改善|摘要|內容|經過|評估|建議|會議紀錄|討論事項/.test(lab)) {
+    if (/^(填寫|檢查|巡檢|紀錄|記錄|負責)人/.test(lab)) fd.auto = 'me';
+  } else if (h.badge === 'textarea' || /備註|說明|情形|原因|處理|處置|改善|摘要|內容|經過|評估|建議|會議紀錄|討論事項|措施/.test(lab)) {
     fd.type = 'textarea';
-  } else if (/溫度|體溫|室溫|濕度|人數|數量|次數|金額|份數|脈搏|血壓|血糖|體重|身高|劑量/.test(lab)) {
+  } else if (h.badge === 'number_int' || h.badge === 'number' || /溫度|體溫|室溫|濕度|人數|數量|次數|金額|份數|脈搏|血壓|血糖|體重|身高|劑量/.test(lab)) {
     fd.type = 'number';
+    if (h.badge === 'number_int') fd.int = true;
     if (/溫度|體溫|室溫/.test(lab)) fd.unit = '°C';
     else if (/濕度/.test(lab)) fd.unit = '%';
     else if (/人數/.test(lab)) { fd.unit = '人'; fd.int = true; fd.min = 0; }
     else if (/次數/.test(lab)) { fd.unit = '次'; fd.int = true; fd.min = 0; }
+  } else if (h.badge === 'digits') {
+    fd.type = 'text'; fd.digits = true;
   }
-  return fd;
+  return [tplApplyRules_(fd, sample)];
 }
 function tplParsePlaceholders_(blocks, used) {
   var allText = [];
@@ -1063,13 +1182,17 @@ function tplParsePlaceholders_(blocks, used) {
   });
   return fields.length ? { sections: [{ title: '基本資料', fields: fields }] } : null;
 }
+function tplIsSignTable_(cleanRows) {
+  var flat = cleanRows.map(function (r) { return r.join(' '); }).join(' ');
+  return cleanRows.length <= 3 && /填寫人簽章|單位主管審核|主任／院長複核|核章/.test(flat) && !/檢查項目|住民姓名/.test(flat);
+}
 function tplParseTable_(rows, used, secTitle) {
   var cleanRows = (rows || []).map(function (r) {
     return (r || []).map(function (c) { return String(c == null ? '' : c).replace(/\s+/g, ' ').trim(); });
   }).filter(function (r) { return r.some(function (c) { return c; }); });
-  if (!cleanRows.length) return null;
+  if (!cleanRows.length || tplIsSignTable_(cleanRows)) return null;
   var head = cleanRows[0], colsN = head.length;
-  // 1) 檢查表：表頭含「項目／內容／檢查」且有結果選項欄（符合／不符合／正常／異常…）或資料列含 □ 選項
+  // 1) 檢查表：表頭含「項目／內容／檢查」且有結果選項欄（符合／不符合／正常／異常…）或資料列含 ○／□ 選項
   var itemCol = -1, optCols = [], noteCol = -1, groupCol = -1;
   head.forEach(function (h, i) {
     if (itemCol < 0 && /項目|內容|查核|檢查|檢核|事項/.test(h)) itemCol = i;
@@ -1077,10 +1200,9 @@ function tplParseTable_(rows, used, secTitle) {
     else if (TPL_OPT_WORDS_.test(h)) optCols.push({ i: i, name: h });
     else if (noteCol < 0 && /備註|說明|異常|處理|原因/.test(h)) noteCol = i;
   });
-  if (itemCol >= 0 && cleanRows.length >= 2) {
+  if (itemCol >= 0 && cleanRows.length >= 2 && !head.some(function (h, i) { return i !== itemCol && !!tplBoxOpts_(h); })) {
     var clOpts = optCols.map(function (x) { return x.name; });
     if (clOpts.length < 2) {
-      // 試著從資料列找 □ 選項（例如「結果」欄放 □正常 □異常）
       for (var r1 = 1; r1 < Math.min(cleanRows.length, 6); r1++) {
         for (var c1 = 0; c1 < cleanRows[r1].length; c1++) {
           if (c1 === itemCol || c1 === groupCol) continue;
@@ -1098,120 +1220,226 @@ function tplParseTable_(rows, used, secTitle) {
         if (!nonEmpty.length) continue;
         if (groupCol < 0 && nonEmpty.length === 1 && row[0] === nonEmpty[0] && cleanRows.length > 3) {
           var t0 = nonEmpty[0], nextLab = (cleanRows[ri + 1] && cleanRows[ri + 1][itemCol]) || '';
-          var isGrp = /^【.+】$/.test(t0) || /^[一二三四五六七八九十]+[、.．]/.test(t0) || (t0.length <= 4 && nextLab.length > t0.length + 1);
+          var isGrp = /^群組|^【.+】$/.test(t0) || /^[一二三四五六七八九十]+[、.．]/.test(t0) || (t0.length <= 4 && nextLab.length > t0.length + 1);
           if (isGrp && !TPL_SKIP_LABELS_.test(t0)) { curG = t0.replace(/^【|】$/g, ''); continue; }
         }
         if (groupCol >= 0 && row[groupCol]) curG = row[groupCol];
-        var label = row[itemCol] || '';
+        var label = String(row[itemCol] || '').replace(/^\d+[、.．]\s*/, '').trim();
         if (!label || TPL_SKIP_LABELS_.test(label)) continue;
         var it = { k: 'i' + (items.length + 1), label: label };
         if (curG) it.g = curG;
         items.push(it);
       }
       if (items.length) {
-        var noteOn = clOpts.filter(function (o) { return /不符|異常|否|無|未|劣|待|×|✕/.test(o); })[0] || clOpts[1] || '';
+        var noteOn = clOpts.filter(function (o) { return /不符|異常|否|無|未|劣|待|需|×|✕/.test(o); })[0] || clOpts[1] || '';
         var clFd = { k: tplMakeKey_('檢查項目', used, 'items'), label: secTitle || '檢查項目', type: 'checklist', options: clOpts, req: true, items: items };
         if (noteOn) clFd.noteOn = noteOn;
         return { kind: 'section', title: secTitle || '檢查項目', fields: [clFd] };
       }
     }
   }
-  // 2) 鍵值對表單格（常見 2 欄或 4 欄／6 欄「標籤｜空白或選項」）
+  // 2) 鍵值對表單格（常見 2 欄或 4 欄／6 欄「標籤｜空白或提示或選項」，第一列第 2 格須為值格而非欄位表頭）
   var kvPairs = [], kvHits = 0, totalPairs = 0;
-  if (colsN === 2 || colsN === 4 || colsN === 6) {
+  var headValLike = colsN >= 2 && (tplIsBlankVal_(head[1]) || !!tplBoxOpts_(head[1]) || !!tplSelectOpts_(head[1]));
+  if ((colsN === 2 || colsN === 4 || colsN === 6) && headValLike) {
     cleanRows.forEach(function (row) {
       for (var ci = 0; ci + 1 < row.length; ci += 2) {
         var kCell = row[ci], vCell = row[ci + 1];
         if (!kCell) continue;
         totalPairs++;
-        if (kCell.length <= 22 && (tplIsBlankVal_(vCell) || !!tplBoxOpts_(vCell))) {
+        if (kCell.length <= 36 && (tplIsBlankVal_(vCell) || !!tplBoxOpts_(vCell) || !!tplSelectOpts_(vCell))) {
           kvHits++;
           kvPairs.push([kCell, vCell]);
         }
       }
     });
   }
-  if (kvPairs.length >= 2 && kvHits >= totalPairs * 0.55) {
+  if (kvPairs.length >= 1 && kvHits >= totalPairs * 0.55) {
     var kvFields = [];
     kvPairs.forEach(function (p) {
-      var fd = tplInferField_(p[0], p[1], used);
-      if (fd) kvFields.push(fd);
+      var prev = kvFields.length ? kvFields[kvFields.length - 1] : null;
+      var fds = tplInferFields_(p[0], p[1], used, prev);
+      fds.forEach(function (fd) { kvFields.push(fd); });
     });
-    if (kvFields.length) return { kind: 'fields', fields: kvFields };
+    if (kvFields.length) return { kind: secTitle ? 'section' : 'fields', title: secTitle || '基本資料', fields: kvFields };
   }
-  // 3) 一般明細表格（表頭為 2–10 欄）
-  if (colsN >= 2 && colsN <= 10) {
-    var validHeads = head.filter(function (h) { return h && h.length <= 18; });
+  // 3) 一般明細／矩陣表格（表頭為 2–12 欄）
+  if (colsN >= 2 && colsN <= 12) {
+    var validHeads = head.filter(function (h) { return h && h.length <= 24; });
     if (validHeads.length >= 2) {
+      var fixedRows = [];
+      for (var r2 = 1; r2 < cleanRows.length; r2++) {
+        var rw = cleanRows[r2];
+        if (rw[0] && rw[0].length <= 22 && rw.slice(1).every(tplIsBlankVal_)) fixedRows.push(rw[0]);
+      }
+      var isFixed = fixedRows.length >= 2 && fixedRows.length === cleanRows.length - 1;
+      var isNumMatrix = /人數|數值|統計/.test(String(secTitle || '') + ' ' + head[0]);
       var colUsed = {}, cols = [];
-      head.forEach(function (h, idx) {
-        var lb = tplCleanLabel_(h);
-        if (!lb || lb.length > 18) return;
+      head.forEach(function (rawH, idx) {
+        if (isFixed && idx === 0) return; // 固定列的第一欄是列標題（rows），不重複成輸入欄
+        var lb = tplCleanLabel_(rawH);
+        if (!lb || lb.length > 24) return;
+        var sampleCell = cleanRows[1] ? cleanRows[1][idx] : '';
+        var ch = tplExtractHint_(rawH, sampleCell);
         var ck = tplMakeKey_(lb, colUsed, 'c' + (idx + 1));
         var col = { k: ck, label: lb, type: 'text' };
-        if (/日期/.test(lb)) col.type = 'date';
-        else if (/時間/.test(lb)) col.type = 'time';
-        else if (/溫度|體溫|室溫|濕度|人數|數量|次數|金額|份數/.test(lb)) col.type = 'number';
-        else if (/符合|正常|完成|打勾|確認|檢核/.test(lb)) { col.type = 'select'; col.options = ['✓', '×']; }
+        if (ch.badge === 'tap' || /^[✓✔]\s*[\/／]\s*[×✕]$/.test(sampleCell) || /^[□☐]$/.test(sampleCell) || /符合|正常|完成|打勾|確認|檢核/.test(lb)) {
+          col.type = 'select'; col.options = ['✓', '×'];
+        } else if (ch.badge === 'seg' || /^(上午|早班)\s*[／\/]\s*(下午|晚班)/.test(sampleCell)) {
+          col.type = 'select'; col.options = sampleCell.split(/[／\/]/).map(function (x) { return x.trim(); }).filter(Boolean);
+          if (col.options.length < 2) col.options = ['上午', '下午'];
+        } else if (ch.badge === 'select') {
+          col.type = 'select'; col.options = ['項目一', '項目二'];
+        } else if (ch.badge === 'date' || /日期/.test(lb)) {
+          col.type = 'date';
+        } else if (ch.badge === 'time' || /時間/.test(lb)) {
+          col.type = 'time';
+        } else if (isNumMatrix || /溫度|體溫|室溫|濕度|人數|數量|次數|金額|份數/.test(lb)) {
+          col.type = 'number'; col.int = true; col.min = 0;
+        }
         cols.push(col);
       });
-      if (cols.length >= 2) {
-        // 檢查第一欄是否為固定列名稱（其餘欄皆空白）
-        var fixedRows = [];
-        for (var r2 = 1; r2 < cleanRows.length; r2++) {
-          var rw = cleanRows[r2];
-          if (rw[0] && rw[0].length <= 20 && rw.slice(1).every(tplIsBlankVal_)) fixedRows.push(rw[0]);
-        }
+      if (cols.length >= 1) {
         var tbFd = { k: tplMakeKey_(secTitle || '明細', used, 'tbl'), label: secTitle || '明細表格', type: 'table', cols: cols };
-        if (fixedRows.length >= 2 && fixedRows.length === cleanRows.length - 1) tbFd.rows = fixedRows;
+        if (isFixed) tbFd.rows = fixedRows;
         return { kind: 'section', title: secTitle || '表單明細', fields: [tbFd] };
       }
     }
   }
   return null;
 }
-/** 從文件區塊（段落與表格）自動推測表單 schema；失敗或無法辨識回傳 null。 */
+function tplSecHeading_(txt) {
+  var m = String(txt || '').trim().match(/^[一二三四五六七八九十]+[、.．]\s*([^（(\n]+)/);
+  if (!m) return '';
+  var t = m[1].replace(TPL_TYPE_BADGE_RE_, '').replace(/\s*(text|date|time|number|staff|radio|checks|show|textarea|note|checklist|table|files)[\s\/a-z()×+,-]*$/i, '').trim();
+  return t && t.length <= 24 ? t : '';
+}
+/** 從文件區塊（段落與表格）自動推測表單 schema；同時支援 Word／Excel 結構化表格與 PDF OCR 段落。 */
 function parseTemplateBlocks_(blocks, formName) {
   if (!Array.isArray(blocks) || !blocks.length) return null;
-  var used = {};
-  // 優先保留範本裡本來就寫好的 {{欄位代碼}}
   var fromTags = tplParsePlaceholders_(blocks, {});
   if (fromTags) {
     try { validateSchema_(fromTags); return fromTags; } catch (e) {}
   }
-  var basic = [], extraSecs = [], curTitle = '';
+  var used = {}, sections = [], curSec = null, nextTblTitle = '';
+  var ensureSec = function (title) {
+    if (!curSec || (title && curSec.title !== title)) {
+      curSec = { title: title || '基本資料', fields: [] };
+      sections.push(curSec);
+    }
+    return curSec;
+  };
+  var pendingLabel = '', pendingSample = [];
+  var flushPending = function () {
+    if (!pendingLabel) return;
+    var sec = ensureSec();
+    var prev = sec.fields.length ? sec.fields[sec.fields.length - 1] : null;
+    var fds = tplInferFields_(pendingLabel, pendingSample.join(' '), used, prev);
+    fds.forEach(function (fd) { sec.fields.push(fd); });
+    pendingLabel = ''; pendingSample = [];
+  };
+  var hasTables = blocks.some(function (b) { return b.t === 'table'; });
+  var ocrClItems = [], ocrClOpts = null, ocrClGroup = '', ocrSecTitle = '';
+  var flushOcrCl = function () {
+    if (!ocrClItems.length) return;
+    var sec = ensureSec(ocrSecTitle || '檢查項目');
+    var opts = ocrClOpts || ['正常', '異常'];
+    var noteOn = opts.filter(function (o) { return /不符|異常|否|無|未|劣|待|需|×|✕/.test(o); })[0] || opts[1] || '';
+    var fd = { k: tplMakeKey_('檢查項目', used, 'items'), label: sec.title || '檢查項目', type: 'checklist', options: opts, req: true, items: ocrClItems };
+    if (noteOn) fd.noteOn = noteOn;
+    sec.fields.push(fd);
+    ocrClItems = []; ocrClOpts = null; ocrClGroup = '';
+  };
+
   blocks.forEach(function (b) {
-    if (b.t === 'p') {
-      var txt = String(b.text || '').trim();
-      if (!txt || txt === formName) return;
-      if (/[：:]/.test(txt)) {
-        var segs = txt.split(/\s{2,}|　{2,}|\t+/).map(function (x) { return x.trim(); }).filter(Boolean);
-        segs.forEach(function (seg) {
-          var m = seg.match(/^([^：:]{1,22})[：:](.*)$/);
-          if (!m) return;
-          var lb = m[1].trim(), val = m[2].trim();
-          if (!tplIsBlankVal_(val) && !tplBoxOpts_(val)) return;
-          var fd = tplInferField_(lb, val, used);
-          if (fd) basic.push(fd);
-        });
-      } else if (txt.length <= 20 && !/機構|長照|中心|社團法人/.test(txt)) {
-        curTitle = txt.replace(/^[一二三四五六七八九十\d]+[、.．]\s*/, '').trim();
-      }
-    } else if (b.t === 'table') {
-      var res = tplParseTable_(b.rows, used, curTitle);
+    if (b.t === 'table') {
+      flushPending(); flushOcrCl();
+      var wantTitle = nextTblTitle || (curSec && !curSec.fields.length ? curSec.title : '');
+      nextTblTitle = '';
+      var res = tplParseTable_(b.rows, used, wantTitle);
       if (!res) return;
-      if (res.kind === 'fields') basic = basic.concat(res.fields);
-      else if (res.kind === 'section') extraSecs.push({ title: res.title, fields: res.fields });
-      curTitle = '';
+      if (res.kind === 'fields') {
+        var s0 = ensureSec();
+        res.fields.forEach(function (fd) { s0.fields.push(fd); });
+      } else if (res.kind === 'section') {
+        var s1 = ensureSec(res.title);
+        res.fields.forEach(function (fd) { s1.fields.push(fd); });
+      }
+      return;
+    }
+    var txt = String(b.text || '').trim();
+    if (!txt || txt === formName || /^表單編號|共\s*\d+\s*頁|機構|長照|中心|社團法人/.test(txt) && txt.length < 45 && !/^【/.test(txt)) return;
+    // 1) 章節標題（一、基本資料…）
+    var sh = tplSecHeading_(txt);
+    if (sh) {
+      flushPending(); flushOcrCl();
+      curSec = { title: sh, fields: [] };
+      sections.push(curSec);
+      ocrSecTitle = sh;
+      return;
+    }
+    // 2) 唯讀說明區塊 【填寫說明…】
+    if (/^【[^】]*說明[^】]*】/.test(txt)) {
+      flushPending(); flushOcrCl();
+      ensureSec().fields.push({ k: tplMakeKey_('說明', used, 'note'), label: '填寫說明', type: 'note', text: txt.replace(/^【[^】]+】/, '').trim() || txt });
+      return;
+    }
+    // 3) 佐證附件區塊 【附件／照片…】
+    if (/^【[^】]*(附件|照片|掃描)[^】]*】/.test(txt) || /對應系統\s*files\s*欄位/.test(txt)) {
+      flushPending(); flushOcrCl();
+      ensureSec().fields.push({ k: tplMakeKey_('佐證附件', used, 'files'), label: '佐證附件', type: 'files' });
+      return;
+    }
+    // 4) 檢查表 OCR 段落（無 TABLE 結構時）
+    if (!hasTables && /檢核|檢查/.test(ocrSecTitle)) {
+      if (/^群組\s*[A-Z0-9]?[：:]/.test(txt)) { ocrClGroup = txt; return; }
+      var cm = txt.match(/^\d+[、.．]\s*(.+?)\s+([○◯□☐].+)$/);
+      if (cm) {
+        var bo = tplBoxOpts_(cm[2]);
+        if (bo && !ocrClOpts) ocrClOpts = bo;
+        var it = { k: 'i' + (ocrClItems.length + 1), label: cm[1].trim() };
+        if (ocrClGroup) it.g = ocrClGroup;
+        ocrClItems.push(it);
+        return;
+      }
+    }
+    // 5) 段落「標籤：空白／選項」
+    if (/[：:]/.test(txt) && !/^(格式|選項|整數限制|數值範圍|格式驗證|※)/.test(txt)) {
+      var segs = txt.split(/\s{2,}|　{2,}|\t+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var matchedSeg = false;
+      segs.forEach(function (seg) {
+        var m = seg.match(/^([^：:]{1,22})[：:](.*)$/);
+        if (!m) return;
+        var lb = m[1].trim(), val = m[2].trim();
+        if (!tplIsBlankVal_(val) && !tplBoxOpts_(val)) return;
+        flushPending();
+        var sec = ensureSec();
+        var prev = sec.fields.length ? sec.fields[sec.fields.length - 1] : null;
+        tplInferFields_(lb, val, used, prev).forEach(function (fd) { sec.fields.push(fd); });
+        matchedSeg = true;
+      });
+      if (matchedSeg) return;
+    }
+    // 6) PDF OCR 展平的欄位（例：「住民姓名 * text」或「意識狀態評估 *」後接選項／提示列）
+    if (!hasTables) {
+      if (TPL_TYPE_BADGE_RE_.test(txt) || /\*\s*$/.test(txt)) {
+        flushPending();
+        pendingLabel = txt; pendingSample = [];
+        return;
+      }
+      if (pendingLabel && (tplIsBlankVal_(txt) || !!tplBoxOpts_(txt) || !!tplSelectOpts_(txt))) {
+        pendingSample.push(txt);
+        return;
+      }
+    }
+    if (txt.length <= 18 && !/[：:]/.test(txt) && !TPL_TYPE_BADGE_RE_.test(txt)) {
+      nextTblTitle = txt;
     }
   });
-  var sections = [];
-  if (basic.length) sections.push({ title: '基本資料', fields: basic });
-  extraSecs.forEach(function (s) { if (s.fields && s.fields.length) sections.push(s); });
+  flushPending(); flushOcrCl();
+
+  sections = sections.filter(function (s) { return s.fields && s.fields.length > 0; });
   if (!sections.length) return null;
-  // 若完全沒偵測到日期／填寫人，補進基本資料開頭方便日常紀錄
-  var allK = {};
-  sections.forEach(function (s) { s.fields.forEach(function (f) { allK[f.k] = 1; }); });
   var schema = { sections: sections };
   try {
     validateSchema_(schema);
@@ -1221,8 +1449,27 @@ function parseTemplateBlocks_(blocks, formName) {
     return null;
   }
 }
+function copyPdfToTempDoc_(fileId) {
+  if (typeof UrlFetchApp === 'undefined' || typeof ScriptApp === 'undefined') return '';
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '/copy?supportsAllDrives=true&ocrLanguage=zh-Hant&fields=id', {
+    method: 'post',
+    contentType: 'application/json; charset=UTF-8',
+    payload: JSON.stringify({ name: '_tmp_parse_' + fileId, mimeType: MimeType.GOOGLE_DOCS }),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() >= 300) return '';
+  try { return JSON.parse(res.getContentText()).id || ''; } catch (e) { return ''; }
+}
 function readTemplateBlocks_(fileId, mime) {
   var blocks = [];
+  if (mime === 'application/pdf' || /^image\//.test(String(mime || ''))) {
+    var tmpId = copyPdfToTempDoc_(fileId);
+    if (!tmpId) return blocks;
+    try { blocks = readTemplateBlocks_(tmpId, MimeType.GOOGLE_DOCS); }
+    finally { try { DriveApp.getFileById(tmpId).setTrashed(true); } catch (e) {} }
+    return blocks;
+  }
   if (mime === MimeType.GOOGLE_DOCS && typeof DocumentApp !== 'undefined' && DocumentApp.openById) {
     var body = DocumentApp.openById(fileId).getBody();
     var n = body.getNumChildren();
@@ -1276,16 +1523,16 @@ function readTemplateBlocks_(fileId, mime) {
 }
 function parseTemplateSchema_(fileId, mime, formName) {
   if (!fileId) return null;
-  if (mime !== MimeType.GOOGLE_DOCS && mime !== MimeType.GOOGLE_SHEETS) return null;
+  if (mime !== MimeType.GOOGLE_DOCS && mime !== MimeType.GOOGLE_SHEETS && mime !== 'application/pdf' && !/^image\//.test(String(mime || ''))) return null;
   var blocks = readTemplateBlocks_(fileId, mime);
   return parseTemplateBlocks_(blocks, formName);
 }
-/** 從已上傳的 Word／Excel 範本解析出建議欄位設定（供建構器預覽確認，不直接覆寫原設定）。 */
+/** 從已上傳的 Word／Excel／PDF 範本解析出建議欄位設定（供建構器預覽確認，不直接覆寫原設定）。 */
 function parseTemplateSchema(no) {
   need_(LV.系統管理員);
   var f = formOf_(no);
   if (!f.tpl) throw new Error('no_tpl');
-  var mime = f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : MimeType.GOOGLE_DOCS;
+  var mime = f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : f.tplType === 'PDF' ? 'application/pdf' : f.tplType === '圖片' ? 'image/png' : MimeType.GOOGLE_DOCS;
   try { mime = DriveApp.getFileById(f.tpl).getMimeType() || mime; } catch (e) {}
   var schema = parseTemplateSchema_(f.tpl, mime, f.name);
   if (!schema) throw new Error('no_parse');
@@ -1323,7 +1570,7 @@ function uploadTemplate(o) {
   var type = String(o.type || ''), name = String(o.name || '範本').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
   if (!type) type = /\.docx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     : /\.doc$/i.test(name) ? 'application/msword' : /\.xlsx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    : /\.xls$/i.test(name) ? 'application/vnd.ms-excel' : '';
+    : /\.xls$/i.test(name) ? 'application/vnd.ms-excel' : /\.pdf$/i.test(name) ? 'application/pdf' : '';
   if (!(type in TPL_TYPES)) throw new Error('bad_tpl_type');
   var bytes = Utilities.base64Decode(String(o.b64 || ''));
   if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('too_big');
@@ -1347,7 +1594,7 @@ function uploadTemplate(o) {
     id = file.getId(); mime = type;
   }
   var parsed = null, parsedCount = 0;
-  if (!f.schema && (mime === MimeType.GOOGLE_DOCS || mime === MimeType.GOOGLE_SHEETS)) {
+  if (!f.schema && (mime === MimeType.GOOGLE_DOCS || mime === MimeType.GOOGLE_SHEETS || mime === 'application/pdf' || /^image\//.test(mime))) {
     try {
       parsed = parseTemplateSchema_(id, mime, f.name);
       if (parsed) parsedCount = validateSchema_(parsed);
