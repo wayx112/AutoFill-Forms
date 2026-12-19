@@ -599,3 +599,12 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
   - 補回彈窗／Bottom Sheet／使用者選單／日期時間選擇器彈出動畫（`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop`）。
   - 補回選項按鈕點擊彈跳（`.af-tickpop`）與二選一彈性滑動切換塊（`.af-sw`）。
   - 補回全站統一的圓角膠囊下拉選單面板（`.dd-menu`，相容 React controlled `<select>` 與 `<optgroup>`）。
+
+### 2026-12-19 — Antigravity：手機版「小」模式全介面按鍵／文字／空間等比縮小（v3.0.4）
+- **根元素 `rem` 驅動全站縮放（`tokens.css`、`prefs.tsx`）**：
+  - 於 `html` 加入 `font-size: calc(16px * var(--k, 1))`，讓全站 Tailwind spacing／sizing（`p-*`、`gap-*`、`size-*`、`rounded-*`）與所有元件高度、字級同步依 `--k` 縮放，完全不使用會導致 `position: fixed` 下拉選單座標偏移的 CSS `zoom`。
+  - 手機「小」模式（`data-small="1"`）將 `--k` 設為 `0.78`（相容既有儲存值 `'0.86'`，免重新選取），並同步收緊 `--gutter: 10px`、`--tap: 2.5rem`、KPI 卡（`.af-fig-btn`）、輸入框／下拉選單、動作膠囊與堆疊表列內距。
+  - 順手修正 `.dd-menu` 未定義變數 `var(--r3)` 為 `1.125rem`，讓膠囊下拉選單圓角更俐落。
+- **全站 491 處固定 `px` 轉 `rem`（16 支 `.tsx` 元件）**：
+  - 將全站 `text-[Npx]`、`min-h-[Npx]`、`min-w-[Npx]`、`size-[Npx]`、`rounded-[Npx]` 與卡片格線 `minmax` 全面轉為等值 `rem`；移除 `AppHeader.tsx` 重複的 `isSmall` 手動像素覆寫，避免雙重縮小。
+  - 「標準（`--k: 1`）」維持與 `v3.0.3` 100% 像素一致；「大（`1.12`）／特大（`1.25`）」亦同步等比放大全站按鈕與空間。

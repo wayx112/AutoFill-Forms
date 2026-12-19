@@ -95,8 +95,8 @@ export function DynamicFormRenderer({
             setCell(next)
             popEl(e.currentTarget)
           }}
-          className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 font-bold transition active:scale-95 disabled:cursor-default ${
-            sym ? 'w-11 text-[20px]' : 'px-3.5 text-[15px]'
+          className={`inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center rounded-full border-0 font-bold transition active:scale-95 disabled:cursor-default ${
+            sym ? 'w-11 text-[1.25rem]' : 'px-3.5 text-[0.9375rem]'
           } ${pillBtnCls(idx >= 0, tone)}`}
         >
           {strVal}
@@ -116,7 +116,7 @@ export function DynamicFormRenderer({
                 disabled={readOnly}
                 aria-pressed={active}
                 onClick={() => setCell(active ? '' : o)}
-                className={`min-h-[42px] flex-1 cursor-pointer rounded-full border-0 px-3 text-[15px] font-semibold whitespace-nowrap transition active:scale-95 ${pillBtnCls(active)}`}
+                className={`min-h-[2.625rem] flex-1 cursor-pointer rounded-full border-0 px-3 text-[0.9375rem] font-semibold whitespace-nowrap transition active:scale-95 ${pillBtnCls(active)}`}
               >
                 {o}
               </button>
@@ -132,7 +132,7 @@ export function DynamicFormRenderer({
           disabled={readOnly}
           value={strVal}
           onChange={(e) => setCell(e.target.value)}
-          className="af-select min-w-[110px]"
+          className="af-select min-w-[6.875rem]"
         >
           <option value="" />
           {(c.options || []).map((o) => (
@@ -152,7 +152,7 @@ export function DynamicFormRenderer({
           value={strVal}
           onChange={(v) => setCell(v)}
           ariaLabel={c.label}
-          className="min-w-[148px]"
+          className="min-w-[9.25rem]"
         />
       )
     }
@@ -166,7 +166,7 @@ export function DynamicFormRenderer({
         disabled={readOnly}
         value={strVal}
         onChange={(e) => setCell(e.target.value)}
-        className="af-input min-w-[110px]"
+        className="af-input min-w-[6.875rem]"
       />
     )
   }
@@ -197,7 +197,7 @@ export function DynamicFormRenderer({
       >
         <div className="flex flex-wrap items-baseline gap-2">
           <span
-            className={`text-[16px] font-semibold ${
+            className={`text-[1rem] font-semibold ${
               isMiss ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
             }`}
           >
@@ -205,14 +205,14 @@ export function DynamicFormRenderer({
             {req && <span className="ml-1 text-[var(--coral)]">*</span>}
           </span>
           {isMiss && (
-            <span className="text-[14px] font-semibold text-[var(--coral)]">請填寫</span>
+            <span className="text-[0.875rem] font-semibold text-[var(--coral)]">請填寫</span>
           )}
-          {fd.hint && <span className="text-[14px] text-[var(--mute)]">{fd.hint}</span>}
+          {fd.hint && <span className="text-[0.875rem] text-[var(--mute)]">{fd.hint}</span>}
         </div>
 
         {/* 1. note */}
         {fd.type === 'note' && (
-          <p className="m-0 rounded-2xl bg-[var(--soft)] px-4 py-3 text-[15px] text-[var(--mute)]">
+          <p className="m-0 rounded-2xl bg-[var(--soft)] px-4 py-3 text-[0.9375rem] text-[var(--mute)]">
             {fd.text || ''}
           </p>
         )}
@@ -244,7 +244,7 @@ export function DynamicFormRenderer({
               }
               className="af-input tabular-nums"
             />
-            {fd.unit && <span className="shrink-0 text-[15px] text-[var(--mute)]">{fd.unit}</span>}
+            {fd.unit && <span className="shrink-0 text-[0.9375rem] text-[var(--mute)]">{fd.unit}</span>}
           </div>
         )}
 
@@ -426,7 +426,7 @@ export function DynamicFormRenderer({
                         const next = (val as UploadedFile[]).filter((_, idx) => idx !== i)
                         setField(fd.k, next)
                       }}
-                      className="af-btn af-btn-gray min-h-[36px] px-3 py-1 text-[14px]"
+                      className="af-btn af-btn-gray min-h-[2.25rem] px-3 py-1 text-[0.875rem]"
                     >
                       移除
                     </button>
@@ -434,7 +434,7 @@ export function DynamicFormRenderer({
                 </div>
               ))
             ) : (
-              readOnly && <span className="text-[15px] text-[var(--mute)]">（無）</span>
+              readOnly && <span className="text-[0.9375rem] text-[var(--mute)]">（無）</span>
             )}
             {!readOnly && onUploadFile && (
               <label className="af-btn af-btn-tinted w-fit cursor-pointer">
@@ -506,7 +506,7 @@ export function DynamicFormRenderer({
                   return (
                     <div key={it.k} data-field-key={`${fd.k}:${it.k}`}>
                       {it.g && it.g !== prevG && (
-                        <div className="pt-4 pb-1 text-[14px] font-bold text-[var(--mute)]">
+                        <div className="pt-4 pb-1 text-[0.875rem] font-bold text-[var(--mute)]">
                           {it.g}
                         </div>
                       )}
@@ -520,7 +520,7 @@ export function DynamicFormRenderer({
                         }`}
                       >
                         <div
-                          className={`flex-1 text-[16px] leading-snug ${
+                          className={`flex-1 text-[1rem] leading-snug ${
                             rowMiss ? 'font-semibold text-[var(--coral)]' : 'text-[var(--ink)]'
                           }`}
                         >
@@ -570,7 +570,7 @@ export function DynamicFormRenderer({
                                     setItem(it.k, { v: o })
                                     popEl(e.currentTarget)
                                   }}
-                                  className={`min-h-[44px] min-w-[76px] cursor-pointer rounded-full border-0 px-3.5 text-[15px] font-semibold transition active:scale-95 disabled:cursor-default ${pillBtnCls(active, tone)}`}
+                                  className={`min-h-[2.75rem] min-w-[4.75rem] cursor-pointer rounded-full border-0 px-3.5 text-[0.9375rem] font-semibold transition active:scale-95 disabled:cursor-default ${pillBtnCls(active, tone)}`}
                                 >
                                   {active && oi === 0 && '✓ '}
                                   {active && o === bad && '✕ '}
@@ -647,9 +647,9 @@ export function DynamicFormRenderer({
                   </div>
                 )}
                 <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
-                  <table className="w-full border-collapse text-left text-[15px]">
+                  <table className="w-full border-collapse text-left text-[0.9375rem]">
                     <thead>
-                      <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] text-[var(--mute)]">
+                      <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
                         <th className="px-4 py-3" />
                         {cols.map((c) => (
                           <th key={c.k} className="px-3 py-3 whitespace-nowrap">
@@ -686,9 +686,9 @@ export function DynamicFormRenderer({
           return (
             <div className="flex flex-col gap-2.5">
               <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
-                <table className="w-full border-collapse text-left text-[15px]">
+                <table className="w-full border-collapse text-left text-[0.9375rem]">
                   <thead>
-                    <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] text-[var(--mute)]">
+                    <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
                       {cols.map((c) => (
                         <th key={c.k} className="px-3 py-3 whitespace-nowrap">
                           {c.label}
@@ -753,12 +753,12 @@ export function DynamicFormRenderer({
               onChange={(e) => setField(fd.k, e.target.value)}
               className="af-input"
             />
-            {fd.unit && <span className="shrink-0 text-[15px] text-[var(--mute)]">{fd.unit}</span>}
+            {fd.unit && <span className="shrink-0 text-[0.9375rem] text-[var(--mute)]">{fd.unit}</span>}
           </div>
         )}
 
         {ruleErr && (
-          <div role="alert" className="text-[14px] font-semibold text-[var(--coral)]">
+          <div role="alert" className="text-[0.875rem] font-semibold text-[var(--coral)]">
             ！{ruleErr}
           </div>
         )}
@@ -774,9 +774,9 @@ export function DynamicFormRenderer({
         return (
           <section
             key={`${sec.title}-${si}`}
-            className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
+            className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
           >
-            <h3 className="m-0 mb-5 text-[20px] font-bold text-[var(--ink)]">{sec.title}</h3>
+            <h3 className="m-0 mb-5 text-[1.25rem] font-bold text-[var(--ink)]">{sec.title}</h3>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {sec.fields.map((fd) => renderField(fd))}
             </div>

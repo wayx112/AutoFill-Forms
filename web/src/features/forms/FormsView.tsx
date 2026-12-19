@@ -58,7 +58,7 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
   )
 
   const chipCls = (on: boolean) =>
-    `inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold transition ${
+    `inline-flex min-h-[2.75rem] cursor-pointer items-center gap-1.5 rounded-full border px-4 text-[0.9375rem] font-semibold transition ${
       on
         ? 'border-transparent bg-[var(--lime)] text-[var(--accent)]'
         : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -67,8 +67,8 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">表單</h2>
-        <span className="text-[15px] text-[var(--mute)]">共 {rows.length} 張符合條件</span>
+        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">表單</h2>
+        <span className="text-[0.9375rem] text-[var(--mute)]">共 {rows.length} 張符合條件</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -109,10 +109,10 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
       </div>
 
       {rows.length ? (
-        <div id="fl" className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-          <table className="w-full border-collapse text-left text-[16px]">
+        <div id="fl" className="overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+          <table className="w-full border-collapse text-left text-[1rem]">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                 <th className="px-5 py-3.5">項次</th>
                 <th className="px-5 py-3.5">表單名稱</th>
                 <th className="px-5 py-3.5">週期</th>
@@ -138,10 +138,10 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
                     <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums text-[var(--mute)]">
                       {f.item || '—'}
                     </td>
-                    <td className="min-w-[160px] px-5 py-4 font-semibold text-[var(--ink)]">
+                    <td className="min-w-[10rem] px-5 py-4 font-semibold text-[var(--ink)]">
                       {f.name}
                       {f.sys === false && (
-                        <span className="ml-1.5 text-[14px] font-normal text-[var(--mute)]">
+                        <span className="ml-1.5 text-[0.875rem] font-normal text-[var(--mute)]">
                           （凱琳已有）
                         </span>
                       )}
@@ -170,8 +170,8 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
           </table>
         </div>
       ) : (
-        <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-          <b className="mb-1 block text-[20px] text-[var(--ink)]">沒有符合的表單</b>
+        <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+          <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">沒有符合的表單</b>
           試試清除關鍵字或調整篩選條件。
         </div>
       )}

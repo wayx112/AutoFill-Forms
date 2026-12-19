@@ -172,7 +172,7 @@ export function DateTimePicker({
                 ? { position: 'fixed', left: pos.left, top: pos.top, width: kind === 'date' ? 320 : 280 }
                 : { width: 'min(420px, 100%)' }
             }
-            className="af-dtpop rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 shadow-[var(--popsh)] sm:rounded-[20px]"
+            className="af-dtpop rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 shadow-[var(--popsh)] sm:rounded-[1.25rem]"
           >
             {kind === 'date' ? (
               <>
@@ -188,7 +188,7 @@ export function DateTimePicker({
                   >
                     <ChevronLeft className="size-4" />
                   </button>
-                  <b className="text-[16px] tabular-nums text-[var(--ink)]">
+                  <b className="text-[1rem] tabular-nums text-[var(--ink)]">
                     {cal.yr} 年 {cal.mo + 1} 月
                   </b>
                   <button
@@ -204,7 +204,7 @@ export function DateTimePicker({
                   </button>
                 </div>
 
-                <div className="mb-1 grid grid-cols-7 text-center text-[12px] font-semibold text-[var(--mute)]">
+                <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-semibold text-[var(--mute)]">
                   {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
                     <span key={w} className="py-1">
                       {w}
@@ -226,7 +226,7 @@ export function DateTimePicker({
                           onChange(c.s)
                           setOpen(false)
                         }}
-                        className={`grid h-9 cursor-pointer place-items-center rounded-full border text-[14px] tabular-nums transition ${
+                        className={`grid h-9 cursor-pointer place-items-center rounded-full border text-[0.875rem] tabular-nums transition ${
                           isSel
                             ? 'border-transparent bg-[var(--accent)] font-bold text-[var(--onaccent)]'
                             : isTod
@@ -249,7 +249,7 @@ export function DateTimePicker({
                       onChange('')
                       setOpen(false)
                     }}
-                    className="af-btn af-btn-gray min-h-[38px] px-3.5 py-1 text-[14px]"
+                    className="af-btn af-btn-gray min-h-[2.375rem] px-3.5 py-1 text-[0.875rem]"
                   >
                     清除
                   </button>
@@ -259,7 +259,7 @@ export function DateTimePicker({
                       onChange(tod)
                       setOpen(false)
                     }}
-                    className="af-btn af-btn-tinted min-h-[38px] px-3.5 py-1 text-[14px]"
+                    className="af-btn af-btn-tinted min-h-[2.375rem] px-3.5 py-1 text-[0.875rem]"
                   >
                     今天
                   </button>
@@ -268,15 +268,15 @@ export function DateTimePicker({
             ) : (
               <>
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[14px] text-[var(--mute)]">時間（24 小時制）</span>
-                  <b className="text-[18px] tabular-nums text-[var(--accent)]">
+                  <span className="text-[0.875rem] text-[var(--mute)]">時間（24 小時制）</span>
+                  <b className="text-[1.125rem] tabular-nums text-[var(--accent)]">
                     {pad(tm.hh)} : {pad(tm.mm)}
                   </b>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
-                    <span className="text-center text-[12px] font-semibold text-[var(--mute)]">時</span>
+                    <span className="text-center text-[0.75rem] font-semibold text-[var(--mute)]">時</span>
                     <div className="flex max-h-52 flex-col gap-1 overflow-y-auto rounded-xl border border-[var(--line)] p-1">
                       {Array.from({ length: 24 }, (_, i) => (
                         <button
@@ -286,7 +286,7 @@ export function DateTimePicker({
                             setTm((p) => ({ ...p, hh: i }))
                             onChange(`${pad(i)}:${pad(tm.mm)}`)
                           }}
-                          className={`min-h-[34px] cursor-pointer rounded-lg border-0 text-[14px] font-semibold tabular-nums ${
+                          className={`min-h-[2.125rem] cursor-pointer rounded-lg border-0 text-[0.875rem] font-semibold tabular-nums ${
                             tm.hh === i
                               ? 'bg-[var(--accent)] text-[var(--onaccent)]'
                               : 'bg-transparent text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -299,7 +299,7 @@ export function DateTimePicker({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <span className="text-center text-[12px] font-semibold text-[var(--mute)]">分</span>
+                    <span className="text-center text-[0.75rem] font-semibold text-[var(--mute)]">分</span>
                     <div className="flex max-h-52 flex-col gap-1 overflow-y-auto rounded-xl border border-[var(--line)] p-1">
                       {Array.from({ length: 60 }, (_, i) => (
                         <button
@@ -309,7 +309,7 @@ export function DateTimePicker({
                             setTm((p) => ({ ...p, mm: i }))
                             onChange(`${pad(tm.hh)}:${pad(i)}`)
                           }}
-                          className={`min-h-[34px] cursor-pointer rounded-lg border-0 text-[14px] font-semibold tabular-nums ${
+                          className={`min-h-[2.125rem] cursor-pointer rounded-lg border-0 text-[0.875rem] font-semibold tabular-nums ${
                             tm.mm === i
                               ? 'bg-[var(--accent)] text-[var(--onaccent)]'
                               : 'bg-transparent text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -329,7 +329,7 @@ export function DateTimePicker({
                       onChange('')
                       setOpen(false)
                     }}
-                    className="af-btn af-btn-gray min-h-[38px] px-3 py-1 text-[14px]"
+                    className="af-btn af-btn-gray min-h-[2.375rem] px-3 py-1 text-[0.875rem]"
                   >
                     清除
                   </button>
@@ -340,7 +340,7 @@ export function DateTimePicker({
                         onChange(nowHM())
                         setOpen(false)
                       }}
-                      className="af-btn af-btn-tinted min-h-[38px] px-3 py-1 text-[14px]"
+                      className="af-btn af-btn-tinted min-h-[2.375rem] px-3 py-1 text-[0.875rem]"
                     >
                       現在
                     </button>
@@ -350,7 +350,7 @@ export function DateTimePicker({
                         onChange(`${pad(tm.hh)}:${pad(tm.mm)}`)
                         setOpen(false)
                       }}
-                      className="af-btn af-btn-primary min-h-[38px] px-3.5 py-1 text-[14px]"
+                      className="af-btn af-btn-primary min-h-[2.375rem] px-3.5 py-1 text-[0.875rem]"
                     >
                       確定
                     </button>

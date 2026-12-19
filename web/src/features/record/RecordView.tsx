@@ -367,7 +367,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
         <button
           type="button"
           onClick={() => onNavigate(`form/${alias}`)}
-          className="min-h-[44px] cursor-pointer border-0 bg-transparent px-0 text-[16px] text-[var(--accent)] hover:underline"
+          className="min-h-[2.75rem] cursor-pointer border-0 bg-transparent px-0 text-[1rem] text-[var(--accent)] hover:underline"
         >
           ‹ 返回紀錄列表
         </button>
@@ -384,44 +384,44 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       </div>
 
       <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">{f.name}</h2>
-        <span className="text-[15px] text-[var(--mute)]">{titleMeta}</span>
+        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">{f.name}</h2>
+        <span className="text-[0.9375rem] text-[var(--mute)]">{titleMeta}</span>
         <StatusPill status={r.status} />
       </div>
 
       {/* 狀態橫幅 */}
       {r.status === '退回' && (
-        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-3.5 text-[16px]">
+        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-3.5 text-[1rem]">
           <b className="text-[var(--coral)]">被 {r.reviewer} 退回：</b>
           {r.comment}
         </div>
       )}
       {r.status === '核可' && (
-        <div className="rounded-2xl bg-[var(--okbg)] px-5 py-3.5 text-[16px] text-[var(--ok)]">
+        <div className="rounded-2xl bg-[var(--okbg)] px-5 py-3.5 text-[1rem] text-[var(--ok)]">
           {r.reviewer
             ? `${r.checker ? `已由 ${r.reviewer} 審核、${r.checker} 複核` : `已由 ${r.reviewer}`} 於 ${String(r.checked || r.reviewed || '').slice(0, 16)} 核可。${r.comment ? `意見：${r.comment}` : ''}`
             : `已送出，免審核（${String(r.submitted || '').slice(0, 16)}）。`}
         </div>
       )}
       {r.status === '待複核' && (
-        <div className="rounded-2xl bg-[var(--lime)] px-5 py-3.5 text-[16px] text-[var(--accent)]">
+        <div className="rounded-2xl bg-[var(--lime)] px-5 py-3.5 text-[1rem] text-[var(--accent)]">
           已由 {r.reviewer} 審核，等待另一位管理員複核。
         </div>
       )}
       {!editable && !r.status && (
-        <div className="rounded-2xl bg-[var(--soft)] px-5 py-3.5 text-[16px] text-[var(--mute)]">
+        <div className="rounded-2xl bg-[var(--soft)] px-5 py-3.5 text-[1rem] text-[var(--mute)]">
           你可以檢視這張表，但不是負責填寫的人。
         </div>
       )}
       {c.coedit && !c.edit && (
-        <div className="rounded-2xl bg-[var(--warnbg)] px-5 py-3 text-[15px] text-[var(--warn)]">
+        <div className="rounded-2xl bg-[var(--warnbg)] px-5 py-3 text-[0.9375rem] text-[var(--warn)]">
           管理者代修模式：可直接修改欄位內容，完成後按底部「儲存代修」，系統會自動記錄修改前後差異。
         </div>
       )}
 
       {/* 已送出紀錄的異常摘要 */}
       {r.status && r.status !== '草稿' && check.flags.length > 0 && (
-        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-4 text-[16px]">
+        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-4 text-[1rem]">
           <b className="text-[var(--coral)]">
             有 {check.flags.length} 項{badWord}
           </b>
@@ -439,7 +439,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {/* 本機暫存還原提示 */}
       {draftOffer && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--lime)] px-5 py-3.5">
-          <span className="flex-1 text-[15px]">
+          <span className="flex-1 text-[0.9375rem]">
             這台裝置有{' '}
             {new Date(draftOffer.at).toLocaleString('zh-TW', {
               month: 'numeric',
@@ -493,10 +493,10 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
 
       {/* 審核與修改歷程時間軸 (v2.18.0) */}
       {historyList.length > 0 && (
-        <section className="rounded-[22px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+        <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center gap-2">
             <History className="size-5 text-[var(--accent)]" />
-            <h3 className="m-0 text-[19px] font-bold text-[var(--ink)]">
+            <h3 className="m-0 text-[1.1875rem] font-bold text-[var(--ink)]">
               審核與修改歷程（{historyList.length}）
             </h3>
           </div>
@@ -508,23 +508,23 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
                   key={`${h.at}-${i}`}
                   className={`rounded-xl border border-[var(--line)] border-l-4 ${sty.border} bg-[var(--bg)]/60 px-4 py-3`}
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-[14px]">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${sty.badge}`}>
+                  <div className="flex flex-wrap items-center gap-2 text-[0.875rem]">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[0.75rem] font-bold ${sty.badge}`}>
                       {h.act}
                     </span>
                     <b className="text-[var(--ink)]">{h.by}</b>
                     {h.role && <span className="text-[var(--mute)]">（{h.role}）</span>}
-                    <span className="ml-auto tabular-nums text-[13px] text-[var(--mute)]">
+                    <span className="ml-auto tabular-nums text-[0.8125rem] text-[var(--mute)]">
                       {String(h.at || '').slice(0, 16)}
                     </span>
                   </div>
                   {h.msg && (
-                    <p className="mt-1.5 mb-0 whitespace-pre-wrap text-[15px] text-[var(--ink)]">
+                    <p className="mt-1.5 mb-0 whitespace-pre-wrap text-[0.9375rem] text-[var(--ink)]">
                       {h.msg}
                     </p>
                   )}
                   {h.diffs && h.diffs.length > 0 && (
-                    <ul className="mt-2 mb-0 flex flex-col gap-1 pl-5 text-[14px] text-[var(--mute)]">
+                    <ul className="mt-2 mb-0 flex flex-col gap-1 pl-5 text-[0.875rem] text-[var(--mute)]">
                       {h.diffs.map((d, di) => (
                         <li key={di}>{d}</li>
                       ))}
@@ -549,17 +549,17 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
                     style={{ width: `${pct}%` }}
                   />
                 </span>
-                <span className="tabular-nums text-[15px] font-semibold">
+                <span className="tabular-nums text-[0.9375rem] font-semibold">
                   必填 {check.done}／{check.total}
                 </span>
               </div>
             )}
             {check.flags.length > 0 && (
-              <span className="text-[14px] font-bold text-[var(--coral)]">
+              <span className="text-[0.875rem] font-bold text-[var(--coral)]">
                 {check.flags.length} 項{badWord}
               </span>
             )}
-            <span className="text-[14px] text-[var(--mute)]">{statusMsg}</span>
+            <span className="text-[0.875rem] text-[var(--mute)]">{statusMsg}</span>
           </div>
 
           {(c.del || c.export || c.review || c.comment || c.coedit || c.edit) && (
@@ -674,10 +674,10 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {/* 缺漏欄位提示彈窗 */}
       {probsModal && (
         <ModalShell title={`還有 ${probsModal.length} 個地方要補`} onClose={() => setProbsModal(null)}>
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             補好之後再按「送出審核」。內容可以先按「儲存草稿」保留。
           </p>
-          <ul className="my-3 flex flex-col gap-1.5 pl-5 text-[16px]">
+          <ul className="my-3 flex flex-col gap-1.5 pl-5 text-[1rem]">
             {probsModal.slice(0, 10).map((p, i) => (
               <li key={i}>{p.text}</li>
             ))}
@@ -695,7 +695,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {rejectOpen && (
         <ModalShell title="退回這份表單" onClose={() => setRejectOpen(false)}>
           <label className="flex flex-col gap-2">
-            <span className="text-[16px] font-semibold">退回意見（必填）</span>
+            <span className="text-[1rem] font-semibold">退回意見（必填）</span>
             <textarea
               value={rejectComment}
               onChange={(e) => setRejectComment(e.target.value)}
@@ -723,7 +723,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {commentOpen && (
         <ModalShell title="新增留言" onClose={() => setCommentOpen(false)}>
           <label className="flex flex-col gap-2">
-            <span className="text-[16px] font-semibold">留言內容</span>
+            <span className="text-[1rem] font-semibold">留言內容</span>
             <textarea
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
@@ -751,7 +751,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {coeditOpen && (
         <ModalShell title="儲存管理者代修" onClose={() => setCoeditOpen(false)}>
           <label className="flex flex-col gap-2">
-            <span className="text-[16px] font-semibold">代修說明（選填）</span>
+            <span className="text-[1rem] font-semibold">代修說明（選填）</span>
             <textarea
               value={coeditNote}
               onChange={(e) => setCoeditNote(e.target.value)}
@@ -778,7 +778,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {/* 刪除確認彈窗 */}
       {deleteOpen && (
         <ModalShell title="刪除這份紀錄？" onClose={() => setDeleteOpen(false)}>
-          <p className="mt-0 text-[16px]">刪除後無法復原。</p>
+          <p className="mt-0 text-[1rem]">刪除後無法復原。</p>
           <div className="mt-4 flex justify-end">
             <ActionPill>
               <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={() => setDeleteOpen(false)} />
@@ -798,7 +798,7 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       {/* 輸出結果彈窗 */}
       {filesModal && (
         <ModalShell title="已輸出" onClose={() => setFilesModal(null)}>
-          <p className="mt-0 text-[15px] text-[var(--mute)]">
+          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
             檔案已存到雲端「例行表單輸出」資料夾。
           </p>
           <div className="my-4 flex flex-col gap-2">

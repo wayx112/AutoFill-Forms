@@ -72,14 +72,14 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
       } isolate flex items-center justify-center overflow-auto bg-[var(--bg)] px-4 py-10`}
     >
       <div className="w-full max-w-[440px]">
-        <SurfaceGlassCard className="w-full rounded-[20px] p-7">
+        <SurfaceGlassCard className="w-full rounded-[1.25rem] p-7">
           <div className="mb-6 flex items-center gap-3.5">
             <img src="./logo.svg" alt="雙福寶長照社團法人" className="h-11 w-auto shrink-0" />
             <div className="border-l border-[var(--line)] pl-3.5">
-              <p className="m-0 text-[14px] text-[var(--mute)]">
+              <p className="m-0 text-[0.875rem] text-[var(--mute)]">
                 {orgName || '雙福寶佛門老人長期照顧機構'}
               </p>
-              <strong className="block text-[21px] leading-tight font-bold text-[var(--ink)]">
+              <strong className="block text-[1.3125rem] leading-tight font-bold text-[var(--ink)]">
                 例行表單系統
               </strong>
             </div>
@@ -87,8 +87,8 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
 
           {mode === 'login' ? (
             <>
-              <h2 className="m-0 text-[28px] font-bold text-[var(--ink)]">請登入</h2>
-              <p className="mt-1.5 mb-5 text-[15px] text-[var(--mute)]">
+              <h2 className="m-0 text-[1.75rem] font-bold text-[var(--ink)]">請登入</h2>
+              <p className="mt-1.5 mb-5 text-[0.9375rem] text-[var(--mute)]">
                 帳號密碼請洽系統管理員。共用電腦用完請記得登出。
               </p>
               <form
@@ -99,7 +99,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                 }}
               >
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">帳號</span>
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">帳號</span>
                   <AdaptiveInput
                     id="lid"
                     name="id"
@@ -114,7 +114,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                 </label>
 
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">密碼</span>
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">密碼</span>
                   <AdaptiveInput
                     id="lpw"
                     name="pw"
@@ -140,7 +140,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                 </label>
 
                 {err && (
-                  <p role="alert" className="m-0 text-[15px] font-semibold text-[var(--coral)]">
+                  <p role="alert" className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">
                     {err}
                   </p>
                 )}
@@ -168,8 +168,8 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
             </>
           ) : (
             <>
-              <h2 className="m-0 text-[28px] font-bold text-[var(--ink)]">首次登入</h2>
-              <p className="mt-1.5 mb-5 text-[15px] text-[var(--mute)]">
+              <h2 className="m-0 text-[1.75rem] font-bold text-[var(--ink)]">首次登入</h2>
+              <p className="mt-1.5 mb-5 text-[0.9375rem] text-[var(--mute)]">
                 輸入管理員提供的 4 位數字代碼並自行設定密碼（至少 6 個字）。
               </p>
               <form
@@ -180,7 +180,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                 }}
               >
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">帳號</span>
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">帳號</span>
                   <AdaptiveInput
                     size="lg"
                     className="w-full"
@@ -191,7 +191,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">
                     首次登入代碼（4 位數字）
                   </span>
                   <AdaptiveInput
@@ -206,7 +206,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">
                     新密碼（至少 6 個字）
                   </span>
                   <AdaptiveInput
@@ -220,7 +220,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[16px] font-semibold text-[var(--ink)]">
+                  <span className="text-[1rem] font-semibold text-[var(--ink)]">
                     再次輸入新密碼
                   </span>
                   <AdaptiveInput
@@ -235,7 +235,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
                 </label>
 
                 {err && (
-                  <p role="alert" className="m-0 text-[15px] font-semibold text-[var(--coral)]">
+                  <p role="alert" className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">
                     {err}
                   </p>
                 )}

@@ -135,7 +135,7 @@ export function SurfaceGlassCard({
   const { blur: _b, tint: _t, ...divProps } = rest
   return (
     <div
-      className={`rounded-[16px] border border-[var(--cardline)] bg-[var(--surface)] shadow-[var(--sh1)] ${className}`.trim()}
+      className={`rounded-[1rem] border border-[var(--cardline)] bg-[var(--surface)] shadow-[var(--sh1)] ${className}`.trim()}
       {...divProps}
     >
       {children}
@@ -229,7 +229,7 @@ export function AdaptiveInput({
               type="button"
               aria-label={clearLabel}
               onClick={() => onValueChange?.('')}
-              className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[14px] text-[var(--mute)] hover:bg-[var(--soft)] hover:text-[var(--ink)]"
+              className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[0.875rem] text-[var(--mute)] hover:bg-[var(--soft)] hover:text-[var(--ink)]"
             >
               ✕
             </button>
@@ -255,7 +255,7 @@ export function StatusPill({ status, late }: { status?: string; late?: boolean }
             ? 'bg-[var(--coralbg)] text-[var(--coral)]'
             : 'bg-[var(--soft)] text-[var(--mute)]'
   return (
-    <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-[14px] font-semibold whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-[0.875rem] font-semibold whitespace-nowrap ${cls}`}>
       {text}
     </span>
   )
@@ -307,7 +307,7 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`af-modal-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[20px] sm:p-6 ${
+        className={`af-modal-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[1.25rem] sm:p-6 ${
           wide ? 'sm:max-w-[680px]' : 'sm:max-w-[520px]'
         }`}
       >
@@ -316,12 +316,12 @@ export function ModalShell({
           className="mx-auto mb-3 block h-1 w-9 rounded-full bg-[var(--line)] sm:hidden"
         />
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="m-0 text-[22px] font-bold text-[var(--ink)]">{title}</h3>
+          <h3 className="m-0 text-[1.375rem] font-bold text-[var(--ink)]">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="關閉"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[20px] text-[var(--mute)] transition hover:bg-[var(--soft)] hover:text-[var(--ink)]"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-[1.25rem] text-[var(--mute)] transition hover:bg-[var(--soft)] hover:text-[var(--ink)]"
           >
             ✕
           </button>

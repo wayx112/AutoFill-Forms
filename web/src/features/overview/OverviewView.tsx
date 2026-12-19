@@ -61,7 +61,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[26px] font-bold text-[var(--ink)]">總覽</h2>
+        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">總覽</h2>
       </div>
 
       {/* 摘要數字卡：使用 .af-fig-strip.five 確保手機橫滑時 2px 選中邊框完整不裁切 */}
@@ -85,13 +85,13 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
               className={`af-fig-btn${active ? ' on' : ''}`}
             >
               <b
-                className={`block tabular-nums text-[32px] leading-tight font-bold ${
+                className={`block tabular-nums text-[2rem] leading-tight font-bold ${
                   item.warn ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
                 }`}
               >
                 {item.n}
               </b>
-              <span className="text-[15px] text-[var(--mute)]">{item.lab}</span>
+              <span className="text-[0.9375rem] text-[var(--mute)]">{item.lab}</span>
             </button>
           )
         })}
@@ -106,7 +106,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
               type="button"
               aria-pressed={active}
               onClick={() => setSt((p) => ({ ...p, g }))}
-              className={`inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[16px] transition ${
+              className={`inline-flex min-h-[2.75rem] min-w-[2.75rem] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[1rem] transition ${
                 active
                   ? 'border-transparent bg-[var(--lime)] font-semibold text-[var(--accent)]'
                   : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -121,7 +121,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
           type="button"
           aria-pressed={st.late}
           onClick={() => setSt((p) => ({ ...p, late: !p.late }))}
-          className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[16px] transition ${
+          className={`inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[1rem] transition ${
             st.late
               ? 'border-transparent bg-[var(--lime)] font-semibold text-[var(--accent)]'
               : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
@@ -132,10 +132,10 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       </div>
 
       {rows.length ? (
-        <div id="ol" className="overflow-x-auto rounded-[22px] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-          <table className="w-full border-collapse text-left text-[16px]">
+        <div id="ol" className="overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+          <table className="w-full border-collapse text-left text-[1rem]">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[14px] font-semibold text-[var(--mute)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
                 <th className="px-5 py-3.5">項次</th>
                 <th className="px-5 py-3.5">表單</th>
                 <th className="px-5 py-3.5">週期</th>
@@ -156,20 +156,20 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
                   <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums text-[var(--mute)]">
                     {r.item || '—'}
                   </td>
-                  <td className="min-w-[150px] px-5 py-4 font-semibold text-[var(--ink)]">{r.name}</td>
+                  <td className="min-w-[9.375rem] px-5 py-4 font-semibold text-[var(--ink)]">{r.name}</td>
                   <td className="px-5 py-4 whitespace-nowrap text-[var(--mute)]">
                     {r.cycles.join('、')}
                   </td>
                   <td className="px-5 py-4">
                     {r.event ? (
-                      <span className="text-[14px] text-[var(--mute)]">
+                      <span className="text-[0.875rem] text-[var(--mute)]">
                         事件型，共 {r.count || 0} 筆
                       </span>
                     ) : (
                       <div className="flex flex-col gap-1">
                         {r.cur.map((c) => (
                           <div key={c.label} className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="tabular-nums text-[15px] text-[var(--mute)]">
+                            <span className="tabular-nums text-[0.9375rem] text-[var(--mute)]">
                               {c.label}
                             </span>
                             <StatusPill status={c.status} />
@@ -194,8 +194,8 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
           </table>
         </div>
       ) : (
-        <div className="rounded-[22px] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-          <b className="mb-1 block text-[20px] text-[var(--ink)]">沒有符合條件的表單</b>
+        <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
+          <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">沒有符合條件的表單</b>
           調整上方篩選條件即可查看全部表單。
         </div>
       )}

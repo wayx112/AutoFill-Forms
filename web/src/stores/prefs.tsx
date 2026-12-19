@@ -71,7 +71,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const r = document.documentElement
     applyThemeDom(resolvedTheme)
-    r.style.setProperty('--k', effectiveFs)
+    // 手機「小」模式以 0.78 倍驅動根字級 rem，讓所有按鈕、文字、圖示與間距等比縮小
+    r.style.setProperty('--k', isSmall ? '0.78' : effectiveFs)
     r.dataset.big = Number(effectiveFs) > 1 ? '1' : ''
     if (isSmall) r.dataset.small = '1'
     else delete r.dataset.small
