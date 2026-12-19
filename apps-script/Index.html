@@ -1290,7 +1290,7 @@ function fieldHtml(fd,v,ro,staff){
  const single=["text","textarea","number","date","time","select"].includes(fd.type||"text")||(fd.type==="staff"&&!fd.multi)||!fd.type;
  const labTag=single?`label for="${esc(id)}"`:"span",labEnd=single?"label":"span";
  const lab=`<${labTag} class="lab">${esc(fd.label)}${req}${fd.hint?` <span class="hint">${esc(fd.hint)}</span>`:""}</${labEnd}>`;
- const wide=fd.wide||["checklist","table","textarea","files","note"].includes(fd.type)||(fd.type==="staff"&&fd.multi);
+ const wide=fd.wide||["checklist","table","textarea","files","note","checks"].includes(fd.type)||(fd.type==="radio"&&(fd.options||[]).length>=3)||(fd.type==="staff"&&fd.multi);
  let inner="";
  switch(fd.type){
   case"textarea":inner=`<textarea id="${esc(id)}" data-k="${fd.k}"${lim(fd)} ${dis}>${esc(v||"")}</textarea>`;break;

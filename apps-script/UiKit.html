@@ -89,6 +89,8 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .optrow,.cl .ck{display:flex;gap:8px}
 .opts label,.cl .ck label,.optb,.tick{appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:8px 16px;border:0;border-radius:var(--pill);background:var(--fill);color:var(--ink);font:inherit;font-size:calc(16px*var(--k,1));font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+.opts label{flex:0 0 auto}
+.opts label::before,.opts label>span{flex:0 0 auto;min-width:auto}
 .opts label:hover,.cl .ck label:hover,.optb:hover:not(:disabled),.tick:hover:not(:disabled){background:var(--fill2)}
 .opts label:active,.cl .ck label:active,.optb:active:not(:disabled),.tick:active:not(:disabled){transform:scale(.98)}
 .opts input,.cl .ck input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -100,8 +102,8 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
 .cl .ck label.bad:has(input:checked),.tick.bad{background:var(--coralbg);color:var(--coral)}
 .cl .ck label.good:has(input:checked)::before{content:"✓"}.cl .ck label.bad:has(input:checked)::before{content:"✕"}
 .opts label:has(input:disabled),.cl .ck label:has(input:disabled),.optb:disabled,.tick:disabled{cursor:default}
-/* 選項 ≤ 5 個：平均分寬並排；檢查表、表格選項也一樣 */
-.opts.big label,.cl .ck label,.optb{flex:1 1 0;min-width:4.5em}
+/* 選項 ≤ 5 個：平均分寬並排；至少容納文字＋留白不溢出，太窄時自動換行；檢查表、表格選項也一樣 */
+.opts.big label,.cl .ck label,.optb{flex:1 1 0;min-width:max-content}
 
 /* 3. 打勾格：一點就換 空白 → ✓ → × → 空白 */
 .tick{width:var(--tap);padding:0;font-size:calc(22px*var(--k,1))}
@@ -177,13 +179,13 @@ input:disabled,select:disabled,textarea:disabled{box-shadow:none}
  .gt:is(:has(.dtbox),:has(td.rm)) .dtbox input[data-dt]{padding-right:44px}.gt:is(:has(.dtbox),:has(td.rm)) .dtbtn{width:40px}
 }
 /* 12. 表格裡的並排選項（例：意識 清醒／混亂／嗜睡／昏迷）在卡片排法時獨佔一整行，太窄時自動換行，不會要左右滑。 */
-.optrow{flex-wrap:wrap}.optrow .optb{min-width:4em}
+.optrow{flex-wrap:wrap}.optrow .optb{min-width:max-content}
 @media(max-width:600px){.gt td:has(.optrow){grid-column:1/-1}}
 @media(min-width:601px) and (max-width:1100px){.gt:is(:has(.dtbox),:has(td.rm)) td:has(.optrow){grid-column:1/-1}.gt:is(:has(.dtbox),:has(td.rm)) td:not(.tc){text-align:left}}
 /* 13. 平板（600–1023px）檢查表按鈕略縮內距與間距，避免擠壓左側項目文字與右側說明欄，且維持不換行與 48px 高度。 */
 @media(min-width:600px) and (max-width:1023px){
  .cl .ck{gap:6px}
- .cl .ck label{padding:8px 12px;min-width:4em;font-size:calc(15px*var(--k,1))}
+ .cl .ck label{padding:8px 12px;font-size:calc(15px*var(--k,1))}
 }
 </style>
 <style>

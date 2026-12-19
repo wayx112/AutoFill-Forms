@@ -524,3 +524,10 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 ### 2026-12-19 — Antigravity：修正 PDF 表格內嵌章節橫幅拆解與矩陣表辨識（v2.21.1）
 - **根因**：Google Drive 將 PDF 轉成 Google 文件時，會把章節橫幅（`一、…`～`八、…`）與單格【填寫說明】／【附件】包成表格第一列，導致後續矩陣／明細表被橫幅列遮蔽、檢核表將「檢查項目 *」誤當成第一項、多個章節併入同一區段。
 - **修正（`apps-script/Data.gs`）**：新增 `tplNormalizeBlocks_` 預拆分表格內嵌橫幅與說明／附件列；擴充 OCR 符號容錯（`v / x`、`√ / ×`、`口`、`◎`）；表格欄型別改掃描整個表格非空樣本列；檢核表項目排除表頭字樣。並補上回歸測試與 `clasp` 部署。
+
+### 2026-12-19 — Antigravity：修正選項膠囊文字偏右溢出（v2.21.2）
+- **根因**：全站重設 `*{min-width:0}` 加上 `.opts.big label` 原本寫死 `flex:1 1 0; min-width:4.5em`，搭配「按鈕留白（`.roomy`）」左右各 `1.4em` 內距時，按鈕內實際可用寬度只剩 `1.7em`，內層 `<span>` 被壓扁後 `white-space:nowrap` 文字會從左側 `padding-left` 起算並一路往右衝出膠囊邊界（例如 5 選項「非常滿意」在單欄格子內明顯右偏溢出）。
+- **修正（`apps-script/UiKit.html`、`apps-script/Index.html`）**：
+  - `.opts label` 設 `flex:0 0 auto`、`.opts label::before, .opts label>span` 設 `flex:0 0 auto; min-width:auto`，防止內層文字盒被壓縮造成左右不對稱。
+  - `.opts.big label`、`.cl .ck label`、`.optb`（含表格選項與平板檢查表）將 `min-width: 4.5em / 4em` 改為 `min-width: max-content`，寬度充足時依然平均分寬、太窄時自動換行且永不截切或溢出。
+  - `fieldHtml()` 將 3 個以上選項的 `radio` 與 `checks` 預設跨全寬（`.f.wide`），2 選項滑動切換維持單欄精簡排法。
