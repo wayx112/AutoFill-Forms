@@ -574,3 +574,12 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **驗證與分支狀態**：
   - `npm --prefix web run typecheck` 0 錯誤、`node scripts/build-pages.js` 建置成功、`node --test tests/*.test.js` 全數 **53 / 53** 通過，並完成桌面（`1280×800`）與手機（`390×844`）全流程瀏覽器 E2E 驗證（0 console error）。
   - 本機 `feat/react-liquid-glass` 分支原封不動保留，方便日後若要選配 Liquid Glass 參考。
+
+### 2026-12-19 — Antigravity：補齊 v3.0.0 遺漏之全數 v2.22.1 舊功能（v3.0.1）
+- **逐行盤點 `0a44f88:apps-script/Index.html` 對照 `web/src/`，全數 33 個後端 RPC 與 UI 功能 100% 補齊**：
+  - **表單設定（`AdminFormsTab.tsx`）**：補回「填寫限制」按鈕與完整規則彈窗（`getFieldRules`／`saveFieldRules`，支援必填、數字範圍／整數、日期最早最晚含 `today`、文字純數字／手機／市話／身分證／自訂正規表示式／最多字數）、週期下拉選單＋自訂、排程即時預覽文字、單位選擇器「＋輸入自訂單位／職稱…」。
+  - **系統設定（`AdminExtraTabs.tsx`）**：補回「職位審核層級表（Lv.1～Lv.5）」、網站網址、Google 日曆「開啟日曆」外部連結、同步日曆詳細結果彈窗（含分享名單與缺 Email 名單）、`SYNC_KEY` 密碼顯示切換、`啟用日期`自製月曆。
+  - **人員管理（`AdminStaffTab.tsx`）**：補回重設密碼雙模式彈窗（管理員直接設密碼 vs 產生 4 位代碼）、設為離職確認說明視窗、卡片右側最後登入時間與「沒有 Email」標籤、部門 `datalist` 自動建議與空院區提示。
+  - **職務負責人與修改紀錄（`AdminExtraTabs.tsx`）**：補回上方兩張 KPI 快篩卡、在系統張數、變更視窗搜尋與院區・部門分組清單，以及修改紀錄 JSON 中文化格式化（`humanLogDetail`）。
+  - **全站自製日期／時間選擇器（`DateTimePicker.tsx`）**：補回雙福寶風格月曆（清除／今天）與 24 小時制雙欄時間選擇器（清除／現在／確定），取代瀏覽器原生 date/time input。
+  - **電腦版欄位建構器（`FormBuilderModal.tsx`）**：補回區段／檢查項目／表格欄上下移動、檢查項目代碼與個別新增、表格欄代碼／必填／選項自訂／數字上下限、文字純數字與正規表示式、數字整數、日期範圍與畫布選中欄位紅框高亮。

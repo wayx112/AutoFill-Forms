@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Eye, KeyRound, Plus, Save, Search, X } from 'lucide-react'
+import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Save, Search, X } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { FirstCodeResult, StaffMember, StaffPageData } from '@/api/types'
-import { AdaptiveInput, ModalShell, PageSkeleton } from '@/components/ui/Adaptive'
+import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 
@@ -25,6 +25,11 @@ export function AdminStaffTab() {
     queryKey: ['listStaffPage'],
     queryFn: () => apiCall<StaffPageData>('listStaffPage'),
   })
+
+  const deptsAll = useMemo(() => {
+    const list = pg?.list || []
+    return [...new Set(['管理員', ...list.map((a) => a.dept).filter(Boolean)])]
+  }, [pg?.list])
 
   if (isLoading || !pg) return <PageSkeleton />
 
@@ -63,6 +68,11 @@ export function AdminStaffTab() {
     if (i === 4) return 'bg-[var(--okbg)] text-[var(--ok)]'
     return 'bg-[var(--soft)] text-[var(--mute)]'
   }
+
+  const shownCampuses = allC.filter((c) => !campFilter || c === campFilter)
+  const emptyCampuses = campFilter
+    ? []
+    : shownCampuses.filter((c) => !baseRows.some((a) => campOf(a) === c))
 
   return (
     <div className="flex flex-col gap-4">
@@ -164,9 +174,15 @@ export function AdminStaffTab() {
         ))}
       </div>
 
+      {emptyCampuses.length > 0 && !kw && !roleFilter && (
+        <p className="m-0 text-[14px] text-[var(--mute)]">
+          尚無人員的院區：{emptyCampuses.join('、')}。新增人員時選擇院區即可加入。
+        </p>
+      )}
+
       {/* 依院區與部門分組 */}
-      {allC
-        .filter((c) => !campFilter || c === campFilter)
+      {shownCampuses
+        .filter((c) => !emptyCampuses.includes(c))
         .map((c) => {
           const ps = baseRows.filter((a) => figOk(a) && campOf(a) === c)
           if (!ps.length) return null
@@ -185,8 +201,13 @@ export function AdminStaffTab() {
                 .sort((x, y) => Number(x === '未分部門') - Number(y === '未分部門') || x.localeCompare(y, 'zh-Hant'))
                 .map((d) => (
                   <div key={d} className="flex flex-col gap-2">
-                    <h4 className="m-0 text-[15px] font-semibold text-[var(--mute)]">
-                      {d} ({depts[d].length})
+                    <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[15px] font-semibold text-[var(--mute)]">
+                      <span>
+                        {d} ({depts[d].length})
+                      </span>
+                      {d === '管理員' && (
+                        <span className="text-[13px] font-normal">只管理，不列入填寫名單</span>
+                      )}
                     </h4>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                       {depts[d]
@@ -206,7 +227,12 @@ export function AdminStaffTab() {
                               {String(a.name || '?').trim().slice(-2)}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <b className="block text-[17px] text-[var(--ink)]">{a.name}</b>
+                              <div className="flex items-baseline justify-between gap-2">
+                                <b className="truncate text-[17px] text-[var(--ink)]">{a.name}</b>
+                                <span className="shrink-0 text-right text-[11px] leading-tight text-[var(--mute)] tabular-nums">
+                                  {a.last ? `最後登入 ${a.last.slice(0, 10)}` : '尚未登入'}
+                                </span>
+                              </div>
                               <span className="block text-[14px] text-[var(--mute)]">
                                 {a.title || '（未填職稱）'}
                               </span>
@@ -224,8 +250,16 @@ export function AdminStaffTab() {
                                     {a.hasCode ? '已發首次代碼' : '未設密碼'}
                                   </span>
                                 )}
+                                {a.role && !a.email && (
+                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]">
+                                    沒有 Email
+                                  </span>
+                                )}
                                 {a.titles && (
-                                  <span className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]">
+                                  <span
+                                    title={`對應總表職稱：${a.titles}`}
+                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] text-[var(--mute)]"
+                                  >
                                     負責：{a.titles}
                                   </span>
                                 )}
@@ -240,10 +274,15 @@ export function AdminStaffTab() {
           )
         })}
 
+      <p className="m-0 text-[13px] text-[var(--mute)]">
+        院區清單在「系統設定」修改。帳號與密碼也可以直接在試算表「員工」工作表填寫，密碼會自動加密。
+      </p>
+
       {editing && (
         <StaffEditModal
           member={editing}
           campuses={camps}
+          deptsAll={deptsAll}
           onClose={() => setEditing(null)}
           onSaved={(nextList, fc) => {
             qc.setQueryData(['listStaffPage'], { ...pg, list: nextList })
@@ -260,7 +299,9 @@ export function AdminStaffTab() {
         >
           <p className="mt-0 text-[15px] text-[var(--mute)]">
             請把以下 4 位數字代碼交給 <b>{codeModal.fc.name}</b>（帳號 <code>{codeModal.fc.id}</code>）。
-            <b>代碼只顯示這一次</b>，7 天內有效（至 {codeModal.fc.expires.slice(0, 16)}）。
+            <b>代碼只顯示這一次</b>，7 天內有效（至 {codeModal.fc.expires.slice(0, 16)}），用過即失效，錯 5 次自動作廢。
+            {codeModal.fc.emailed ? '已同步寄送到同仁 Email。' : ''}
+            {codeModal.head ? '舊密碼已失效。' : ''}
           </p>
           <div className="my-4 rounded-2xl bg-[var(--soft)] py-4 text-center font-mono text-[40px] font-black tracking-[10px] text-[var(--accent)]">
             {codeModal.fc.code}
@@ -296,11 +337,13 @@ export function AdminStaffTab() {
 function StaffEditModal({
   member,
   campuses,
+  deptsAll,
   onClose,
   onSaved,
 }: {
   member: Partial<StaffMember>
   campuses: string[]
+  deptsAll: string[]
   onClose: () => void
   onSaved: (nextList: StaffMember[], fc?: { fc: FirstCodeResult; head?: string }) => void
 }) {
@@ -316,14 +359,19 @@ function StaffEditModal({
   const [on, setOn] = useState(member.on !== false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resetStep, setResetStep] = useState<'none' | 'choose' | 'admin' | 'self'>('none')
+  const [adminNewPw, setAdminNewPw] = useState('')
+  const [showAdminPw, setShowAdminPw] = useState(false)
+  const [resetErr, setResetErr] = useState('')
+  const [resignConfirm, setResignConfirm] = useState(false)
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault()
+  async function commitSave(overridePw?: string) {
     setBusy(true)
     setErr('')
     try {
       const idv = id.trim().toLowerCase().split('@')[0]
-      const isNewNoPw = !member.row && !pw && !!idv && !!role && on
+      const pwv = overridePw ?? pw
+      const isNewNoPw = !member.row && !pwv && !!idv && !!role && on
       let nextList = await apiCall<StaffMember[]>('saveAccount', {
         row: member.row,
         name,
@@ -331,13 +379,19 @@ function StaffEditModal({
         campus,
         dept,
         id,
-        pw,
+        pw: pwv,
         role,
         titles,
         email,
         on,
       })
-      toast.success('已儲存人員資料')
+      if (overridePw) {
+        toast.success(`已設定 ${name} 的新密碼，舊密碼已失效`)
+      } else if (member.row && member.on && !on) {
+        toast.success(`${name} 已設為離職，無法登入；資料都保留`)
+      } else {
+        toast.success('已儲存人員資料')
+      }
       if (isNewNoPw) {
         const created = nextList.find((x) => x.id === idv && !x.hasPw)
         if (created) {
@@ -350,9 +404,19 @@ function StaffEditModal({
       onSaved(nextList)
     } catch (er) {
       setErr(formatError(er))
+      setResetErr(formatError(er))
     } finally {
       setBusy(false)
     }
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault()
+    if (member.row && member.on && !on) {
+      setResignConfirm(true)
+      return
+    }
+    await commitSave()
   }
 
   async function handleIssueCode() {
@@ -370,129 +434,291 @@ function StaffEditModal({
     }
   }
 
-  async function handleResetToFirst() {
+  async function handleResetSelfConfirm() {
     if (!member.row) return
-    if (!window.confirm(`確定要重設 ${member.name} 的密碼並產生新的 4 位首次登入代碼嗎？`)) return
     setBusy(true)
+    setResetErr('')
     try {
       const fc = await apiCall<FirstCodeResult>('resetToFirstLogin', member.row)
       const nextList = await apiCall<StaffMember[]>('listAccounts')
-      toast.success('已重設密碼')
+      toast.success('已重設密碼，請把新代碼交給同仁')
       onSaved(nextList, { fc, head: '已重設密碼' })
     } catch (er) {
-      setErr(formatError(er))
+      setResetErr(formatError(er))
     } finally {
       setBusy(false)
     }
   }
 
+  async function handleAdminSetPw() {
+    if (adminNewPw.length < 6) {
+      setResetErr('密碼至少要 6 個字。')
+      return
+    }
+    setResetErr('')
+    await commitSave(adminNewPw)
+  }
+
   return (
-    <ModalShell title={member.row ? '編輯人員' : '新增人員'} wide onClose={onClose}>
-      <form onSubmit={handleSave} className="flex flex-col gap-3.5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">姓名</span>
-            <input required value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">職稱</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} className="af-input" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">院區</span>
-            <select value={campus} onChange={(e) => setCampus(e.target.value)} className="af-select">
-              <option value="">（未設定）</option>
-              {campuses.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">部門</span>
-            <input value={dept} onChange={(e) => setDept(e.target.value)} className="af-input" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">帳號</span>
-            <input value={id} onChange={(e) => setId(e.target.value)} className="af-input" />
-          </label>
-          {!member.hasPw && (
+    <>
+      <ModalShell title={member.row ? '編輯人員' : '新增人員'} wide onClose={onClose}>
+        <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[15px] font-semibold">密碼（留白＝首次代碼自設）</span>
+              <span className="text-[15px] font-semibold">姓名</span>
+              <input required value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">職稱</span>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className="af-input" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">院區</span>
+              <select value={campus} onChange={(e) => setCampus(e.target.value)} className="af-select">
+                <option value="">（未設定）</option>
+                {campuses.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">部門</span>
               <input
-                type="password"
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                autoComplete="new-password"
+                value={dept}
+                list="staff-dept-list"
+                autoComplete="off"
+                onChange={(e) => setDept(e.target.value)}
                 className="af-input"
               />
+              <datalist id="staff-dept-list">
+                {deptsAll.map((d) => (
+                  <option key={d} value={d} />
+                ))}
+              </datalist>
+              <span className="text-[12px] text-[var(--mute)]">
+                填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務名單
+              </span>
             </label>
-          )}
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">系統職位</span>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className="af-select">
-              <option value="">（不能登入）</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold">Email</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="af-input" />
-          </label>
-        </div>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[15px] font-semibold">對應總表職稱（多位用「、」分隔）</span>
-          <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2 text-[16px] font-semibold">
-          <input
-            type="checkbox"
-            checked={on}
-            onChange={(e) => setOn(e.target.checked)}
-            className="size-5 accent-[var(--accent)]"
-          />
-          在職（可以登入）
-        </label>
-
-        {err && <p className="m-0 text-[15px] font-semibold text-[var(--coral)]">{err}</p>}
-
-        <div className="mt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line)] pt-4">
-          <ActionPill>
-            {member.row && !member.hasPw && member.id && member.role && member.on && (
-              <ActionPillBtn
-                disabled={busy}
-                icon={<KeyRound className="size-4" />}
-                label={member.hasCode ? '重新產生首次代碼' : '產生首次登入代碼'}
-                onClick={() => void handleIssueCode()}
-              />
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">帳號</span>
+              <input value={id} onChange={(e) => setId(e.target.value)} className="af-input" />
+            </label>
+            {!member.hasPw && (
+              <label className="flex flex-col gap-1">
+                <span className="text-[15px] font-semibold">密碼（留白＝由同仁首次登入自設）</span>
+                <input
+                  type="password"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  autoComplete="new-password"
+                  className="af-input"
+                />
+              </label>
             )}
-            {member.row && member.hasPw && member.id && member.role && member.on && (
-              <ActionPillBtn
-                disabled={busy}
-                icon={<KeyRound className="size-4" />}
-                label="重設密碼（產生代碼）"
-                onClick={() => void handleResetToFirst()}
-              />
-            )}
-            <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-            <ActionPillBtn
-              type="submit"
-              variant="primary"
-              defaultOpen
-              disabled={busy}
-              icon={<Save className="size-4" />}
-              label={busy ? '儲存中…' : '儲存'}
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">系統職位</span>
+              <select value={role} onChange={(e) => setRole(e.target.value)} className="af-select">
+                <option value="">（不能登入）</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold">Email</span>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="af-input" />
+              <span className="text-[12px] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
+            </label>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[15px] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
+            <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2 text-[16px] font-semibold">
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={(e) => setOn(e.target.checked)}
+              className="size-5 accent-[var(--accent)]"
             />
-          </ActionPill>
-        </div>
-      </form>
-    </ModalShell>
+            在職（可以登入）
+          </label>
+
+          {err && <p className="m-0 text-[15px] font-semibold text-[var(--coral)]">{err}</p>}
+
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line)] pt-4">
+            <ActionPill>
+              {member.row && !member.hasPw && member.id && member.role && member.on && (
+                <ActionPillBtn
+                  disabled={busy}
+                  icon={<KeyRound className="size-4" />}
+                  label={member.hasCode ? '重新產生首次代碼' : '產生首次登入代碼'}
+                  onClick={() => void handleIssueCode()}
+                />
+              )}
+              {member.row && member.hasPw && member.id && member.role && member.on && (
+                <ActionPillBtn
+                  disabled={busy}
+                  icon={<KeyRound className="size-4" />}
+                  label="重設密碼"
+                  onClick={() => {
+                    setResetErr('')
+                    setAdminNewPw('')
+                    setResetStep('choose')
+                  }}
+                />
+              )}
+              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
+              <ActionPillBtn
+                type="submit"
+                variant="primary"
+                defaultOpen
+                disabled={busy}
+                icon={<Save className="size-4" />}
+                label={busy ? '儲存中…' : '儲存'}
+              />
+            </ActionPill>
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* 重設密碼雙模式視窗 */}
+      {resetStep === 'choose' && (
+        <ModalShell title={`重設 ${member.name} 的密碼`} onClose={() => setResetStep('none')}>
+          <p className="mt-0 text-[15px] text-[var(--mute)]">
+            請選一種方式。兩種都會讓目前的密碼<b>立即失效</b>，已登入的裝置也會被登出。待辦、已填紀錄與負責的表單都不會變動。
+          </p>
+          <div className="mt-4 flex flex-col gap-2.5">
+            <ActionBtn
+              variant="primary"
+              className="w-full justify-center"
+              onClick={() => setResetStep('admin')}
+            >
+              管理員直接設定新密碼
+            </ActionBtn>
+            <ActionBtn
+              variant="tinted"
+              className="w-full justify-center"
+              onClick={() => setResetStep('self')}
+            >
+              讓同仁自己設定（產生 4 位數代碼）
+            </ActionBtn>
+            <ActionBtn
+              variant="clear"
+              className="w-full justify-center"
+              onClick={() => setResetStep('none')}
+            >
+              取消
+            </ActionBtn>
+          </div>
+        </ModalShell>
+      )}
+
+      {resetStep === 'admin' && (
+        <ModalShell title="直接設定新密碼" onClose={() => setResetStep('none')}>
+          <p className="mt-0 text-[15px] text-[var(--mute)]">
+            請設定 <b>{member.name}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。
+          </p>
+          <label className="my-3 flex flex-col gap-1.5">
+            <span className="text-[15px] font-semibold">新密碼</span>
+            <AdaptiveInput
+              type={showAdminPw ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={adminNewPw}
+              onValueChange={setAdminNewPw}
+              placeholder="輸入至少 6 個字的新密碼"
+              end={
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPw((s) => !s)}
+                  aria-label={showAdminPw ? '隱藏密碼' : '顯示密碼'}
+                  className="cursor-pointer border-0 bg-transparent p-1 text-[var(--mute)]"
+                >
+                  {showAdminPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              }
+            />
+          </label>
+          {resetErr && <p className="m-0 mb-2 text-[14px] font-semibold text-[var(--coral)]">{resetErr}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <ActionBtn variant="clear" onClick={() => setResetStep('choose')}>
+              返回
+            </ActionBtn>
+            <ActionBtn variant="primary" disabled={busy} onClick={() => void handleAdminSetPw()}>
+              {busy ? '設定中…' : '設定密碼'}
+            </ActionBtn>
+          </div>
+        </ModalShell>
+      )}
+
+      {resetStep === 'self' && (
+        <ModalShell title="讓同仁自己設定？" onClose={() => setResetStep('none')}>
+          <p className="mt-0 text-[15px]">執行後：</p>
+          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[15px]">
+            <li>
+              <b>{member.name}</b> 目前的密碼會<b>立即失效</b>，已登入的裝置也會被登出。
+            </li>
+            <li>
+              系統會產生一組新的 4 位數首次登入代碼，<b>只顯示這一次</b>，請交給本人。
+            </li>
+            <li>本人用代碼自行設定新密碼後即可登入。</li>
+            <li>
+              待辦、已填紀錄與負責的表單<b>都不會變動</b>。
+            </li>
+          </ul>
+          {resetErr && <p className="m-0 mt-2 text-[14px] font-semibold text-[var(--coral)]">{resetErr}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <ActionBtn variant="clear" onClick={() => setResetStep('choose')}>
+              取消
+            </ActionBtn>
+            <ActionBtn variant="danger" disabled={busy} onClick={() => void handleResetSelfConfirm()}>
+              {busy ? '處理中…' : '重設並產生代碼'}
+            </ActionBtn>
+          </div>
+        </ModalShell>
+      )}
+
+      {/* 設為離職確認視窗 */}
+      {resignConfirm && (
+        <ModalShell title="設為離職？" onClose={() => setResignConfirm(false)}>
+          <p className="mt-0 text-[15px]">
+            執行後，<b>{member.name}</b> 會：
+          </p>
+          <ul className="my-2 flex flex-col gap-1.5 pl-5 text-[15px]">
+            <li>
+              立即<b>無法登入</b>，已登入的裝置也會被登出。
+            </li>
+            <li>
+              待辦、已填紀錄、負責的表單與日曆參與者<b>全部保留</b>，不會刪除。
+            </li>
+            <li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li>
+          </ul>
+          <p className="text-[13px] text-[var(--mute)]">
+            如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <ActionBtn variant="clear" onClick={() => setResignConfirm(false)}>
+              取消
+            </ActionBtn>
+            <ActionBtn
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                setResignConfirm(false)
+                void commitSave()
+              }}
+            >
+              設為離職
+            </ActionBtn>
+          </div>
+        </ModalShell>
+      )}
+    </>
   )
 }

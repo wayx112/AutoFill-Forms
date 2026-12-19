@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, CheckCheck, Plus, Trash2, Upload } from 'lucide-react'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import {
   badOptionOf,
   fieldRuleMessage,
@@ -30,6 +31,7 @@ interface DynamicFormRendererProps {
   tickAllEnabled?: boolean
   staff?: { name: string; title: string }[]
   missKeys?: Set<string>
+  selectedFieldKey?: string | null
   onChange: (next: RecordData) => void
   onUploadFile?: (fieldKey: string, files: FileList) => Promise<void>
 }
@@ -43,6 +45,7 @@ export function DynamicFormRenderer({
   tickAllEnabled = true,
   staff = [],
   missKeys,
+  selectedFieldKey,
   onChange,
   onUploadFile,
 }: DynamicFormRendererProps) {
@@ -135,12 +138,13 @@ export function DynamicFormRenderer({
 
     if (c.type === 'date' || c.type === 'time') {
       return (
-        <input
-          type={c.type}
+        <DateTimePicker
+          kind={c.type}
           disabled={readOnly}
           value={strVal}
-          onChange={(e) => setCell(e.target.value)}
-          className="af-input min-w-[140px] tabular-nums"
+          onChange={(v) => setCell(v)}
+          ariaLabel={c.label}
+          className="min-w-[148px]"
         />
       )
     }
@@ -174,11 +178,14 @@ export function DynamicFormRenderer({
       (fd.type === 'radio' && (fd.options || []).length > 2) ||
       (fd.type === 'staff' && fd.multi)
 
+    const isSelected = !!selectedFieldKey && selectedFieldKey === fd.k
     return (
       <div
         key={fd.k}
         data-field-key={fd.k}
-        className={`flex flex-col gap-2 ${wide ? 'sm:col-span-2 lg:col-span-3' : ''}`}
+        className={`flex flex-col gap-2 rounded-2xl transition ${wide ? 'sm:col-span-2 lg:col-span-3' : ''} ${
+          isSelected ? '-m-2 p-2 ring-2 ring-[var(--accent)] bg-[var(--lime)]/20' : ''
+        }`}
       >
         <div className="flex flex-wrap items-baseline gap-2">
           <span
@@ -235,12 +242,12 @@ export function DynamicFormRenderer({
 
         {/* 4. date / time */}
         {(fd.type === 'date' || fd.type === 'time') && (
-          <input
-            type={fd.type}
+          <DateTimePicker
+            kind={fd.type}
             disabled={readOnly}
             value={String(val ?? '')}
-            onChange={(e) => setField(fd.k, e.target.value)}
-            className="af-input tabular-nums"
+            onChange={(v) => setField(fd.k, v)}
+            ariaLabel={fd.label}
           />
         )}
 

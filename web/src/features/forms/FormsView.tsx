@@ -150,7 +150,15 @@ export function FormsView({ boot, onNavigate }: FormsViewProps) {
                       {f.cycles.join('、')}
                     </td>
                     <td className="px-5 py-4 text-[var(--ink)]">
-                      {f.assignees.length ? f.assignees.join('、') : f.resp}
+                      {f.assignees.length > 3 ? (
+                        <span title={f.assignees.join('、')}>
+                          {f.assignees.slice(0, 2).join('、')} 等 {f.assignees.length} 人
+                        </span>
+                      ) : f.assignees.length ? (
+                        f.assignees.join('、')
+                      ) : (
+                        f.resp
+                      )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <StatusPill status={f.ready ? '可填寫' : '尚未建立填寫頁'} />
