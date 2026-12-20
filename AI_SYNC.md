@@ -620,3 +620,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - **修復（`AppHeader.tsx`）**：
   - 改以 `transform: translateY(-navRef.current.offsetTop)` 滑動收起品牌列，文件高度 `scrollHeight` 全程維持 `0px` 變動，徹底杜絕回流振盪，且頁籤列精準貼齊畫面頂端 `y = 0`。
   - 加上 `requestAnimationFrame` 節流、方向變化累計距離滯後（連續滑動 ≥ `24px` 才切換）與觸底 `24px` 彈性回彈保護區。
+
+### 2026-12-20 — Antigravity：補齊填寫頁選項膠囊按鈕樣式（v3.0.7）
+- **根因**：`tokens.css` 的 `.af-opt-pill` 僅有排版與圓角規則，遺漏背景色、邊框、`:hover`、`:active` 與 `.on` 選中狀態樣式，導致 3 選項以上單選（如意識狀態、整體滿意度）、多選（如評估理由）與複選人員（參與工作人員）在填寫頁與建構器畫布中看起來像純文字。
+- **修復（`tokens.css`、`DynamicFormRenderer.tsx`）**：補上 `.af-opt-pill` 完整膠囊底色（`--surface`＋`1px solid var(--line)`）、滑過（`--soft`）、按下縮放（`0.97`）與 `.on` 選中樣式（`--lime` 底＋`--accent` 框與字色），並為複選人員補上 `.af-tickpop` 點擊彈跳。

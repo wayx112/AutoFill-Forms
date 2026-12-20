@@ -375,9 +375,10 @@ export function DynamicFormRenderer({
                     type="button"
                     aria-pressed={active}
                     disabled={readOnly}
-                    onClick={() => {
+                    onClick={(e) => {
                       const next = active ? cur.filter((x) => x !== s.name) : [...cur, s.name]
                       setField(fd.k, next)
+                      popEl(e.currentTarget)
                     }}
                     className={`af-opt-pill ${active ? 'on' : ''}`}
                   >
