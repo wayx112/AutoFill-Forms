@@ -136,6 +136,29 @@
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
+/* 寬表格保留細緻可拖曳的橫向捲軸（覆寫全域隱藏捲軸，確保編輯器與填寫頁能完整檢視多欄表格） */
+.af-tbl-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin !important;
+  scrollbar-color: color-mix(in srgb, var(--border) 65%, transparent) transparent !important;
+  -ms-overflow-style: auto !important;
+}
+.af-tbl-scroll::-webkit-scrollbar {
+  display: block !important;
+  height: 8px !important;
+  width: 8px !important;
+}
+.af-tbl-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.af-tbl-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: 999px;
+}
+.af-tbl-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--border);
+}
+
 /* ===== 通知（Toast） ===== */
 .af-toast {
   position: fixed;

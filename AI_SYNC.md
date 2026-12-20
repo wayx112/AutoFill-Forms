@@ -624,3 +624,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 ### 2026-12-20 — Antigravity：補齊填寫頁選項膠囊按鈕樣式（v3.0.7）
 - **根因**：`tokens.css` 的 `.af-opt-pill` 僅有排版與圓角規則，遺漏背景色、邊框、`:hover`、`:active` 與 `.on` 選中狀態樣式，導致 3 選項以上單選（如意識狀態、整體滿意度）、多選（如評估理由）與複選人員（參與工作人員）在填寫頁與建構器畫布中看起來像純文字。
 - **修復（`tokens.css`、`DynamicFormRenderer.tsx`）**：補上 `.af-opt-pill` 完整膠囊底色（`--surface`＋`1px solid var(--line)`）、滑過（`--soft`）、按下縮放（`0.97`）與 `.on` 選中樣式（`--lime` 底＋`--accent` 框與字色），並為複選人員補上 `.af-tickpop` 點擊彈跳。
+
+### 2026-12-20 — Antigravity：修正表單建構器寬表格顯示不全與可橫向捲動（v3.0.8）
+- **畫布縮放邏輯寬度修正（`FormBuilderModal.tsx`）**：電腦預覽模式於 `60% / 75% / 85%` 縮放時將內部容器寬度反向設為 `100% / scale`（搭配 `transformOrigin: 'top left'` 與 `overflow-x-clip`），讓縮小畫布真正能容納更寬的表格欄位而非留白；放寬建構器大螢幕上限至 `min(96vw, 1520px)`、三欄格線精簡為 `248px / 1fr / 336px` 並新增 `60%` 縮放檔位。
+- **寬表格可見橫向捲軸與日期欄加寬（`tokens.css`、`DynamicFormRenderer.tsx`）**：新增 `.af-tbl-scroll` 覆寫全域隱藏捲軸規則，於固定列與動態增列明細表底部提供細緻可拖曳橫向捲軸；表格內日期欄由 `9.25rem` 放寬至 `10.5rem`，避免 `YYYY-MM-DD` 與日曆圖示重疊。

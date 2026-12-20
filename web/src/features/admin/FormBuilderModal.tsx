@@ -101,7 +101,7 @@ export function FormBuilderModal({
   const [selField, setSelField] = useState<number | null>(0)
   const [rightTab, setRightTab] = useState<'props' | 'tokens' | 'json'>('props')
   const [canvasMode, setCanvasMode] = useState<'desktop' | 'mobile'>('desktop')
-  const [zoom, setZoom] = useState<75 | 85 | 100>(85)
+  const [zoom, setZoom] = useState<60 | 75 | 85 | 100>(85)
   const [previewData, setPreviewData] = useState<RecordData>({})
   const [jsonDraft, setJsonDraft] = useState('')
   const [bulkChecklistText, setBulkChecklistText] = useState('')
@@ -372,7 +372,7 @@ export function FormBuilderModal({
       </div>
 
       {/* 電腦端懸浮 Studio 創作視窗 */}
-      <div className="af-pop hidden h-[min(90dvh,880px)] w-full max-w-[1380px] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
+      <div className="af-pop hidden h-[min(90dvh,880px)] w-full max-w-[min(96vw,1520px)] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
         {/* 頂部 Studio 標題列 */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -467,7 +467,7 @@ export function FormBuilderModal({
             <PageSkeleton />
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)_356px]">
+          <div className="grid min-h-0 flex-1 grid-cols-[248px_minmax(0,1fr)_336px]">
             {/* 左欄：區段與欄位大綱 */}
             <aside className="flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
               <div className="flex items-center justify-between">
@@ -621,11 +621,11 @@ export function FormBuilderModal({
               }}
             >
               <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/90 px-4 py-2 text-[0.8125rem]">
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setCanvasMode('desktop')}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold ${
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold whitespace-nowrap ${
                       canvasMode === 'desktop'
                         ? 'bg-[var(--lime)] text-[var(--accent)]'
                         : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
@@ -637,7 +637,7 @@ export function FormBuilderModal({
                   <button
                     type="button"
                     onClick={() => setCanvasMode('mobile')}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold ${
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 py-1 font-semibold whitespace-nowrap ${
                       canvasMode === 'mobile'
                         ? 'bg-[var(--lime)] text-[var(--accent)]'
                         : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
@@ -648,15 +648,17 @@ export function FormBuilderModal({
                   </button>
                 </div>
 
-                <span className="text-[0.75rem] text-[var(--mute)]">點選畫布欄位可切換右側屬性 · Esc 關閉</span>
+                <span className="min-w-0 truncate text-[0.75rem] text-[var(--mute)]">
+                  點選畫布欄位可切換右側屬性 · Esc 關閉
+                </span>
 
-                <div className="flex items-center gap-1">
-                  {([75, 85, 100] as const).map((z) => (
+                <div className="flex shrink-0 items-center gap-1">
+                  {([60, 75, 85, 100] as const).map((z) => (
                     <button
                       key={z}
                       type="button"
                       onClick={() => setZoom(z)}
-                      className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums ${
+                      className={`shrink-0 cursor-pointer rounded-full border-0 px-2 py-0.5 text-[0.75rem] font-semibold whitespace-nowrap tabular-nums ${
                         zoom === z
                           ? 'bg-[var(--lime)] text-[var(--accent)]'
                           : 'bg-transparent text-[var(--mute)] hover:bg-[var(--soft)]'
@@ -669,7 +671,7 @@ export function FormBuilderModal({
               </div>
 
               <div
-                className="flex-1 overflow-auto p-5"
+                className="flex-1 overflow-y-auto overflow-x-hidden p-4"
                 onClick={(e) => {
                   const node = (e.target as HTMLElement).closest<HTMLElement>('[data-field-key]')
                   const fk = node?.dataset.fieldKey?.split(':')[0]
@@ -677,23 +679,37 @@ export function FormBuilderModal({
                 }}
               >
                 <div
-                  className="mx-auto origin-top transition-all"
-                  style={{
-                    width: canvasMode === 'mobile' ? '390px' : '100%',
-                    maxWidth: canvasMode === 'mobile' ? '390px' : '900px',
-                    transform: zoom === 100 ? undefined : `scale(${zoom / 100})`,
-                    transformOrigin: 'top center',
-                  }}
+                  className="mx-auto w-full overflow-x-clip"
+                  style={canvasMode === 'mobile' ? { maxWidth: '390px' } : undefined}
                 >
-                  <DynamicFormRenderer
-                    schema={schema}
-                    data={previewData}
-                    readOnly={false}
-                    today={today}
-                    staff={previewStaff}
-                    selectedFieldKey={currentField?.k}
-                    onChange={setPreviewData}
-                  />
+                  <div
+                    className="transition-transform"
+                    style={
+                      canvasMode === 'mobile'
+                        ? {
+                            width: '390px',
+                            transform: zoom === 100 ? undefined : `scale(${zoom / 100})`,
+                            transformOrigin: 'top center',
+                          }
+                        : zoom === 100
+                          ? { width: '100%' }
+                          : {
+                              width: `${(100 / (zoom / 100)).toFixed(3)}%`,
+                              transform: `scale(${zoom / 100})`,
+                              transformOrigin: 'top left',
+                            }
+                    }
+                  >
+                    <DynamicFormRenderer
+                      schema={schema}
+                      data={previewData}
+                      readOnly={false}
+                      today={today}
+                      staff={previewStaff}
+                      selectedFieldKey={currentField?.k}
+                      onChange={setPreviewData}
+                    />
+                  </div>
                 </div>
               </div>
             </section>

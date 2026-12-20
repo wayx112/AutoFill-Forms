@@ -152,7 +152,7 @@ export function DynamicFormRenderer({
           value={strVal}
           onChange={(v) => setCell(v)}
           ariaLabel={c.label}
-          className="min-w-[9.25rem]"
+          className={c.type === 'date' ? 'min-w-[10.5rem]' : 'min-w-[8rem]'}
         />
       )
     }
@@ -647,7 +647,7 @@ export function DynamicFormRenderer({
                     </ActionPill>
                   </div>
                 )}
-                <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
+                <div className="af-tbl-scroll rounded-2xl border border-[var(--line)]">
                   <table className="w-full border-collapse text-left text-[0.9375rem]">
                     <thead>
                       <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
@@ -686,7 +686,7 @@ export function DynamicFormRenderer({
           }
           return (
             <div className="flex flex-col gap-2.5">
-              <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
+              <div className="af-tbl-scroll rounded-2xl border border-[var(--line)]">
                 <table className="w-full border-collapse text-left text-[0.9375rem]">
                   <thead>
                     <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
