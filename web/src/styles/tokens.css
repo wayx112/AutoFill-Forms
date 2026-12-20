@@ -280,8 +280,9 @@ body.roomy .af-opt-pill {
   padding-right: 1.3em;
 }
 
-/* 選項膠囊置中與不溢出保證（v2.21.2 修正） */
+/* 選項膠囊按鈕（3+ 單選、複選、複選人員） */
 .af-opt-pill {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -289,14 +290,41 @@ body.roomy .af-opt-pill {
   min-height: var(--tap);
   padding: 0.5rem 1rem;
   border-radius: var(--pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
   flex: 0 0 auto;
   min-width: max-content;
   cursor: pointer;
-  transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease);
+  transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease);
+}
+.af-opt-pill:hover:not(:disabled) {
+  background: var(--soft);
+  border-color: var(--border);
+}
+.af-opt-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.af-opt-pill.on {
+  background: var(--lime);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.af-opt-pill.on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lime) 86%, var(--accent));
+}
+.af-opt-pill:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+.af-opt-pill.on:disabled {
+  opacity: 1;
 }
 .af-opt-pill.big {
   flex: 1 1 0;
