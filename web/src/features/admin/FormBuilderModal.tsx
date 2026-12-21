@@ -746,62 +746,74 @@ export function FormBuilderModal({
 
               {rightTab === 'props' && (
                 <>
-                  <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-[var(--mute)]">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5 text-[0.8125rem]">
                     <input
                       type="checkbox"
                       checked={!!schema.monthExport}
                       onChange={(e) => updateSchema({ ...schema, monthExport: e.target.checked })}
-                      className="size-4 accent-[var(--accent)]"
+                      className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
                     />
-                    每日表支援月彙整輸出
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-semibold text-[var(--ink)]">支援每月彙整成一份輸出</span>
+                      <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                        勾選後，每日表單可把整個月的紀錄彙整匯出成單一月報表。
+                      </span>
+                    </span>
                   </label>
 
                   {!currentField || selField == null ? (
                     <div className="rounded-2xl bg-[var(--soft)] p-6 text-center text-[0.875rem] text-[var(--mute)]">
-                      點選左側大綱或中間畫布欄位，即可編輯屬性。
+                      點選左側大綱或中間畫布上的任一欄位，即可在這裡調整欄位名稱、題型與填寫規則。
                     </div>
                   ) : (
                     <div className="flex flex-col gap-3">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] font-semibold">欄位標題</span>
+                        <span className="text-[0.8125rem] font-semibold">欄位標題（顯示在填寫頁）</span>
                         <input
                           type="text"
                           value={currentField.label}
+                          placeholder="例：填寫日期、檢查結果"
                           onChange={(e) => updateField(selSec, selField, { label: e.target.value })}
                           className="af-input min-h-[2.5rem] text-[0.875rem]"
                         />
                       </label>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] font-semibold">代號（k）</span>
-                          <input
-                            type="text"
-                            value={currentField.k}
-                            onChange={(e) => updateField(selSec, selField, { k: e.target.value.trim() })}
-                            className="af-input min-h-[2.5rem] font-mono text-[0.8125rem]"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] font-semibold">類型</span>
-                          <select
-                            value={currentField.type || 'text'}
-                            onChange={(e) =>
-                              updateField(selSec, selField, { type: e.target.value as FieldType })
-                            }
-                            className="af-select min-h-[2.5rem] text-[0.8125rem]"
-                          >
-                            {FIELD_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {FIELD_TYPE_LABELS[t].split('（')[0]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                      <div className="flex flex-col gap-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[0.8125rem] font-semibold">套版代號</span>
+                            <input
+                              type="text"
+                              value={currentField.k}
+                              placeholder="英文或數字"
+                              onChange={(e) => updateField(selSec, selField, { k: e.target.value.trim() })}
+                              className="af-input min-h-[2.5rem] font-mono text-[0.8125rem]"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[0.8125rem] font-semibold">題目類型</span>
+                            <select
+                              value={currentField.type || 'text'}
+                              onChange={(e) =>
+                                updateField(selSec, selField, { type: e.target.value as FieldType })
+                              }
+                              className="af-select min-h-[2.5rem] text-[0.8125rem]"
+                            >
+                              {FIELD_TYPES.map((t) => (
+                                <option key={t} value={t}>
+                                  {FIELD_TYPE_LABELS[t].split('（')[0]}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                          Word／Excel 範本會用 <code className="font-mono text-[var(--ink)]">{`{{${currentField.k || '代號'}}}`}</code> 對應這欄；已有填寫紀錄時請勿隨意更改。
+                        </span>
                       </div>
 
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] font-semibold">自動帶入</span>
+                        <span className="text-[0.8125rem] font-semibold">開啟表單時自動預填</span>
                         <select
                           value={currentField.auto || ''}
                           onChange={(e) =>
@@ -811,73 +823,96 @@ export function FormBuilderModal({
                           }
                           className="af-select min-h-[2.5rem] text-[0.8125rem]"
                         >
-                          <option value="">不自動帶入</option>
-                          <option value="me">登入者姓名</option>
-                          <option value="today">今天日期</option>
-                          <option value="now">現在時間</option>
+                          <option value="">不自動預填（保持空白）</option>
+                          <option value="me">自動帶入登入者姓名</option>
+                          <option value="today">自動帶入今天日期</option>
+                          <option value="now">自動帶入現在時間</option>
                         </select>
+                        <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                          新建紀錄時先幫同仁填好預設值，送出前仍可手動修改。
+                        </span>
                       </label>
 
-                      <div className="flex flex-wrap gap-3">
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
+                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5">
+                        <label className="flex cursor-pointer items-start gap-2 text-[0.8125rem]">
                           <input
                             type="checkbox"
                             checked={!!currentField.req}
                             onChange={(e) => updateField(selSec, selField, { req: e.target.checked })}
-                            className="size-4 accent-[var(--accent)]"
+                            className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
                           />
-                          必填
+                          <span className="flex flex-col">
+                            <span className="font-semibold text-[var(--ink)]">必填項目</span>
+                            <span className="text-[0.75rem] text-[var(--mute)]">沒填寫這一欄就不能送審</span>
+                          </span>
                         </label>
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
+                        <label className="flex cursor-pointer items-start gap-2 text-[0.8125rem]">
                           <input
                             type="checkbox"
                             checked={!!currentField.wide}
                             onChange={(e) => updateField(selSec, selField, { wide: e.target.checked })}
-                            className="size-4 accent-[var(--accent)]"
+                            className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
                           />
-                          佔滿整列
+                          <span className="flex flex-col">
+                            <span className="font-semibold text-[var(--ink)]">橫跨整列顯示</span>
+                            <span className="text-[0.75rem] text-[var(--mute)]">讓這欄獨占一整行，不與其他欄位並排</span>
+                          </span>
                         </label>
                         {currentField.type === 'staff' && (
-                          <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
+                          <label className="flex cursor-pointer items-start gap-2 text-[0.8125rem]">
                             <input
                               type="checkbox"
                               checked={!!currentField.multi}
                               onChange={(e) => updateField(selSec, selField, { multi: e.target.checked })}
-                              className="size-4 accent-[var(--accent)]"
+                              className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
                             />
-                            複選
+                            <span className="flex flex-col">
+                              <span className="font-semibold text-[var(--ink)]">允許選擇多位同仁</span>
+                              <span className="text-[0.75rem] text-[var(--mute)]">勾選後改成多選膠囊按鈕，可一次選多人</span>
+                            </span>
                           </label>
                         )}
                       </div>
 
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] font-semibold">提示文字</span>
+                        <span className="text-[0.8125rem] font-semibold">填寫提示說明（選填）</span>
                         <input
                           type="text"
                           value={currentField.hint || ''}
+                          placeholder="例：請依實際巡檢時間填寫"
                           onChange={(e) =>
                             updateField(selSec, selField, { hint: e.target.value || undefined })
                           }
                           className="af-input min-h-[2.5rem] text-[0.875rem]"
                         />
+                        <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                          會以灰色小字顯示在欄位標題旁，提醒同仁這欄該怎麼填。
+                        </span>
                       </label>
 
                       {currentField.type === 'note' && (
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] font-semibold">說明內容</span>
+                          <span className="text-[0.8125rem] font-semibold">唯讀說明文字內容</span>
                           <textarea
                             value={currentField.text || ''}
+                            placeholder="輸入要顯示給填寫人閱讀的提醒或規範說明"
                             onChange={(e) => updateField(selSec, selField, { text: e.target.value })}
                             className="af-textarea min-h-[5.25rem] text-[0.875rem]"
                           />
+                          <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                            僅供填寫人閱讀參考，不會要求輸入任何資料。
+                          </span>
                         </label>
                       )}
 
                       {currentField.type === 'number' && (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                          <span className="text-[0.8125rem] font-semibold text-[var(--ink)]">
+                            數字單位與範圍限制（留白＝不限制）
+                          </span>
                           <div className="grid grid-cols-3 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">單位</span>
+                              <span className="text-[0.75rem] font-semibold text-[var(--mute)]">顯示單位</span>
                               <input
                                 type="text"
                                 value={currentField.unit || ''}
@@ -889,10 +924,11 @@ export function FormBuilderModal({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">最小值</span>
+                              <span className="text-[0.75rem] font-semibold text-[var(--mute)]">最小值</span>
                               <input
                                 type="number"
                                 step="any"
+                                placeholder="不限"
                                 value={currentField.min ?? ''}
                                 onChange={(e) =>
                                   updateField(selSec, selField, {
@@ -903,10 +939,11 @@ export function FormBuilderModal({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">最大值</span>
+                              <span className="text-[0.75rem] font-semibold text-[var(--mute)]">最大值</span>
                               <input
                                 type="number"
                                 step="any"
+                                placeholder="不限"
                                 value={currentField.max ?? ''}
                                 onChange={(e) =>
                                   updateField(selSec, selField, {
@@ -924,54 +961,106 @@ export function FormBuilderModal({
                               onChange={(e) => updateField(selSec, selField, { int: e.target.checked })}
                               className="size-4 accent-[var(--accent)]"
                             />
-                            只能填整數
+                            只能填整數（不允許小數點）
                           </label>
                         </div>
                       )}
 
                       {currentField.type === 'date' && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <label className="flex flex-col gap-1">
-                            <span className="text-[0.75rem] font-semibold">最早可選</span>
-                            <input
-                              type="text"
-                              value={currentField.min != null ? String(currentField.min) : ''}
-                              placeholder="YYYY-MM-DD / today"
-                              onChange={(e) =>
-                                updateField(selSec, selField, {
-                                  min: e.target.value.trim() || undefined,
-                                })
-                              }
-                              className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
-                            />
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="text-[0.75rem] font-semibold">最晚可選</span>
-                            <input
-                              type="text"
-                              value={currentField.max != null ? String(currentField.max) : ''}
-                              placeholder="today"
-                              onChange={(e) =>
-                                updateField(selSec, selField, {
-                                  max: e.target.value.trim() || undefined,
-                                })
-                              }
-                              className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
-                            />
-                          </label>
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                          <span className="text-[0.8125rem] font-semibold text-[var(--ink)]">
+                            可選日期範圍（留白＝不限制）
+                          </span>
+                          <div className="flex flex-col gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="flex items-center justify-between text-[0.75rem] font-semibold text-[var(--mute)]">
+                                <span>最早可選日期</span>
+                                <span className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateField(selSec, selField, { min: 'today' })}
+                                    className="cursor-pointer rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--lime)] hover:text-[var(--accent)]"
+                                  >
+                                    設為今天
+                                  </button>
+                                  {currentField.min != null && (
+                                    <button
+                                      type="button"
+                                      onClick={() => updateField(selSec, selField, { min: undefined })}
+                                      className="cursor-pointer rounded-full border-0 bg-transparent px-1 text-[0.6875rem] text-[var(--mute)] hover:text-[var(--coral)]"
+                                    >
+                                      清除
+                                    </button>
+                                  )}
+                                </span>
+                              </span>
+                              <input
+                                type="text"
+                                value={currentField.min != null ? String(currentField.min) : ''}
+                                placeholder="例：2026-01-01 或 today"
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    min: e.target.value.trim() || undefined,
+                                  })
+                                }
+                                className="af-input min-h-[2.375rem] px-3 text-[0.8125rem]"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="flex items-center justify-between text-[0.75rem] font-semibold text-[var(--mute)]">
+                                <span>最晚可選日期</span>
+                                <span className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateField(selSec, selField, { max: 'today' })}
+                                    className="cursor-pointer rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--lime)] hover:text-[var(--accent)]"
+                                  >
+                                    設為今天
+                                  </button>
+                                  {currentField.max != null && (
+                                    <button
+                                      type="button"
+                                      onClick={() => updateField(selSec, selField, { max: undefined })}
+                                      className="cursor-pointer rounded-full border-0 bg-transparent px-1 text-[0.6875rem] text-[var(--mute)] hover:text-[var(--coral)]"
+                                    >
+                                      清除
+                                    </button>
+                                  )}
+                                </span>
+                              </span>
+                              <input
+                                type="text"
+                                value={currentField.max != null ? String(currentField.max) : ''}
+                                placeholder="例：2026-12-31 或 today"
+                                onChange={(e) =>
+                                  updateField(selSec, selField, {
+                                    max: e.target.value.trim() || undefined,
+                                  })
+                                }
+                                className="af-input min-h-[2.375rem] px-3 text-[0.8125rem]"
+                              />
+                            </label>
+                          </div>
+                          <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                            填 <code className="font-mono text-[var(--ink)]">today</code> 代表「填寫當天」（例如把最晚可選設為今天，可避免誤填未來日期）。
+                          </span>
                         </div>
                       )}
 
                       {(!currentField.type ||
                         currentField.type === 'text' ||
                         currentField.type === 'textarea') && (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                          <span className="text-[0.8125rem] font-semibold text-[var(--ink)]">
+                            文字長度與格式限制（留白＝不限制）
+                          </span>
                           <div className="grid grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">最多字數</span>
+                              <span className="text-[0.75rem] font-semibold text-[var(--mute)]">最多可填字數</span>
                               <input
                                 type="number"
                                 min={1}
+                                placeholder="例：200"
                                 value={currentField.maxLen ?? ''}
                                 onChange={(e) =>
                                   updateField(selSec, selField, {
@@ -983,11 +1072,11 @@ export function FormBuilderModal({
                             </label>
                             {currentField.type !== 'textarea' && (
                               <label className="flex flex-col gap-1">
-                                <span className="text-[0.75rem] font-semibold">單位</span>
+                                <span className="text-[0.75rem] font-semibold text-[var(--mute)]">後方顯示單位</span>
                                 <input
                                   type="text"
                                   value={currentField.unit || ''}
-                                  placeholder="例：公分"
+                                  placeholder="例：公分、號"
                                   onChange={(e) =>
                                     updateField(selSec, selField, { unit: e.target.value || undefined })
                                   }
@@ -1006,38 +1095,77 @@ export function FormBuilderModal({
                                 }
                                 className="size-4 accent-[var(--accent)]"
                               />
-                              只能填數字
+                              只能輸入純數字（0–9，例如電話或編號）
                             </label>
                           )}
-                          <div className="grid grid-cols-2 gap-2">
-                            <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">正規表示式</span>
-                              <input
-                                type="text"
-                                value={currentField.pattern || ''}
-                                placeholder="^09\d{8}$"
-                                onChange={(e) =>
-                                  updateField(selSec, selField, {
-                                    pattern: e.target.value.trim() || undefined,
-                                  })
-                                }
-                                className="af-input min-h-[2.375rem] px-2.5 font-mono text-[0.75rem]"
-                              />
-                            </label>
-                            <label className="flex flex-col gap-1">
-                              <span className="text-[0.75rem] font-semibold">格式錯誤提示</span>
-                              <input
-                                type="text"
-                                value={currentField.patternMsg || ''}
-                                placeholder="格式不符提示"
-                                onChange={(e) =>
-                                  updateField(selSec, selField, {
-                                    patternMsg: e.target.value.trim() || undefined,
-                                  })
-                                }
-                                className="af-input min-h-[2.375rem] px-2.5 text-[0.75rem]"
-                              />
-                            </label>
+                          <div className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
+                                進階格式檢查（選填）
+                              </span>
+                              <div className="flex flex-wrap gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateField(selSec, selField, {
+                                      pattern: '^09\\d{8}$',
+                                      patternMsg: '請輸入 10 碼手機號碼（09 開頭）',
+                                    })
+                                  }
+                                  className="cursor-pointer rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--lime)] hover:text-[var(--accent)]"
+                                >
+                                  手機
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateField(selSec, selField, {
+                                      pattern: '^[A-Z][12]\\d{8}$',
+                                      patternMsg: '請輸入正確的身分證字號',
+                                    })
+                                  }
+                                  className="cursor-pointer rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--lime)] hover:text-[var(--accent)]"
+                                >
+                                  身分證
+                                </button>
+                                {(currentField.pattern || currentField.patternMsg) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateField(selSec, selField, {
+                                        pattern: undefined,
+                                        patternMsg: undefined,
+                                      })
+                                    }
+                                    className="cursor-pointer rounded-full border-0 bg-transparent px-1 text-[0.6875rem] text-[var(--mute)] hover:text-[var(--coral)]"
+                                  >
+                                    清除
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <input
+                              type="text"
+                              value={currentField.pattern || ''}
+                              placeholder="比對規則（例：^09\d{8}$）"
+                              onChange={(e) =>
+                                updateField(selSec, selField, {
+                                  pattern: e.target.value.trim() || undefined,
+                                })
+                              }
+                              className="af-input min-h-[2.25rem] px-2.5 font-mono text-[0.75rem]"
+                            />
+                            <input
+                              type="text"
+                              value={currentField.patternMsg || ''}
+                              placeholder="格式不符時顯示的提醒文字"
+                              onChange={(e) =>
+                                updateField(selSec, selField, {
+                                  patternMsg: e.target.value.trim() || undefined,
+                                })
+                              }
+                              className="af-input min-h-[2.25rem] px-2.5 text-[0.75rem]"
+                            />
                           </div>
                         </div>
                       )}
@@ -1047,10 +1175,11 @@ export function FormBuilderModal({
                         currentField.type === 'select' ||
                         currentField.type === 'checklist') && (
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] font-semibold">選項（用「、」分隔）</span>
+                          <span className="text-[0.8125rem] font-semibold">可供選擇的項目（用「、」隔開）</span>
                           <input
                             type="text"
                             value={(currentField.options || []).join('、')}
+                            placeholder="例：正常、異常"
                             onChange={(e) =>
                               updateField(selSec, selField, {
                                 options: e.target.value
@@ -1061,13 +1190,18 @@ export function FormBuilderModal({
                             }
                             className="af-input min-h-[2.5rem] text-[0.8125rem]"
                           />
+                          {currentField.type === 'radio' && (
+                            <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                              2 個選項會呈現為滑動開關；3 個以上會自動改為並排膠囊按鈕。
+                            </span>
+                          )}
                         </label>
                       )}
 
                       {currentField.type === 'checklist' && (
-                        <div className="flex flex-col gap-2.5 rounded-2xl bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
                           <label className="flex flex-col gap-1">
-                            <span className="text-[0.75rem] font-semibold">異常必填說明值</span>
+                            <span className="text-[0.75rem] font-semibold">選到哪個值時必須補充說明</span>
                             <input
                               type="text"
                               value={currentField.noteOn || ''}
@@ -1077,10 +1211,13 @@ export function FormBuilderModal({
                               placeholder="例：異常"
                               className="af-input min-h-[2.25rem] text-[0.8125rem]"
                             />
+                            <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                              同仁點選該選項時，下方會自動展開說明欄要求填寫原因或處理方式。
+                            </span>
                           </label>
                           <div className="flex items-center justify-between">
                             <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
-                              檢查項目（{currentField.items?.length || 0} 項）
+                              檢查項目清單（共 {currentField.items?.length || 0} 項）
                             </span>
                             <button
                               type="button"
@@ -1116,7 +1253,7 @@ export function FormBuilderModal({
                                     <input
                                       type="text"
                                       value={it.g || ''}
-                                      placeholder="分組"
+                                      placeholder="分組標題（選填）"
                                       onChange={(e) => {
                                         const next = items.map((x, idx) =>
                                           idx === ii ? { ...x, g: e.target.value || undefined } : x,
@@ -1128,7 +1265,7 @@ export function FormBuilderModal({
                                     <input
                                       type="text"
                                       value={it.k}
-                                      placeholder="代碼"
+                                      placeholder="代號"
                                       onChange={(e) => {
                                         const next = items.map((x, idx) =>
                                           idx === ii ? { ...x, k: e.target.value.trim() } : x,
@@ -1170,7 +1307,7 @@ export function FormBuilderModal({
                                   <input
                                     type="text"
                                     value={it.label}
-                                    placeholder="項目名稱"
+                                    placeholder="輸入這項檢查的文字內容"
                                     onChange={(e) => {
                                       const next = items.map((x, idx) =>
                                         idx === ii ? { ...x, label: e.target.value } : x,
@@ -1186,7 +1323,7 @@ export function FormBuilderModal({
                           <textarea
                             value={bulkChecklistText}
                             onChange={(e) => setBulkChecklistText(e.target.value)}
-                            placeholder={'批次貼上（每行一項，可寫 分組｜項目）'}
+                            placeholder={'批次貼上多項（每行一項；要加分組可寫「分組｜項目」）'}
                             className="af-textarea min-h-[4rem] text-[0.75rem]"
                           />
                           <ActionBtn variant="tinted" size="sm" onClick={applyBulkChecklist}>
@@ -1196,10 +1333,10 @@ export function FormBuilderModal({
                       )}
 
                       {currentField.type === 'table' && (
-                        <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
                           <div className="flex items-center justify-between">
                             <span className="text-[0.8125rem] font-semibold">
-                              表格欄位（{currentField.cols?.length || 0} 欄）
+                              表格各欄設定（共 {currentField.cols?.length || 0} 欄）
                             </span>
                             <button
                               type="button"
@@ -1216,7 +1353,7 @@ export function FormBuilderModal({
                               }}
                               className="af-btn af-btn-tinted min-h-[1.875rem] px-2.5 py-0.5 text-[0.75rem]"
                             >
-                              ＋ 加欄
+                              ＋ 新增一欄
                             </button>
                           </div>
                           {(currentField.cols || []).map((c, ci) => {
@@ -1241,14 +1378,14 @@ export function FormBuilderModal({
                                   <input
                                     type="text"
                                     value={c.k}
-                                    placeholder="代碼"
+                                    placeholder="代號"
                                     onChange={(e) => patchCol({ k: e.target.value.trim() })}
                                     className="af-input min-h-[1.875rem] w-14 px-1.5 py-0.5 font-mono text-[0.6875rem]"
                                   />
                                   <input
                                     type="text"
                                     value={c.label}
-                                    placeholder="欄名"
+                                    placeholder="欄位標題"
                                     onChange={(e) => patchCol({ label: e.target.value })}
                                     className="af-input min-h-[1.875rem] flex-1 px-2 py-0.5 text-[0.75rem]"
                                   />
@@ -1296,10 +1433,10 @@ export function FormBuilderModal({
                                     }}
                                     className="af-select min-h-[2rem] flex-1 px-2 py-0.5 text-[0.75rem]"
                                   >
-                                    <option value="text">文字</option>
-                                    <option value="number">數字</option>
-                                    <option value="date">日期</option>
-                                    <option value="time">時間</option>
+                                    <option value="text">文字輸入</option>
+                                    <option value="number">數字輸入</option>
+                                    <option value="date">日期選擇</option>
+                                    <option value="time">時間選擇</option>
                                     <option value="select">選項／打勾</option>
                                   </select>
                                   <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[0.75rem]">
@@ -1316,7 +1453,7 @@ export function FormBuilderModal({
                                   <input
                                     type="text"
                                     value={(c.options || []).join('、')}
-                                    placeholder="選項以「、」分隔，例：✓、×"
+                                    placeholder="選項以「、」隔開，例：✓、✕ 或 上午、下午"
                                     onChange={(e) =>
                                       patchCol({
                                         options: e.target.value
@@ -1333,7 +1470,7 @@ export function FormBuilderModal({
                                     <input
                                       type="number"
                                       step="any"
-                                      placeholder="最小值"
+                                      placeholder="最小值（選填）"
                                       value={c.min ?? ''}
                                       onChange={(e) =>
                                         patchCol({
@@ -1345,7 +1482,7 @@ export function FormBuilderModal({
                                     <input
                                       type="number"
                                       step="any"
-                                      placeholder="最大值"
+                                      placeholder="最大值（選填）"
                                       value={c.max ?? ''}
                                       onChange={(e) =>
                                         patchCol({
@@ -1359,8 +1496,10 @@ export function FormBuilderModal({
                               </div>
                             )
                           })}
-                          <label className="flex flex-col gap-1">
-                            <span className="text-[0.75rem] text-[var(--mute)]">固定列（留白＝可加列）</span>
+                          <label className="flex flex-col gap-1 pt-1">
+                            <span className="text-[0.75rem] font-semibold text-[var(--ink)]">
+                              固定列名稱（留白＝可動態新增列）
+                            </span>
                             <input
                               type="text"
                               value={(currentField.rows || []).join('、')}
@@ -1374,7 +1513,7 @@ export function FormBuilderModal({
                                   add: arr.length ? undefined : true,
                                 })
                               }}
-                              placeholder="例：1樓、2樓、3樓"
+                              placeholder="例：1樓、2樓、3樓（留白則出現「＋加一列」）"
                               className="af-input min-h-[2.25rem] text-[0.75rem]"
                             />
                           </label>
@@ -1382,10 +1521,13 @@ export function FormBuilderModal({
                       )}
 
                       {/* 條件顯示 */}
-                      <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg)] p-3">
+                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
-                            條件顯示（依其他欄位值）
+                          <span className="text-[0.8125rem] font-semibold text-[var(--ink)]">
+                            條件顯示（連動其他題目）
+                          </span>
+                          <span className="text-[0.75rem] leading-snug text-[var(--mute)]">
+                            可設定「當另一題選了指定答案時，這欄才出現」（例如勾選異常才出現說明欄）。
                           </span>
                           <select
                             value={currentField.show?.k || ''}
@@ -1395,41 +1537,46 @@ export function FormBuilderModal({
                                 show: k ? { k, eq: currentField.show?.eq || '' } : undefined,
                               })
                             }}
-                            className="af-select min-h-[2.25rem] text-[0.8125rem]"
+                            className="af-select mt-1 min-h-[2.25rem] text-[0.8125rem]"
                           >
-                            <option value="">永遠顯示</option>
+                            <option value="">永遠顯示（不設條件）</option>
                             {allFieldsFlat
                               .filter((x) => x.k !== currentField.k && x.type !== 'note')
                               .map((x) => (
                                 <option key={x.k} value={x.k}>
-                                  {x.label}（{x.k}）
+                                  依「{x.label}」的答案決定
                                 </option>
                               ))}
                           </select>
                         </label>
                         {currentField.show && (
-                          <input
-                            type="text"
-                            placeholder="符合的值（多個用、隔開）"
-                            value={
-                              currentField.show.in
-                                ? currentField.show.in.join('、')
-                                : currentField.show.eq || ''
-                            }
-                            onChange={(e) => {
-                              const vals = e.target.value
-                                .split(/[、,，]+/)
-                                .map((s) => s.trim())
-                                .filter(Boolean)
-                              updateField(selSec, selField, {
-                                show:
-                                  vals.length > 1
-                                    ? { k: currentField.show!.k, in: vals }
-                                    : { k: currentField.show!.k, eq: vals[0] || '' },
-                              })
-                            }}
-                            className="af-input min-h-[2.25rem] text-[0.8125rem]"
-                          />
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[0.75rem] font-semibold text-[var(--mute)]">
+                              當該欄位填寫或選到以下內容時顯示（多個用「、」隔開）：
+                            </span>
+                            <input
+                              type="text"
+                              placeholder="例：異常、其他"
+                              value={
+                                currentField.show.in
+                                  ? currentField.show.in.join('、')
+                                  : currentField.show.eq || ''
+                              }
+                              onChange={(e) => {
+                                const vals = e.target.value
+                                  .split(/[、,，]+/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean)
+                                updateField(selSec, selField, {
+                                  show:
+                                    vals.length > 1
+                                      ? { k: currentField.show!.k, in: vals }
+                                      : { k: currentField.show!.k, eq: vals[0] || '' },
+                                })
+                              }}
+                              className="af-input min-h-[2.25rem] text-[0.8125rem]"
+                            />
+                          </label>
                         )}
                       </div>
                     </div>
@@ -1439,8 +1586,8 @@ export function FormBuilderModal({
 
               {rightTab === 'tokens' && (
                 <div className="flex flex-col gap-2">
-                  <p className="m-0 text-[0.8125rem] text-[var(--mute)]">
-                    點一下即可複製，貼進 Word / Google 文件範本自動帶入：
+                  <p className="m-0 rounded-xl bg-[var(--bg)] p-2.5 text-[0.75rem] leading-relaxed text-[var(--mute)]">
+                    把下方任一 <code className="font-mono text-[var(--ink)]">{'{{代碼}}'}</code> 點一下複製，貼到 Word 或 Google 文件範本裡；日後匯出表單時，系統就會自動把同仁填好的內容填進對應位置。
                   </p>
                   {placeholders.map((p) => (
                     <button
@@ -1464,6 +1611,9 @@ export function FormBuilderModal({
 
               {rightTab === 'json' && (
                 <div className="flex flex-col gap-2.5">
+                  <p className="m-0 rounded-xl bg-[var(--bg)] p-2.5 text-[0.75rem] leading-relaxed text-[var(--mute)]">
+                    進階備份與匯入：可「複製」這份表單的完整結構做備份，或貼上另一張表單的 JSON 後按「套用 JSON」快速套用。
+                  </p>
                   <textarea
                     value={jsonDraft}
                     onChange={(e) => setJsonDraft(e.target.value)}
