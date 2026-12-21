@@ -231,8 +231,7 @@ export function AppHeader({
             type="button"
             onClick={() => onNavigate('todo')}
             aria-label="回到首頁"
-            aria-hidden={isMobile && hideBrand ? true : undefined}
-            tabIndex={isMobile && hideBrand ? -1 : undefined}
+            inert={isMobile && hideBrand ? true : undefined}
             className="flex min-h-[2.75rem] shrink-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 pb-1.5 text-left lg:pb-2"
           >
             <img
@@ -297,7 +296,7 @@ export function AppHeader({
 
           <div
             ref={menuRef}
-            aria-hidden={isMobile && hideBrand ? true : undefined}
+            inert={isMobile && hideBrand ? true : undefined}
             className="relative order-2 ml-auto shrink-0 lg:order-3"
           >
             <button
