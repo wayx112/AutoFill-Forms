@@ -31,6 +31,10 @@ export default function App() {
     registerReloginHandler(
       () =>
         new Promise<SessionInfo>((resolve) => {
+          // Forced logout: drop the old page address so the login page is shown
+          // on its own URL, not overlaid on the form the user was viewing.
+          history.replaceState(null, '', window.location.pathname + window.location.search)
+          setRoute('todo')
           setReloginResolver(() => resolve)
         }),
     )
@@ -76,12 +80,20 @@ export default function App() {
     }
   }, [bootQuery.data])
 
-  if (!session) {
+  // Show the full login page when there is no session, or after a forced logout.
+  if (!session || reloginResolver) {
     return (
       <>
         <LoginView
+          orgName={bootQuery.data?.org}
           onSuccess={(s) => {
-            qc.clear()
+            if (reloginResolver) {
+              // Finish the interrupted request with the fresh session; keep cached data.
+              reloginResolver(s)
+              setReloginResolver(null)
+            } else {
+              qc.clear()
+            }
             setSessionState(s)
           }}
         />
@@ -191,18 +203,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      {reloginResolver && (
-        <LoginView
-          overlay
-          orgName={boot?.org}
-          onSuccess={(s) => {
-            setSessionState(s)
-            reloginResolver(s)
-            setReloginResolver(null)
-          }}
-        />
-      )}
 
       <Toaster />
     </div>
