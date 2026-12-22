@@ -61,7 +61,7 @@ scripts/deploy.sh                                                     # 推送�
 
 Windows 可執行 `scripts/一鍵更新.ps1`。
 
-網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`，Apps Script 的 /exec 網址也照常可用。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。
+網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。接上 Cloudflare 之後，Apps Script 的 /exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。
 
 ## 本機測試
 
