@@ -276,6 +276,7 @@ function missing_(schema, data) {
   return miss;
 }
 function shown_(f, data) {
+  if (f.off) return false; // 已停用的欄位不檢查必填與規則
   if (!f.show) return true;
   var v = data[f.show.k], want = f.show.in || [f.show.eq];
   if (v instanceof Array) return v.some(function (x) { return want.indexOf(x) >= 0; });

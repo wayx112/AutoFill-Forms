@@ -23,6 +23,7 @@ import {
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
   FormSchemaZ,
+  nextFieldNumber,
   type FieldDef,
   type FieldType,
   type FormSchema,
@@ -43,10 +44,7 @@ interface FormBuilderModalProps {
   onSaved: () => void
 }
 
-function makeDefaultField(type: FieldType, existingKeys: Set<string>): FieldDef {
-  let n = existingKeys.size + 1
-  while (existingKeys.has(`f${n}`)) n++
-  const k = `f${n}`
+function makeDefaultField(type: FieldType, k: string): FieldDef {
   const base: FieldDef = { k, label: FIELD_TYPE_LABELS[type], type }
   if (type === 'radio' || type === 'checks' || type === 'select') {
     return { ...base, options: ['選項一', '選項二'] }
@@ -138,12 +136,6 @@ export function FormBuilderModal({
     }
   }, [formNo])
 
-  const allFieldKeys = useMemo(() => {
-    const set = new Set<string>()
-    schema.sections.forEach((s) => s.fields.forEach((f) => set.add(f.k)))
-    return set
-  }, [schema])
-
   const allFieldsFlat = useMemo(
     () => schema.sections.flatMap((s) => s.fields),
     [schema],
@@ -162,8 +154,10 @@ export function FormBuilderModal({
         ]
 
   function updateSchema(next: FormSchema) {
-    setSchema(next)
-    setJsonDraft(JSON.stringify(next, null, 2))
+    // 每次變更都更新 keySeq，確保已用過的代號不會因刪除而被重用（舊表單也一樣）
+    const withSeq: FormSchema = { ...next, keySeq: nextFieldNumber(next) - 1 }
+    setSchema(withSeq)
+    setJsonDraft(JSON.stringify(withSeq, null, 2))
     setErr('')
   }
 
@@ -210,9 +204,11 @@ export function FormBuilderModal({
   function addField(type: FieldType) {
     const sec = schema.sections[selSec]
     if (!sec) return
-    const fd = makeDefaultField(type, allFieldKeys)
+    const n = nextFieldNumber(schema)
+    const fd = makeDefaultField(type, `f${n}`)
     const nextFields = [...sec.fields, fd]
-    updateSection(selSec, { fields: nextFields })
+    const nextSecs = schema.sections.map((s, i) => (i === selSec ? { ...s, fields: nextFields } : s))
+    updateSchema({ ...schema, keySeq: n, sections: nextSecs })
     setSelField(nextFields.length - 1)
     setRightTab('props')
   }
@@ -228,11 +224,28 @@ export function FormBuilderModal({
     setSelField(to)
   }
 
-  function deleteField(si: number, fi: number) {
+  /** 停用：欄位保留在表單中（資料不遺失），填寫頁不再顯示，可隨時復原。 */
+  function disableField(si: number, fi: number) {
+    updateField(si, fi, { off: true })
+  }
+
+  function restoreField(si: number, fi: number) {
+    updateField(si, fi, { off: undefined })
+  }
+
+  /** 永久刪除：只能刪除已停用的欄位，並需再次確認。 */
+  function purgeField(si: number, fi: number) {
     const sec = schema.sections[si]
-    if (!sec) return
-    const next = sec.fields.filter((_, i) => i !== fi)
-    updateSection(si, { fields: next })
+    const fd = sec?.fields[fi]
+    if (!sec || !fd?.off) return
+    if (!window.confirm(`永久刪除「${fd.label || fd.k}」？此操作無法復原，已填寫的舊資料仍會保留在表格中。`)) return
+    // 先把已用過的最大編號寫入 keySeq，刪除後其代號也不會被新欄位重用
+    const base: FormSchema = { ...schema, keySeq: nextFieldNumber(schema) - 1 }
+    const nextSecs = base.sections.map((s, i) =>
+      i === si ? { ...s, fields: s.fields.filter((_, j) => j !== fi) } : s,
+    )
+    const next = nextSecs[si].fields
+    updateSchema({ ...base, sections: nextSecs })
     setSelField(next.length ? Math.min(fi, next.length - 1) : null)
   }
 
@@ -545,9 +558,10 @@ export function FormBuilderModal({
                                 : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
                             }`}
                           >
-                            <span className="min-w-0 flex-1 truncate font-medium">
+                            <span className={`min-w-0 flex-1 truncate font-medium ${fd.off ? 'line-through opacity-60' : ''}`}>
                               {fd.label || fd.k}
                               {fd.req && <span className="ml-0.5 text-[var(--coral)]">*</span>}
+                              {fd.off && <span className="ml-1.5 text-[0.6875rem] no-underline opacity-80">（已停用）</span>}
                             </span>
                             <button
                               type="button"
@@ -573,17 +587,43 @@ export function FormBuilderModal({
                             >
                               <ArrowDown className="size-3" />
                             </button>
-                            <button
-                              type="button"
-                              aria-label="刪除欄位"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                deleteField(si, fi)
-                              }}
-                              className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
-                            >
-                              <Trash2 className="size-3" />
-                            </button>
+                            {fd.off ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    restoreField(si, fi)
+                                  }}
+                                  className="shrink-0 rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)]"
+                                >
+                                  復原
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="永久刪除欄位"
+                                  title="永久刪除（無法復原）"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    purgeField(si, fi)
+                                  }}
+                                  className="border-0 bg-transparent p-0.5 text-current opacity-70 hover:opacity-100"
+                                >
+                                  <Trash2 className="size-3" />
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  disableField(si, fi)
+                                }}
+                                className="shrink-0 rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)]"
+                              >
+                                停用
+                              </button>
+                            )}
                           </div>
                         )
                       })}

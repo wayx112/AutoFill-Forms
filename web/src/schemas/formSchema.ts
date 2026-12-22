@@ -68,6 +68,8 @@ export const FieldDefSchema = z.object({
   type: z.enum(FIELD_TYPES).optional().default('text'),
   req: z.boolean().optional(),
   wide: z.boolean().optional(),
+  /** 已停用：不顯示於填寫頁、不檢查必填與規則；資料保留，可復原。 */
+  off: z.boolean().optional(),
   hint: z.string().optional(),
   text: z.string().optional(),
   unit: z.string().optional(),
@@ -99,6 +101,8 @@ export const FormSchemaZ = z
     monthExport: z.boolean().optional(),
     summary: z.array(z.string()).optional(),
     periodKey: z.string().optional(),
+    /** 已配發過的最大 f 編號：刪除（或停用後永久刪除）的代號不再重用，避免舊回覆錯配到新欄位。 */
+    keySeq: z.number().int().nonnegative().optional(),
     sections: z.array(SectionDefSchema).min(1, '至少需要一個區段'),
   })
   .superRefine((schema, ctx) => {
@@ -151,7 +155,20 @@ export function isSegCol(c: TableCol): boolean {
   return c.type === 'select' && !isTapCol(c) && (c.options?.length ?? 0) <= 5
 }
 
+/** 下一個可用的 f 編號（大於已用過的最大編號與 keySeq，故已刪除的代號不會再出現）。 */
+export function nextFieldNumber(schema: { keySeq?: number; sections: { fields: { k: string }[] }[] }): number {
+  let max = schema.keySeq ?? 0
+  schema.sections.forEach((s) =>
+    s.fields.forEach((f) => {
+      const m = /^f(\d+)$/.exec(f.k)
+      if (m) max = Math.max(max, Number(m[1]))
+    }),
+  )
+  return max + 1
+}
+
 export function isFieldShown(fd: FieldDef, data: RecordData): boolean {
+  if (fd.off) return false
   if (!fd.show) return true
   const v = data[fd.show.k]
   const want = fd.show.in || (fd.show.eq !== undefined ? [fd.show.eq] : [])
