@@ -79,7 +79,7 @@ export class Book {
     const [rs, hs, kv] = await db.batch([
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(full)}) ORDER BY sheet, r`).bind(...full),
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(heads)}) AND r = 1`).bind(...heads),
-      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL OR exp > ?').bind(Date.now())
+      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL')      // 有到期時間的是登入次數，這裡用不到
     ]);
     full.concat(heads).forEach(n => this.sheets.set(n, new Sheet(n)));
     rs.results.concat(hs.results).forEach(x => {
@@ -130,13 +130,8 @@ export class Book {
       setProperty: (k, v) => { book.kvSet.set(k, String(v)); return props; },
       deleteProperty: k => { book.kvSet.set(k, null); return props; }
     };
-    // 快取：只有登入失敗次數（lf_）需要跨呼叫保存，存在 kv（有到期時間）；其他快取在這裡不需要（資料已在記憶體）
-    const cache = {
-      get: k => (/^lf_/.test(k) ? props.getProperty('c:' + k) : null),
-      put: (k, v, ttl) => { if (/^lf_/.test(k)) { book.kvSet.set('c:' + k, String(v)); book.kvExp = Object.assign(book.kvExp || {}, { ['c:' + k]: Date.now() + (ttl || 600) * 1000 }); } },
-      remove: k => { if (/^lf_/.test(k)) book.kvSet.set('c:' + k, null); },
-      getAll: () => ({}), putAll: () => {}, removeAll: () => {}
-    };
+    // 快取在這裡不需要：資料已在記憶體，登入錯誤次數由 index.js 的 countTry 記在 D1
+    const cache = { get: () => null, put: () => {}, remove: () => {}, getAll: () => ({}), putAll: () => {}, removeAll: () => {} };
     const pad = n => String(n).padStart(2, '0');
     const bytes = b => (typeof b === 'string' ? Buffer.from(b, 'utf8') : Buffer.from(b.map(x => (x + 256) % 256)));
     const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
@@ -210,10 +205,9 @@ export class Book {
           .bind(sh.name, x.v, x.big, x.k2, sh.name));
       });
     }
-    const exp = this.kvExp || {};
     for (const [k, v] of this.kvSet) {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
-      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind(k, v, exp[k] || null));
+      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
     }
     if (st.length) await db.batch(st);
     return ch;
@@ -255,7 +249,9 @@ export async function mirrorOps(db, ch) {
     }
     ops.push({ t: 'rows', sheet: REC, head: h, put, del: ch.recDel });
   }
-  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n] }));
+  // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
+  const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
+  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n].map(r => r.map(text)) }));
   return ops;
 }
 function splitRow(sheet, v, idx, noCol) {
