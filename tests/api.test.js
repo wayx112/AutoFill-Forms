@@ -98,6 +98,9 @@ test('有「修改人員」權限的人不能幫自己升級、不能動上級�
   assert.strictEqual(edit('admin', {}), 'forbidden');
   assert.strictEqual(edit('lee', { pw: 'newpass1' }), 'forbidden');
   assert.strictEqual(s.call('boss', 'resetToFirstLogin', { ref: who('lee').row }).code, 'forbidden');
+  assert.strictEqual(edit('lee', { id: 'lee_old' }), 'forbidden', '改掉別人的帳號，再用空出來的帳號另開一個');
+  const fresh = list.find(a => !a.id && !a.hasPw && a.role === '填寫者');
+  assert.ok(!s.call('boss', 'saveAccount', { row: fresh.row, rev: fresh.rev, id: 'fresh1', name: fresh.name, roles: fresh.roles, on: true }).code, '還沒有帳號的人可以幫他設帳號');
   assert.strictEqual(edit('lee', { email: 'lee@example.com' }), undefined);
   assert.strictEqual(edit('lee', { email: 'old@example.com' }), 'conflict', '用舊的 rev 再存一次');
 });
@@ -160,6 +163,24 @@ test('人員那一列已經不在時不會變成新增；body 不是物件、帳
   sh.appendRow = v => { rows.push(v); add.call(sh, v); };
   s.post({ fn: 'login', params: { id: '=importxml("x")', pw: 'x' } });
   assert.strictEqual(rows[0][4], '\'=importxml("x")');
+  const me = s.ok('admin', 'listAccounts', {}).find(a => a.id === 'admin');
+  s.ok('admin', 'saveAccount', { row: me.row, id: 'admin', name: '=x()', roles: me.roles, on: true });
+  s.ok('admin', 'saveDuty', { title: '社工', rows: [] });
+  assert.strictEqual(rows[rows.length - 1][2], "'=x()", '姓名像公式');
+});
+
+test('職務負責人：人員清單以拿到鎖之後的為準；rows 不是陣列會擋', () => {
+  const s = setup(), sh = s.h.sheets['員工'];
+  assert.strictEqual(s.call('admin', 'saveDuty', { title: '社工', rows: 5 }).code, 'bad_request');
+  const col = sh.d[0].indexOf('對應總表職稱（建議）') + 1, row = sh.d.findIndex(r => r[0] === '李婕瑀') + 1;
+  const during = fn => {                                          // 名單讀好之後、拿到鎖之前，別人先存了「會計」
+    sh.set(row, col, '');
+    s.h.ctx.other = () => sh.set(row, col, '會計、舊名');
+    s.h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false; staff_(); other(); ' + fn);
+    return String(sh.d[row - 1][col - 1]);
+  };
+  assert.strictEqual(during(`saveDuty({ title: '社工', rows: [${row}] })`), '會計、舊名、社工');
+  assert.strictEqual(during("renameDuty({ from: '舊名', to: '新名' })"), '會計、新名');
 });
 
 test('一人多職位：權限取聯集；至少保留一位系統管理員', () => {

@@ -329,7 +329,8 @@ function saveAccount(o) {
     if (cur) {
       needRank_(cur);
       checkRev_(o.rev, accountRev_(cur));
-      if (pw && (cur.hash || cur.plain)) need_('staff.password');
+      // 改帳號等於讓對方登不進來，還能用空出來的帳號另開一個，所以和重設密碼一樣要「重設別人的密碼」
+      if ((pw || id !== cur.id) && (cur.hash || cur.plain)) need_('staff.password');
       // 舊版前端只認得一個職位：職位沒改時，保留原本的全部職位
       if (!Array.isArray(o.roles) && given.length === 1 && given[0] === cur.role) given = cur.roles;
     } else if (row) {                                             // 原本那一列已經不在了，不要變成新增
@@ -401,13 +402,16 @@ function saveDuty(o) {
   o = o || {};
   var title = cleanTitle_(o.title);
   if (!title || /[、,，\/\s]/.test(title)) throw new Error('bad_title');
+  if (o.rows != null && !Array.isArray(o.rows)) throw new Error('bad_request');
   var want = (o.rows || []).map(Number);
   return withLock_(function () {
+    MEMO_.staff = null;                                           // 等鎖的時候別人可能改過
     var t = staffTable_();
     var tc = dutyColOf_(t);
     if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
     var names = [];
     staff_().forEach(function (a) {
+      if (hiddenAcct_(a)) return;                                 // 畫面上看不到的人不動
       var has = a.titles.indexOf(title) >= 0, on = want.indexOf(a.row) >= 0 && a.on;
       if (has === on) { if (on) names.push(a.name); return; }
       var list = on ? a.titles.concat([title]) : a.titles.filter(function (x) { return x !== title; });
@@ -441,6 +445,7 @@ function renameDuty(o) {
   };
   return withLock_(function () {
     var nForms = 0, nStaff = 0;
+    MEMO_.staff = null;
     var ft = table_(FORMS_SHEET, ['序號', '負責單位', '督促協助單位']);
     rows_(ft).forEach(function (r) {
       if (!str_(r['序號'])) return;
