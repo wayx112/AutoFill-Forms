@@ -509,12 +509,12 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
                   className={`rounded-xl border border-[var(--line)] border-l-4 ${sty.border} bg-[var(--bg)]/60 px-4 py-3`}
                 >
                   <div className="flex flex-wrap items-center gap-2 text-[0.875rem]">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[0.75rem] font-bold ${sty.badge}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[0.875rem] font-bold ${sty.badge}`}>
                       {h.act}
                     </span>
                     <b className="text-[var(--ink)]">{h.by}</b>
                     {h.role && <span className="text-[var(--mute)]">（{h.role}）</span>}
-                    <span className="ml-auto tabular-nums text-[0.8125rem] text-[var(--mute)]">
+                    <span className="ml-auto tabular-nums text-[0.875rem] text-[var(--mute)]">
                       {String(h.at || '').slice(0, 16)}
                     </span>
                   </div>
@@ -538,8 +538,8 @@ export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
       )}
 
       {/* 底部貼底工具列（Morphing Action Pill） */}
-      <div className="no-print sticky bottom-0 z-20 -mx-[clamp(16px,2vw,32px)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[16px] border-t border-[var(--line)] bg-[var(--bg)]/90 px-[clamp(16px,2vw,32px)] py-3 backdrop-blur-xl">
+      <div className="no-print sticky bottom-0 z-20 -mx-[var(--gutter)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[16px] border-t border-[var(--line)] bg-[var(--bg)]/90 px-[var(--gutter)] py-3 backdrop-blur-xl">
           <div className="flex flex-wrap items-center gap-3">
             {editable && check.total > 0 && (
               <div className="flex items-center gap-2.5">

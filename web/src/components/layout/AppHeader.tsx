@@ -240,7 +240,7 @@ export function AppHeader({
               className="h-8 w-auto shrink-0 sm:h-10"
             />
             <div className="border-l border-[var(--line)] pl-2.5 sm:pl-3">
-              <p className="m-0 hidden text-[0.8125rem] leading-tight text-[var(--mute)] sm:block">
+              <p className="m-0 hidden text-[0.875rem] leading-tight text-[var(--mute)] sm:block">
                 {boot.org || '雙福寶佛門老人長期照顧機構'}
               </p>
               <h1 className="m-0 text-[1.125rem] leading-tight font-bold text-[var(--ink)]">
@@ -269,7 +269,7 @@ export function AppHeader({
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(t.value)}
-                    className={`af-tab relative inline-flex min-h-[3rem] cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-[0.9375rem] leading-none whitespace-nowrap transition sm:px-3.5 sm:text-[1.0625rem] ${
+                    className={`af-tab relative inline-flex min-h-[3rem] cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-[0.9375rem] leading-none whitespace-nowrap transition sm:px-3.5 sm:text-[1.125rem] ${
                       active
                         ? 'font-semibold text-[var(--ink)]'
                         : 'font-normal text-[var(--mute)] hover:text-[var(--ink)]'
@@ -284,7 +284,7 @@ export function AppHeader({
                     </span>
                     <span className="leading-none">{t.label}</span>
                     {t.badge != null && (
-                      <span className="inline-block min-w-[1.25rem] rounded-full bg-[var(--coral)] px-1.5 text-center text-[0.75rem] leading-[1.25rem] font-bold text-white">
+                      <span className="inline-block min-w-[1.25rem] rounded-full bg-[var(--coral)] px-1.5 text-center text-[0.875rem] leading-[1.25rem] font-bold text-white">
                         {t.badge}
                       </span>
                     )}

@@ -118,7 +118,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[264px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-5 rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
           <div>
-            <h3 className="m-0 mb-3 text-[1.0625rem] font-bold text-[var(--ink)]">快速入口</h3>
+            <h3 className="m-0 mb-3 text-[1.125rem] font-bold text-[var(--ink)]">快速入口</h3>
             <div className="flex flex-col gap-2.5">
               <button
                 type="button"
@@ -127,7 +127,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
               >
                 <div>
                   <b className="block text-[1rem] text-[var(--ink)]">新入住時</b>
-                  <span className="text-[0.8125rem] text-[var(--mute)]">開始新入住的表單</span>
+                  <span className="text-[0.875rem] text-[var(--mute)]">開始新入住的表單</span>
                 </div>
                 <span className="text-[1.25rem] text-[var(--mute)]">›</span>
               </button>
@@ -138,7 +138,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
               >
                 <div>
                   <b className="block text-[1rem] text-[var(--ink)]">有需要時</b>
-                  <span className="text-[0.8125rem] text-[var(--mute)]">依需求隨時填寫</span>
+                  <span className="text-[0.875rem] text-[var(--mute)]">依需求隨時填寫</span>
                 </div>
                 <span className="text-[1.25rem] text-[var(--mute)]">›</span>
               </button>
@@ -151,7 +151,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
             t.today.length > 0 ||
             t.soon.length > 0) && (
             <div className="border-t border-[var(--line)] pt-4">
-              <h3 className="m-0 mb-3 text-[1.0625rem] font-bold text-[var(--ink)]">需要你處理</h3>
+              <h3 className="m-0 mb-3 text-[1.125rem] font-bold text-[var(--ink)]">需要你處理</h3>
               <div className="flex flex-col gap-2">
                 {t.overdue.length > 0 && (
                   <button
