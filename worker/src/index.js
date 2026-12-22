@@ -56,7 +56,8 @@ async function afterCommit(env, db, ch, mails) {
   } catch (e) {
     console.log('mirror failed', errMsg(e));
     const p = { grid: [...ch.grid], rec: [...ch.recKeys], del: ch.recDel };
-    await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('pend', ?)").bind(JSON.stringify(p)).run();
+    // 只有紀錄文字（例如登入失敗）沒抄成功時不用記，也不能把別人剛記下的蓋成空的
+    if (p.grid.length || p.rec.length || p.del.length) await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('pend', ?)").bind(JSON.stringify(p)).run();
   }
   if (mails.length) { try { await callGas(env, { fn: '_mail', mails }); } catch (e) { console.log('mail failed', errMsg(e)); } }
 }
@@ -74,6 +75,26 @@ async function passThrough(env, ctx, q, h) {
   const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), redirect: 'follow' });
   return new Response(await r.text(), { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Backend': 'gas' }, h) });
 }
+const TRY_MS = 600000, TRY_MAX = 10, TRY_MAX_IP = 300, CODE_MS = 8 * 86400e3, CODE_MAX = 5;
+/** 帳號的固定寫法，當計次的鍵：再整理一次也不會變，同一個帳號不能換寫法（例如「chu @x」）多試。 */
+const cleanId = x => String(x == null ? '' : x).split('@')[0].slice(0, 60).trim().toLowerCase();
+/** 登入前先在 D1 記一次再比對密碼。計數是一句 SQL，同時送很多次也不會少算。
+ *  回傳 ms 時間內是否還在 max 次以內；到達上限時重新起算。 */
+async function countTry(db, k, max, ms) {
+  const now = Date.now();
+  const r = await db.prepare(`INSERT INTO kv (k, v, exp) VALUES (?1, '1', ?2) ON CONFLICT (k) DO UPDATE SET
+    v = CASE WHEN exp > ?3 THEN CAST(CAST(v AS INTEGER) + 1 AS TEXT) ELSE '1' END,
+    exp = CASE WHEN exp > ?3 AND CAST(v AS INTEGER) <> ?4 - 1 THEN exp ELSE ?2 END
+    RETURNING v`).bind(k, now + (ms || TRY_MS), now, max).first();
+  return Number(r.v) <= max;
+}
+/** 同一個來源錯太多次就先擋下。整個機構共用一個對外 IP，所以只算真的登入失敗的，成功和已鎖住的重試不算。 */
+async function checkIp(db, k) {
+  const r = await db.prepare('SELECT v FROM kv WHERE k = ? AND exp > ?').bind(k, Date.now()).first();
+  if (r && Number(r.v) >= TRY_MAX_IP) throw new Error('locked');
+}
+const clearTry = (db, id) => db.prepare('DELETE FROM kv WHERE k = ?').bind('try:' + id).run();
+
 async function handleApi(req, env, ctx, h) {
   let q;
   try { q = JSON.parse(await req.text()); } catch (e) { return json({ err: 'bad_request' }, h, 400); }
@@ -84,10 +105,19 @@ async function handleApi(req, env, ctx, h) {
     if (!book.sheets.get('員工').exists()) return await passThrough(env, ctx, q, h);
     if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args));
     const gas = makeGas(book.globals(env));
-    let res;
-    if (fn === 'login') res = gas.login(args[0], args[1]);
-    else if (fn === 'firstLogin') res = gas.firstLogin(args[0], args[1], args[2]);
-    else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
+    let res, fail = null;
+    if (fn === 'login' || fn === 'firstLogin') {
+      const id = cleanId(args[0]), ip = 'tryip:' + (req.headers.get('CF-Connecting-IP') || '');
+      const code = fn === 'firstLogin' ? (gas.acctOf_(id) || {}).codeHash : '';
+      await checkIp(env.DB, ip);
+      if (!await countTry(env.DB, 'try:' + id, TRY_MAX)) throw new Error('locked');
+      if (code && !await countTry(env.DB, 'code:' + code.split('|')[0], CODE_MAX, CODE_MS)) throw new Error('expired_code');
+      // 失敗也要往下存檔：代碼錯誤次數、作廢、操作紀錄都在裡面
+      try {
+        res = fn === 'login' ? gas.login(id, args[1]) : gas.firstLogin(id, args[1], args[2]);
+        await clearTry(env.DB, id);
+      } catch (e) { fail = e; await countTry(env.DB, ip, TRY_MAX_IP); }
+    } else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
       const s = gas.session_(q.tok);
       if (!s) throw new Error('need_login');
       // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
@@ -95,9 +125,15 @@ async function handleApi(req, env, ctx, h) {
       const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
       if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
       res = x.res;
-    } else res = gas.api(q.tok, fn, args);
+    } else {
+      res = gas.api(q.tok, fn, args);
+      // 管理員重設密碼或發新代碼後，本人可以馬上登入，不用等 10 分鐘
+      if (fn === 'issueFirstCode' || fn === 'resetToFirstLogin') await clearTry(env.DB, res.id);
+      else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));
+    }
     const ch = await book.commit();
     if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
+    if (fail) throw fail;
     return json({ res }, Object.assign({ 'Server-Timing': 'app;dur=' + (Date.now() - t0) }, h));
   } catch (e) {
     return json({ err: errMsg(e) }, h);
@@ -117,6 +153,7 @@ async function handleSync(req, env, h) {
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []));
+    ctx.waitUntil(env.DB.prepare('DELETE FROM kv WHERE exp <= ?').bind(Date.now()).run());
   },
   async fetch(req, env, ctx) {
     const h = cors(env, req), url = new URL(req.url);
