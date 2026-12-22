@@ -276,6 +276,30 @@ test('doPost：GitHub Pages 用的 JSON API，權限與 api() 相同', () => {
   assert.strictEqual(post({ fn: 'listAccounts', tok: s.token, args: [] }).err, 'forbidden');
 });
 
+test('接上 Cloudflare 之後，Google 網址不能登入或讀寫；Cloudflare 帶金鑰的呼叫照常', () => {
+  const h = setup(), key = 'k'.repeat(32);
+  const post = q => { h.run('0'); return JSON.parse(h.ctx.doPost({ postData: { contents: JSON.stringify(q) } }).s); };
+  const tok = h.login('wang', 'pass1234').token, code = h.api(h.login('admin', 'pass1234').token, 'saveAccount', { name: '林新進', title: '照服員', dept: '照服組', campus: '民雄', id: 'lin', role: '填寫者', on: true });
+  assert.ok(code);
+  Object.assign(h.props, { workerUrl: 'https://api.example', syncKey: key });
+  const before = JSON.stringify([h.sheets['員工'].d, h.sheets['修改紀錄'].d]);
+  // 直接打網址
+  for (const q of [{ fn: 'login', args: ['wang', 'pass1234'] }, { fn: 'login', args: ['wang', 'nope'] }, { fn: 'firstLogin', args: ['lin', '1234', 'newpass1'] }, { fn: 'boot', tok, args: [] }, { fn: 'listForms', tok, args: [] }]) assert.deepStrictEqual(post(q), { err: 'moved' }, q.fn);
+  // 從頁面用 google.script.run
+  assert.throws(() => h.login('wang', 'pass1234'), /moved/);
+  assert.throws(() => h.run("firstLogin('lin', '1234', 'newpass1')"), /moved/);
+  assert.throws(() => h.api(tok, 'boot'), /moved/);
+  // 沒有金鑰不能用內部呼叫繞過去
+  assert.strictEqual(post({ key: 'x'.repeat(32), fn: '_pass', q: { fn: 'login', args: ['wang', 'pass1234'] } }).err, 'bad_key');
+  assert.strictEqual(post({ key: '', fn: '_pass', q: { fn: 'login', args: ['wang', 'pass1234'] } }).err, 'moved');
+  assert.strictEqual(JSON.stringify([h.sheets['員工'].d, h.sheets['修改紀錄'].d]), before, '擋下時沒有寫任何資料');
+  // Cloudflare 帶金鑰
+  assert.ok(post({ key, fn: '_ping' }).ok);
+  assert.strictEqual(post({ key, fn: '_call', user: 'admin', name: 'getSettings', args: [] }).res.worker, 'https://api.example');
+  assert.ok(post({ key, fn: '_pass', q: { fn: 'login', args: ['wang', 'pass1234'] } }).res.token);
+  assert.strictEqual(post({ key, fn: '_pass', q: { fn: 'hashPlain_', tok, args: [] } }).err, 'bad_fn');
+});
+
 test('職務改名：表單與人員一起改；改成已存在的名稱就併入', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
