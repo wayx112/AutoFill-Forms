@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "typecheck": "tsc --noEmit",
-    "build": "vite build"
+    "build": "vite build",
+    "demo": "vite build --mode demo"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",

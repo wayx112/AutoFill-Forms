@@ -16,15 +16,49 @@ const workerUrl = readTrim('scripts/.worker-url').replace(/\/+$/, '')
 const deploymentId = readTrim('scripts/.deployment-id')
 const defaultApiUrl = workerUrl || (deploymentId ? `https://script.google.com/macros/s/${deploymentId}/exec` : '')
 
-export default defineConfig(({ command }) => ({
+/**
+ * 示範版（npm run demo）：用假資料、不連後端，全部包成一個 HTML，檔案直接打開就能點。
+ * 產物放在 web/demo-dist/，不進 git，也不影響 docs/。
+ */
+const oneFile = {
+  name: 'demo-one-file',
+  enforce: 'post' as const,
+  generateBundle: {
+    order: 'post' as const,
+    handler(_: unknown, bundle: Record<string, { type: string; code?: string; source?: string | Uint8Array }>) {
+      const logo = `data:image/svg+xml;base64,${fs.readFileSync(path.join(import.meta.dirname, 'public/logo.svg')).toString('base64')}`
+      const html = bundle['index.html']
+      let out = String(html.source)
+      for (const [name, x] of Object.entries(bundle)) {
+        if (name === 'index.html') continue
+        if (name.endsWith('.js')) {
+          const code = x.code!.replaceAll('./logo.svg', logo).replaceAll('</script', '<\\/script')
+          out = out
+            .replace(/<script type="module"[^>]*><\/script>/, '')
+            .replace('</body>', () => `<script type="module">${code}</script></body>`)
+        } else if (name.endsWith('.css')) {
+          out = out.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${String(x.source)}</style>`)
+        }
+        delete bundle[name]
+      }
+      html.source = out
+        .replace(/<link rel="(icon|alternate icon|apple-touch-icon|manifest|modulepreload|preconnect)"[^>]*>\s*/g, '')
+        .replace('<title>', '<title>示範版｜')
+    },
+  },
+}
+
+export default defineConfig(({ command, mode }) => ({
   base: './',
+  publicDir: mode === 'demo' ? false : 'public',
   plugins: [
     react(),
     tailwindcss(),
+    ...(mode === 'demo' ? [oneFile] : []),
     {
       name: 'inject-autofill-runtime',
       transformIndexHtml(html) {
-        const apiUrl = command === 'serve' ? '/api' : defaultApiUrl
+        const apiUrl = command === 'serve' || mode === 'demo' ? '/api' : defaultApiUrl
         const preconnect =
           command === 'build' && defaultApiUrl
             ? `<link rel="preconnect" href="${new URL(defaultApiUrl).origin}">`
@@ -57,11 +91,11 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: path.resolve(repoRoot, 'docs'),
-    emptyOutDir: false,
+    outDir: mode === 'demo' ? path.resolve(import.meta.dirname, 'demo-dist') : path.resolve(repoRoot, 'docs'),
+    emptyOutDir: mode === 'demo',
     assetsDir: 'assets',
     rollupOptions: {
-      output: {
+      output: mode === 'demo' ? { codeSplitting: false } : {
         manualChunks(id) {
           if (id.includes('node_modules/react')) return 'vendor-react'
           if (id.includes('node_modules/@tanstack')) return 'vendor-query'

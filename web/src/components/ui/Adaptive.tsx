@@ -1,4 +1,4 @@
-import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { useEffect, type HTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 let bodyLockCount = 0
@@ -63,47 +63,6 @@ export function ActionBtn({
   )
 }
 
-/** 主要非同步送出鈕 */
-export function PrimaryCommitBtn({
-  children,
-  onAction,
-  pendingLabel,
-  className = '',
-  disabled,
-}: {
-  children: ReactNode
-  onAction: () => unknown
-  pendingLabel?: string
-  successLabel?: string
-  resetAfter?: number
-  className?: string
-  disabled?: boolean
-  size?: 'sm' | 'md' | 'lg'
-}) {
-  const [busy, setBusy] = useState(false)
-  async function handleClick() {
-    if (busy || disabled) return
-    setBusy(true)
-    try {
-      await onAction()
-    } catch {
-      /* error handled by caller */
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <button
-      type="button"
-      disabled={disabled || busy}
-      onClick={() => void handleClick()}
-      className={`af-btn af-btn-primary ${className}`.trim()}
-    >
-      {busy && pendingLabel ? `${pendingLabel}…` : children}
-    </button>
-  )
-}
-
 /** 分段切換（含平滑滑動膠囊底色） */
 export function SegmentedTabs({
   ariaLabel,
@@ -143,23 +102,6 @@ export function SegmentedTabs({
           </button>
         )
       })}
-    </div>
-  )
-}
-
-/** 素面高質感卡片容器 */
-export function SurfaceGlassCard({
-  children,
-  className = '',
-  ...rest
-}: HTMLAttributes<HTMLDivElement> & { blur?: number; tint?: number }) {
-  const { blur: _b, tint: _t, ...divProps } = rest
-  return (
-    <div
-      className={`rounded-[1rem] border border-[var(--cardline)] bg-[var(--surface)] shadow-[var(--sh1)] ${className}`.trim()}
-      {...divProps}
-    >
-      {children}
     </div>
   )
 }
@@ -330,7 +272,7 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`af-modal-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] rounded-b-none border border-[var(--popborder)] bg-[var(--surface)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[1.25rem] sm:p-6 ${
+        className={`af-modal-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] rounded-b-none border border-[var(--popborder)] bg-[var(--pop)] p-4 pb-6 shadow-[var(--popsh)] sm:max-h-[90dvh] sm:rounded-[28px] sm:p-6 ${
           wide ? 'sm:max-w-[680px]' : 'sm:max-w-[520px]'
         }`}
       >

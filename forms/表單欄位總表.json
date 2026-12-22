@@ -71,6 +71,7 @@
        "k": "rooms",
        "label": "檢查結果",
        "type": "table",
+       "req": true,
        "wide": true,
        "rows": [
         "鳳梨房",
@@ -92,7 +93,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "knife",
@@ -102,7 +104,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "scissors",
@@ -112,7 +115,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "cleaner",
@@ -122,7 +126,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "rope",
@@ -132,7 +137,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "needle",
@@ -142,7 +148,8 @@
           "✓",
           "×"
          ],
-         "tap": true
+         "tap": true,
+         "req": true
         },
         {
          "k": "memo",

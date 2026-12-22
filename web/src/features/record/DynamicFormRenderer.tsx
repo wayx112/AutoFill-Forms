@@ -1,25 +1,37 @@
-import { useState } from 'react'
-import { Check, CheckCheck, Plus, Trash2, Upload } from 'lucide-react'
-import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
+import { Ic, Opt } from '@/components/ui/kit'
+import { fullDay } from '@/lib/format'
 import {
   badOptionOf,
   fieldRuleMessage,
+  isBlankRow,
+  isEmptyVal,
   isFieldRequired,
   isFieldShown,
-  isSegCol,
   isSymCol,
   isTapCol,
-  tableRuleMessages,
+  posId,
+  tableRows,
   type FieldDef,
   type FormSchema,
   type RecordData,
   type TableCol,
+  type TableRow,
 } from '@/schemas/formSchema'
+import { valueText } from './flow'
 
 export interface UploadedFile {
   name: string
   url: string
+}
+
+/** 審核的人退回時，每一格旁邊有「要改這裡」 */
+export interface Marking {
+  marks: Record<string, string>
+  showErr: boolean
+  onToggle: (pos: string) => void
+  onText: (pos: string, text: string) => void
 }
 
 interface DynamicFormRendererProps {
@@ -30,767 +42,746 @@ interface DynamicFormRendererProps {
   allReq?: boolean
   tickAllEnabled?: boolean
   staff?: { name: string; title: string }[]
-  missKeys?: Set<string>
   selectedFieldKey?: string | null
+  /** 位置代號 → 錯誤訊息 */
+  errs?: Map<string, string>
+  /** 位置代號 → 退回的意見 */
+  notes?: Map<string, { by: string; text: string }>
+  /** 這次送審改過的位置 */
+  changed?: Set<string>
+  marking?: Marking
+  /** 對話框裡和審核頁右側不用再包一層卡片 */
+  flat?: boolean
   onChange: (next: RecordData) => void
   onUploadFile?: (fieldKey: string, files: FileList) => Promise<void>
 }
 
-export function DynamicFormRenderer({
-  schema,
-  data,
-  readOnly,
-  today,
-  allReq = false,
-  tickAllEnabled = true,
-  staff = [],
-  missKeys,
-  selectedFieldKey,
-  onChange,
-  onUploadFile,
-}: DynamicFormRendererProps) {
-  const [tickCounts, setTickCounts] = useState<Record<string, number>>({})
-  const bumpTick = (k: string) => setTickCounts((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
+type Entry = { v?: string; note?: string }
 
-  const popEl = (el: HTMLElement | null) => {
-    if (!el) return
-    el.classList.remove('af-tickpop')
-    void el.offsetWidth
-    el.classList.add('af-tickpop')
-  }
+export function DynamicFormRenderer(props: DynamicFormRendererProps) {
+  const { schema, data, flat } = props
+  return (
+    <div className="col">
+      {schema.sections.map((sec, si) => {
+        const list = sec.fields.filter((fd) => isFieldShown(fd, data))
+        if (!list.length) return null
+        return (
+          <section key={`${sec.title}-${si}`} id={`sec-${si}`} className={`sec ${flat ? '' : 'card'}`}>
+            <h2 className="t2">{sec.title}</h2>
+            <div className="fields">
+              {list.map((fd) => (
+                <Field key={fd.k} {...props} fd={fd} />
+              ))}
+            </div>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
 
-  const setField = (k: string, v: unknown) => {
-    onChange({ ...data, [k]: v })
-  }
+type FieldProps = DynamicFormRendererProps & { fd: FieldDef }
 
-  const pillBtnCls = (active: boolean, tone: 'brand' | 'ok' | 'bad' = 'brand') => {
-    if (!active) {
-      return 'bg-[var(--fill)] text-[var(--ink)] hover:bg-[var(--fill2)]'
-    }
-    if (tone === 'ok') return 'bg-[var(--okbg)] text-[var(--ok)]'
-    if (tone === 'bad') return 'bg-[var(--coralbg)] text-[var(--coral)]'
-    return 'bg-[var(--lime)] text-[var(--accent)]'
-  }
+/* ---------- 每一格旁邊的東西：錯誤、退回意見、這次改過、要改這裡 ---------- */
+function ErrLine({ id, msg }: { id?: string; msg?: string }) {
+  if (!msg) return null
+  return (
+    <p className="err" id={id}>
+      <Ic n="warn" />
+      <span>{msg}</span>
+    </p>
+  )
+}
 
-  /** 卡片版面的欄寬：打勾格三格並排、數字與點選格兩格並排，其餘各佔一整行 */
-  const cardSpan = (c: TableCol) =>
-    isSymCol(c) ? ' third' : isTapCol(c) || c.type === 'number' ? ' half' : ''
+function Note({ n, at }: { n?: { by: string; text: string }; at?: string }) {
+  if (!n) return null
+  return (
+    <p className="cmt">
+      <Ic n="undo" />
+      <span>
+        {at && `${at}，`}
+        <b>{n.by}：</b>
+        {n.text}
+      </span>
+    </p>
+  )
+}
 
-  function renderTableCell(
-    fd: FieldDef,
-    c: TableCol,
-    val: unknown,
-    ri: number,
-    setCell: (nv: unknown) => void,
-  ) {
-    const strVal = val == null ? '' : String(val)
-    if (isTapCol(c)) {
-      const opts = c.options || []
-      const idx = opts.indexOf(strVal)
-      const sym = isSymCol(c)
-      const tone = idx < 0 ? 'brand' : sym ? (idx === 0 ? 'ok' : 'bad') : 'brand'
-      return (
-        <button
-          type="button"
-          disabled={readOnly}
-          aria-label={`${c.label}：${strVal || '未填'}`}
-          onClick={(e) => {
-            const next = idx + 1 < opts.length ? opts[idx + 1] : ''
-            setCell(next)
-            popEl(e.currentTarget)
-          }}
-          className={`inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center rounded-full border-0 font-bold transition active:scale-95 disabled:cursor-default ${
-            sym ? 'w-11 text-[1.25rem]' : 'px-3.5 text-[0.9375rem]'
-          } ${pillBtnCls(idx >= 0, tone)}`}
-        >
-          {strVal}
-        </button>
-      )
-    }
+function Changed({ on }: { on?: boolean }) {
+  if (!on) return null
+  return (
+    <span className="chg">
+      <Ic n="pen" />
+      這次改過
+    </span>
+  )
+}
 
-    if (isSegCol(c)) {
-      return (
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={c.label}>
-          {(c.options || []).map((o) => {
-            const active = o === strVal
-            return (
-              <button
-                key={o}
-                type="button"
-                disabled={readOnly}
-                aria-pressed={active}
-                onClick={() => setCell(active ? '' : o)}
-                className={`min-h-[2.625rem] flex-1 cursor-pointer rounded-full border-0 px-3 text-[0.9375rem] font-semibold whitespace-nowrap transition active:scale-95 ${pillBtnCls(active)}`}
-              >
-                {o}
-              </button>
-            )
-          })}
-        </div>
-      )
-    }
+function MarkHere({ marking, pos, label }: { marking?: Marking; pos: string; label: string }) {
+  if (!marking) return null
+  const on = pos in marking.marks
+  const empty = on && marking.showErr && !marking.marks[pos].trim()
+  return (
+    <div className="mk">
+      <button
+        type="button"
+        className="btn quiet"
+        aria-pressed={on}
+        aria-label={`${label}：要改這裡`}
+        onClick={() => marking.onToggle(pos)}
+      >
+        <Ic n={on ? 'ok' : 'pen'} />
+        要改這裡
+      </button>
+      {on && (
+        <>
+          <input
+            className="in"
+            data-mark={pos}
+            value={marking.marks[pos]}
+            maxLength={200}
+            placeholder="寫要改什麼"
+            aria-label={`${label}要改什麼`}
+            aria-invalid={empty}
+            onChange={(e) => marking.onText(pos, e.target.value)}
+          />
+          {empty && <ErrLine msg="請寫要改什麼" />}
+        </>
+      )}
+    </div>
+  )
+}
 
-    if (c.type === 'select') {
-      return (
-        <select
-          aria-label={c.label}
-          disabled={readOnly}
-          value={strVal}
-          onChange={(e) => setCell(e.target.value)}
-          className="af-select min-w-[6.875rem]"
-        >
-          <option value="" />
-          {(c.options || []).map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-      )
-    }
+/* ---------- 一般欄位 ---------- */
+function Field(p: FieldProps) {
+  const { fd, data, today, allReq, staff = [], readOnly, errs, notes, changed, marking, selectedFieldKey, onChange } = p
+  if (fd.type === 'checklist') return <Checklist {...p} />
+  if (fd.type === 'table') return <TableField {...p} />
 
-    if (c.type === 'date' || c.type === 'time') {
-      return (
-        <DateTimePicker
-          kind={c.type}
-          disabled={readOnly}
-          value={strVal}
-          onChange={(v) => setCell(v)}
-          ariaLabel={c.label}
-          className={c.type === 'date' ? 'min-w-[10.5rem]' : 'min-w-[8rem]'}
-        />
-      )
-    }
+  const val = data[fd.k]
+  const set = (v: unknown) => onChange({ ...data, [fd.k]: v })
+  const live = readOnly ? '' : fieldRuleMessage(fd, val, today)
+  const msg = errs?.get(fd.k) || live
+  const id = `f-${fd.k}`
+  const errId = msg ? `e-${fd.k}` : undefined
+  const wide =
+    fd.wide ||
+    ['textarea', 'files', 'note', 'checks', 'radio'].includes(fd.type || 'text') ||
+    (fd.type === 'staff' && fd.multi)
+  const cls = `f ${wide ? 'wide' : ''} ${msg ? 'has-err' : ''} ${selectedFieldKey === fd.k ? 'sel' : ''}`
+  const at = { 'data-field-key': fd.k, 'data-pos': fd.k }
+  const tag = isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>
+  const hint = fd.hint && !readOnly && <p className="hint">{fd.hint}</p>
+  const note = !readOnly && <Note n={notes?.get(fd.k)} />
 
+  if (fd.type === 'note') {
     return (
-      <input
-        type={c.type === 'number' ? 'number' : 'text'}
-        inputMode={c.type === 'number' ? (c.int ? 'numeric' : 'decimal') : c.digits ? 'numeric' : undefined}
-        step={c.type === 'number' ? (c.int ? '1' : 'any') : undefined}
-        maxLength={c.maxLen}
-        aria-label={c.label}
-        disabled={readOnly}
-        value={strVal}
-        onChange={(e) => setCell(e.target.value)}
-        className="af-input min-w-[6.875rem]"
-      />
+      <div className={cls} {...at}>
+        {fd.label && <p className="lab">{fd.label}</p>}
+        <p className="hint" style={{ margin: 0 }}>
+          {fd.text || ''}
+        </p>
+      </div>
     )
   }
 
-  function renderField(fd: FieldDef) {
-    if (!isFieldShown(fd, data)) return null
-    const val = data[fd.k]
-    const req = isFieldRequired(fd, allReq)
-    const isMiss = missKeys?.has(fd.k)
-    const ruleErr =
-      fd.type === 'table'
-        ? tableRuleMessages(fd, data, today)[0] || ''
-        : fieldRuleMessage(fd, val, today)
-    const wide =
-      fd.wide ||
-      ['checklist', 'table', 'textarea', 'files', 'note', 'checks'].includes(fd.type || 'text') ||
-      (fd.type === 'radio' && (fd.options || []).length > 2) ||
-      (fd.type === 'staff' && fd.multi)
-
-    const isSelected = !!selectedFieldKey && selectedFieldKey === fd.k
+  if (readOnly) {
     return (
-      <div
-        key={fd.k}
-        data-field-key={fd.k}
-        className={`flex flex-col gap-2 rounded-2xl transition ${wide ? 'sm:col-span-2 lg:col-span-3' : ''} ${
-          isSelected ? '-m-2 p-2 ring-2 ring-[var(--accent)] bg-[var(--lime)]/20' : ''
-        }`}
-      >
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span
-            className={`text-[1rem] font-semibold ${
-              isMiss ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
-            }`}
-          >
-            {fd.label}
-            {req && <span className="ml-1 text-[var(--coral)]">*</span>}
-          </span>
-          {isMiss && (
-            <span className="text-[0.875rem] font-semibold text-[var(--coral)]">請填寫</span>
-          )}
-          {fd.hint && <span className="text-[0.875rem] text-[var(--mute)]">{fd.hint}</span>}
+      <div className={cls} {...at}>
+        <div className="note">
+          {fd.label}
+          <Changed on={changed?.has(fd.k)} />
         </div>
-
-        {/* 1. note */}
-        {fd.type === 'note' && (
-          <p className="m-0 rounded-2xl bg-[var(--soft)] px-4 py-3 text-[0.9375rem] text-[var(--mute)]">
-            {fd.text || ''}
-          </p>
+        {fd.type === 'files' && !isEmptyVal(val) ? (
+          <FileList files={val as UploadedFile[]} />
+        ) : (
+          <div className="val">{valueText(val, fd)}</div>
         )}
+        <MarkHere marking={marking} pos={fd.k} label={fd.label} />
+      </div>
+    )
+  }
 
-        {/* 2. textarea */}
-        {fd.type === 'textarea' && (
-          <textarea
-            disabled={readOnly}
-            maxLength={fd.maxLen}
-            value={String(val ?? '')}
-            onChange={(e) => setField(fd.k, e.target.value)}
-            className="af-textarea"
+  const group = (inner: ReactNode) => (
+    <fieldset className={cls} aria-describedby={errId} {...at}>
+      <legend className="lab">
+        {fd.label}
+        {tag}
+      </legend>
+      {hint}
+      {note}
+      {inner}
+      <ErrLine id={errId} msg={msg} />
+    </fieldset>
+  )
+  const picks = (options: string[]) => {
+    const cur = Array.isArray(val) ? (val as string[]) : []
+    return (
+      <div className="opts">
+        {options.map((o) => (
+          <Opt
+            key={o}
+            type="checkbox"
+            name={id}
+            value={o}
+            checked={cur.includes(o)}
+            onChange={(on) => set(options.filter((x) => (x === o ? on : cur.includes(x))))}
           />
-        )}
+        ))}
+      </div>
+    )
+  }
 
-        {/* 3. number */}
-        {fd.type === 'number' && (
-          <div className="flex items-center gap-2">
+  if (fd.type === 'radio') {
+    return group(
+      <div className="opts">
+        {(fd.options || []).map((o) => (
+          <Opt key={o} type="radio" name={id} value={o} checked={val === o} onChange={() => set(o)} />
+        ))}
+      </div>,
+    )
+  }
+  if (fd.type === 'checks') return group(picks(fd.options || []))
+  if (fd.type === 'staff' && fd.multi) return group(picks(staff.map((s) => s.name)))
+
+  if (fd.type === 'files') {
+    const list = Array.isArray(val) ? (val as UploadedFile[]) : []
+    return group(
+      <>
+        {list.length > 0 && <FileList files={list} onRemove={(i) => set(list.filter((_, x) => x !== i))} />}
+        {p.onUploadFile && (
+          <label className="btn" style={{ width: 'max-content' }}>
+            <Ic n="plus" />
+            加照片或 PDF
             <input
-              type="number"
-              inputMode={fd.int ? 'numeric' : 'decimal'}
-              step={fd.int ? '1' : 'any'}
-              min={fd.min}
-              max={fd.max}
-              disabled={readOnly}
-              value={val == null ? '' : String(val)}
-              onChange={(e) =>
-                setField(fd.k, e.target.value === '' ? '' : Number(e.target.value))
-              }
-              className="af-input tabular-nums"
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files?.length) void p.onUploadFile?.(fd.k, e.target.files)
+                e.target.value = ''
+              }}
             />
-            {fd.unit && <span className="shrink-0 text-[0.9375rem] text-[var(--mute)]">{fd.unit}</span>}
-          </div>
+          </label>
         )}
+        <p className="hint" style={{ margin: '8px 0 0' }}>
+          每個檔案 10 MB 以內
+        </p>
+      </>,
+    )
+  }
 
-        {/* 4. date / time */}
-        {(fd.type === 'date' || fd.type === 'time') && (
-          <DateTimePicker
-            kind={fd.type}
-            disabled={readOnly}
-            value={String(val ?? '')}
-            onChange={(v) => setField(fd.k, v)}
-            ariaLabel={fd.label}
-          />
-        )}
+  const a11y = { id, 'aria-invalid': !!msg, 'aria-describedby': errId }
+  let control: ReactNode
+  if (fd.type === 'textarea') {
+    control = (
+      <textarea {...a11y} className="in" maxLength={fd.maxLen} value={String(val ?? '')} onChange={(e) => set(e.target.value)} />
+    )
+  } else if (fd.type === 'date' || fd.type === 'time') {
+    control = <DateTimePicker id={id} kind={fd.type} value={String(val ?? '')} onChange={set} ariaLabel={fd.label} />
+  } else if (fd.type === 'select' || fd.type === 'staff') {
+    const options =
+      fd.type === 'staff'
+        ? staff.map((s) => [s.name, s.title ? `${s.name}（${s.title}）` : s.name])
+        : (fd.options || []).map((o) => [o, o])
+    const cur = String(val ?? '')
+    // 已離職或改過的選項也要看得到，不能默默變成空白
+    if (cur && !options.some(([v]) => v === cur)) options.unshift([cur, cur])
+    control = (
+      <select {...a11y} className="in" value={cur} onChange={(e) => set(e.target.value)}>
+        <option value="">請選</option>
+        {options.map(([v, t]) => (
+          <option key={v} value={v}>
+            {t}
+          </option>
+        ))}
+      </select>
+    )
+  } else if (fd.type === 'number') {
+    control = (
+      <input
+        {...a11y}
+        className="in tabular-nums"
+        type="number"
+        inputMode={fd.int ? 'numeric' : 'decimal'}
+        step={fd.int ? '1' : 'any'}
+        value={val == null ? '' : String(val)}
+        onChange={(e) => set(e.target.value === '' ? '' : Number(e.target.value))}
+      />
+    )
+  } else {
+    control = (
+      <input
+        {...a11y}
+        className="in"
+        type="text"
+        inputMode={fd.digits ? 'numeric' : undefined}
+        maxLength={fd.maxLen}
+        autoComplete="off"
+        value={String(val ?? '')}
+        onChange={(e) => set(e.target.value)}
+      />
+    )
+  }
+  return (
+    <div className={cls} {...at}>
+      <label className="lab" htmlFor={id}>
+        {fd.label}
+        {tag}
+      </label>
+      {hint}
+      {note}
+      {fd.unit ? (
+        <div className="unit">
+          {control}
+          <span>{fd.unit}</span>
+        </div>
+      ) : (
+        control
+      )}
+      <ErrLine id={errId} msg={msg} />
+    </div>
+  )
+}
 
-        {/* 5. select */}
-        {fd.type === 'select' && (
-          <select
-            disabled={readOnly}
-            value={String(val ?? '')}
-            onChange={(e) => setField(fd.k, e.target.value)}
-            className="af-select"
+function FileList({ files, onRemove }: { files: UploadedFile[]; onRemove?: (i: number) => void }) {
+  return (
+    <ul className="files">
+      {files.map((f, i) => (
+        <li key={`${f.url}-${i}`}>
+          <a className="link" href={f.url} target="_blank" rel="noopener noreferrer">
+            {f.name}
+          </a>
+          {onRemove && (
+            <button type="button" className="btn quiet" aria-label={`移除 ${f.name}`} onClick={() => onRemove(i)}>
+              移除
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/* ---------- 檢查表 ---------- */
+function Checklist({
+  fd,
+  data,
+  readOnly,
+  allReq,
+  tickAllEnabled = true,
+  errs,
+  notes,
+  changed,
+  marking,
+  selectedFieldKey,
+  onChange,
+}: FieldProps) {
+  const val = data[fd.k]
+  const map = (val && typeof val === 'object' ? val : {}) as Record<string, Entry>
+  const opts = fd.options?.length ? fd.options : ['正常', '異常']
+  const bad = badOptionOf(fd)
+  const items = fd.items || []
+  const setItem = (k: string, patch: Entry) => onChange({ ...data, [fd.k]: { ...map, [k]: { ...map[k], ...patch } } })
+  const left = items.some((it) => !map[it.k]?.v)
+
+  return (
+    <div
+      className={`f wide ${selectedFieldKey === fd.k ? 'sel' : ''}`}
+      data-field-key={fd.k}
+      data-pos={fd.k}
+      role="group"
+      aria-label={fd.label}
+    >
+      <div className="ckhead">
+        <p className="lab" style={{ margin: 0 }}>
+          {fd.label}
+          {isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>}
+        </p>
+        {!readOnly && tickAllEnabled && left && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              onChange({
+                ...data,
+                [fd.k]: Object.fromEntries([
+                  ...Object.entries(map),
+                  ...items.map((it) => [it.k, { ...map[it.k], v: map[it.k]?.v || opts[0] }]),
+                ]),
+              })
+            }
           >
-            <option value="" />
-            {(fd.options || []).map((o) => (
+            沒選的都填「{opts[0]}」
+          </button>
+        )}
+      </div>
+      {fd.hint && !readOnly && <p className="hint">{fd.hint}</p>}
+      {items.map((it) => {
+        const pos = posId(fd.k, it.k)
+        const x = map[it.k] || {}
+        const isBad = x.v === bad
+        const msg = errs?.get(pos)
+        const n = readOnly ? undefined : notes?.get(pos)
+        const name = [it.g, it.label].filter(Boolean).join(' ')
+        const askNote = !readOnly && (isBad || !!x.note)
+        return (
+          <div
+            key={it.k}
+            className={`ck ${msg ? 'has-err' : ''}`}
+            data-pos={pos}
+            role={readOnly ? undefined : 'radiogroup'}
+            aria-label={readOnly ? undefined : name}
+          >
+            <div>
+              {it.g ? (
+                <>
+                  <b>
+                    {it.g}
+                    <Changed on={changed?.has(pos)} />
+                  </b>
+                  {it.label}
+                </>
+              ) : (
+                <>
+                  {it.label}
+                  <Changed on={changed?.has(pos)} />
+                </>
+              )}
+            </div>
+            {readOnly ? (
+              <span className={`st ${isBad ? 'bad' : x.v === opts[0] ? 'ok' : ''}`}>
+                {x.v && (isBad || x.v === opts[0]) && <Ic n={isBad ? 'warn' : 'ok'} />}
+                {x.v || '沒有填'}
+              </span>
+            ) : (
+              <div className="opts">
+                {opts.map((o) => (
+                  <Opt
+                    key={o}
+                    type="radio"
+                    name={`f-${pos}`}
+                    value={o}
+                    checked={x.v === o}
+                    tone={o === bad ? 'no' : undefined}
+                    onChange={() => setItem(it.k, { v: o })}
+                  />
+                ))}
+              </div>
+            )}
+            {readOnly && x.note && <div className="more val">{x.note}</div>}
+            {askNote && (
+              <div className="more">
+                <label className="lab" htmlFor={`n-${pos}`}>
+                  {isBad ? `${bad}的原因` : '說明'}
+                  {isBad && fd.noteOn && <small>必填</small>}
+                </label>
+                <input
+                  id={`n-${pos}`}
+                  className="in"
+                  type="text"
+                  autoComplete="off"
+                  value={x.note || ''}
+                  aria-invalid={!!msg}
+                  aria-describedby={msg ? `e-${pos}` : undefined}
+                  onChange={(e) => setItem(it.k, { note: e.target.value })}
+                />
+              </div>
+            )}
+            {msg && (
+              <div className="more">
+                <ErrLine id={`e-${pos}`} msg={msg} />
+              </div>
+            )}
+            {n && (
+              <div className="more">
+                <Note n={n} />
+              </div>
+            )}
+            {marking && (
+              <div className="more">
+                <MarkHere marking={marking} pos={pos} label={name} />
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ---------- 表格 ---------- */
+const NO_MARK = /^[×✕✗Xx]$/
+const YES_MARK = /^[✓✔Vv]$/
+const markIcon = (v: string) => (YES_MARK.test(v) ? <Ic n="ok" /> : NO_MARK.test(v) ? <Ic n="x" /> : v)
+
+/** 放不下就改成一列一張卡：先估寬度，畫出來還是太寬就換 */
+function useCards(need: number, force: boolean) {
+  const ref = useRef<HTMLTableElement>(null)
+  const [tooWide, setTooWide] = useState(0)
+  useLayoutEffect(() => {
+    const table = ref.current
+    const box = table?.parentElement
+    if (!table || !box) return
+    const fit = () => {
+      const w = box.clientWidth
+      setTooWide((prev) => {
+        if (prev) return w > prev + 8 ? 0 : prev
+        return table.offsetWidth > w + 1 ? w : 0
+      })
+    }
+    const ro = new ResizeObserver(fit)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+  return { ref, cards: force || need > 670 || tooWide > 0 }
+}
+
+function TableField({
+  fd,
+  data,
+  readOnly,
+  allReq,
+  tickAllEnabled = true,
+  errs,
+  notes,
+  changed,
+  marking,
+  selectedFieldKey,
+  onChange,
+}: FieldProps) {
+  const cols = fd.cols || []
+  const fixed = !!fd.rows?.length
+  const taps = cols.filter(isTapCol)
+  const syms = cols.filter(isSymCol)
+  const allNum = cols.length > 0 && cols.every((c) => c.type === 'number')
+  const need = cols.reduce(
+    (n, c) => n + (isTapCol(c) ? 66 : c.type === 'date' ? 170 : c.type === 'number' ? 80 : 130),
+    fixed ? 90 : 160,
+  )
+  const { ref, cards } = useCards(need, !!marking)
+
+  const val = data[fd.k]
+  const real = tableRows(fd, val)
+  const rows = real.length || fixed || readOnly ? real : [{ id: '0', name: '第 1 筆', row: {} as TableRow }]
+  const write = (next: TableRow[]) => onChange({ ...data, [fd.k]: next })
+  const setRow = (i: number, row: TableRow) =>
+    fixed
+      ? onChange({ ...data, [fd.k]: { ...((val as object) || {}), [i]: row } })
+      : write(rows.map((r, x) => (x === i ? row : r.row)))
+  const fillRow = (row: TableRow): TableRow => ({
+    ...row,
+    ...Object.fromEntries(syms.filter((c) => isEmptyVal(row[c.k])).map((c) => [c.k, c.options![0]])),
+  })
+  const filled = rows.reduce((n, r) => n + taps.filter((c) => !isEmptyVal(r.row[c.k])).length, 0)
+  const total = rows.length * taps.length
+  const first = syms[0]?.options?.[0] || '✓'
+  const canFill = !readOnly && fixed && tickAllEnabled && syms.length > 0
+  const msg = errs?.get(fd.k)
+
+  const cell = (c: TableCol, i: number, name: string, row: TableRow) => {
+    const v = row[c.k] == null ? '' : String(row[c.k])
+    const label = `${name}，${c.label}`
+    const put = (nv: unknown) => setRow(i, { ...row, [c.k]: nv })
+    if (isTapCol(c)) {
+      const opts = c.options || []
+      const at = opts.indexOf(v)
+      const sym = isSymCol(c)
+      const tone = at < 0 && !v ? '' : sym && (NO_MARK.test(v) || at > 0) ? 'n' : 'y'
+      if (readOnly) {
+        return (
+          <td key={c.k}>
+            <span className={`tick ${tone === 'n' ? 'n' : ''}`}>
+              <span className="cl">{c.label}</span>
+              {v ? markIcon(v) : '—'}
+              <span className="sr-only">{v || '沒有填'}</span>
+            </span>
+          </td>
+        )
+      }
+      return (
+        <td key={c.k}>
+          <button
+            type="button"
+            className={`tick ${tone}`}
+            aria-label={`${label}：${v || '還沒填'}`}
+            onClick={() => put(at + 1 < opts.length ? opts[at + 1] : '')}
+          >
+            <span className="cl">{c.label}</span>
+            {markIcon(v)}
+          </button>
+        </td>
+      )
+    }
+    const cls = allNum ? '' : 'wide'
+    const cl = (
+      <span className="cl" aria-hidden="true">
+        {c.label}
+      </span>
+    )
+    if (readOnly) {
+      return (
+        <td key={c.k} className={`${cls} ${v ? '' : 'blank'}`}>
+          {v && cl}
+          {c.type === 'date' ? fullDay(v) : v}
+        </td>
+      )
+    }
+    return (
+      <td key={c.k} className={cls}>
+        {cl}
+        {c.type === 'select' ? (
+          <select className="in" aria-label={label} value={v} onChange={(e) => put(e.target.value)}>
+            <option value="">請選</option>
+            {(c.options || []).map((o) => (
               <option key={o} value={o}>
                 {o}
               </option>
             ))}
           </select>
+        ) : c.type === 'date' || c.type === 'time' ? (
+          <DateTimePicker kind={c.type} value={v} onChange={put} ariaLabel={label} />
+        ) : (
+          <input
+            className="in"
+            type={c.type === 'number' ? 'number' : 'text'}
+            inputMode={c.type === 'number' ? (c.int ? 'numeric' : 'decimal') : c.digits ? 'numeric' : undefined}
+            step={c.type === 'number' ? (c.int ? '1' : 'any') : undefined}
+            maxLength={c.maxLen}
+            autoComplete="off"
+            aria-label={label}
+            value={v}
+            onChange={(e) => put(e.target.value)}
+          />
         )}
-
-        {/* 6. radio（2 選項＝滑動切換膠囊 .af-sw，3+ 選項＝均分置中膠囊） */}
-        {fd.type === 'radio' &&
-          ((fd.options || []).length === 2 ? (() => {
-            const opts = fd.options || []
-            const selIdx = opts.indexOf(String(val ?? ''))
-            return (
-              <div
-                className={`af-sw${selIdx < 0 ? ' empty' : ''}`}
-                style={{ '--sw-i': Math.max(selIdx, 0) } as React.CSSProperties}
-                role="radiogroup"
-                aria-label={fd.label}
-              >
-                {opts.map((o, oi) => {
-                  const active = selIdx === oi
-                  return (
-                    <button
-                      key={o}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={readOnly}
-                      onClick={() => setField(fd.k, o)}
-                      className={active ? 'on' : ''}
-                    >
-                      <span>{o}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )
-          })() : (
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={fd.label}>
-              {(fd.options || []).map((o) => {
-                const active = val === o
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    disabled={readOnly}
-                    onClick={(e) => {
-                      setField(fd.k, o)
-                      popEl(e.currentTarget)
-                    }}
-                    className={`af-opt-pill big ${active ? 'on' : ''}`}
-                  >
-                    <span>
-                      {active && '✓ '}
-                      {o}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-
-        {/* 7. checks */}
-        {fd.type === 'checks' && (
-          <div className="flex flex-wrap gap-2">
-            {(fd.options || []).map((o) => {
-              const cur = Array.isArray(val) ? (val as string[]) : []
-              const active = cur.includes(o)
-              return (
-                <button
-                  key={o}
-                  type="button"
-                  aria-pressed={active}
-                  disabled={readOnly}
-                  onClick={(e) => {
-                    const next = active ? cur.filter((x) => x !== o) : [...cur, o]
-                    setField(fd.k, next)
-                    popEl(e.currentTarget)
-                  }}
-                  className={`af-opt-pill ${active ? 'on' : ''}`}
-                >
-                  <span>
-                    {active && '✓ '}
-                    {o}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* 8. staff */}
-        {fd.type === 'staff' &&
-          (fd.multi ? (
-            <div className="flex flex-wrap gap-2">
-              {staff.map((s) => {
-                const cur = Array.isArray(val) ? (val as string[]) : []
-                const active = cur.includes(s.name)
-                return (
-                  <button
-                    key={s.name}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={readOnly}
-                    onClick={(e) => {
-                      const next = active ? cur.filter((x) => x !== s.name) : [...cur, s.name]
-                      setField(fd.k, next)
-                      popEl(e.currentTarget)
-                    }}
-                    className={`af-opt-pill ${active ? 'on' : ''}`}
-                  >
-                    <span>
-                      {active && '✓ '}
-                      {s.name}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <select
-              disabled={readOnly}
-              value={String(val ?? '')}
-              onChange={(e) => setField(fd.k, e.target.value)}
-              className="af-select"
-            >
-              <option value="" />
-              {staff.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.name}（{s.title}）
-                </option>
-              ))}
-            </select>
-          ))}
-
-        {/* 9. files */}
-        {fd.type === 'files' && (
-          <div className="flex flex-col gap-2">
-            {Array.isArray(val) && val.length > 0 ? (
-              (val as UploadedFile[]).map((f, i) => (
-                <div key={`${f.url}-${i}`} className="flex items-center gap-3">
-                  <a
-                    href={f.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
-                  >
-                    {f.name}
-                  </a>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = (val as UploadedFile[]).filter((_, idx) => idx !== i)
-                        setField(fd.k, next)
-                      }}
-                      className="af-btn af-btn-gray min-h-[2.25rem] px-3 py-1 text-[0.875rem]"
-                    >
-                      移除
-                    </button>
-                  )}
-                </div>
-              ))
-            ) : (
-              readOnly && <span className="text-[0.9375rem] text-[var(--mute)]">（無）</span>
-            )}
-            {!readOnly && onUploadFile && (
-              <label className="af-btn af-btn-tinted w-fit cursor-pointer">
-                <Upload className="size-4" />
-                上傳照片或 PDF
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    if (e.target.files?.length) {
-                      void onUploadFile(fd.k, e.target.files)
-                      e.target.value = ''
-                    }
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        )}
-
-        {/* 10. checklist */}
-        {fd.type === 'checklist' && (() => {
-          const map = ((val && typeof val === 'object' ? val : {}) as Record<
-            string,
-            { v?: string; note?: string }
-          >)
-          const opts = fd.options?.length ? fd.options : ['正常', '異常']
-          const bad = badOptionOf(fd)
-          const items = fd.items || []
-
-          const setItem = (ik: string, patch: { v?: string; note?: string }) => {
-            setField(fd.k, { ...map, [ik]: { ...(map[ik] || {}), ...patch } })
-          }
-
-          return (
-            <div className="flex flex-col gap-3">
-              {!readOnly && tickAllEnabled && items.length > 0 && (
-                <div>
-                  <ActionPill sm>
-                    <ActionPillBtn
-                      variant="primary"
-                      defaultOpen
-                      icon={<CheckCheck className="size-4" />}
-                      label={`全部${opts[0]}`}
-                      doneLabel="已全選"
-                      doneTick={tickCounts[`cl:${fd.k}`]}
-                      onClick={() => {
-                        const next = { ...map }
-                        items.forEach((it) => {
-                          next[it.k] = { ...(next[it.k] || {}), v: opts[0] }
-                        })
-                        setField(fd.k, next)
-                        bumpTick(`cl:${fd.k}`)
-                      }}
-                    />
-                  </ActionPill>
-                </div>
-              )}
-
-              <div className="divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--bg)]/50 px-4">
-                {items.map((it, idx) => {
-                  const prevG = idx > 0 ? items[idx - 1].g : ''
-                  const entry = map[it.k] || {}
-                  const rowBad = entry.v === bad
-                  const rowMiss = missKeys?.has(`${fd.k}:${it.k}`)
-                  const showNote = rowBad || !!entry.note || (entry.v && entry.v !== opts[0])
-                  return (
-                    <div key={it.k} data-field-key={`${fd.k}:${it.k}`}>
-                      {it.g && it.g !== prevG && (
-                        <div className="pt-4 pb-1 text-[0.875rem] font-bold text-[var(--mute)]">
-                          {it.g}
-                        </div>
-                      )}
-                      <div
-                        className={`flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                          rowBad
-                            ? '-mx-4 bg-[var(--coralbg)]/55 px-4'
-                            : rowMiss
-                              ? '-mx-4 border-l-4 border-[var(--coral)] px-3'
-                              : ''
-                        }`}
-                      >
-                        <div
-                          className={`flex-1 text-[1rem] leading-snug ${
-                            rowMiss ? 'font-semibold text-[var(--coral)]' : 'text-[var(--ink)]'
-                          }`}
-                        >
-                          {it.label}
-                        </div>
-                        <div className="flex shrink-0 flex-wrap gap-1.5">
-                          {opts.length === 2 ? (() => {
-                            const selIdx = opts.indexOf(entry.v || '')
-                            const toneCls =
-                              selIdx === 0 ? ' tone-ok' : selIdx >= 0 && opts[selIdx] === bad ? ' tone-bad' : ''
-                            return (
-                              <div
-                                className={`af-sw sm${selIdx < 0 ? ' empty' : ''}${toneCls}`}
-                                style={{ '--sw-i': Math.max(selIdx, 0) } as React.CSSProperties}
-                                role="radiogroup"
-                                aria-label={it.label}
-                              >
-                                {opts.map((o, oi) => {
-                                  const active = selIdx === oi
-                                  return (
-                                    <button
-                                      key={o}
-                                      type="button"
-                                      role="radio"
-                                      aria-checked={active}
-                                      disabled={readOnly}
-                                      onClick={() => setItem(it.k, { v: o })}
-                                      className={active ? 'on' : ''}
-                                    >
-                                      <span>{o}</span>
-                                    </button>
-                                  )
-                                })}
-                              </div>
-                            )
-                          })() : (
-                            opts.map((o, oi) => {
-                              const active = entry.v === o
-                              const tone = oi === 0 ? 'ok' : o === bad ? 'bad' : 'brand'
-                              return (
-                                <button
-                                  key={o}
-                                  type="button"
-                                  disabled={readOnly}
-                                  aria-pressed={active}
-                                  onClick={(e) => {
-                                    setItem(it.k, { v: o })
-                                    popEl(e.currentTarget)
-                                  }}
-                                  className={`min-h-[2.75rem] min-w-[4.75rem] cursor-pointer rounded-full border-0 px-3.5 text-[0.9375rem] font-semibold transition active:scale-95 disabled:cursor-default ${pillBtnCls(active, tone)}`}
-                                >
-                                  {active && oi === 0 && '✓ '}
-                                  {active && o === bad && '✕ '}
-                                  {o}
-                                </button>
-                              )
-                            })
-                          )}
-                        </div>
-                      </div>
-                      {showNote && (
-                        <div className="pb-3">
-                          <input
-                            type="text"
-                            disabled={readOnly}
-                            value={entry.note || ''}
-                            onChange={(e) => setItem(it.k, { note: e.target.value })}
-                            placeholder={fd.noteOn ? `${fd.noteOn}時請填寫說明` : '備註說明'}
-                            className={`af-input ${
-                              rowBad && !entry.note
-                                ? 'border-[var(--coral)] bg-[var(--coralbg)]/40'
-                                : ''
-                            }`}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })()}
-
-        {/* 11. table */}
-        {fd.type === 'table' && (() => {
-          const cols = fd.cols || []
-          const symCol = cols.find(isSymCol)
-
-          if (fd.rows && fd.rows.length > 0) {
-            const obj = (val && typeof val === 'object' ? val : {}) as Record<
-              number,
-              Record<string, unknown>
-            >
-            const setCell = (ri: number, ck: string, nv: unknown) => {
-              setField(fd.k, { ...obj, [ri]: { ...(obj[ri] || {}), [ck]: nv } })
-            }
-            return (
-              <div className="flex flex-col gap-2.5">
-                {!readOnly && tickAllEnabled && symCol && (
-                  <div>
-                    <ActionPill sm>
-                      <ActionPillBtn
-                        variant="primary"
-                        defaultOpen
-                        icon={<Check className="size-4" />}
-                        label={`空白的全部打 ${symCol.options?.[0]}`}
-                        doneLabel="已填滿"
-                        doneTick={tickCounts[`mx:${fd.k}`]}
-                        onClick={() => {
-                          const next = { ...obj }
-                          fd.rows?.forEach((_, ri) => {
-                            const row = { ...(next[ri] || {}) }
-                            cols.filter(isSymCol).forEach((c) => {
-                              if (!row[c.k] && c.options?.[0]) row[c.k] = c.options[0]
-                            })
-                            next[ri] = row
-                          })
-                          setField(fd.k, next)
-                          bumpTick(`mx:${fd.k}`)
-                        }}
-                      />
-                    </ActionPill>
-                  </div>
-                )}
-                <div className="af-tbl-scroll af-tbl-cards rounded-2xl border border-[var(--line)]">
-                  <table className="w-full border-collapse text-left text-[0.9375rem]">
-                    <thead>
-                      <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-                        <th className="px-4 py-3" />
-                        {cols.map((c) => (
-                          <th key={c.k} className="px-3 py-3 whitespace-nowrap">
-                            {c.label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--line)]">
-                      {fd.rows.map((rn, ri) => (
-                        <tr key={rn}>
-                          <td className="card-head px-4 py-2.5 font-semibold whitespace-nowrap">{rn}</td>
-                          {cols.map((c) => (
-                            <td key={c.k} data-label={c.label} className={`px-2.5 py-2${cardSpan(c)}`}>
-                              {renderTableCell(fd, c, (obj[ri] || {})[c.k], ri, (nv) =>
-                                setCell(ri, c.k, nv),
-                              )}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )
-          }
-
-          const arr = Array.isArray(val) && val.length ? (val as Record<string, unknown>[]) : [{}]
-          const setCell = (ri: number, ck: string, nv: unknown) => {
-            const next = arr.map((r, i) => (i === ri ? { ...r, [ck]: nv } : r))
-            setField(fd.k, next)
-          }
-          return (
-            <div className="flex flex-col gap-2.5">
-              <div className="af-tbl-scroll af-tbl-cards rounded-2xl border border-[var(--line)]">
-                <table className="w-full border-collapse text-left text-[0.9375rem]">
-                  <thead>
-                    <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-                      {cols.map((c) => (
-                        <th key={c.k} className="px-3 py-3 whitespace-nowrap">
-                          {c.label}
-                        </th>
-                      ))}
-                      {!readOnly && <th className="w-14 px-2 py-3" />}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--line)]">
-                    {arr.map((row, ri) => (
-                      <tr key={ri}>
-                        {cols.map((c) => (
-                          <td key={c.k} data-label={c.label} className={`px-2.5 py-2${cardSpan(c)}`}>
-                            {renderTableCell(fd, c, row[c.k], ri, (nv) => setCell(ri, c.k, nv))}
-                          </td>
-                        ))}
-                        {!readOnly && (
-                          <td className="card-head px-2 py-2 text-right">
-                            <span className="card-no">第 {ri + 1} 列</span>
-                            <button
-                              type="button"
-                              aria-label="刪除這列"
-                              onClick={() => {
-                                const next = arr.filter((_, i) => i !== ri)
-                                setField(fd.k, next.length ? next : [{}])
-                              }}
-                              className="grid size-10 cursor-pointer place-items-center rounded-full border-0 bg-[var(--fill)] text-[var(--mute)] hover:bg-[var(--coralbg)] hover:text-[var(--coral)]"
-                            >
-                              <Trash2 className="size-4" />
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!readOnly && (
-                <div>
-                  <ActionPill sm>
-                    <ActionPillBtn
-                      defaultOpen
-                      icon={<Plus className="size-4" />}
-                      label="加一列"
-                      onClick={() => setField(fd.k, [...arr, {}])}
-                    />
-                  </ActionPill>
-                </div>
-              )}
-            </div>
-          )
-        })()}
-
-        {/* 12. default text */}
-        {(!fd.type || fd.type === 'text') && (
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              inputMode={fd.digits ? 'numeric' : undefined}
-              maxLength={fd.maxLen}
-              disabled={readOnly}
-              value={String(val ?? '')}
-              onChange={(e) => setField(fd.k, e.target.value)}
-              className="af-input"
-            />
-            {fd.unit && <span className="shrink-0 text-[0.9375rem] text-[var(--mute)]">{fd.unit}</span>}
-          </div>
-        )}
-
-        {ruleErr && (
-          <div role="alert" className="text-[0.875rem] font-semibold text-[var(--coral)]">
-            ！{ruleErr}
-          </div>
-        )}
-      </div>
+      </td>
     )
   }
 
+  const twoWay = syms.some((c) => (c.options?.length || 0) > 1)
   return (
-    <div className="flex flex-col gap-5">
-      {schema.sections.map((sec, si) => {
-        const visible = sec.fields.some((fd) => isFieldShown(fd, data))
-        if (!visible) return null
-        return (
-          <section
-            key={`${sec.title}-${si}`}
-            className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
+    <div
+      className={`f wide ${cards ? 'cards' : ''} ${taps.length ? 'tapy' : ''} ${selectedFieldKey === fd.k ? 'sel' : ''}`}
+      data-field-key={fd.k}
+      data-pos={fd.k}
+      role="group"
+      aria-label={fd.label}
+    >
+      <div className="ckhead">
+        <p className="lab" style={{ margin: 0 }}>
+          {fd.label}
+          <Changed on={changed?.has(fd.k)} />
+          {isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>}
+        </p>
+        {canFill && filled < total && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              onChange({ ...data, [fd.k]: Object.fromEntries(rows.map((r, i) => [i, fillRow(r.row)])) })
+            }
           >
-            <h3 className="m-0 mb-5 text-[1.25rem] font-bold text-[var(--ink)]">{sec.title}</h3>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {sec.fields.map((fd) => renderField(fd))}
-            </div>
-          </section>
-        )
-      })}
+            空白的都填 {first}
+          </button>
+        )}
+      </div>
+      {!readOnly && (taps.length > 0 || fd.hint) && (
+        <p className="hint" style={{ margin: '-4px 0 12px' }}>
+          {fd.hint}
+          {syms.length > 0 &&
+            (twoWay ? '點一下是 ✓，再點一下是 ×，第三下清掉。' : `點一下打 ${first}，再點一下清掉。`)}
+          {fixed && taps.length > 0 && `已填 ${filled}／${total} 格`}
+        </p>
+      )}
+      {!readOnly && <Note n={notes?.get(fd.k)} />}
+      {!readOnly && (
+        <div className="rownotes">
+          {rows.map((r) => (
+            <Note key={r.id} n={notes?.get(posId(fd.k, r.id))} at={r.name} />
+          ))}
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <p className="val">沒有填</p>
+      ) : (
+        <table className="tbl" ref={ref}>
+          <thead>
+            <tr>
+              <th className="l">
+                <span className="sr-only">列</span>
+              </th>
+              {cols.map((c) => (
+                <th key={c.k} className={isTapCol(c) ? '' : 'l'}>
+                  {c.label}
+                </th>
+              ))}
+              {!fixed && !readOnly && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const pos = posId(fd.k, r.id)
+              const bad = errs?.get(pos)
+              return (
+                <tr key={r.id} data-pos={pos} className={bad ? 'has-err' : ''}>
+                  <th scope="row">
+                    <span>
+                      {r.name}
+                      <Changed on={changed?.has(pos)} />
+                      {bad && <ErrLine msg={bad} />}
+                      {!readOnly && <Note n={notes?.get(pos)} />}
+                    </span>
+                    {canFill && syms.some((c) => isEmptyVal(r.row[c.k])) && (
+                      <button
+                        type="button"
+                        className="btn quiet"
+                        aria-label={`${r.name}空白的都填 ${first}`}
+                        onClick={() => setRow(i, fillRow(r.row))}
+                      >
+                        空白填 {first}
+                      </button>
+                    )}
+                  </th>
+                  {cols.map((c) => cell(c, i, r.name, r.row))}
+                  {!fixed && !readOnly && (
+                    <td className="wide rm">
+                      {(rows.length > 1 || !isBlankRow(fd, r.row)) && (
+                        <button
+                          type="button"
+                          className="btn quiet"
+                          aria-label={`刪掉${r.name}`}
+                          onClick={() => write(rows.filter((_, x) => x !== i).map((x) => x.row))}
+                        >
+                          刪掉
+                        </button>
+                      )}
+                    </td>
+                  )}
+                  {marking && (
+                    <td className="wide rm">
+                      <MarkHere marking={marking} pos={pos} label={r.name} />
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      {!fixed && !readOnly && (
+        <button
+          type="button"
+          className="btn"
+          style={{ marginTop: 12 }}
+          onClick={() => write([...rows.map((r) => r.row), {}])}
+        >
+          <Ic n="plus" />
+          加一筆
+        </button>
+      )}
+      <ErrLine msg={msg} />
+      {rows.length === 0 && <MarkHere marking={marking} pos={fd.k} label={fd.label} />}
     </div>
   )
 }

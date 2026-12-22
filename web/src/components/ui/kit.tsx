@@ -1,0 +1,338 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { formatError } from '@/api/client'
+import { useBodyScrollLock } from './Adaptive'
+
+/** 新版畫面的共用小元件：圖示、狀態字、清單列、篩選膠囊、對話框。樣式在 styles/ui.css。 */
+
+const P = {
+  home: 'M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5.5v-6h-5v6H4a.5.5 0 0 1-.5-.5Z',
+  forms: 'M6 3.5h8.5L19 8v12.5H6ZM14 3.5V8.5h5M9 13h7M9 16.5h5',
+  review: 'M8.5 5H5.5v15.5h13V5h-3M8.5 3.5h7v3.5h-7ZM8.5 13.5l2.5 2.5 4.5-5',
+  overview: 'M4 4v16h16.5M8.5 16v-4M13 16V7M17.5 16v-6.5',
+  admin: 'M4 7h9M17.5 7H20M4 17h2.5M11 17h9M13 4.8h4.5v4.4H13ZM6.5 14.8H11v4.4H6.5Z',
+  go: 'm9 5.5 6.5 6.5L9 18.5',
+  back: 'M15 5.5 8.5 12l6.5 6.5',
+  ok: 'm5 12.5 4.5 4.5L19 7.5',
+  x: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  warn: 'M12 7.5v5.5M12 16.5v.1M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z',
+  clock: 'M12 7.5V12l3 2M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z',
+  undo: 'M9 14.5 4.5 10 9 5.5M4.5 10H15a4.5 4.5 0 0 1 0 9h-3',
+  pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5ZM14 7l3 3',
+  up: 'M12 19V5.5M6.5 11 12 5.5l5.5 5.5',
+  down: 'M12 5v12.5M6.5 12l5.5 5.5 5.5-5.5M5 20.5h14',
+  chat: 'M5 5h14v10.5h-7.5L7.5 19v-3.5H5Z',
+  find: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 13h8.4L17 7M10.5 10.5v6M13.5 10.5v6',
+} as const
+export type IcName = keyof typeof P
+
+/** 選中時的實心圖示：[實心的部分, 挖空的線] */
+const SOLID = {
+  home: ['M12 3.2 3.2 10.3v9.2A1.3 1.3 0 0 0 4.5 20.8h4.7v-6h5.6v6h4.7a1.3 1.3 0 0 0 1.3-1.3v-9.2Z', ''],
+  forms: ['M7 3.2h7.2L19.2 8.2v11.1a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4.7A1.5 1.5 0 0 1 7 3.2Z', 'M9 12.7h6.7M9 16.4h4.5'],
+  review: ['M9 3h6a1 1 0 0 1 1 1v.8h1.5A1.5 1.5 0 0 1 19 6.3v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.3v-13a1.5 1.5 0 0 1 1.5-1.5H8V4a1 1 0 0 1 1-1Z', 'M8.7 13.2l2.4 2.4 4.3-4.7'],
+  overview: ['M4.2 12.5h2.6a.7.7 0 0 1 .7.7v6.6a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7v-6.6a.7.7 0 0 1 .7-.7ZM10.7 4h2.6a.7.7 0 0 1 .7.7v15.1a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V4.7a.7.7 0 0 1 .7-.7ZM17.2 8.8h2.6a.7.7 0 0 1 .7.7v10.3a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V9.5a.7.7 0 0 1 .7-.7Z', ''],
+  admin: ['M4 7h9M17.5 7H20M4 17h2.5M11 17h9M15.25 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM8.75 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', ''],
+} as const
+export type NavName = keyof typeof SOLID
+
+export function Ic({ n }: { n: IcName }) {
+  return (
+    <svg className="u-svg" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={P[n]} />
+    </svg>
+  )
+}
+
+/** 主選單圖示：線條版和實心版都畫，由 aria-current 決定顯示哪一個 */
+export function NavIc({ n }: { n: NavName }) {
+  const [solid, cut] = SOLID[n]
+  return (
+    <>
+      <svg className="u-svg li" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={P[n]} />
+      </svg>
+      <svg className="u-svg so" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={solid} />
+        {cut && <path className="cut" d={cut} />}
+      </svg>
+    </>
+  )
+}
+
+/* ---------- 狀態 ---------- */
+const STATUS_WORD: Record<string, string> = { 送審: '待審核', 核可: '已核可', '': '未填' }
+const STATUS_LOOK: Record<string, [string, IcName?]> = {
+  退回: ['bad', 'undo'],
+  逾期: ['bad', 'clock'],
+  草稿: ['now', 'pen'],
+  待審核: ['now', 'clock'],
+  待複核: ['now', 'clock'],
+  已核可: ['ok', 'ok'],
+  今天到期: ['now', 'clock'],
+  未指派: ['bad', 'warn'],
+}
+/** 後端狀態換成畫面用的白話 */
+export const statusWord = (s?: string) => STATUS_WORD[s || ''] ?? s ?? ''
+
+export function St({ s }: { s?: string }) {
+  const text = statusWord(s)
+  const [tone, icon] = STATUS_LOOK[text.split(' ')[0]] || ['']
+  return (
+    <span className={`st ${tone}`}>
+      {icon && <Ic n={icon} />}
+      {text}
+    </span>
+  )
+}
+
+/* ---------- 清單 ---------- */
+export function Row({
+  title,
+  info,
+  children,
+  current,
+  onClick,
+}: {
+  title: ReactNode
+  info?: ReactNode
+  /** 名稱下面的一行，例如退回的意見 */
+  children?: ReactNode
+  current?: boolean
+  onClick: () => void
+}) {
+  return (
+    <li>
+      <button type="button" className="lrow" aria-current={current || undefined} onClick={onClick}>
+        <b>{title}</b>
+        <span className="info">{info}</span>
+        {children}
+        <span className="chev">
+          <Ic n="go" />
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function Group({ title, n, children }: { title: string; n?: number; children: ReactNode }) {
+  return (
+    <section className="grp">
+      <h2 className="t2">
+        {title}
+        {n != null && <span>{n}</span>}
+      </h2>
+      <ul className="rows card">{children}</ul>
+    </section>
+  )
+}
+
+/** 篩選或切換用的一整條膠囊 */
+export function Pills({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: { v: string; t?: string; n?: number }[]
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className="pills" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.v} type="button" className="pill" aria-pressed={o.v === value} onClick={() => onChange(o.v)}>
+          {o.t ?? o.v}
+          {o.n != null && <i>{o.n}</i>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Search({ value, label, onChange }: { value: string; label: string; onChange: (v: string) => void }) {
+  return (
+    <div className="search">
+      <Ic n="find" />
+      <input
+        className="in"
+        type="search"
+        value={value}
+        placeholder={label}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  )
+}
+
+/** 單選或複選的膠囊；tone="no" 是「異常」那一格 */
+export function Opt({
+  type,
+  name,
+  value,
+  checked,
+  disabled,
+  tone,
+  onChange,
+}: {
+  type: 'radio' | 'checkbox'
+  name: string
+  value: string
+  checked: boolean
+  disabled?: boolean
+  tone?: 'no'
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <label className={`opt ${tone || ''}`}>
+      <input
+        type={type}
+        name={name}
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        <Ic n={tone === 'no' ? 'warn' : 'ok'} />
+        {value}
+      </span>
+    </label>
+  )
+}
+
+/* ---------- 載入中、空白、連不上 ---------- */
+export function Loading() {
+  return (
+    <div role="status" aria-label="載入中">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="sk" />
+      ))}
+    </div>
+  )
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="card empty">
+      <b>{title}</b>
+      {children}
+    </div>
+  )
+}
+
+export function Fail({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const offline = /timeout|network/.test(String((error as { message?: string })?.message || ''))
+  return (
+    <div className="card empty" role="alert">
+      <b>{offline ? '現在連不上' : '打不開這一頁'}</b>
+      {offline ? '請確認網路後再試一次。填到一半的內容還留在這台裝置。' : formatError(error)}
+      {onRetry && (
+        <>
+          <br />
+          <button type="button" className="btn" onClick={onRetry}>
+            重新載入
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** 還沒接上後端、只能看不能存的地方，一定要掛這一條 */
+export function DemoNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="demo-note" role="note">
+      <Ic n="warn" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+export function Err({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p className="err" id={id} role="alert">
+      <Ic n="warn" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+export function Meter({ done, total, full }: { done: number; total: number; full?: boolean }) {
+  return (
+    <span className={`meter ${full ? 'full' : ''}`} aria-hidden="true">
+      <i style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
+    </span>
+  )
+}
+
+/** 對話框：游標留在框內、Esc 可關、關掉後回到原本的按鍵 */
+export function Ask({
+  title,
+  children,
+  foot,
+  onClose,
+}: {
+  title: string
+  children?: ReactNode
+  foot: ReactNode
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useBodyScrollLock()
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    const from = document.activeElement as HTMLElement | null
+    d.showModal()
+    d.querySelector<HTMLElement>('[data-first]')?.focus()
+    return () => {
+      d.close()
+      if (from?.isConnected) from.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="ask"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <h2 id={titleId} className="t2">
+        {title}
+      </h2>
+      {children}
+      <div className="acts foot">{foot}</div>
+    </dialog>
+  )
+}
+
+/** 填寫、審核時專心做一件事：手機收起頁首和底部選單 */
+export function useFocusPage(on = true) {
+  useEffect(() => {
+    if (!on) return
+    document.body.classList.add('focus-page')
+    return () => document.body.classList.remove('focus-page')
+  }, [on])
+}
+
+/** 捲到某個欄位並把游標放進去；readOnly 時只把焦點放在那一格 */
+export function jumpTo(pos: string, readOnly = false) {
+  const el = document.querySelector<HTMLElement>(`[data-pos="${CSS.escape(pos)}"]`)
+  if (!el) return
+  el.scrollIntoView({ block: 'center' })
+  const input = readOnly
+    ? null
+    : el.querySelector<HTMLElement>('.more input:not([type=radio])') ||
+      el.querySelector<HTMLElement>('input:checked') ||
+      el.querySelector<HTMLElement>('input, textarea, select, .tick')
+  if (!input) el.tabIndex = -1
+  ;(input || el).focus({ preventScroll: true })
+}

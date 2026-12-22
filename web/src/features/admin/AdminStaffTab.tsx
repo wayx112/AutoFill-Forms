@@ -61,11 +61,9 @@ export function AdminStaffTab() {
 
   const roleBadgeCls = (r: string) => {
     const i = ri(r)
-    if (i === 0) return 'bg-[#a8464c] text-white'
-    if (i === 1) return 'bg-[#e07b7f] text-[#1a1716]'
-    if (i === 2) return 'bg-[#f5a65b] text-[#1a1716]'
-    if (i === 3) return 'bg-[var(--lime)] text-[var(--ink)]'
-    if (i === 4) return 'bg-[var(--okbg)] text-[var(--ok)]'
+    if (i === 0) return 'bg-[var(--accent)] text-[var(--onaccent)]'
+    if (i >= 1 && i <= 3) return 'bg-[var(--fill2)] text-[var(--ink)]'
+    if (i === 4) return 'bg-[var(--fill)] text-[var(--ink)]'
     return 'bg-[var(--soft)] text-[var(--mute)]'
   }
 

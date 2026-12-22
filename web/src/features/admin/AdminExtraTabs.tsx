@@ -133,7 +133,7 @@ export function AdminDutiesTab() {
                   .map((a) => (
                     <span
                       key={a!.row}
-                      className="rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
+                      className="whitespace-nowrap rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
                     >
                       {a!.name}
                     </span>

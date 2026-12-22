@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, formatError, getSession, registerReloginHandler } from '@/api/client'
+import { apiCall, getSession, registerReloginHandler } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
-import { AppHeader } from '@/components/layout/AppHeader'
-import { PageSkeleton } from '@/components/ui/Adaptive'
+import { Shell } from '@/components/layout/Shell'
+import { Fail, Loading, type NavName } from '@/components/ui/kit'
 import { Toaster } from '@/components/ui/toast'
 import { LoginView } from '@/features/auth/LoginView'
 import { TodoView } from '@/features/todo/TodoView'
@@ -18,14 +18,28 @@ function readHash(): string {
   return decodeURIComponent(window.location.hash.replace(/^#/, '')) || 'todo'
 }
 
+const NAV_OF: Record<string, NavName> = {
+  forms: 'forms',
+  form: 'forms',
+  fill: 'forms',
+  rec: 'forms',
+  new: 'forms',
+  review: 'review',
+  overview: 'overview',
+  admin: 'admin',
+}
+
 export default function App() {
   const qc = useQueryClient()
   const [session, setSessionState] = useState<SessionInfo | null>(() => getSession())
   const [reloginResolver, setReloginResolver] = useState<((s: SessionInfo) => void) | null>(null)
   const [route, setRoute] = useState<string>(readHash)
-  const [fromOverview, setFromOverview] = useState(false)
   const [reviewCount, setReviewCount] = useState(0)
   const [offline, setOffline] = useState(() => !navigator.onLine)
+  /** 在這個網頁裡走過幾頁；有走過才能用瀏覽器的上一頁 */
+  const depth = useRef(0)
+  /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
+  const from = useRef<NavName>('home')
 
   useEffect(() => {
     registerReloginHandler(
@@ -37,7 +51,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const onHash = () => setRoute(readHash())
+    const onHash = () => {
+      setRoute(readHash())
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
     const onOff = () => setOffline(true)
     const onOn = () => setOffline(false)
     window.addEventListener('hashchange', onHash)
@@ -50,31 +67,37 @@ export default function App() {
     }
   }, [])
 
-  const navigate = useCallback((hash: string, viaOverview?: boolean) => {
-    setFromOverview(!!viaOverview)
+  const navigate = useCallback((hash: string) => {
     const clean = hash.replace(/^#/, '') || 'todo'
-    if (window.location.hash.slice(1) !== clean) {
+    if (readHash() !== clean) {
+      depth.current++
       window.location.hash = clean
-    } else {
-      setRoute(clean)
     }
-    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
+  const goBack = useCallback((fallback: string) => {
+    if (depth.current > 0) {
+      depth.current--
+      window.history.back()
+    } else {
+      window.location.hash = fallback
+    }
   }, [])
 
   const bootQuery = useQuery({
     queryKey: ['boot', session?.token],
     queryFn: () => apiCall<BootData>('boot', true),
     enabled: !!session,
+    // 登入過期、同一個人重新登入時，畫面留在原地，填到一半的內容才不會不見
+    placeholderData: (prev) => (prev && prev.who.id === session?.id ? prev : undefined),
   })
+  const boot = bootQuery.data
 
   useEffect(() => {
-    if (bootQuery.data) {
-      document.body.classList.toggle('roomy', !!bootQuery.data.opts?.roomy)
-      if (bootQuery.data.todo?.reviews != null) {
-        setReviewCount(bootQuery.data.todo.reviews)
-      }
-    }
-  }, [bootQuery.data])
+    if (!boot) return
+    document.body.classList.toggle('roomy', !!boot.opts?.roomy)
+    if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
+  }, [boot])
 
   if (!session) {
     return (
@@ -92,32 +115,14 @@ export default function App() {
 
   const parts = route.split('/')
   const head = parts[0] || 'todo'
-  const activeTab =
-    ({
-      todo: 'todo',
-      forms: 'forms',
-      form: 'forms',
-      fill: 'forms',
-      rec: 'forms',
-      new: 'forms',
-      review: 'review',
-      overview: 'overview',
-      admin: 'admin',
-    } as Record<string, string>)[head] || 'todo'
+  const inner = ['form', 'fill', 'rec', 'new'].includes(head)
+  if (!inner) from.current = NAV_OF[head] || 'home'
+  const current = inner ? from.current : NAV_OF[head] || 'home'
 
-  const boot = bootQuery.data
-
-  function renderMain(b: BootData) {
-    if (head === 'forms') return <FormsView boot={b} onNavigate={(h) => navigate(h)} />
+  function page(b: BootData) {
+    if (head === 'forms') return <FormsView boot={b} sub={parts[1]} onNavigate={navigate} />
     if (head === 'form' && parts[1]) {
-      return (
-        <FormDetailView
-          boot={b}
-          formNo={parts[1]}
-          fromOverview={fromOverview}
-          onNavigate={(h) => navigate(h)}
-        />
-      )
+      return <FormDetailView boot={b} formNo={parts[1]} onNavigate={navigate} onBack={goBack} />
     }
     if (head === 'fill' || head === 'new' || head === 'rec') {
       const target: RecordQueryTarget =
@@ -128,69 +133,57 @@ export default function App() {
             : parts.length >= 4
               ? { no: parts[1], cycle: parts[2], label: parts[3] }
               : { no: parts[1], pa: parts[2] }
-      return <RecordView boot={b} target={target} onNavigate={(h) => navigate(h)} />
+      return <RecordView boot={b} target={target} onBack={goBack} />
     }
-    if (head === 'review') {
+    if (head === 'review' && b.can.review) {
       return (
-        <ReviewView
-          sub={parts[1]}
-          onNavigate={(h) => navigate(h)}
-          onReviewCount={setReviewCount}
-        />
+        <ReviewView boot={b} sub={parts[1]} onNavigate={navigate} onBack={goBack} onReviewCount={setReviewCount} />
       )
     }
-    if (head === 'overview') {
-      return <OverviewView boot={b} onNavigate={(h, ov) => navigate(h, ov)} />
-    }
-    if (head === 'admin') {
+    if (head === 'overview' && b.can.overview) return <OverviewView boot={b} onNavigate={navigate} />
+    if (head === 'admin' && b.can.admin) {
       return (
         <AdminView
+          boot={b}
           sub={parts[1]}
-          today={b.today}
-          onNavigate={(h) => navigate(h)}
+          onNavigate={navigate}
+          onBack={goBack}
           onOptsChanged={() => void bootQuery.refetch()}
         />
       )
     }
-    return (
-      <TodoView
-        boot={b}
-        initialTodo={b.todo}
-        onNavigate={(h) => navigate(h)}
-        onReviewCount={setReviewCount}
-      />
-    )
+    return <TodoView boot={b} initialTodo={b.todo} onNavigate={navigate} onReviewCount={setReviewCount} />
   }
 
   return (
-    <div className="relative isolate min-h-dvh bg-[var(--bg)] text-[var(--ink)]">
-      {boot && (
-        <AppHeader
+    <>
+      {boot ? (
+        <Shell
           boot={boot}
-          activeTab={activeTab}
+          current={current}
           reviewCount={reviewCount}
           offline={offline}
-          onNavigate={(h) => navigate(h)}
+          onNavigate={navigate}
           onLogout={() => {
             qc.clear()
             setSessionState(null)
           }}
-        />
+        >
+          <div key={head === 'review' ? 'review' : route} className={`af-enter wrap ${['review', 'admin'].includes(head) ? 'wide' : ''}`}>
+            {page(boot)}
+          </div>
+        </Shell>
+      ) : (
+        <div className="main">
+          <div className="wrap">
+            {bootQuery.error ? (
+              <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
+            ) : (
+              <Loading />
+            )}
+          </div>
+        </div>
       )}
-
-      <main className="w-full px-[var(--gutter)] pt-4 pb-24 sm:pt-6">
-        {bootQuery.isLoading ? (
-          <PageSkeleton />
-        ) : bootQuery.error || !boot ? (
-          <div className="rounded-2xl bg-[var(--coralbg)] p-5 text-[var(--coral)]">
-            {formatError(bootQuery.error)}
-          </div>
-        ) : (
-          <div key={head === 'admin' ? 'admin' : head === 'review' ? 'review' : route} className="af-enter">
-            {renderMain(boot)}
-          </div>
-        )}
-      </main>
 
       {reloginResolver && (
         <LoginView
@@ -205,6 +198,6 @@ export default function App() {
       )}
 
       <Toaster />
-    </div>
+    </>
   )
 }
