@@ -75,6 +75,8 @@ test('Worker：同時送很多次、換大小寫也只能試 10 次；登入成�
   for (let i = 0; i < 40; i++) await login('nobody', 'x', '9.9.9.9');          // 只有前 10 次算在來源的次數裡
   for (let i = 0; i < 289; i++) await login('nobody' + i, 'x', '9.9.9.9');
   assert.ok((await login('admin', 'pass1234', '9.9.9.9')).res, '只錯了 299 次');
+  const rush = await Promise.all(Array.from({ length: 3 }, () => login('admin', 'pass1234', '9.9.9.9')));
+  assert.ok(rush.every(x => x.res), '交班時很多人同時登入不會互相擋到：' + rush.map(x => x.code));
   await login('last', 'x', '9.9.9.9');
   assert.strictEqual((await login('admin', 'pass1234', '9.9.9.9')).code, 'locked');
   // 鎖住時，管理員重設後可以馬上用新代碼登入；代碼同時亂猜也只比對 5 次

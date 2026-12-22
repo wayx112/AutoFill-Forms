@@ -81,16 +81,20 @@ const TRY_MS = 600000, TRY_MAX = 10, TRY_MAX_IP = 300;
 /** 帳號的固定寫法，當計次的鍵：再整理一次也不會變，同一個帳號不能換寫法（例如「chu @x」）多試。 */
 const cleanId = x => String(x == null ? '' : x).split('@')[0].slice(0, 60).trim().toLowerCase();
 /** 登入前先在 D1 記一次再比對密碼。計數是一句 SQL，同時送很多次也不會少算。
- *  10 分鐘內超過 max 次就擋下；到達上限時重新起算 10 分鐘。 */
+ *  回傳 10 分鐘內是否還在 max 次以內；到達上限時重新起算 10 分鐘。 */
 async function countTry(db, k, max) {
   const now = Date.now();
   const r = await db.prepare(`INSERT INTO kv (k, v, exp) VALUES (?1, '1', ?2) ON CONFLICT (k) DO UPDATE SET
     v = CASE WHEN exp > ?3 THEN CAST(CAST(v AS INTEGER) + 1 AS TEXT) ELSE '1' END,
     exp = CASE WHEN exp > ?3 AND CAST(v AS INTEGER) <> ?4 - 1 THEN exp ELSE ?2 END
     RETURNING v`).bind(k, now + TRY_MS, now, max).first();
-  if (Number(r.v) > max) throw new Error('locked');
+  return Number(r.v) <= max;
 }
-const uncount = (db, k) => db.prepare('UPDATE kv SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ?').bind(k).run();
+/** 同一個來源錯太多次就先擋下。整個機構共用一個對外 IP，所以只算真的登入失敗的，成功和已鎖住的重試不算。 */
+async function checkIp(db, k) {
+  const r = await db.prepare('SELECT v FROM kv WHERE k = ? AND exp > ?').bind(k, Date.now()).first();
+  if (r && Number(r.v) >= TRY_MAX_IP) throw new Error('locked');
+}
 const clearTry = (db, id) => db.prepare('DELETE FROM kv WHERE k = ?').bind('try:' + id).run();
 
 /** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
@@ -106,9 +110,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     args[0] = cleanId(args[0]);
     if (!use.counted) {                                           // 因 STALE 重做時不重複計次
       use.counted = true;
-      // 整個機構共用一個對外 IP：登入成功、或帳號已鎖住的重試，不算在來源的次數裡
-      await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP);
-      try { await countTry(env.DB, 'try:' + args[0], TRY_MAX); } catch (e) { await uncount(env.DB, 'tryip:' + ip); throw e; }
+      await checkIp(env.DB, 'tryip:' + ip);
+      if (!await countTry(env.DB, 'try:' + args[0], TRY_MAX)) throw new Error('locked');
     }
     // 登入失敗也要往下寫回：代碼錯誤次數、作廢、修改紀錄都在這裡面
     try { res = gas.callPublic(fn, args); } catch (e) { err = e; }
@@ -126,8 +129,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補
   try { ch = await book.commit(); } catch (e) { if (!(viaGas && isStale(e))) throw e; }
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
-  if (err) throw err;
-  if (use.counted) { await clearTry(env.DB, args[0]); await uncount(env.DB, 'tryip:' + ip); }
+  if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
+  if (use.counted) await clearTry(env.DB, args[0]);
   // 重設密碼或發新代碼後，本人可以馬上登入，不用等 10 分鐘
   if (fn === 'issueFirstCode' || fn === 'resetToFirstLogin') await clearTry(env.DB, res.id);
   else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));
