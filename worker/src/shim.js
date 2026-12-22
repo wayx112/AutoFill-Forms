@@ -14,7 +14,6 @@ const norm = h => String(h).replace(/\s+/g, '');
 
 /** 讀取之後資料被別的呼叫改過：這次全部不寫，由 index.js 用最新資料重做一次。 */
 export const STALE = 'stale_write';
-const LOGIN_FAILS = /^c:lf_/;
 
 class Row {
   constructor(orig, vals, raw) { this.orig = orig; this.vals = vals; this.raw = raw; this.dirty = false; this.bigDirty = false; }
@@ -83,7 +82,7 @@ export class Book {
     const [rs, hs, kv] = await db.batch([
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(full)}) ORDER BY sheet, r`).bind(...full),
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(heads)}) AND r = 1`).bind(...heads),
-      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL OR exp > ?').bind(Date.now())
+      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL')      // 有到期時間的是登入次數，這裡用不到
     ]);
     full.concat(heads).forEach(n => this.sheets.set(n, new Sheet(n)));
     rs.results.concat(hs.results).forEach(x => {
@@ -93,6 +92,9 @@ export class Book {
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
+    // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
+    const rec = this.sheets.get(REC);
+    if (rec.rows[0] && !rec.bigIdx().length) BIG.forEach(b => rec.set(1, rec.getLastColumn() + 1, b));
     return this;
   }
   /** 填寫紀錄的內容欄：只讀這些表單的。 */
@@ -135,13 +137,8 @@ export class Book {
       setProperty: (k, v) => { book.kvSet.set(k, String(v)); return props; },
       deleteProperty: k => { book.kvSet.set(k, null); return props; }
     };
-    // 快取：只有登入失敗次數（lf_）需要跨呼叫保存，存在 kv（有到期時間）；其他快取在這裡不需要（資料已在記憶體）
-    const cache = {
-      get: k => (/^lf_/.test(k) ? props.getProperty('c:' + k) : null),
-      put: (k, v, ttl) => { if (/^lf_/.test(k)) { book.kvSet.set('c:' + k, String(v)); book.kvExp = Object.assign(book.kvExp || {}, { ['c:' + k]: Date.now() + (ttl || 600) * 1000 }); } },
-      remove: k => { if (/^lf_/.test(k)) book.kvSet.set('c:' + k, null); },
-      getAll: () => ({}), putAll: () => {}, removeAll: () => {}
-    };
+    // 快取在這裡不需要：資料已在記憶體，登入錯誤次數由 index.js 的 countTry 記在 D1
+    const cache = { get: () => null, put: () => {}, remove: () => {}, getAll: () => ({}), putAll: () => {}, removeAll: () => {} };
     const pad = n => String(n).padStart(2, '0');
     const bytes = b => (typeof b === 'string' ? Buffer.from(b, 'utf8') : Buffer.from(b.map(x => (x + 256) % 256)));
     const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
@@ -178,7 +175,8 @@ export class Book {
   // ---------- 寫回 D1 ----------
   rowSql(sh, row) {
     const idx = sh.bigIdx(), v = row.vals.map(enc);
-    if (sh.name !== REC || !idx.length) return { v: JSON.stringify(v), big: null, k2: null };
+    // 標題列不拆：「內容」這幾個欄名清掉的話，下次就認不出內容欄，讀出來會是空白
+    if (sh.name !== REC || !idx.length || row === sh.rows[0]) return { v: JSON.stringify(v), big: null, k2: null };
     const head = sh.rows[0].vals.map(norm), noCol = head.indexOf('表單序號');
     const big = idx.map(i => (v[i] == null ? '' : v[i]));
     idx.forEach(i => { if (i < v.length) v[i] = null; });
@@ -186,11 +184,11 @@ export class Book {
   }
   /**
    * 寫入前的檢查，和寫入放在同一個 batch（D1 的 batch 是一筆交易，其中一句失敗就全部不寫）。
-   * D1 沒有 LockService 那種鎖，所以用比對代替：要改或刪的列必須和讀進來時一樣、要新增列的表不能多出別的列、
-   * 登入失敗次數不能被別的呼叫加過。不符合時故意違反 kv.v 的 NOT NULL，讓整批取消。
+   * D1 沒有 LockService 那種鎖，所以用比對代替：要改或刪的列必須和讀進來時一樣、要新增列的表不能多出別的列。
+   * 不符合時故意違反 kv.v 的 NOT NULL，讓整批取消。
    */
   guards() {
-    const db = this.db, old = [], max = [], fails = [];
+    const db = this.db, old = [], max = [];
     for (const sh of this.sheets.values()) {
       if (APPEND.indexOf(sh.name) >= 0) continue;                 // 只附加的紀錄表：同時寫也不會互蓋
       sh.deleted.forEach(d => old.push([sh.name, d.orig, d.raw]));
@@ -201,12 +199,10 @@ export class Book {
       });
       if (added) max.push([sh.name, sh.loaded]);
     }
-    for (const k of this.kvSet.keys()) if (LOGIN_FAILS.test(k)) fails.push([k, this.kv.get(k) || '']);
     const stop = "INSERT INTO kv (k, v) SELECT '_guard', NULL WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE ";
     const at = i => `json_extract(j.value, '$[${i}]')`, st = [];
     if (old.length) st.push(db.prepare(`${stop} NOT EXISTS (SELECT 1 FROM rows WHERE sheet = ${at(0)} AND r = ${at(1)} AND v = ${at(2)} AND (${at(3)} IS NULL OR big = ${at(3)})))`).bind(JSON.stringify(old)));
     if (max.length) st.push(db.prepare(`${stop} (SELECT COALESCE(MAX(r), 0) FROM rows WHERE sheet = ${at(0)}) <> ${at(1)})`).bind(JSON.stringify(max)));
-    if (fails.length) st.push(db.prepare(`${stop} COALESCE((SELECT v FROM kv WHERE k = ${at(0)} AND (exp IS NULL OR exp > ?)), '') <> ${at(1)})`).bind(JSON.stringify(fails), Date.now()));
     return st;
   }
   /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
@@ -240,10 +236,9 @@ export class Book {
           .bind(sh.name, x.v, x.big, x.k2, sh.name));
       });
     }
-    const exp = this.kvExp || {};
     for (const [k, v] of this.kvSet) {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
-      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind(k, v, exp[k] || null));
+      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
     }
     if (st.length) {
       try { await db.batch(this.guards().concat(st)); }
@@ -288,7 +283,9 @@ export async function mirrorOps(db, ch) {
     }
     ops.push({ t: 'rows', sheet: REC, head: h, put, del: ch.recDel });
   }
-  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n] }));
+  // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
+  const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
+  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n].map(r => r.map(text)) }));
   return ops;
 }
 function splitRow(sheet, v, idx, noCol) {

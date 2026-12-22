@@ -332,10 +332,14 @@ function saveAccount(o) {
       if (pw && (cur.hash || cur.plain)) need_('staff.password');
       // 舊版前端只認得一個職位：職位沒改時，保留原本的全部職位
       if (!Array.isArray(o.roles) && given.length === 1 && given[0] === cur.role) given = cur.roles;
-    } else {
-      if (row && o.rev) conflict_();                              // 原本那一列已經不在了，不要變成新增
-      row = 0;
+    } else if (row) {                                             // 原本那一列已經不在了，不要變成新增
+      if (o.rev) conflict_();
+      throw new Error('no_account');
     }
+    // 職務決定能填、能審哪些表，所以要有「管理職務負責人」才能改（不然可以改自己的職務拿到別的表）
+    var titles = o.titles == null ? null : splitTitles_(o.titles).join('、');
+    if (titles === (cur ? cur.titles.join('、') : '')) titles = null;
+    if (titles != null) need_('duties.manage');
     if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
     var next = given.length ? given : cur ? cur.suggest : [];      // 職位留空＝照「建議系統職位」
     checkNewRoles_(next, cur ? cur.roles : []);
@@ -351,10 +355,10 @@ function saveAccount(o) {
     put('系統職位', given.join('、'));
     put('Email', email);
     put('在職', o.on === false ? '否' : '是');
-    if (o.titles != null) {
+    if (titles != null) {
       var tc = dutyColOf_(t);
       if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
-      t.sh.getRange(row, tc).setNumberFormat('@').setValue(splitTitles_(o.titles).join('、'));
+      t.sh.getRange(row, tc).setNumberFormat('@').setValue(titles);
     }
     if (pw) {
       var salt = Utilities.getUuid().replace(/-/g, '');

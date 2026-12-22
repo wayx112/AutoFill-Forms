@@ -231,7 +231,9 @@ var LOG_SHEET = '修改紀錄';
 function log_(action, target, detail) {
   try {
     var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
-    t.sh.appendRow([now_(), SESSION_ ? SESSION_.id : '(系統)', SESSION_ ? SESSION_.name : '', action, target, String(detail || '').slice(0, 2000)]);
+    // 對象、說明可能是外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，試算表才不會執行
+    var text = function (v, n) { v = String(v || '').slice(0, n); return /^['=+-]/.test(v) ? "'" + v : v; };
+    t.sh.appendRow([now_(), SESSION_ ? SESSION_.id : '(系統)', SESSION_ ? SESSION_.name : '', action, text(target, 300), text(detail, 2000)]);
   } catch (e) {}
 }
 function getLog(n) {

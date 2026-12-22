@@ -45,13 +45,13 @@ async function startWorker() {
   const ids = { 許泰彬: 'admin', 朱淑靜: 'chu', 王又生: 'wang' };
   const staff = STAFF.filter(r => r.length > 1).map((r, i) => r.concat(i ? [ids[r[0]] || '', ids[r[0]] ? 'pass1234' : ''] : ['帳號', '密碼']));
   await applyOps(env.DB, [{ t: 'grid', sheet: '員工', grid: staff }, { t: 'grid', sheet: '表單清單', grid: FORMS }]);
-  const post = async q => {
-    const req = new Request('https://api.example/', { method: 'POST', body: JSON.stringify(q) });
+  const post = async (q, ip) => {
+    const req = new Request('https://api.example/', { method: 'POST', headers: { 'CF-Connecting-IP': ip || '1.1.1.1' }, body: JSON.stringify(q) });
     const res = await worker.fetch(req, env, { waitUntil: p => pending.push(p) });
     return res.json();
   };
   const settle = async () => { while (pending.length) await pending.shift(); };
-  return { post, settle };
+  return { post, settle, env };
 }
 
 test('Worker：登入錯 10 次會鎖住（失敗次數要寫回 D1）', { skip: !DatabaseSync }, async () => {
@@ -59,6 +59,58 @@ test('Worker：登入錯 10 次會鎖住（失敗次數要寫回 D1）', { skip:
   for (let i = 0; i < 10; i++) assert.strictEqual((await post({ fn: 'login', params: { id: 'wang', pw: 'nope' } })).code, 'bad_login');
   assert.strictEqual((await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).code, 'locked');
   assert.ok((await post({ fn: 'login', params: { id: 'chu', pw: 'pass1234' } })).res.token, '別的帳號不受影響');
+  await settle();
+});
+
+test('Worker：同時送很多次、換大小寫也只能試 10 次；登入成功清掉次數；同一來源錯太多只擋那個來源', { skip: !DatabaseSync }, async t => {
+  const { post, settle } = await startWorker();
+  const login = (id, pw, ip) => post({ fn: 'login', params: { id, pw } }, ip);
+  for (let i = 0; i < 9; i++) await login('wang', 'nope');
+  assert.ok((await login('wang', 'pass1234')).res, '錯 9 次還能登入');
+  for (let i = 0; i < 9; i++) assert.strictEqual((await login('wang', 'nope')).code, 'bad_login', '成功後重新計次');
+  const tries = await Promise.all(Array.from({ length: 40 }, (_, i) => login(['chu', ' CHU', 'chu@x.tw', 'chu' + ' '.repeat(i) + '@x', 'chu' + ' '.repeat(57) + i][i % 5], 'nope' + i)));
+  assert.strictEqual(tries.filter(x => x.code === 'bad_login').length, 10);
+  assert.strictEqual(tries.filter(x => x.code === 'locked').length, 30);
+  assert.strictEqual((await login('chu @x', 'pass1234')).code, 'locked');
+  for (let i = 0; i < 40; i++) await login('nobody', 'x', '9.9.9.9');          // 只有前 10 次算在來源的次數裡
+  for (let i = 0; i < 289; i++) await login('nobody' + i, 'x', '9.9.9.9');
+  assert.ok((await login('admin', 'pass1234', '9.9.9.9')).res, '只錯了 299 次');
+  await login('last', 'x', '9.9.9.9');
+  assert.strictEqual((await login('admin', 'pass1234', '9.9.9.9')).code, 'locked');
+  // 鎖住時，管理員重設後可以馬上用新代碼登入；代碼同時亂猜也只比對 5 次
+  const tok = (await login('admin', 'pass1234')).res.token;
+  for (let i = 0; i < 12; i++) await login('wang', 'nope');
+  const first = (code, id) => post({ fn: 'firstLogin', params: { id: id || 'wang', code, pw: 'newpass1' } });
+  const c1 = (await post({ fn: 'resetToFirstLogin', tok, params: { ref: 'wang' } })).res.code;
+  assert.ok((await first(c1)).res, '重設後馬上可以登入');
+  const c2 = (await post({ fn: 'resetToFirstLogin', tok, params: { ref: 'wang' } })).res.code;
+  await Promise.all(Array.from({ length: 9 }, () => first(c2 === '0000' ? '1111' : '0000')));
+  assert.strictEqual((await first(c2)).code, 'wrong_code', '代碼已作廢');
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 601000);
+  assert.ok((await login('chu', 'pass1234')).res, '10 分鐘後可以再登入');
+  await settle();
+});
+
+test('Worker：存檔後重新打開、再存一次，內容都還在', { skip: !DatabaseSync }, async () => {
+  const { post, settle, env } = await startWorker();
+  const tok = (await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).res.token;
+  const label = (await post({ fn: 'boot', tok, params: {} })).res.today;
+  const save = o => post({ fn: 'saveRecord', tok, params: { no: '211', cycle: '每日', label, action: 'draft', ...o } });
+  const rec = (await save({ data: { time: '08:00' } })).res.rec;
+  const again = (await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res;
+  assert.strictEqual(again.data.time, '08:00');
+  const next = await save({ id: rec.id, rev: again.rec.rev, data: { time: '09:00' } });
+  assert.ok(next.res, JSON.stringify(next));
+  assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
+  const head = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
+  const names = ['內容', '內容2', '內容3', '內容4'];
+  assert.deepStrictEqual(head.filter(x => /^內容/.test(String(x))), names);
+  // 舊版已經把標題列的內容欄名清掉的資料庫：打開就補回原位，之前存的內容讀得到
+  const broken = JSON.stringify(head.map(x => (names.includes(x) ? null : x)));
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(broken).run();
+  assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
+  assert.deepStrictEqual(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v), head);
   await settle();
 });
 

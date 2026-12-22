@@ -77,7 +77,7 @@
 | 分頁 | fn（params） | 權限 |
 | --- | --- | --- |
 | 人員 | `listStaffPage`、`listAccounts` | `staff.view` |
-| | `saveAccount(row, rev, id, name, title, dept, campus, titles, roles[], email, on, pw)` | `staff.edit` |
+| | `saveAccount(row, rev, id, name, title, dept, campus, titles, roles[], email, on, pw)` | `staff.edit`；改 `titles` 另外要 `duties.manage` |
 | | `issueFirstCode(ref)`，`ref`＝列號（數字）或帳號（文字） | `staff.edit` |
 | | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw` 改別人已設定的密碼 | `staff.password` |
 | 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
@@ -87,7 +87,13 @@
 | 操作紀錄 | `getLog(n)` | `logs.view` |
 | 系統設定 | `getSettings`、`saveSettings(rev, …)`、`syncCalendar`、`installTriggers` | `settings.manage` |
 | 職位權限 | `getPerms`、`savePerms(rev, grant)` | `perms.manage`（只有系統管理員） |
-| 資料庫連線 | `connectWorker(url, key)` | `perms.manage` |
+| 資料庫連線 | `connectWorker({ url, key })` | `perms.manage` |
+
+人員頁的規則：
+
+- 系統管理員可以改任何人。其他有 `staff.edit` 的人只能改自己，和職位比自己低、權限也不超過自己的人，否則回 `forbidden`；新給的職位也要比自己低，否則回 `role_too_high`。
+- `roles` 送空陣列不是「沒有職位」，而是照員工表的「建議系統職位」欄。要停用帳號請用 `on: false`。
+- 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
 
 表單頁需要人員名單時用 `listDuties` 的 `staff`。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
 

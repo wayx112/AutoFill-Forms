@@ -102,6 +102,66 @@ test('有「修改人員」權限的人不能幫自己升級、不能動上級�
   assert.strictEqual(edit('lee', { email: 'old@example.com' }), 'conflict', '用舊的 rev 再存一次');
 });
 
+test('有「修改人員」權限的人：不能改自己或別人的職務、不能動同級、不能拿到對方才有的權限', () => {
+  const s = setup();
+  setPerms(s, '管理員', ['staff.view', 'staff.edit', 'staff.password']);
+  const find = id => s.ok('admin', 'listAccounts', {}).find(a => a.id === id);
+  const edit = (id, o) => { const a = find(id); return s.call('boss', 'saveAccount', Object.assign({ row: a.row, rev: a.rev, id, name: a.name, roles: a.roles, titles: a.titles, on: true }, o)).code; };
+  assert.strictEqual(edit('boss', { titles: '護理師' }), 'forbidden', '改自己的職務');
+  assert.strictEqual(edit('lee', { titles: '會計' }), 'forbidden', '改別人的職務');
+  assert.strictEqual(s.call('boss', 'saveAccount', { id: 'new1', name: '新人', roles: ['填寫者'], titles: '護理師', on: true }).code, 'forbidden');
+  assert.strictEqual(edit('boss', { email: 'boss@example.com' }), undefined, '職務沒改就可以存自己的資料');
+  assert.strictEqual(edit('lee', { roles: ['管理員'] }), 'role_too_high', '不能給和自己同級的職位');
+  // 朱淑靜改成管理員：和 boss 同級
+  const chu = find('chu');
+  s.ok('admin', 'saveAccount', { row: chu.row, rev: chu.rev, id: 'chu', name: chu.name, roles: ['管理員'], on: true });
+  assert.strictEqual(edit('chu', { on: false }), 'forbidden');
+  assert.strictEqual(s.call('boss', 'resetToFirstLogin', { ref: 'chu' }).code, 'forbidden');
+  assert.ok(s.ok('boss', 'resetToFirstLogin', { ref: 'wang' }).code);
+  // 填寫者有管理員沒有的權限時，管理員不能重設他的密碼
+  setPerms(s, '填寫者', ['logs.view']);
+  assert.strictEqual(s.call('boss', 'resetToFirstLogin', { ref: 'lee' }).code, 'forbidden');
+  // 系統管理員之間可以互改
+  const boss = find('boss');
+  s.ok('admin', 'saveAccount', { row: boss.row, rev: boss.rev, id: 'boss', name: boss.name, roles: ['系統管理員'], on: true });
+  assert.ok(s.ok('boss', 'saveAccount', { row: find('admin').row, id: 'admin', name: find('admin').name, roles: ['系統管理員'], email: 'a@example.com', on: true }));
+});
+
+test('看不到的表：打開、列表、存檔、審核、刪除、上傳、輸出都會擋', () => {
+  const s = setup();
+  const today = s.h.run('today_()'), key = { no: '211', cycle: '每日', label: today };       // 李婕瑀和這張表無關
+  const rec = s.ok('wang', 'saveRecord', { ...key, data: { time: '08:00' }, action: 'draft' }).rec;
+  const no = (fn, params) => assert.strictEqual(s.call('lee', fn, params).code, 'forbidden', fn);
+  no('openForm', { no: '211' });
+  no('listRecords', { no: '211' });
+  no('newRecord', { no: '211' });
+  no('openRecord', { id: rec.id });
+  no('openRecord', key);
+  no('saveRecord', { ...key, data: {}, action: 'draft' });
+  no('saveRecord', { id: rec.id, data: {}, action: 'draft' });
+  no('saveRecord', { id: rec.id, data: {}, action: 'coedit' });
+  no('reviewRecord', { id: rec.id, ok: true });
+  no('reviewRecord', { id: rec.id, ok: 'comment', comment: 'x' });
+  no('deleteRecord', { id: rec.id });
+  no('uploadFile', { no: '211', name: 'a.png', type: 'image/png', b64: 'AAAA' });
+  no('exportRecord', { id: rec.id, fmt: 'PDF' });
+  no('exportMonth', { no: '211', ym: today.slice(0, 7), fmt: 'PDF' });
+  assert.deepStrictEqual(s.ok('lee', 'reviewQueue', {}), []);
+  assert.ok(!s.ok('lee', 'listForms', {}).some(f => f.no === '211'));
+});
+
+test('人員那一列已經不在時不會變成新增；body 不是物件、帳號像公式都不會出事', () => {
+  const s = setup();
+  const n = s.ok('admin', 'listAccounts', {}).length;
+  assert.strictEqual(s.call('admin', 'saveAccount', { row: 99, id: 'ghost', name: '不存在', roles: ['填寫者'], on: true }).code, 'no_account');
+  assert.strictEqual(s.ok('admin', 'listAccounts', {}).length, n);
+  [null, 5, 'x'].forEach(q => assert.strictEqual(s.post(q).code, 'bad_request'));
+  const rows = [], sh = (s.h.sheets['修改紀錄'] = s.h.sheets['修改紀錄'] || s.h.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet('修改紀錄')), add = sh.appendRow;
+  sh.appendRow = v => { rows.push(v); add.call(sh, v); };
+  s.post({ fn: 'login', params: { id: '=importxml("x")', pw: 'x' } });
+  assert.strictEqual(rows[0][4], '\'=importxml("x")');
+});
+
 test('一人多職位：權限取聯集；至少保留一位系統管理員', () => {
   const s = setup();
   const lee = s.ok('admin', 'listAccounts', {}).find(a => a.id === 'lee');

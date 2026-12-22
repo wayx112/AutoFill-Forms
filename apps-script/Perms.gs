@@ -80,14 +80,19 @@ function myPerms_() {
   return o;
 }
 
-/** 只能動等級不高於自己的帳號。 */
-function needRank_(a) { if (a.level > SESSION_.level) throw new Error('forbidden'); }
-/** 新給的職位不能高於自己，也不能帶有自己沒有的權限（避免有「修改人員」的人幫自己升級）。原本就有的職位不算。 */
+function isTop_() { return SESSION_.roles.indexOf(TOP_ROLE) >= 0; }
+/** 這些職位裡有沒有自己沒有的權限。 */
+function hasMore_(roles) { return PERMS_.some(function (p) { return permits_(roles, p.key) && !can_(p.key); }); }
+/** 系統管理員可以動任何帳號；其他人只能動自己，和職位比自己低、權限也不超過自己的帳號（不然重設對方密碼就能用對方的權限）。 */
+function needRank_(a) {
+  if (isTop_() || a.id && a.id === SESSION_.id) return;
+  if (a.level >= SESSION_.level || hasMore_(a.roles)) throw new Error('forbidden');
+}
+/** 系統管理員以外的人，新給的職位要比自己低，也不能帶有自己沒有的權限（避免幫自己升級）。原本就有的職位不算。 */
 function checkNewRoles_(next, had) {
-  var g = grants_();
+  if (isTop_()) return;
   next.forEach(function (r) {
-    if (had.indexOf(r) >= 0) return;
-    if (LV[r] > SESSION_.level || PERMS_.some(function (p) { return g[r][p.key] && !can_(p.key); })) throw new Error('role_too_high');
+    if (had.indexOf(r) < 0 && (LV[r] >= SESSION_.level || hasMore_([r]))) throw new Error('role_too_high');
   });
 }
 

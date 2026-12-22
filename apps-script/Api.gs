@@ -61,9 +61,9 @@ function apiTable_() { return {
   saveFormConfig: { run: saveFormConfig, perm: 'forms.manage' },
   addFormItem: { run: addFormItem, perm: 'forms.manage' },
   deleteFormItem: { run: deleteFormItem, perm: 'forms.delete' },
-  getFieldRules: { run: getFieldRules, p: ['no'], perm: 'forms.manage' },
+  getFieldRules: { run: getFieldRules, p: ['no'], read: 1, perm: 'forms.manage' },
   saveFieldRules: { run: saveFieldRules, perm: 'forms.manage' },
-  getFormSchema: { run: getFormSchema, p: ['no'], perm: 'forms.manage' },
+  getFormSchema: { run: getFormSchema, p: ['no'], read: 1, perm: 'forms.manage' },
   saveFormSchema: { run: saveFormSchema, perm: 'forms.manage' },
   uploadTemplate: { run: uploadTemplate, perm: 'forms.manage' },
   parseTemplateSchema: { run: parseTemplateSchema, p: ['no'], perm: 'forms.manage' },
@@ -119,6 +119,7 @@ function doPost(e) {
   var out;
   try {
     var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (!q || typeof q !== 'object') throw new Error('bad_request');
     if (q.key) out = syncPost_(q);
     else {
       var fn = String(q.fn || ''), args = argsOf_(fn, q);
