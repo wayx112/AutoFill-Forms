@@ -105,6 +105,7 @@ function sign_(body) { return Utilities.base64EncodeWebSafe(Utilities.computeHma
 
 /** 公開：帳號密碼登入。成功回傳登入憑證（12 小時有效）；同一帳號錯 10 次鎖 10 分鐘。 */
 function login(id, pw) {
+  closed_();
   id = nid_(id);
   pw = String(pw || '');
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
@@ -209,6 +210,7 @@ function issueCode_(a) {
 }
 /** 公開：首次登入自行設定密碼（驗證 4 位一次性代碼，通過後直接回傳登入憑證；錯 5 次該組代碼作廢，並沿用 10 次鎖定）。 */
 function firstLogin(id, code, newPw) {
+  closed_();
   id = nid_(id);
   code = String(code || '').trim();
   newPw = String(newPw || '');

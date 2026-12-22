@@ -95,8 +95,11 @@ export class Book {
   async loadBig(nos) {
     nos = [...new Set(nos.filter(Boolean).map(String))];
     if (!nos.length) return;
-    const sh = this.sheets.get(REC), idx = sh.bigIdx();
-    if (!idx.length) return;
+    const sh = this.sheets.get(REC);
+    if (!sh.exists()) return;
+    // 舊版清掉的欄名先補回來（位置和 table_ 補欄位時相同），不然升級後第一次打開舊紀錄會是空白
+    if (!sh.bigIdx().length) { const w = sh.getLastColumn(); BIG.forEach((b, i) => sh.set(1, w + 1 + i, b)); }
+    const idx = sh.bigIdx();
     const res = await this.db.prepare(`SELECT r, big FROM rows WHERE sheet = ? AND k2 IN (${nos.map(() => '?').join(',')})`).bind(REC, ...nos).all();
     res.results.forEach(x => {
       const row = sh.rows[x.r - 1];
@@ -168,7 +171,8 @@ export class Book {
   // ---------- 寫回 D1 ----------
   rowSql(sh, row) {
     const idx = sh.bigIdx(), v = row.vals.map(enc);
-    if (sh.name !== REC || !idx.length) return { v: JSON.stringify(v), big: null, k2: null };
+    // 標題列要原樣存：把它的「內容」欄名也抽掉的話，之後就找不到內容欄，打開會是空白
+    if (sh.name !== REC || !idx.length || row === sh.rows[0]) return { v: JSON.stringify(v), big: null, k2: null };
     const head = sh.rows[0].vals.map(norm), noCol = head.indexOf('表單序號');
     const big = idx.map(i => (v[i] == null ? '' : v[i]));
     idx.forEach(i => { if (i < v.length) v[i] = null; });

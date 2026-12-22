@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
-const { FORMS, STAFF } = require('./harness');
+const { load, FORMS, STAFF } = require('./harness');
 
 test('Worker 打包：gas.js 能載入，登入流程能跑', async () => {
   execFileSync(process.execPath, [path.join(__dirname, '../worker/build.cjs')]);
@@ -121,4 +121,61 @@ test('Worker：抄到試算表失敗時，登入失敗不會把待補清單蓋�
   await post('login', ['admin', 'nope']);
   await settle();
   assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k = 'pend'").first(), null);
+});
+
+/** 把 Worker 接到模擬的 Google 端（tests/harness.js）；回傳 Google 端與記下的呼叫。 */
+function linkGas(t, env) {
+  const gas = load({}), sent = [];
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  Object.assign(gas.props, { syncKey: env.SYNC_KEY, workerUrl: 'https://api.example' });
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    sent.push(JSON.parse(o.body));
+    gas.run('0');                                  // 每次呼叫都是新的執行環境
+    return new Response(gas.ctx.doPost({ postData: { contents: o.body } }).s);
+  });
+  return { gas, sent };
+}
+// 2026-12-22 線上 D1 的標題列：「內容」四欄的名稱被清成 null
+const BROKEN = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間', '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要',
+  '', '', '', '', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', null, null, null, null];
+const FIRE = { time: '07:50', who: '許泰彬', items: { gas: { v: '符合', note: '已關閉' } } };
+
+for (const [name, head] of [['還沒有填寫紀錄表', null], ['標題的「內容」欄名已被清掉（線上現況）', BROKEN]]) {
+  test('Worker：存檔後再打開，內容還在，抄到試算表的也是完整內容──' + name, { skip: !DatabaseSync }, async t => {
+    const { post, env, settle } = await startWorker(), { gas } = linkGas(t, env);
+    if (head) await env.DB.prepare("INSERT INTO rows (sheet, r, v) VALUES ('填寫紀錄', 1, ?)").bind(JSON.stringify(head)).run();
+    const call = async (fn, ...args) => { const x = await post(fn, args, tok); assert.ok(!x.err, fn + ' ' + x.err); await settle(); return x.res; };
+    const tok = (await post('login', ['admin', 'pass1234'])).res.token;
+    const { rec: { label } } = await call('openRecord', { no: '211', cycle: '每日' });
+    const { rec: { id }, data } = await call('saveRecord', { no: '211', cycle: '每日', label, data: FIRE, action: 'draft' });
+    assert.strictEqual(data.who, '許泰彬');
+    assert.deepStrictEqual((await call('openRecord', { id })).data, data);
+    // 改一次再開：不會蓋成空白
+    const v2 = Object.assign({}, data, { time: '08:10' });
+    await call('saveRecord', { id, data: v2, action: 'draft' });
+    assert.deepStrictEqual((await call('openRecord', { no: '211', cycle: '每日', label })).data, v2);
+    // 標題列：四個欄名都在，而且不會重複
+    const H = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
+    ['內容', '內容2', '內容3', '內容4'].forEach(b => assert.strictEqual(H.filter(x => x === b).length, 1, b));
+    // Google 試算表那份
+    const [gh, row] = gas.sheets['填寫紀錄'].d;
+    assert.ok(!gh.includes('null'), gh.join());
+    assert.strictEqual(row[0], id);
+    assert.deepStrictEqual(JSON.parse(row[gh.indexOf('內容')]), v2);
+    // 舊版清掉欄名、但已經有紀錄：升級後第一個動作就是打開它，也要看得到內容
+    const nulls = H.map(x => (/^內容/.test(x) ? null : x));
+    await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(nulls)).run();
+    assert.deepStrictEqual((await call('openRecord', { id })).data, v2);
+    assert.deepStrictEqual(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v), H);
+  });
+}
+
+test('Worker：D1 還沒有資料時，登入帶金鑰轉給 Google 處理', { skip: !DatabaseSync }, async t => {
+  const { post, env, settle } = await startWorker(), { gas, sent } = linkGas(t, env);
+  gas.sheets['員工'] = gas.run("ss_().insertSheet('員工')");
+  STAFF.filter(r => r.length > 1).forEach((r, i) => gas.sheets['員工'].appendRow(r.concat(i ? [r[0] === '許泰彬' ? 'admin' : '', r[0] === '許泰彬' ? 'pass1234' : ''] : ['帳號', '密碼'])));
+  await env.DB.prepare('DELETE FROM rows').run();
+  assert.ok((await post('login', ['admin', 'pass1234'])).res.token);
+  await settle();
+  assert.ok(sent.every(q => q.key === env.SYNC_KEY));
 });

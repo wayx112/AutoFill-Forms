@@ -72,7 +72,8 @@ async function passThrough(env, ctx, q, h) {
     try { await callGas(env, { fn: '_seed' }); } catch (e) { err = errMsg(e); console.log('seed failed', err); }
     await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('seedErr', ?)").bind(err.slice(0, 300)).run();
   })());
-  const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), redirect: 'follow' });
+  // Google 那邊的公開網址已經不收登入和讀寫，要帶同步金鑰轉過去
+  const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: env.SYNC_KEY, fn: '_pass', q }), redirect: 'follow' });
   return new Response(await r.text(), { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Backend': 'gas' }, h) });
 }
 const TRY_MS = 600000, TRY_MAX = 10, TRY_MAX_IP = 300, CODE_MS = 8 * 86400e3, CODE_MAX = 5;
