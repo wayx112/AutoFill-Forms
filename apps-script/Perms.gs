@@ -1,0 +1,162 @@
+/**
+ * 職位權限：每個系統職位能看什麼、做什麼。
+ *
+ * PERMS_ 是全部權限與預設值；系統管理員在「管理 › 職位權限」頁改過的部分存在「設定」工作表的
+ * 「職位權限」一格（JSON，只存和預設不同的項目），所以會跟著既有的同步機制走，不用新增工作表。
+ *   - 系統管理員固定擁有全部權限，不能改（避免把自己鎖在外面）。
+ *   - 一個人可以有多個職位，權限取聯集。不做個人例外。
+ *   - 每次呼叫都重新讀設定判斷；網頁拿到的 perms 只用來決定顯示什麼，不是安全界線。
+ */
+var PERM_SETTING = '職位權限';
+var TOP_ROLE = '系統管理員';
+/** lv＝預設從哪個職位等級開始擁有（等級見 Auth.gs 的 LV）；needs＝必須先有的權限（要排在它前面）；locked＝只有系統管理員。 */
+var PERMS_ = [
+  { key: 'forms.fill', group: '表單與紀錄', label: '填寫自己負責的表單', lv: 1 },
+  { key: 'records.export', group: '表單與紀錄', label: '輸出 PDF／Word', lv: 1 },
+  { key: 'forms.viewAll', group: '表單與紀錄', label: '查看全部表單與紀錄', lv: 3 },
+  { key: 'forms.fillAll', group: '表單與紀錄', label: '填寫全部表單（代填）', lv: 3, needs: 'forms.viewAll' },
+  { key: 'records.editAny', group: '表單與紀錄', label: '修改待複核、已核可的紀錄', lv: 5, needs: 'forms.viewAll' },
+  { key: 'records.deleteAny', group: '表單與紀錄', label: '刪除別人未核可的紀錄', lv: 5, needs: 'forms.viewAll' },
+
+  { key: 'review.do', group: '審核', label: '審核自己督促的表單', lv: 2 },
+  { key: 'review.coedit', group: '審核', label: '審核時代為修改', lv: 2, needs: 'review.do' },
+  { key: 'review.all', group: '審核', label: '審核全部表單', lv: 3, needs: 'review.do' },
+  { key: 'review.historyAll', group: '審核', label: '查看全部審核紀錄', lv: 3, needs: 'review.do' },
+  { key: 'review.self', group: '審核', label: '審核自己填寫的紀錄', lv: 4, needs: 'review.do' },
+  { key: 'review.check', group: '審核', label: '複核', lv: 4, needs: 'review.do' },
+
+  { key: 'overview.view', group: '總覽', label: '查看總覽', lv: 3 },
+
+  { key: 'staff.view', group: '管理', label: '查看人員', lv: 5 },
+  { key: 'staff.edit', group: '管理', label: '新增、修改人員', lv: 5, needs: 'staff.view' },
+  { key: 'staff.password', group: '管理', label: '重設別人的密碼', lv: 5, needs: 'staff.edit' },
+  { key: 'duties.manage', group: '管理', label: '管理職務負責人', lv: 5 },
+  { key: 'forms.manage', group: '管理', label: '管理表單設定', lv: 5 },
+  { key: 'forms.delete', group: '管理', label: '刪除表單項次', lv: 5, needs: 'forms.manage' },
+  { key: 'logs.view', group: '管理', label: '查看操作紀錄', lv: 5 },
+  { key: 'settings.manage', group: '管理', label: '管理系統設定', lv: 5 },
+  { key: 'perms.manage', group: '管理', label: '管理職位權限與資料庫連線', lv: 5, locked: true }
+];
+
+function isRole_(x) { return Object.prototype.hasOwnProperty.call(LV, x); }
+/** 「主任、管理員」→ ['管理員', '主任']（等級高的在前，去掉不認得的）。 */
+function parseRoles_(s) {
+  return String(s || '').split(/[、,，\/\n]+/).map(function (x) { return x.trim(); })
+    .filter(function (x, i, a) { return isRole_(x) && a.indexOf(x) === i; })
+    .sort(function (a, b) { return LV[b] - LV[a]; });
+}
+
+/** 設定裡和預設不同的項目：{職位: {權限: true/false}}。格式壞掉時當作沒有改過。 */
+function permOverrides_() {
+  var o = null;
+  try { o = JSON.parse(setting_(PERM_SETTING) || '{}'); } catch (e) {}
+  return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+}
+/** 目前生效的權限表：{職位: {權限: true/false}}。 */
+function grants_() {
+  if (MEMO_.grants) return MEMO_.grants;
+  var over = permOverrides_(), out = {};
+  Object.keys(LV).forEach(function (role) {
+    var g = {}, mine = over[role] || {};
+    PERMS_.forEach(function (p) {
+      g[p.key] = role === TOP_ROLE ? true : p.locked ? false
+        : typeof mine[p.key] === 'boolean' ? mine[p.key] : LV[role] >= p.lv;
+      if (p.needs && !g[p.needs]) g[p.key] = false;
+    });
+    out[role] = g;
+  });
+  return (MEMO_.grants = out);
+}
+function permits_(roles, key) {
+  var g = grants_();
+  return (roles || []).some(function (r) { return isRole_(r) && g[r][key] === true; });
+}
+/** 登入者有沒有這個權限。 */
+function can_(key) { return !!SESSION_ && permits_(SESSION_.roles, key); }
+function need_(key) { if (!can_(key)) throw new Error('forbidden'); }
+function myPerms_() {
+  var o = {};
+  PERMS_.forEach(function (p) { o[p.key] = can_(p.key); });
+  return o;
+}
+
+/** 只能動等級不高於自己的帳號。 */
+function needRank_(a) { if (a.level > SESSION_.level) throw new Error('forbidden'); }
+/** 新給的職位不能高於自己，也不能帶有自己沒有的權限（避免有「修改人員」的人幫自己升級）。原本就有的職位不算。 */
+function checkNewRoles_(next, had) {
+  var g = grants_();
+  next.forEach(function (r) {
+    if (had.indexOf(r) >= 0) return;
+    if (LV[r] > SESSION_.level || PERMS_.some(function (p) { return g[r][p.key] && !can_(p.key); })) throw new Error('role_too_high');
+  });
+}
+
+// ---------- 版本檢查 ----------
+/** 內容的版本代號：內容一樣代號就一樣。 */
+function revOf_(x) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(x), Utilities.Charset.UTF_8)).slice(0, 12);
+}
+function conflict_(detail) {
+  var e = new Error('conflict');
+  e.detail = detail || null;
+  throw e;
+}
+/** 前端送來的 rev 和現在的不同＝打開之後有人改過。舊版前端不送 rev，不檢查。 */
+function checkRev_(given, now, detail) { if (given != null && String(given) !== now) conflict_(detail); }
+
+// ---------- 職位權限頁 ----------
+function permsRev_() { return revOf_(permOverrides_()); }
+function getPerms() {
+  var g = grants_(), grant = {}, defaults = {}, count = {};
+  staff_().forEach(function (a) { if (a.on && a.id) a.roles.forEach(function (r) { count[r] = (count[r] || 0) + 1; }); });
+  var roles = Object.keys(LV);
+  roles.forEach(function (r) {
+    grant[r] = PERMS_.filter(function (p) { return g[r][p.key]; }).map(function (p) { return p.key; });
+    defaults[r] = PERMS_.filter(function (p) { return r === TOP_ROLE || !p.locked && LV[r] >= p.lv; }).map(function (p) { return p.key; });
+  });
+  return {
+    rev: permsRev_(),
+    roles: roles.map(function (r) { return { name: r, level: LV[r], people: count[r] || 0, locked: r === TOP_ROLE }; }),
+    items: PERMS_.map(function (p) { return { key: p.key, group: p.group, label: p.label, needs: p.needs || '', locked: !!p.locked }; }),
+    grant: grant, defaults: defaults
+  };
+}
+/** 儲存：o.grant＝{職位: [權限代號…]}，每個職位送完整清單；沒送的職位不變。o.rev 必填。 */
+function savePerms(o) {
+  o = o || {};
+  return withLock_(function () {
+    MEMO_.settings = null; MEMO_.grants = null;
+    if (!o.rev) throw new Error('bad_request');
+    checkRev_(o.rev, permsRev_());
+    var grant = o.grant;
+    if (!grant || typeof grant !== 'object' || Array.isArray(grant)) throw new Error('bad_request');
+    var before = grants_(), over = permOverrides_(), log = [], label = {}, known = {};
+    PERMS_.forEach(function (p) { label[p.key] = p.label; known[p.key] = p; });
+    Object.keys(grant).forEach(function (role) {
+      if (!isRole_(role)) throw new Error('bad_role');
+      if (role === TOP_ROLE) throw new Error('perm_locked');
+      var list = grant[role];
+      if (!Array.isArray(list)) throw new Error('bad_request');
+      list.forEach(function (k) {
+        var p = Object.prototype.hasOwnProperty.call(known, k) ? known[k] : null;
+        if (!p) throw new Error('bad_perm');
+        if (p.locked) throw new Error('perm_locked');
+        if (p.needs && list.indexOf(p.needs) < 0) throw new Error('perm_needs:' + role + '的「' + p.label + '」要先開啟「' + label[p.needs] + '」');
+      });
+      var diff = {}, on = [], off = [];
+      PERMS_.forEach(function (p) {
+        if (p.locked) return;
+        var want = list.indexOf(p.key) >= 0;
+        if (want !== (LV[role] >= p.lv)) diff[p.key] = want;
+        if (want !== before[role][p.key]) (want ? on : off).push(p.label);
+      });
+      if (Object.keys(diff).length) over[role] = diff; else delete over[role];
+      if (on.length) log.push(role + ' 開啟：' + on.join('、'));
+      if (off.length) log.push(role + ' 關閉：' + off.join('、'));
+    });
+    saveSetting_(PERM_SETTING, JSON.stringify(over));
+    MEMO_ = {};
+    if (log.length) log_('職位權限', '', log.join('；'));
+    return getPerms();
+  });
+}

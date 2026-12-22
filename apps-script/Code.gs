@@ -13,6 +13,7 @@
  *   提醒紀錄   寄過的 Email、日曆同步紀錄
  *
  * 權限全部在伺服器端判斷：網頁只拿得到登入者看得到的資料。
+ * API 登記表與錯誤碼在 Api.gs，職位權限在 Perms.gs。
  */
 var APP_TITLE = '例行表單系統';
 var CHUNK = 45000;                 // 儲存格上限 50,000 字，JSON 分段存
@@ -29,25 +30,6 @@ function doGet() {
     .setFaviconUrl('https://wayx112.github.io/AutoFill-Forms/favicon.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-}
-
-/**
- * JSON API：GitHub Pages 上的網頁用 fetch POST 呼叫（body 是 JSON 字串，Content-Type text/plain）。
- * {fn:'login', args:[帳號, 密碼]} 或 {fn:<api 名稱>, tok:<登入憑證>, args:[...]}，回傳 {res} 或 {err}。
- * 權限判斷和 google.script.run 走的 api() 完全一樣。
- */
-function doPost(e) {
-  var out;
-  try {
-    var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (q.key) return ContentService.createTextOutput(JSON.stringify(syncPost_(q))).setMimeType(ContentService.MimeType.JSON);
-    out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2))
-      : q.fn === 'firstLogin' ? firstLogin.apply(null, (q.args || []).slice(0, 3))
-      : api(q.tok, q.fn, q.args) };
-  } catch (err) {
-    out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // ---------- 試算表小工具 ----------
@@ -253,54 +235,10 @@ function log_(action, target, detail) {
   } catch (e) {}
 }
 function getLog(n) {
-  need_(LV.系統管理員);
   var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
   var last = t.sh.getLastRow();
   n = Math.min(Number(n) || 200, 1000);
   if (last < 2) return [];
   var from = Math.max(2, last - n + 1);
   return t.sh.getRange(from, 1, last - from + 1, 6).getValues().reverse().map(function (r) { return r.map(str_); });
-}
-
-// ---------- 網頁 API：所有呼叫都經過 api()，先驗證登入身分 ----------
-// 用函式回傳（不是頂層物件）：Apps Script 依檔案順序載入，頂層物件引用其他檔案的函式會找不到
-function apiTable_() { return {
-  boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
-  newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
-  listRecords: listRecords, reviewQueue: reviewQueue, reviewHistory: reviewHistory, overview: overview, exportRecord: exportRecord,
-  exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate, parseTemplateSchema: parseTemplateSchema,
-  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, resetToFirstLogin: resetToFirstLogin, changePassword: changePassword,
-  getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
-  getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker,
-  getFieldRules: getFieldRules, saveFieldRules: saveFieldRules,
-  getFormSchema: getFormSchema, saveFormSchema: saveFormSchema,
-  addFormItem: addFormItem, deleteFormItem: deleteFormItem
-}; }
-/** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
-var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, reviewHistory: 1, overview: 1,
-                 listAccounts: 1, listStaffPage: 1, listDuties: 1, getSettings: 1, getLog: 1, listFormConfig: 1 };
-function api(tok, fn, args) {
-  var table = apiTable_();
-  if (!Object.prototype.hasOwnProperty.call(table, fn)) throw new Error('bad_fn');
-  var read = READ_FNS[fn] === 1;
-  CACHE_ON_ = read;
-  SESSION_ = session_(tok);
-  if (!SESSION_) throw new Error('need_login');
-  try { return table[fn].apply(null, args || []); }
-  finally { if (!read) bumpCache_(); }
-}
-/** 登入後第一次載入：身分、選單、設定摘要。withTodo＝順便帶回首頁待辦（開網頁少一趟來回）。 */
-function boot(withTodo) {
-  var s = SESSION_;
-  var out = {
-    who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
-    org: setting_('機構名稱'),
-    opts: fillOpts_(),
-    can:{ review: s.level >= LV.副主任 && !reviewOff_(), overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
-    today: today_()
-  };
-  out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
-  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
-  if (withTodo) out.todo = myTodo();
-  return out;
 }

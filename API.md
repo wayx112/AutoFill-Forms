@@ -1,0 +1,154 @@
+# 後端 API 契約
+
+前端照這份文件呼叫。登記表在 `apps-script/Api.gs`，權限在 `apps-script/Perms.gs`。Cloudflare Worker 和 Apps Script 的行為相同。
+
+## 呼叫方式
+
+單一 POST 入口，body 是 JSON 字串，`Content-Type: text/plain;charset=utf-8`。
+
+```json
+{ "fn": "saveRecord", "tok": "<登入憑證>", "params": { "id": "…", "rev": "…", "action": "draft", "data": {} } }
+```
+
+- 成功：`{ "res": … }`
+- 失敗：`{ "err": "missing:日期、時間", "code": "missing", "msg": "還有必填欄位沒填：日期、時間", "detail": null }`
+  - 用 `code` 判斷，直接顯示 `msg`。`err` 是舊格式，給舊版前端用。
+  - 除了 body 不是 JSON，HTTP 狀態都是 200。
+- 舊的 `args: [位置參數]` 還能用，新前端上線後再移除。
+
+## 版本衝突（rev）
+
+讀取時會拿到 `rev`，存檔時原樣送回。資料已被別人改過就回 `code: "conflict"`，不會寫入。
+
+| 讀取 | rev 在哪裡 | 送回給 |
+| --- | --- | --- |
+| `openRecord`、`newRecord` | `rec.rev`（還沒有紀錄時是 `""`，也要送） | `saveRecord`、`reviewRecord`、`deleteRecord` |
+| `listAccounts`、`listStaffPage` | 每個人的 `rev` | `saveAccount` |
+| `listFormConfig`、`getFormSchema`、`getFieldRules` | 每張表的 `rev`（三者共用） | `saveFormConfig`、`saveFormSchema`、`saveFieldRules` |
+| `getSettings` | `rev` | `saveSettings` |
+| `getPerms` | `rev` | `savePerms`（必填） |
+
+- 除了 `savePerms`，沒送 `rev` 就不檢查，所以新前端一定要送。
+- 紀錄衝突時 `detail` 是 `{ by, at, status }`，可以顯示「王又生在 10:32 改過」。請保留使用者剛填的內容，讓他重新載入後再決定。
+- 存檔成功會回傳新的 `rev`，下一次存檔用新的。留言和輸出不會改變 `rev`。
+
+## 登入與首頁
+
+| fn | params | 說明 |
+| --- | --- | --- |
+| `login` | `id, pw` | 不用 `tok`。回傳 `{ token, name, role, exp }` |
+| `firstLogin` | `id, code, pw` | 不用 `tok`。首次登入設定密碼 |
+| `boot` | `withTodo` | 身分、`perms`、選單、設定；`withTodo: true` 順便帶首頁待辦 |
+| `myTodo` | 無 | 首頁待辦 |
+| `changePassword` | `oldPw, newPw` | 回傳新的 `token` |
+
+`boot` 回傳：
+
+```json
+{
+  "who": { "id": "lee", "name": "…", "role": "主任", "roles": ["主任", "填寫者"], "level": 3, "titles": ["護理師"] },
+  "perms": { "forms.fill": true, "overview.view": true, "staff.view": false },
+  "can": { "review": true, "overview": true, "admin": false },
+  "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" }
+}
+```
+
+`perms` 會列出全部權限的 true／false。`can` 只管主選單要不要出現；管理頁裡的分頁和按鈕請看 `perms`。單筆紀錄的按鈕看 `openRecord` 回傳的 `can`（`edit, review, coedit, comment, del, export`）。
+
+## 表單中心、填寫、審核、總覽
+
+| fn | params | 需要的權限 |
+| --- | --- | --- |
+| `listForms` | 無 | 只回看得到的表 |
+| `openForm`、`listRecords` | `no`（序號或網址代號） | 看得到這張表 |
+| `openRecord` | `{ id }`、`{ no, pa }` 或 `{ no, cycle, label }` | 看得到這張表 |
+| `newRecord` | `no` | 看得到這張表 |
+| `saveRecord` | `id, rev, no, cycle, label, data, action, editNote`；`action`＝`draft`／`submit`／`coedit` | 能填這張表；`coedit` 要 `review.coedit` 或 `records.editAny` |
+| `deleteRecord` | `id, rev` | 自己的未核可紀錄，或 `records.deleteAny` |
+| `uploadFile` | `no, name, type, b64` | 能填這張表 |
+| `exportRecord` | `id, fmt`（`PDF`／`Word`／`兩者`） | `records.export` |
+| `exportMonth` | `no, ym, fmt` | `records.export` |
+| `reviewQueue`、`reviewHistory` | 無 | 沒有 `review.do` 時回空陣列 |
+| `reviewRecord` | `id, ok, comment, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人 |
+| `overview` | 無 | `overview.view` |
+
+## 管理
+
+| 分頁 | fn（params） | 權限 |
+| --- | --- | --- |
+| 人員 | `listStaffPage`、`listAccounts` | `staff.view` |
+| | `saveAccount(row, rev, id, name, title, dept, campus, titles, roles[], email, on, pw)` | `staff.edit` |
+| | `issueFirstCode(ref)`，`ref`＝列號（數字）或帳號（文字） | `staff.edit` |
+| | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw` 改別人已設定的密碼 | `staff.password` |
+| 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
+| | `saveDuty(title, rows[])`、`renameDuty(from, to)` | `duties.manage` |
+| 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
+| | `deleteFormItem(no)` | `forms.delete` |
+| 操作紀錄 | `getLog(n)` | `logs.view` |
+| 系統設定 | `getSettings`、`saveSettings(rev, …)`、`syncCalendar`、`installTriggers` | `settings.manage` |
+| 職位權限 | `getPerms`、`savePerms(rev, grant)` | `perms.manage`（只有系統管理員） |
+| 資料庫連線 | `connectWorker(url, key)` | `perms.manage` |
+
+表單頁需要人員名單時用 `listDuties` 的 `staff`。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
+
+## 職位權限頁
+
+`getPerms` 回傳畫矩陣需要的全部資料：
+
+```json
+{
+  "rev": "…",
+  "roles": [{ "name": "管理員", "level": 4, "people": 2, "locked": false }],
+  "items": [{ "key": "staff.edit", "group": "管理", "label": "新增、修改人員", "needs": "staff.view", "locked": false }],
+  "grant": { "管理員": ["forms.fill", "…"] },
+  "defaults": { "管理員": ["forms.fill", "…"] }
+}
+```
+
+- `savePerms({ rev, grant: { "管理員": [完整清單] } })`，只送有改的職位。回傳新的 `getPerms`。
+- `locked` 的職位（系統管理員）和項目（`perms.manage`）不能改。
+- `needs` 是上層權限：打開子項目時請一起打開上層，關掉上層時請一起關掉子項目，否則回 `perm_needs`。
+- 「還原預設」就是把 `defaults` 送回來。
+- 存檔後，對方的下一次呼叫就生效；選單要等對方重新載入 `boot` 才會變。
+
+### 預設值
+
+預設值和改版前的行為相同。「✓」表示這個職位有；系統管理員固定全部都有。
+
+| 權限 | 說明 | 填寫者 | 副主任 | 主任 | 管理員 |
+| --- | --- | :-: | :-: | :-: | :-: |
+| `forms.fill` | 填寫自己負責的表單 | ✓ | ✓ | ✓ | ✓ |
+| `records.export` | 輸出 PDF／Word | ✓ | ✓ | ✓ | ✓ |
+| `forms.viewAll` | 查看全部表單與紀錄 | | | ✓ | ✓ |
+| `forms.fillAll` | 填寫全部表單（代填） | | | ✓ | ✓ |
+| `records.editAny` | 修改待複核、已核可的紀錄 | | | | |
+| `records.deleteAny` | 刪除別人未核可的紀錄 | | | | |
+| `review.do` | 審核自己督促的表單 | | ✓ | ✓ | ✓ |
+| `review.coedit` | 審核時代為修改 | | ✓ | ✓ | ✓ |
+| `review.all` | 審核全部表單 | | | ✓ | ✓ |
+| `review.historyAll` | 查看全部審核紀錄 | | | ✓ | ✓ |
+| `review.self` | 審核自己填寫的紀錄 | | | | ✓ |
+| `review.check` | 複核 | | | | ✓ |
+| `overview.view` | 查看總覽 | | | ✓ | ✓ |
+| `staff.*`、`duties.manage`、`forms.manage`、`forms.delete`、`logs.view`、`settings.manage` | 管理頁 | | | | |
+
+一個人有多個職位時，權限取聯集。沒有個人例外。
+
+## 錯誤碼
+
+完整清單和文字在 `Api.gs` 的 `ERRORS_`。前端需要特別處理的：
+
+| code | 前端要做的事 |
+| --- | --- |
+| `need_login` | 開登入視窗，登入後重送 |
+| `conflict` | 保留使用者的內容，提示重新載入 |
+| `busy` | 可以直接再按一次 |
+| `forbidden` | 顯示 `msg`，重新載入 `boot` 更新選單 |
+| `missing`、`rule` | 標出要補的欄位 |
+| `locked_rec` | 重新載入，變成唯讀 |
+| `perm_needs`、`role_too_high`、`last_admin` | 顯示 `msg` |
+| 其他 | 顯示 `msg` |
+
+## 還沒定案
+
+院區範圍（同一張表各院區分開填，或全機構共用；主任能否看其他院區）等使用者回答後再加。目前維持全機構共用一份，也不依院區限制查看。

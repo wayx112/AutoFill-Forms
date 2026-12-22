@@ -3,6 +3,7 @@
  * 帳號就寫在「員工」工作表：填「帳號」與「密碼」就能登入；密碼一填完（或第一次登入時）自動加密，
  * 雜湊與鹽存在「密碼雜湊」「鹽」欄，密碼格改成「已設定」。
  * 系統職位看「系統職位」欄，空白就看「建議系統職位」欄：系統管理員／管理員／主任／副主任／填寫者。
+ * 一個人可以有多個系統職位（用「、」分隔），權限取聯集；每個職位的權限見 Perms.gs。
  * 「對應總表職稱」欄（例如：副主任、護理師、社工行政）決定這個人負責「表單清單」裡哪些「負責單位」的表。
  */
 var STAFF_SHEET = '員工';
@@ -12,7 +13,7 @@ var SESS_HOURS = 12;
 var FIRST_CODE_DAYS = 7;
 var FIRST_CODE_MAX_FAILS = 5;
 var SESSION_ = null;               // 這次呼叫的登入者
-/** 職位等級：數字越大看得越多。要加新職位，在這裡加一行即可。 */
+/** 職位等級：決定預設權限（Perms.gs）與誰能改誰的帳號。 */
 var LV = { '填寫者': 1, '副主任': 2, '主任': 3, '管理員': 4, '系統管理員': 5 };
 var ON_RE = /^(是|Y|YES|在職|TRUE|1|啟用)?$/i;
 
@@ -31,23 +32,20 @@ function splitTitles_(s) {
  *  讀與寫都要用同一欄，不然改了職務，人員頁還會讀到舊的建議欄。 */
 function dutyKeyOf_(o) { return ('對應總表職稱' in o) ? '對應總表職稱' : '對應總表職稱（建議）'; }
 function dutyColOf_(t) { return t.col['對應總表職稱'] || t.col['對應總表職稱（建議）']; }
-function roleOfRow_(r) {
-  var sys = str_(r['系統職位']) || str_(r['建議系統職位']);
-  return LV[sys] ? sys : '';
-}
 
-/** 全部員工（含沒有帳號的人），每個人：id, name, title, titles（對應總表職稱）, role, level, email, on。 */
+/** 全部員工（含沒有帳號的人），每個人：id, name, title, titles（對應總表職稱）, roles（全部系統職位）, role（最高的一個）, level, email, on。 */
 function staff_() {
   if (MEMO_.staff) return MEMO_.staff;
   var t = staffTable_(), out = [];
   rows_(t).forEach(function (r) {
     var name = str_(r['姓名']);
     if (!name || !str_(r['職稱']) && !str_(r['帳號'])) return;           // 備註列
-    var role = roleOfRow_(r);
+    var suggest = parseRoles_(str_(r['建議系統職位']));
+    var roles = str_(r['系統職位']) ? parseRoles_(str_(r['系統職位'])) : suggest;
     var titles = splitTitles_(r[dutyKeyOf_(r)]);
     out.push({
       row: r._row, id: nid_(r['帳號']), name: name, title: str_(r['職稱']), dept: str_(r['部門']), campus: str_(r['院區']),
-      titles: titles, role: role, level: LV[role] || 0, email: str_(r['Email']),
+      titles: titles, roles: roles, suggest: suggest, role: roles[0] || '', level: roles.length ? LV[roles[0]] : 0, email: str_(r['Email']),
       on: ON_RE.test(str_(r['在職'])), hash: str_(r['密碼雜湊']), salt: str_(r['鹽']),
       plain: str_(r['密碼']) && str_(r['密碼']) !== SET_ ? str_(r['密碼']) : '', last: str_(r['最後登入']),
       codeHash: str_(r['首次代碼雜湊']), codeExp: str_(r['代碼到期']), codeFails: Number(r['代碼錯誤次數']) || 0
@@ -141,13 +139,13 @@ function clearFirstCode_(t, row) {
     if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue('');
   });
 }
-/** 系統管理員：為尚未設定密碼的帳號產生一次性 4 位數字首次登入代碼（7 天有效，錯 5 次作廢，只回傳這一次）。 */
+/** 為尚未設定密碼的帳號產生一次性 4 位數字首次登入代碼（7 天有效，錯 5 次作廢，只回傳這一次）。 */
 function issueFirstCode(rowOrId) {
-  need_(LV.系統管理員);
   return withLock_(function () {
     MEMO_.staff = null;
     var a = accountByRef_(rowOrId);
     if (!a) throw new Error('no_account');
+    needRank_(a);
     if (!a.id) throw new Error('need_id');
     if (!a.on) throw new Error('off_duty');
     if (!a.level) throw new Error('no_role');
@@ -155,13 +153,13 @@ function issueFirstCode(rowOrId) {
     return issueCode_(a);
   });
 }
-/** 系統管理員：重設一個已有密碼的帳號，回到「首次登入」：清掉舊密碼（舊登入立即失效），並產生新的 4 位代碼。 */
+/** 重設一個已有密碼的帳號，回到「首次登入」：清掉舊密碼（舊登入立即失效），並產生新的 4 位代碼。 */
 function resetToFirstLogin(rowOrId) {
-  need_(LV.系統管理員);
   return withLock_(function () {
     MEMO_.staff = null;
     var a = accountByRef_(rowOrId);
     if (!a) throw new Error('no_account');
+    needRank_(a);
     if (a.id === SESSION_.id) throw new Error('self_reset');
     if (!a.id) throw new Error('need_id');
     if (!a.on) throw new Error('off_duty');
@@ -269,9 +267,9 @@ function session_(tok) {
   if (p.length !== 4 || Number(p[1]) < Date.now() || sign_(p.slice(0, 3).join('|')) !== p[3]) return null;
   var a = acctOf_(p[0]);
   if (!a || !a.on || !a.level || a.salt.slice(0, 8) !== p[2]) return null;
-  return { id: a.id, name: a.name, role: a.role, level: a.level, titles: a.titles, email: a.email };
+  return sessionOf_(a);
 }
-function need_(lv) { if (!SESSION_ || SESSION_.level < lv) throw new Error('forbidden'); }
+function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, email: a.email }; }
 
 /** 自己改密碼。 */
 function changePassword(oldPw, newPw) {
@@ -290,11 +288,12 @@ function changePassword(oldPw, newPw) {
   });
 }
 
+/** 一位人員的版本代號（最後登入、代碼這些系統自己寫的不算）。 */
+function accountRev_(a) { return revOf_([a.row, a.id, a.name, a.title, a.dept, a.campus, a.titles, a.roles, a.email, a.on, !!(a.hash || a.plain)]); }
 /** 人員管理：列出全部員工（不含密碼雜湊）。 */
 function listAccounts() {
-  need_(LV.系統管理員);
   return staff_().map(function (a) {
-    return { row: a.row, id: a.id, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), role: a.role,
+    return { row: a.row, rev: accountRev_(a), id: a.id, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), role: a.role, roles: a.roles,
              email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), hasCode: !!(a.codeHash && parseTs_(a.codeExp) > Date.now()), last: a.last.slice(0, 16) };
   });
 }
@@ -305,26 +304,43 @@ function campusList_() {
   return out;
 }
 function listStaffPage() {
-  need_(LV.系統管理員);
   return { list: listAccounts(), campuses: campusList_(), org: setting_('機構名稱') };
 }
-/** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效）。 */
+/** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效，且需要「重設別人的密碼」權限）。
+ *  職位用 o.roles（陣列）；o.role（單一職位）是舊版前端用的。 */
 function saveAccount(o) {
-  need_(LV.系統管理員);
   o = o || {};
   var id = nid_(o.id), name = String(o.name || '').trim().slice(0, 40), pw = String(o.pw || '');
-  var role = String(o.role || '').trim(), email = String(o.email || '').trim().slice(0, 100);
+  var given = (Array.isArray(o.roles) ? o.roles : String(o.role || '').split(/[、,，]+/))
+    .map(function (x) { return String(x).trim(); }).filter(function (x) { return x; });
+  var email = String(o.email || '').trim().slice(0, 100);
   if (id && !/^[a-z0-9_.-]{2,40}$/.test(id)) throw new Error('bad_id');
   if (!name) throw new Error('bad_name');
-  if (role && !LV[role]) throw new Error('bad_role');
+  if (!given.every(isRole_)) throw new Error('bad_role');
+  given = parseRoles_(given.join('、'));
   if (pw && pw.length < 6) throw new Error('bad_pw');
   if (pw && !id) throw new Error('need_id');
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('bad_email');
   return withLock_(function () {
+    MEMO_.staff = null;
     var t = staffTable_(), list = staff_();
     var row = Number(o.row) || 0;
-    if (row && !list.some(function (a) { return a.row === row; })) row = 0;
+    var cur = row ? list.filter(function (a) { return a.row === row; })[0] || null : null;
+    if (cur) {
+      needRank_(cur);
+      checkRev_(o.rev, accountRev_(cur));
+      if (pw && (cur.hash || cur.plain)) need_('staff.password');
+      // 舊版前端只認得一個職位：職位沒改時，保留原本的全部職位
+      if (!Array.isArray(o.roles) && given.length === 1 && given[0] === cur.role) given = cur.roles;
+    } else {
+      if (row && o.rev) conflict_();                              // 原本那一列已經不在了，不要變成新增
+      row = 0;
+    }
     if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
+    var next = given.length ? given : cur ? cur.suggest : [];      // 職位留空＝照「建議系統職位」
+    checkNewRoles_(next, cur ? cur.roles : []);
+    if (cur && cur.on && cur.roles.indexOf(TOP_ROLE) >= 0 && (o.on === false || !id || next.indexOf(TOP_ROLE) < 0) &&
+        !list.some(function (a) { return a.row !== row && a.on && a.id && a.roles.indexOf(TOP_ROLE) >= 0; })) throw new Error('last_admin');
     if (!row) row = Math.max(t.sh.getLastRow(), 1) + 1;
     var put = function (c, v) { if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(v); };
     put('姓名', name);
@@ -332,7 +348,7 @@ function saveAccount(o) {
     if (o.dept != null) put('部門', String(o.dept).trim().slice(0, 30));
     if (o.campus != null) put('院區', String(o.campus).trim().slice(0, 20));
     put('帳號', id);
-    put('系統職位', role);
+    put('系統職位', given.join('、'));
     put('Email', email);
     put('在職', o.on === false ? '否' : '是');
     if (o.titles != null) {
@@ -346,14 +362,13 @@ function saveAccount(o) {
       clearFirstCode_(t, row);
     }
     MEMO_.staff = null;
-    log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (role || '（依建議）') + (pw ? '，重設密碼' : ''));
+    log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (given.join('、') || '（依建議）') + (pw ? '，重設密碼' : ''));
     return listAccounts();
   });
 }
 
 /** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱，以及目前對應到誰。 */
 function listDuties() {
-  need_(LV.系統管理員);
   var map = {};
   var add = function (t, f, kind) {
     var d = map[t] || (map[t] = { title: t, resp: 0, respSys: 0, sup: 0 });
@@ -379,7 +394,6 @@ function listDuties() {
 }
 /** 設定某個職稱由哪些人負責（o.title、o.rows＝員工列號）。只改「對應總表職稱」欄。 */
 function saveDuty(o) {
-  need_(LV.系統管理員);
   o = o || {};
   var title = cleanTitle_(o.title);
   if (!title || /[、,，\/\s]/.test(title)) throw new Error('bad_title');
@@ -406,7 +420,6 @@ function saveDuty(o) {
 /** 改職務名稱（o.from → o.to）：表單清單的「負責單位」「督促協助單位」與員工的「對應總表職稱」一起改。
  *  新名稱已經存在就併入（同一張表、同一個人不會重複）。例：社工行政 → 社工。 */
 function renameDuty(o) {
-  need_(LV.系統管理員);
   o = o || {};
   var from = cleanTitle_(o.from), to = cleanTitle_(o.to);
   if (!from || !to || /[、,，\/\s]/.test(to)) throw new Error('bad_title');

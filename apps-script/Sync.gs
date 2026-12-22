@@ -60,10 +60,12 @@ function syncPost_(q) {
     if (!GAS_ONLY[q.name]) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));
     if (!a || !a.on || !a.level) throw new Error('need_login');
-    SESSION_ = { id: a.id, name: a.name, role: a.role, level: a.level, titles: a.titles, email: a.email };
+    SESSION_ = sessionOf_(a);
+    var spec = apiTable_()[q.name];
+    gate_(spec);                                // Cloudflare 已經驗過，這裡用試算表的資料再驗一次
     CAPTURE_ = { grid: {}, rows: {}, del: [], append: [] };
     var res;
-    try { res = apiTable_()[q.name].apply(null, q.args || []); }
+    try { res = spec.run.apply(null, q.args || []); }
     finally { var ops = captureOps_(); CAPTURE_ = null; }
     return { res: res, ops: ops };
   }
@@ -224,7 +226,6 @@ function pushAll_(withLogs) {
 // ---------- 系統設定頁：連接 Cloudflare ----------
 /** 系統管理員：設定 Cloudflare 網址與同步金鑰，送出整份資料，並安裝同步用的觸發。 */
 function connectWorker(o) {
-  need_(LV.系統管理員);
   o = o || {};
   var url = String(o.url || '').trim().replace(/\/+$/, ''), key = String(o.key || '').trim() || workerConf_().key;
   if (!/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(url)) throw new Error('bad_setting');

@@ -12,8 +12,12 @@ const enc = v => (v instanceof Date ? { $d: v.getTime() } : v === undefined ? ''
 const dec = v => (v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v == null ? '' : v);
 const norm = h => String(h).replace(/\s+/g, '');
 
+/** 讀取之後資料被別的呼叫改過：這次全部不寫，由 index.js 用最新資料重做一次。 */
+export const STALE = 'stale_write';
+const LOGIN_FAILS = /^c:lf_/;
+
 class Row {
-  constructor(orig, vals) { this.orig = orig; this.vals = vals; this.dirty = false; this.bigDirty = false; }
+  constructor(orig, vals, raw) { this.orig = orig; this.vals = vals; this.raw = raw; this.dirty = false; this.bigDirty = false; }
 }
 
 class Range {
@@ -62,7 +66,7 @@ export class Sheet {
   deleteRow(r) {
     const row = this.rows[r - 1];
     if (!row) return;
-    if (row.orig) this.deleted.push({ orig: row.orig, key: String(row.vals[0] == null ? '' : row.vals[0]) });
+    if (row.orig) this.deleted.push({ orig: row.orig, raw: row.raw, key: String(row.vals[0] == null ? '' : row.vals[0]) });
     this.rows.splice(r - 1, 1);
   }
   setFrozenRows() {}
@@ -85,7 +89,7 @@ export class Book {
     rs.results.concat(hs.results).forEach(x => {
       const sh = this.sheets.get(x.sheet);
       while (sh.rows.length < x.r - 1) sh.rows.push(new Row(null, []));       // 中間空列
-      sh.rows[x.r - 1] = new Row(x.r, JSON.parse(x.v).map(dec));
+      sh.rows[x.r - 1] = new Row(x.r, JSON.parse(x.v).map(dec), x.v);
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
@@ -101,17 +105,18 @@ export class Book {
     res.results.forEach(x => {
       const row = sh.rows[x.r - 1];
       if (!row || row.orig !== x.r || !x.big) return;
+      row.rawBig = x.big;
       JSON.parse(x.big).forEach((v, i) => { if (idx[i] != null) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
     });
   }
-  /** 從參數猜這次呼叫跟哪些表單有關（紀錄ID 或表單序號）。 */
-  formNosIn(args) {
+  /** 從參數猜這次呼叫跟哪些表單有關（紀錄ID、表單序號，或網址用的 12 碼代號，代號由 aliasToNo 換回序號）。 */
+  formNosIn(args, aliasToNo) {
     const rec = this.sheets.get(REC), forms = this.sheets.get('表單清單');
     const recHead = rec.rows[0] ? rec.rows[0].vals.map(norm) : [], noCol = recHead.indexOf('表單序號');
     const ids = new Map(rec.rows.slice(1).map(r => [String(r.vals[0]), String(r.vals[noCol])]));
     const fnos = new Set(forms.rows.slice(1).map(r => String(r.vals[0])));
     const out = [];
-    const see = v => { if (v == null || typeof v === 'object') return; v = String(v); if (ids.has(v)) out.push(ids.get(v)); else if (fnos.has(v)) out.push(v); };
+    const see = v => { if (v == null || typeof v === 'object') return; v = String(v); if (ids.has(v)) out.push(ids.get(v)); else if (fnos.has(v)) out.push(v); else if (aliasToNo && /^[\w-]{12}$/.test(v)) out.push(aliasToNo(v)); };
     (args || []).forEach(a => { if (a && typeof a === 'object') { see(a.id); see(a.no); } else see(a); });
     return out;
   }
@@ -179,7 +184,32 @@ export class Book {
     idx.forEach(i => { if (i < v.length) v[i] = null; });
     return { v: JSON.stringify(v), big: JSON.stringify(big), k2: noCol >= 0 ? String(row.vals[noCol] == null ? '' : row.vals[noCol]) : null };
   }
-  /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。 */
+  /**
+   * 寫入前的檢查，和寫入放在同一個 batch（D1 的 batch 是一筆交易，其中一句失敗就全部不寫）。
+   * D1 沒有 LockService 那種鎖，所以用比對代替：要改或刪的列必須和讀進來時一樣、要新增列的表不能多出別的列、
+   * 登入失敗次數不能被別的呼叫加過。不符合時故意違反 kv.v 的 NOT NULL，讓整批取消。
+   */
+  guards() {
+    const db = this.db, old = [], max = [], fails = [];
+    for (const sh of this.sheets.values()) {
+      if (APPEND.indexOf(sh.name) >= 0) continue;                 // 只附加的紀錄表：同時寫也不會互蓋
+      sh.deleted.forEach(d => old.push([sh.name, d.orig, d.raw]));
+      let added = false;
+      sh.rows.forEach(row => {
+        if (!row.dirty) return;
+        if (row.orig) old.push([sh.name, row.orig, row.raw, row.rawBig || null]); else added = true;
+      });
+      if (added) max.push([sh.name, sh.loaded]);
+    }
+    for (const k of this.kvSet.keys()) if (LOGIN_FAILS.test(k)) fails.push([k, this.kv.get(k) || '']);
+    const stop = "INSERT INTO kv (k, v) SELECT '_guard', NULL WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE ";
+    const at = i => `json_extract(j.value, '$[${i}]')`, st = [];
+    if (old.length) st.push(db.prepare(`${stop} NOT EXISTS (SELECT 1 FROM rows WHERE sheet = ${at(0)} AND r = ${at(1)} AND v = ${at(2)} AND (${at(3)} IS NULL OR big = ${at(3)})))`).bind(JSON.stringify(old)));
+    if (max.length) st.push(db.prepare(`${stop} (SELECT COALESCE(MAX(r), 0) FROM rows WHERE sheet = ${at(0)}) <> ${at(1)})`).bind(JSON.stringify(max)));
+    if (fails.length) st.push(db.prepare(`${stop} COALESCE((SELECT v FROM kv WHERE k = ${at(0)} AND (exp IS NULL OR exp > ?)), '') <> ${at(1)})`).bind(JSON.stringify(fails), Date.now()));
+    return st;
+  }
+  /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
   async commit() {
     const db = this.db, st = [], ch = { grid: new Set(), recKeys: new Set(), recDel: [], append: {} };
     for (const sh of this.sheets.values()) {
@@ -215,7 +245,10 @@ export class Book {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
       else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind(k, v, exp[k] || null));
     }
-    if (st.length) await db.batch(st);
+    if (st.length) {
+      try { await db.batch(this.guards().concat(st)); }
+      catch (e) { throw /NOT NULL constraint failed: kv\.v/i.test(String((e && e.message) || e)) ? new Error(STALE) : e; }
+    }
     return ch;
   }
 }

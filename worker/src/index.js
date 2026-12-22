@@ -1,13 +1,13 @@
 // 例行表單系統 API（Cloudflare Worker）。
-// POST /       網頁呼叫：{fn:'login', args} 或 {fn, tok, args}，回傳 {res} 或 {err}（與 Apps Script 的 doPost 相同）
+// POST /       網頁呼叫：{fn, tok, params}，回傳 {res} 或 {err, code, msg, detail}（與 Apps Script 的 doPost 相同，契約見 API.md）
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, mirrorOps } from './shim.js';
+import { Book, applyOps, mirrorOps, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
-const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord']);
+const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -36,7 +36,7 @@ async function callGas(env, body) {
   const t = await r.text();
   let x;
   try { x = JSON.parse(t); } catch (e) { throw new Error('gas_bad_reply:' + r.status); }
-  if (x.err) throw new Error(x.err);
+  if (x.err) throw Object.assign(new Error(x.err), { detail: x.detail || null });
   return x;
 }
 /** 背景把網站上的修改抄回 Google 試算表、寄信。失敗不影響網頁（下次修改或整份同步時會補上）。 */
@@ -74,33 +74,55 @@ async function passThrough(env, ctx, q, h) {
   const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), redirect: 'follow' });
   return new Response(await r.text(), { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'X-Backend': 'gas' }, h) });
 }
+const NO_CHANGE = () => ({ grid: new Set(), recKeys: new Set(), recDel: [], append: {} });
+const isStale = e => !!e && e.message === STALE;
+const TRIES = 5;
+
+/** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
+async function runOnce(q, fn, env, ctx, h, use) {
+  const book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : []);
+  if (!book.sheets.get('員工').exists()) return passThrough(env, ctx, q, h);
+  const gas = makeGas(book.globals(env));
+  use.fail = gas.fail;
+  const args = gas.argsOf(fn, q);
+  if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args, gas.aliasToNo));
+  let res, err = null, viaGas = false;
+  if (gas.isPublic(fn)) {
+    // 登入失敗也要寫回：錯誤次數、代碼作廢、修改紀錄都在這裡面，沒寫回就永遠鎖不住
+    try { res = gas.callPublic(fn, args); } catch (e) { err = e; }
+  } else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
+    viaGas = true;
+    const s = gas.authorize(q.tok, fn);
+    // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
+    if (book.kv.get('pend')) await afterCommit(env, env.DB, NO_CHANGE(), []);
+    const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
+    if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
+    res = x.res;
+  } else res = gas.api(q.tok, fn, args);
+
+  let ch = NO_CHANGE();
+  // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補
+  try { ch = await book.commit(); } catch (e) { if (!(viaGas && isStale(e))) throw e; }
+  if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
+  if (err) throw err;
+  return json({ res }, h);
+}
 async function handleApi(req, env, ctx, h) {
   let q;
-  try { q = JSON.parse(await req.text()); } catch (e) { return json({ err: 'bad_request' }, h, 400); }
-  const fn = String(q.fn || ''), args = Array.isArray(q.args) ? q.args : [];
-  const t0 = Date.now();
-  try {
-    const book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : []);
-    if (!book.sheets.get('員工').exists()) return await passThrough(env, ctx, q, h);
-    if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args));
-    const gas = makeGas(book.globals(env));
-    let res;
-    if (fn === 'login') res = gas.login(args[0], args[1]);
-    else if (fn === 'firstLogin') res = gas.firstLogin(args[0], args[1], args[2]);
-    else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
-      const s = gas.session_(q.tok);
-      if (!s) throw new Error('need_login');
-      // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
-      if (book.kv.get('pend')) await afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []);
-      const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
-      if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
-      res = x.res;
-    } else res = gas.api(q.tok, fn, args);
-    const ch = await book.commit();
-    if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
-    return json({ res }, Object.assign({ 'Server-Timing': 'app;dur=' + (Date.now() - t0) }, h));
-  } catch (e) {
-    return json({ err: errMsg(e) }, h);
+  try { q = JSON.parse(await req.text()); } catch (e) { q = null; }
+  if (!q || typeof q !== 'object') return json({ err: 'bad_request', code: 'bad_request', msg: '送出的資料格式不正確，請重新整理再試一次。', detail: null }, h, 400);
+  const fn = String(q.fn || ''), t0 = Date.now();
+  // 還沒載入後端程式就失敗（例如 D1 連不上）時用這個
+  const use = { fail: e => ({ err: errMsg(e), code: 'server_error', msg: '伺服器發生錯誤，請再試一次；還是不行請聯絡系統管理員。', detail: null }) };
+  for (let i = 1; ; i++) {
+    try {
+      const r = await runOnce(q, fn, env, ctx, h, use);
+      r.headers.set('Server-Timing', 'app;dur=' + (Date.now() - t0));
+      return r;
+    } catch (e) {
+      if (isStale(e) && i < TRIES) continue;
+      return json(use.fail(isStale(e) ? new Error('busy') : e), h);
+    }
   }
 }
 async function handleSync(req, env, h) {
