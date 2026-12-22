@@ -138,3 +138,12 @@ test('Worker：兩人同時存同一份，只有一個成功；用網址代號�
   assert.match(opened.data.time, /^0[89]:01$/);
   await settle();
 });
+test('Worker：抄到試算表失敗時，登入失敗不會把待補清單蓋成空的', { skip: !DatabaseSync }, async () => {
+  const { post, env, settle } = await startWorker();
+  await post({ fn: 'login', params: { id: 'admin', pw: 'nope' } });                    // 第一次會補標題欄，那些要記
+  await settle();
+  await env.DB.prepare("DELETE FROM kv WHERE k = 'pend'").run();
+  await post({ fn: 'login', params: { id: 'admin', pw: 'nope' } });
+  await settle();
+  assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k = 'pend'").first(), null);
+});

@@ -56,7 +56,8 @@ async function afterCommit(env, db, ch, mails) {
   } catch (e) {
     console.log('mirror failed', errMsg(e));
     const p = { grid: [...ch.grid], rec: [...ch.recKeys], del: ch.recDel };
-    await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('pend', ?)").bind(JSON.stringify(p)).run();
+    // 只有紀錄文字（例如登入失敗）沒抄成功時不用記，也不能把別人剛記下的蓋成空的
+    if (p.grid.length || p.rec.length || p.del.length) await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('pend', ?)").bind(JSON.stringify(p)).run();
   }
   if (mails.length) { try { await callGas(env, { fn: '_mail', mails }); } catch (e) { console.log('mail failed', errMsg(e)); } }
 }
