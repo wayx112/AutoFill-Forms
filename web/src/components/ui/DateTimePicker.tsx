@@ -206,7 +206,7 @@ export function DateTimePicker({
                   </button>
                 </div>
 
-                <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-semibold text-[var(--mute)]">
+                <div className="mb-1 grid grid-cols-7 text-center text-[0.875rem] font-semibold text-[var(--mute)]">
                   {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
                     <span key={w} className="py-1">
                       {w}
@@ -278,7 +278,7 @@ export function DateTimePicker({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
-                    <span className="text-center text-[0.75rem] font-semibold text-[var(--mute)]">時</span>
+                    <span className="text-center text-[0.875rem] font-semibold text-[var(--mute)]">時</span>
                     <div className="flex max-h-52 flex-col gap-1 overflow-y-auto rounded-xl border border-[var(--line)] p-1">
                       {Array.from({ length: 24 }, (_, i) => (
                         <button
@@ -301,7 +301,7 @@ export function DateTimePicker({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <span className="text-center text-[0.75rem] font-semibold text-[var(--mute)]">分</span>
+                    <span className="text-center text-[0.875rem] font-semibold text-[var(--mute)]">分</span>
                     <div className="flex max-h-52 flex-col gap-1 overflow-y-auto rounded-xl border border-[var(--line)] p-1">
                       {Array.from({ length: 60 }, (_, i) => (
                         <button

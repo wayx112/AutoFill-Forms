@@ -215,7 +215,7 @@ function AssigneeUnitPicker({
     <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/55 p-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[0.9375rem] font-semibold text-[var(--ink)]">{label}</span>
-        <span className="text-[0.75rem] text-[var(--mute)]">{hint}</span>
+        <span className="text-[0.875rem] text-[var(--mute)]">{hint}</span>
       </div>
 
       {/* 已選標籤（單位 + 個別同仁） */}
@@ -223,7 +223,7 @@ function AssigneeUnitPicker({
         {units.map((u) => (
           <span
             key={`u-${u}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.8125rem] font-semibold text-[var(--accent)]"
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--accent)]"
           >
             單位：{u}
             <button
@@ -239,7 +239,7 @@ function AssigneeUnitPicker({
         {people.map((p) => (
           <span
             key={`p-${p}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.8125rem] font-semibold text-[var(--ok)]"
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--ok)]"
           >
             指定：{staffLabel(p)}
             <button
@@ -253,7 +253,7 @@ function AssigneeUnitPicker({
           </span>
         ))}
         {units.length === 0 && people.length === 0 && (
-          <span className="text-[0.8125rem] text-[var(--mute)]">尚未選擇單位或指定同仁</span>
+          <span className="text-[0.875rem] text-[var(--mute)]">尚未選擇單位或指定同仁</span>
         )}
       </div>
 
@@ -305,7 +305,7 @@ function AssigneeUnitPicker({
         </div>
       )}
 
-      <div className="text-[0.8125rem] text-[var(--mute)]">
+      <div className="text-[0.875rem] text-[var(--mute)]">
         實際名單：
         {previewNames.length ? (
           <span className="font-semibold text-[var(--ink)]">{previewNames.join('、')}</span>
@@ -494,13 +494,13 @@ export function AdminFormsTab({ today }: { today: string }) {
                     </span>
                     <span className="fc-name" title={f.name}>
                       {f.name}
-                      {!f.sys && <span className="ml-1 text-[0.8125rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
+                      {!f.sys && <span className="ml-1 text-[0.875rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
                     </span>
                   </div>
                 </td>
                 <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
                   <div>{f.cycles.join('、') || '—'}</div>
-                  {f.schedText && <div className="note text-[0.8125rem] text-[var(--mute)]">{f.schedText}</div>}
+                  {f.schedText && <div className="note text-[0.875rem] text-[var(--mute)]">{f.schedText}</div>}
                 </td>
                 <td>
                   <StatusPill
@@ -516,7 +516,7 @@ export function AdminFormsTab({ today }: { today: string }) {
                         </span>
                       ))}
                       {f.assign?.fill && (
-                        <span className="ml-1 text-[0.75rem] text-[var(--mute)]">（指定）</span>
+                        <span className="ml-1 text-[0.875rem] text-[var(--mute)]">（指定）</span>
                       )}
                     </div>
                   ) : (
@@ -796,7 +796,7 @@ function EditFormConfigModal({
           <b className="mb-2 block text-[0.9375rem]">自訂排程（留白＝沿用預設週期）</b>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">最初填寫日期</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">最初填寫日期</span>
               <DateTimePicker
                 kind="date"
                 value={scStart}
@@ -805,7 +805,7 @@ function EditFormConfigModal({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">間隔</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">間隔</span>
               <div className="flex gap-2">
                 <input
                   type="number"
@@ -826,7 +826,7 @@ function EditFormConfigModal({
               </div>
             </div>
             <label className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">每月幾號（1–31）</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">每月幾號（1–31）</span>
               <input
                 type="number"
                 min={1}
@@ -838,7 +838,7 @@ function EditFormConfigModal({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">每年月日（月/日）</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">每年月日（月/日）</span>
               <input
                 type="text"
                 value={scMd}
@@ -848,7 +848,7 @@ function EditFormConfigModal({
               />
             </label>
           </div>
-          <p className="mt-2.5 mb-0 text-[0.8125rem] text-[var(--mute)]">{schedPreview}</p>
+          <p className="mt-2.5 mb-0 text-[0.875rem] text-[var(--mute)]">{schedPreview}</p>
         </div>
 
         <label className="flex flex-col gap-1">
@@ -1049,7 +1049,7 @@ function FieldRulesModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <b className="text-[0.9375rem] text-[var(--ink)]">{f.label}</b>
-                    <span className="ml-2 text-[0.8125rem] text-[var(--mute)]">{f.section}</span>
+                    <span className="ml-2 text-[0.875rem] text-[var(--mute)]">{f.section}</span>
                   </div>
                   <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
                     <input
@@ -1066,7 +1066,7 @@ function FieldRulesModal({
                   <>
                     <div className="grid grid-cols-2 gap-2.5">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最小值</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最小值</span>
                         <input
                           inputMode="decimal"
                           value={d.min}
@@ -1075,7 +1075,7 @@ function FieldRulesModal({
                         />
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最大值</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最大值</span>
                         <input
                           inputMode="decimal"
                           value={d.max}
@@ -1099,7 +1099,7 @@ function FieldRulesModal({
                 {f.type === 'date' && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[0.8125rem] text-[var(--mute)]">最早可選</span>
+                      <span className="text-[0.875rem] text-[var(--mute)]">最早可選</span>
                       <select
                         value={d.mnMode}
                         onChange={(e) => patchField(f.k, { mnMode: e.target.value })}
@@ -1119,7 +1119,7 @@ function FieldRulesModal({
                       )}
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[0.8125rem] text-[var(--mute)]">最晚可選</span>
+                      <span className="text-[0.875rem] text-[var(--mute)]">最晚可選</span>
                       <select
                         value={d.mxMode}
                         onChange={(e) => patchField(f.k, { mxMode: e.target.value })}
@@ -1143,7 +1143,7 @@ function FieldRulesModal({
 
                 {f.type === 'textarea' && (
                   <label className="flex flex-col gap-1">
-                    <span className="text-[0.8125rem] text-[var(--mute)]">最多字數</span>
+                    <span className="text-[0.875rem] text-[var(--mute)]">最多字數</span>
                     <input
                       inputMode="numeric"
                       value={d.maxLen}
@@ -1166,7 +1166,7 @@ function FieldRulesModal({
                     </label>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">格式</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">格式</span>
                         <select
                           value={d.fmt}
                           onChange={(e) => patchField(f.k, { fmt: e.target.value })}
@@ -1180,7 +1180,7 @@ function FieldRulesModal({
                         </select>
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最多字數</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最多字數</span>
                         <input
                           inputMode="numeric"
                           value={d.maxLen}
@@ -1192,16 +1192,16 @@ function FieldRulesModal({
                     {d.fmt === 'custom' && (
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] text-[var(--mute)]">自訂正規表示式</span>
+                          <span className="text-[0.875rem] text-[var(--mute)]">自訂正規表示式</span>
                           <input
                             value={d.pat}
                             placeholder="例：^[A-Z]\d{3}$"
                             onChange={(e) => patchField(f.k, { pat: e.target.value })}
-                            className="af-input min-h-[2.5rem] font-mono text-[0.8125rem]"
+                            className="af-input min-h-[2.5rem] font-mono text-[0.875rem]"
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] text-[var(--mute)]">格式錯誤提示</span>
+                          <span className="text-[0.875rem] text-[var(--mute)]">格式錯誤提示</span>
                           <input
                             value={d.pm}
                             onChange={(e) => patchField(f.k, { pm: e.target.value })}

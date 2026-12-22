@@ -72,6 +72,10 @@ export function DynamicFormRenderer({
     return 'bg-[var(--lime)] text-[var(--accent)]'
   }
 
+  /** 卡片版面的欄寬：打勾格三格並排、數字與點選格兩格並排，其餘各佔一整行 */
+  const cardSpan = (c: TableCol) =>
+    isSymCol(c) ? ' third' : isTapCol(c) || c.type === 'number' ? ' half' : ''
+
   function renderTableCell(
     fd: FieldDef,
     c: TableCol,
@@ -129,6 +133,7 @@ export function DynamicFormRenderer({
     if (c.type === 'select') {
       return (
         <select
+          aria-label={c.label}
           disabled={readOnly}
           value={strVal}
           onChange={(e) => setCell(e.target.value)}
@@ -163,6 +168,7 @@ export function DynamicFormRenderer({
         inputMode={c.type === 'number' ? (c.int ? 'numeric' : 'decimal') : c.digits ? 'numeric' : undefined}
         step={c.type === 'number' ? (c.int ? '1' : 'any') : undefined}
         maxLength={c.maxLen}
+        aria-label={c.label}
         disabled={readOnly}
         value={strVal}
         onChange={(e) => setCell(e.target.value)}
@@ -647,7 +653,7 @@ export function DynamicFormRenderer({
                     </ActionPill>
                   </div>
                 )}
-                <div className="af-tbl-scroll rounded-2xl border border-[var(--line)]">
+                <div className="af-tbl-scroll af-tbl-cards rounded-2xl border border-[var(--line)]">
                   <table className="w-full border-collapse text-left text-[0.9375rem]">
                     <thead>
                       <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
@@ -662,9 +668,9 @@ export function DynamicFormRenderer({
                     <tbody className="divide-y divide-[var(--line)]">
                       {fd.rows.map((rn, ri) => (
                         <tr key={rn}>
-                          <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{rn}</td>
+                          <td className="card-head px-4 py-2.5 font-semibold whitespace-nowrap">{rn}</td>
                           {cols.map((c) => (
-                            <td key={c.k} className="px-2.5 py-2">
+                            <td key={c.k} data-label={c.label} className={`px-2.5 py-2${cardSpan(c)}`}>
                               {renderTableCell(fd, c, (obj[ri] || {})[c.k], ri, (nv) =>
                                 setCell(ri, c.k, nv),
                               )}
@@ -686,7 +692,7 @@ export function DynamicFormRenderer({
           }
           return (
             <div className="flex flex-col gap-2.5">
-              <div className="af-tbl-scroll rounded-2xl border border-[var(--line)]">
+              <div className="af-tbl-scroll af-tbl-cards rounded-2xl border border-[var(--line)]">
                 <table className="w-full border-collapse text-left text-[0.9375rem]">
                   <thead>
                     <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
@@ -702,12 +708,13 @@ export function DynamicFormRenderer({
                     {arr.map((row, ri) => (
                       <tr key={ri}>
                         {cols.map((c) => (
-                          <td key={c.k} className="px-2.5 py-2">
+                          <td key={c.k} data-label={c.label} className={`px-2.5 py-2${cardSpan(c)}`}>
                             {renderTableCell(fd, c, row[c.k], ri, (nv) => setCell(ri, c.k, nv))}
                           </td>
                         ))}
                         {!readOnly && (
-                          <td className="px-2 py-2 text-right">
+                          <td className="card-head px-2 py-2 text-right">
+                            <span className="card-no">第 {ri + 1} 列</span>
                             <button
                               type="button"
                               aria-label="刪除這列"

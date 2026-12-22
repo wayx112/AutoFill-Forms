@@ -113,7 +113,7 @@ export function AdminDutiesTab() {
             }`}
           >
             <div className="min-w-[12.5rem]">
-              <b className="block text-[1.0625rem] text-[var(--ink)]">{d.title}</b>
+              <b className="block text-[1.125rem] text-[var(--ink)]">{d.title}</b>
               <span className="text-[0.875rem] text-[var(--mute)]">
                 {[
                   d.resp
@@ -232,7 +232,7 @@ function DutyEditModal({
         <label className="flex flex-col gap-1">
           <span className="text-[0.9375rem] font-semibold">職務名稱</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
-          <span className="text-[0.75rem] text-[var(--mute)]">
+          <span className="text-[0.875rem] text-[var(--mute)]">
             改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
           </span>
         </label>
@@ -248,7 +248,7 @@ function DutyEditModal({
           {groups.length ? (
             groups.map(([g, people]) => (
               <div key={g} className="mb-3 last:mb-0">
-                <h4 className="m-0 mb-1 px-2 text-[0.8125rem] font-bold text-[var(--mute)]">{g}</h4>
+                <h4 className="m-0 mb-1 px-2 text-[0.875rem] font-bold text-[var(--mute)]">{g}</h4>
                 {people.map((a) => (
                   <label
                     key={a.row}
@@ -457,7 +457,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
           <table className="w-full border-collapse text-left text-[0.9375rem]">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.8125rem] text-[var(--mute)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
                 <th className="px-4 py-2.5">職級</th>
                 <th className="px-4 py-2.5">系統職位</th>
                 <th className="px-4 py-2.5">審核與操作權限</th>
@@ -485,7 +485,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[var(--line)] p-3.5 sm:col-span-2">
-              <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">網站網址</span>
+              <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">網站網址</span>
               {s.url ? (
                 <a
                   href={s.url}
@@ -501,7 +501,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
             </div>
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] p-3.5">
               <div>
-                <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">每日排程</span>
+                <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">每日排程</span>
                 <div className="mt-1">
                   <StatusPill status={s.trigger ? '已安裝' : '尚未安裝'} />
                 </div>
@@ -527,7 +527,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
               </ActionPill>
             </div>
             <div className="flex flex-col justify-center rounded-2xl border border-[var(--line)] p-3.5">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
               <b className="mt-1 text-[1.25rem] tabular-nums text-[var(--ink)]">
                 {s.quota < 0 ? '—' : `${s.quota} 封`}
               </b>
@@ -674,7 +674,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                   className="af-input"
                 />
               )}
-              {s.notes[k] && <span className="text-[0.8125rem] text-[var(--mute)]">{s.notes[k]}</span>}
+              {s.notes[k] && <span className="text-[0.875rem] text-[var(--mute)]">{s.notes[k]}</span>}
             </label>
           ))}
         </div>

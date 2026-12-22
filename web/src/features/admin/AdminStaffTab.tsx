@@ -206,7 +206,7 @@ export function AdminStaffTab() {
                         {d} ({depts[d].length})
                       </span>
                       {d === '管理員' && (
-                        <span className="text-[0.8125rem] font-normal">只管理，不列入填寫名單</span>
+                        <span className="text-[0.875rem] font-normal">只管理，不列入填寫名單</span>
                       )}
                     </h4>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
@@ -228,8 +228,8 @@ export function AdminStaffTab() {
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-baseline justify-between gap-2">
-                                <b className="truncate text-[1.0625rem] text-[var(--ink)]">{a.name}</b>
-                                <span className="shrink-0 text-right text-[0.6875rem] leading-tight text-[var(--mute)] tabular-nums">
+                                <b className="truncate text-[1.125rem] text-[var(--ink)]">{a.name}</b>
+                                <span className="shrink-0 text-right text-[0.875rem] leading-tight text-[var(--mute)] tabular-nums">
                                   {a.last ? `最後登入 ${a.last.slice(0, 10)}` : '尚未登入'}
                                 </span>
                               </div>
@@ -237,28 +237,28 @@ export function AdminStaffTab() {
                                 {a.title || '（未填職稱）'}
                               </span>
                               <div className="mt-1.5 flex flex-wrap gap-1">
-                                <span className={`rounded-full px-2 py-0.5 text-[0.75rem] font-semibold ${roleBadgeCls(a.role)}`}>
+                                <span className={`rounded-full px-2 py-0.5 text-[0.875rem] font-semibold ${roleBadgeCls(a.role)}`}>
                                   {a.role || '不能登入'}
                                 </span>
                                 {!a.on && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]">
+                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
                                     離職
                                   </span>
                                 )}
                                 {a.role && !a.hasPw && (
-                                  <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.75rem] font-semibold text-[var(--coral)]">
+                                  <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--coral)]">
                                     {a.hasCode ? '已發首次代碼' : '未設密碼'}
                                   </span>
                                 )}
                                 {a.role && !a.email && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]">
+                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
                                     沒有 Email
                                   </span>
                                 )}
                                 {a.titles && (
                                   <span
                                     title={`對應總表職稱：${a.titles}`}
-                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.75rem] text-[var(--mute)]"
+                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]"
                                   >
                                     負責：{a.titles}
                                   </span>
@@ -274,7 +274,7 @@ export function AdminStaffTab() {
           )
         })}
 
-      <p className="m-0 text-[0.8125rem] text-[var(--mute)]">
+      <p className="m-0 text-[0.875rem] text-[var(--mute)]">
         院區清單在「系統設定」修改。帳號與密碼也可以直接在試算表「員工」工作表填寫，密碼會自動加密。
       </p>
 
@@ -497,7 +497,7 @@ function StaffEditModal({
                   <option key={d} value={d} />
                 ))}
               </datalist>
-              <span className="text-[0.75rem] text-[var(--mute)]">
+              <span className="text-[0.875rem] text-[var(--mute)]">
                 填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務名單
               </span>
             </label>
@@ -531,7 +531,7 @@ function StaffEditModal({
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">Email</span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="af-input" />
-              <span className="text-[0.75rem] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
+              <span className="text-[0.875rem] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
             </label>
           </div>
 
@@ -699,7 +699,7 @@ function StaffEditModal({
             </li>
             <li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li>
           </ul>
-          <p className="text-[0.8125rem] text-[var(--mute)]">
+          <p className="text-[0.875rem] text-[var(--mute)]">
             如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。
           </p>
           <div className="mt-4 flex justify-end gap-2">
