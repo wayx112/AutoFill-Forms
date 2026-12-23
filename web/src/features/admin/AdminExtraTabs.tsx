@@ -14,10 +14,10 @@ import {
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
-import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton, StatusPill } from '@/components/ui/Adaptive'
+import { ActionBtn, AdaptiveInput, ModalShell, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Empty, Foot, Ic, Pills, Row, Search as Find } from '@/components/ui/kit'
+import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { names } from '@/lib/format'
 
@@ -28,12 +28,12 @@ export function AdminDutiesTab() {
   const [onlyEmpty, setOnlyEmpty] = useState(false)
   const [editing, setEditing] = useState<DutyItem | null>(null)
 
-  const { data: pg, isLoading } = useQuery({
+  const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
     queryFn: () => apiCall<DutiesPageData>('listDuties'),
   })
 
-  if (isLoading || !pg) return <PageSkeleton />
+  if (!pg) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
 
   const staffMap = new Map(pg.staff.map((s) => [s.row, s]))
   const kw = q.trim()
@@ -388,7 +388,7 @@ const SETTING_KEYS = [
 
 export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void }) {
   const qc = useQueryClient()
-  const { data: s, isLoading } = useQuery({
+  const { data: s, error, refetch } = useQuery({
     queryKey: ['getSettings'],
     queryFn: () => apiCall<SettingsPageData>('getSettings'),
   })
@@ -402,7 +402,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
   const [doneTicks, setDoneTicks] = useState<Record<string, number>>({})
   const bumpDone = (k: string) => setDoneTicks((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
-  if (isLoading || !s) return <PageSkeleton />
+  if (!s) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
   const curVals = vals || s.values
 
   async function toggleOpt(k: string, nextVal: string) {
@@ -815,12 +815,12 @@ export function AdminLogTab() {
   const [act, setAct] = useState('')
   const [expanded, setExpanded] = useState<number | null>(null)
 
-  const { data: logs, isLoading } = useQuery({
+  const { data: logs, error, refetch } = useQuery({
     queryKey: ['getLog'],
     queryFn: () => apiCall<string[][]>('getLog', 300),
   })
 
-  if (isLoading || !logs) return <PageSkeleton />
+  if (!logs) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
   if (!logs.length) {
     return (
       <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">

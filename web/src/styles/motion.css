@@ -40,6 +40,12 @@
   .slide.seg[data-drag]::after { transition-duration: .14s; }
   .nic .u-svg { transition: opacity .25s var(--ease); }
 
+  /* ---------- 左邊選單的「管理」：往下展開 ---------- */
+  .subs { transition: grid-template-rows .42s var(--ios); }
+  .subs > div { transition: opacity .3s var(--ease); }
+  .subs:not([data-open]) > div { opacity: 0; }
+  .side .fold { transition: transform .42s var(--ios); }
+
   /* ---------- 按鍵：按下去馬上縮，放開慢慢回來 ---------- */
   .btn, .pill, .tick, .opt span, .who, .item, .sum button, .panel li button, .tabbar button, .side nav button, .side .me {
     transition: transform .45s var(--ios), background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease), opacity .25s var(--ease); }

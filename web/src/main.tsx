@@ -20,7 +20,11 @@ function mount(key = 0) {
       queries: {
         staleTime: 30_000,
         gcTime: 5 * 60_000,
-        retry: 1,
+        // 已經等滿 90 秒的不再重等一次
+        retry: (n, e) => n < 1 && !/timeout/.test(e.message),
+        // 沒有網路時直接說連不上（不設的話會一直停在載入中），恢復連線後自動重讀
+        networkMode: 'always',
+        refetchOnReconnect: true,
         refetchOnWindowFocus: false,
       },
     },

@@ -152,6 +152,8 @@ export interface OpenRecordData {
     label?: string
     due?: string
     status?: string
+    /** 填寫人帳號 */
+    by?: string
     byName?: string
     updated?: string
     submitted?: string

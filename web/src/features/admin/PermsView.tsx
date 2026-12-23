@@ -52,7 +52,7 @@ export function PermsView({ boot }: { boot: BootData }) {
       </>
     )
   }
-  if (!data || !grant) return <Loading />
+  if (!data || !grant) return <>{head}<Loading /></>
 
   const saved = data.grants
   const has = (r: RoleName, k: string) => grant[r].includes(k)
