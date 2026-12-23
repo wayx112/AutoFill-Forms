@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { apiCall, clearDrafts, formatError, getAppVersion, setSession } from '@/api/client'
 import type { BootData } from '@/api/types'
-import { Ask, Err, Ic, NavIc, Opt, type NavName } from '@/components/ui/kit'
+import { Ask, Err, Ic, NavIc, Opt, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { usePrefs, type FontScalePref, type ThemePref } from '@/stores/prefs'
 
@@ -21,6 +21,8 @@ const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'r
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
 export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogout, children }: ShellProps) {
   const [dialog, setDialog] = useState<'me' | 'pw' | null>(null)
+  const sideRef = useSlide<HTMLElement>()
+  const tabRef = useSlide<HTMLElement>()
   const nav: [NavName, string, boolean][] = [
     ['home', '首頁', true],
     ['forms', '表單中心', true],
@@ -29,25 +31,19 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
     ['admin', '管理', boot.can.admin],
   ]
   const { name, role, titles } = boot.who
-  const items = (count: boolean) =>
-    nav
-      .filter((x) => x[2])
-      .map(([k, label]) => (
-        <button
-          key={k}
-          type="button"
-          aria-current={k === current ? 'page' : undefined}
-          onClick={() => onNavigate(HASH[k])}
-        >
-          <NavIc n={k} />
-          {label}
-          {count && k === 'review' && reviewCount > 0 && (
-            <span className="n" aria-label={`${reviewCount} 份待審核`}>
-              {reviewCount}
-            </span>
-          )}
-        </button>
-      ))
+  const items = nav
+    .filter((x) => x[2])
+    .map(([k, label]) => (
+      <button key={k} type="button" aria-current={k === current ? 'page' : undefined} onClick={() => onNavigate(HASH[k])}>
+        <NavIc n={k} />
+        {label}
+        {k === 'review' && reviewCount > 0 && (
+          <span key={reviewCount} className="n" aria-label={`${reviewCount} 份待審核`}>
+            {reviewCount}
+          </span>
+        )}
+      </button>
+    ))
   const logo = (
     <button type="button" className="home" aria-label="回到首頁" onClick={() => onNavigate('todo')}>
       <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
@@ -64,7 +60,9 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
       )}
       <div className="side">
         {logo}
-        <nav aria-label="主選單">{items(true)}</nav>
+        <nav ref={sideRef} className="slide" aria-label="主選單">
+          {items}
+        </nav>
         <button type="button" className="me" onClick={() => setDialog('me')}>
           <span className="who">{name[0]}</span>
           <span>
@@ -80,8 +78,8 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
         </button>
       </div>
       <main className="main">{children}</main>
-      <nav className="tabbar" aria-label="主選單">
-        {items(true)}
+      <nav ref={tabRef} className="tabbar slide" aria-label="主選單">
+        {items}
       </nav>
 
       {dialog === 'me' && (

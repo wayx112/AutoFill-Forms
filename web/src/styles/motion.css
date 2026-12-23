@@ -1,0 +1,82 @@
+/* 動畫。全部集中在這個檔：不要動畫時，把 main.tsx 的 import 拿掉就好，畫面不會壞。
+   原則（DESIGN.md）：用來說明從哪來、到哪去；只動 opacity 和 transform；不循環。
+   開了「減少動態效果」的裝置，下面整段都不會生效。
+   進場動畫一律用 backwards：結束後放開 transform，才不會困住 fixed 的底部動作列。 */
+:root { --spring: cubic-bezier(.3, 1.3, .5, 1); }
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, 0.049, 0.161, 0.301, 0.445, 0.577, 0.691, 0.785, 0.858, 0.913, 0.953, 0.98, 0.998, 1.008, 1.013, 1.015, 1.015, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1.002, 1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 選中的膠囊滑到新的位置 */
+  .slide::after { transition: transform .5s var(--spring), width .5s var(--spring), height .5s var(--spring); }
+  .tabbar button, .side nav button, .pill { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, color .25s var(--ease); }
+  .tabbar .u-svg.so, .side nav .u-svg.so { animation: m-pop .5s var(--spring) backwards; }
+  .tabbar .n, .side nav .n { animation: m-pop .5s var(--spring) backwards; }
+
+  /* 換頁：往裡面走從右邊進來，返回從左邊進來，切換主選單由下往上；一塊接一塊 */
+  .main { overflow-x: clip; }
+  .af-enter { animation: none; }
+  .wrap { --dx: 0px; --dy: 14px; }
+  .wrap[data-dir=in] { --dx: 32px; --dy: 0px; }
+  .wrap[data-dir=out] { --dx: -32px; --dy: 0px; }
+  .wrap > :not(.act, .two, .split, .fixed, dialog, [role=status]),
+  .two > :first-child > *, .two > aside,
+  .split > * { animation: m-in .5s calc(var(--k, 0) * 40ms) var(--spring) backwards; }
+  .wrap > :nth-child(2), .two > :first-child > :nth-child(2) { --k: 1; }
+  .wrap > :nth-child(3), .two > :first-child > :nth-child(3), .two > aside, .split > :nth-child(2) { --k: 2; }
+  .wrap > :nth-child(4), .two > :first-child > :nth-child(4) { --k: 3; }
+  .wrap > :nth-child(n + 5), .two > :first-child > :nth-child(n + 5) { --k: 4; }
+  /* 讀得快就不閃載入畫面 */
+  .wrap [role=status] { animation: af-fade .3s .15s var(--ease) backwards; }
+  /* 審核頁換一份時，右邊只淡入 */
+  .split .detail > :not(.act, dialog) { animation: af-fade .28s var(--ease) backwards; }
+
+  /* 底部的選單和動作列從下面上來 */
+  .tabbar, .shell :not(.detail) > .act { animation: m-bar .5s var(--spring) backwards; }
+
+  /* 清單：按下去箭頭往前一點 */
+  .lrow { transition: background-color .18s; }
+  .lrow:active { background: var(--hover); }
+  .chev .u-svg { transition: transform .3s var(--spring); }
+  .lrow:active .chev .u-svg, .item:active .chev .u-svg { transform: translateX(4px); }
+
+  /* 處理過程：由舊到新一筆一筆出現，線往下長 */
+  .tl > li { animation: m-step .5s calc(var(--s, 5) * 70ms + 80ms) var(--spring) backwards; }
+  .tl > li::before { transform-origin: top; animation: m-line .45s calc(var(--s, 5) * 70ms + 200ms) var(--ease-out) backwards; }
+  .tl .dot { animation: m-pop .5s calc(var(--s, 5) * 70ms + 80ms) var(--spring) backwards; }
+  .tl > li:nth-child(1) { --s: 0; }
+  .tl > li:nth-child(2) { --s: 1; }
+  .tl > li:nth-child(3) { --s: 2; }
+  .tl > li:nth-child(4) { --s: 3; }
+  .tl > li:nth-child(5) { --s: 4; }
+  details[open] > .its, details[open] > .tl { animation: m-step .4s var(--spring) backwards; }
+
+  /* 打勾、選項：圖示彈一下。✓ 和 × 用不同名字，換邊時才會重播 */
+  .tick.y .u-svg, .opt :checked + span .u-svg { animation: m-pop .4s var(--spring) backwards; }
+  .tick.n .u-svg { animation: m-pop2 .4s var(--spring) backwards; }
+  .opt span { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, color .2s; }
+  .tick { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, box-shadow .2s; }
+  .st.ok .u-svg { animation: m-pop .45s var(--spring) backwards; }
+  .meter i { transition: transform .6s var(--spring); }
+
+  /* 要補的地方、錯誤：出現時往下帶一點 */
+  .err, .sum { animation: m-drop .35s var(--spring) backwards; }
+
+  /* 對話框、提示、登入 */
+  .ask[open] { animation: m-ask .45s var(--spring) backwards; }
+  .ask[open]::backdrop { animation: af-fade .25s var(--ease) backwards; }
+  .af-toast:not(.out) { animation: m-toast .45s var(--spring) backwards; }
+  .login > div { animation: m-in .55s var(--spring) backwards; --dy: 16px; }
+  .login > div + div { animation-delay: 80ms; }
+}
+
+@keyframes m-in { from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 14px)); } }
+@keyframes m-pop { from { opacity: 0; transform: scale(.55); } }
+@keyframes m-pop2 { from { opacity: 0; transform: scale(.55); } }
+@keyframes m-bar { from { transform: translateY(100%); } }
+@keyframes m-step { from { opacity: 0; transform: translateY(8px); } }
+@keyframes m-line { from { transform: scaleY(0); } }
+@keyframes m-drop { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes m-ask { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+@keyframes m-toast { from { opacity: 0; transform: translate(-50%, 16px) scale(.94); } }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { formatError } from '@/api/client'
 import { useBodyScrollLock } from './Adaptive'
 
@@ -128,6 +128,31 @@ export function Group({ title, n, children }: { title: string; n?: number; child
   )
 }
 
+/** 選中的膠囊：量出選中那一格的位置交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
+export function useSlide<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const put = useCallback(() => {
+    const box = ref.current
+    if (!box) return
+    const on = box.querySelector<HTMLElement>('[aria-current=page], [aria-pressed=true]')
+    // 沒有顯示（例如手機上的左選單）就先不畫，等顯示時直接出現在正確位置
+    if (on?.offsetWidth) {
+      box.style.setProperty('--x', `${on.offsetLeft}px`)
+      box.style.setProperty('--y', `${on.offsetTop}px`)
+      box.style.setProperty('--w', `${on.offsetWidth}px`)
+      box.style.setProperty('--h', `${on.offsetHeight}px`)
+    }
+    box.toggleAttribute('data-on', !!on?.offsetWidth)
+  }, [])
+  useLayoutEffect(put)
+  useEffect(() => {
+    const ro = new ResizeObserver(put)
+    if (ref.current) ro.observe(ref.current)
+    return () => ro.disconnect()
+  }, [put])
+  return ref
+}
+
 /** 篩選或切換用的一整條膠囊 */
 export function Pills({
   label,
@@ -140,8 +165,9 @@ export function Pills({
   options: { v: string; t?: string; n?: number }[]
   onChange: (v: string) => void
 }) {
+  const ref = useSlide<HTMLDivElement>()
   return (
-    <div className="pills" role="group" aria-label={label}>
+    <div ref={ref} className="pills slide" role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.v} type="button" className="pill" aria-pressed={o.v === value} onClick={() => onChange(o.v)}>
           {o.t ?? o.v}
@@ -264,7 +290,7 @@ export function Err({ id, children }: { id?: string; children: ReactNode }) {
 export function Meter({ done, total, full }: { done: number; total: number; full?: boolean }) {
   return (
     <span className={`meter ${full ? 'full' : ''}`} aria-hidden="true">
-      <i style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
+      <i style={{ transform: `translateX(${total ? (done / total) * 100 - 100 : 0}%)` }} />
     </span>
   )
 }

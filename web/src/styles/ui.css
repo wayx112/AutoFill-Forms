@@ -15,7 +15,11 @@
 .tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; background: var(--nav); backdrop-filter: var(--blur); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
 .tabbar button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer;
   font-size: clamp(0.75rem, .875rem, 4vw); line-height: 1.35; white-space: nowrap; }
-.tabbar button[aria-current=page], .side nav button[aria-current=page] { background: var(--soft); color: var(--ink); font-weight: 700; }
+.tabbar button[aria-current=page], .side nav button[aria-current=page] { color: var(--ink); font-weight: 700; }
+/* 選中的膠囊底只畫一個，位置由 useSlide 量好放進變數 */
+.slide { position: relative; isolation: isolate; }
+.tabbar.slide { position: fixed; }
+.slide[data-on]::after { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: var(--w); height: var(--h); transform: translate(var(--x), var(--y)); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
 .tabbar .n { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 /* 選中的項目：膠囊底加實心圖示，其他維持線條圖示 */
 .u-svg.so { display: none; fill: currentColor; stroke-width: 1.4; }
@@ -70,7 +74,8 @@ button.who { cursor: pointer; }
 .pills { display: flex; padding: 3px; margin: 0 0 16px; border-radius: var(--pill); background: var(--fill); overflow-x: auto; }
 .pill { flex: 1 1 auto; min-height: max(2.375rem, 38px); padding: 0 .25rem; gap: 3px; font-weight: 500; background: none; }
 .pill::after { inset: -3px 0; }
-.pill[aria-pressed=true] { background: var(--segsel); font-weight: 700; box-shadow: 0 1px 4px rgb(47 42 39 / .16); }
+.pill[aria-pressed=true] { font-weight: 700; }
+.pills.slide::after { background: var(--segsel); box-shadow: 0 1px 4px rgb(47 42 39 / .16); }
 .pill i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--mute); font-weight: 500; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -238,7 +243,7 @@ div.item { background: none; padding: 0; }
 .act .btn { padding-inline: .875rem; }
 .act .grow { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .meter { display: block; height: 5px; margin-top: 5px; max-width: 9rem; border-radius: 9px; background: var(--soft); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width .2s; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
 .meter.full { max-width: none; height: 8px; }
 .panel { display: none; }
 .sum { padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--border); }

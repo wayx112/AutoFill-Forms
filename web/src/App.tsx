@@ -29,6 +29,13 @@ const NAV_OF: Record<string, NavName> = {
   admin: 'admin',
 }
 
+/** 這一頁在第幾層：主選單 0、表單說明和管理的分頁 1、填寫和單筆紀錄 2 */
+function level(route: string): number {
+  const [head, sub] = route.split('/')
+  if (head === 'fill' || head === 'new' || head === 'rec') return 2
+  return head === 'form' || (head === 'admin' && sub) ? 1 : 0
+}
+
 export default function App() {
   const qc = useQueryClient()
   const [session, setSessionState] = useState<SessionInfo | null>(() => getSession())
@@ -38,6 +45,9 @@ export default function App() {
   const [offline, setOffline] = useState(() => !navigator.onLine)
   /** 在這個網頁裡走過幾頁；有走過才能用瀏覽器的上一頁 */
   const depth = useRef(0)
+  /** 往裡面走還是返回，換頁動畫的方向用 */
+  const [dir, setDir] = useState<'in' | 'out' | undefined>()
+  const shown = useRef(route)
   /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
   const from = useRef<NavName>('home')
 
@@ -52,7 +62,11 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setRoute(readHash())
+      const next = readHash()
+      const step = level(next) - level(shown.current)
+      shown.current = next
+      setDir(step > 0 ? 'in' : step < 0 ? 'out' : undefined)
+      setRoute(next)
       window.scrollTo({ top: 0, behavior: 'auto' })
     }
     const onOff = () => setOffline(true)
@@ -169,7 +183,11 @@ export default function App() {
             setSessionState(null)
           }}
         >
-          <div key={head === 'review' ? 'review' : route} className={`af-enter wrap ${['review', 'admin'].includes(head) ? 'wide' : ''}`}>
+          <div
+            key={['review', 'forms'].includes(head) ? head : route}
+            data-dir={dir}
+            className={`af-enter wrap ${['review', 'admin'].includes(head) ? 'wide' : ''}`}
+          >
             {page(boot)}
           </div>
         </Shell>
