@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@/api/client'
 import type { BootData, ReviewItem, TodoCardItem, TodoData } from '@/api/types'
 import { Empty, Fail, Group, Ic, Loading, Pills, Row, St } from '@/components/ui/kit'
+import { NEWCOMER, ON_DEMAND, pickForms } from '@/features/forms/FormsView'
 import { sendTimes } from '@/features/record/flow'
 import { dayText, periodText, weekdayText } from '@/lib/format'
 
@@ -52,6 +53,12 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
   const total = KINDS.reduce((n, [k]) => n + lists[k].length, 0)
   const urgent = t.back.length + t.overdue.length + t.today.length
   const reviews = queue.data || []
+
+  /** 到表單中心，直接停在那一類 */
+  const quick = (pick: string) => {
+    pickForms(pick)
+    onNavigate('forms')
+  }
 
   const hrefOf = (c: TodoCardItem) =>
     c.group
@@ -130,6 +137,10 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           )}
         </div>
         <aside>
+          <Group title="快速入口">
+            <Row title="新入住時" info="開始新入住的表單" onClick={() => quick(NEWCOMER)} />
+            <Row title="有需要時" info="依需求隨時填寫" onClick={() => quick(ON_DEMAND)} />
+          </Group>
           {t.reviews > 0 && (
             <Group title="等你審核" n={t.reviews}>
               {reviews.slice(0, 5).map((r) => (
@@ -150,7 +161,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
             </Group>
           )}
           {t.events.length > 0 && (
-            <Group title="有需要時填寫">
+            <Group title="你負責的，有需要時填">
               {t.events.map((e) => (
                 <Row key={e.no} title={e.name} info={e.cycle} onClick={() => onNavigate(`new/${aliasOf(e.no)}`)} />
               ))}
