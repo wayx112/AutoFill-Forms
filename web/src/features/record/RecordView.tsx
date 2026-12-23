@@ -166,7 +166,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const flowOn = !!boot.features?.flow
   const openStatus = ['', '草稿', '退回'].includes(status)
   const filling = (can.edit && openStatus) || editing
-  const coedit = editing && !can.edit
+  // 改別人送審中的內容一律算代為修改：狀態不變，過程留下改了哪裡
+  const coedit = editing && !!can.coedit
   const checks = checkItems(schema, data, { today: boot.today, allReq: boot.opts.allReq })
   const steps = checks.filter((c) => !c.extra)
   const doneN = steps.filter((c) => c.done).length
@@ -270,7 +271,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         setData(u.data || data)
         setDirty(false)
         setOffer(null)
-        if (action === 'draft') {
+        if (action === 'draft' && openStatus) {
           setSaved(`草稿已存 ${nowHM()}`)
           toast.success('草稿已存，換一台裝置也能繼續填')
           return
@@ -278,9 +279,11 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         setEditing(false)
         setTried(false)
         toast.success(
-          action === 'coedit'
-            ? '已儲存修改，處理過程會留下紀錄'
-            : `「${f.name}」已${back ? '重新' : ''}${u.rec.status === '核可' ? '送出' : '送審'}`,
+          action === 'draft'
+            ? '已儲存修改'
+            : action === 'coedit'
+              ? '已儲存修改，處理過程會留下紀錄'
+              : `「${f.name}」已${back ? '重新' : ''}${u.rec.status === '核可' ? '送出' : '送審'}`,
         )
         if (action === 'submit' && !embedded) onBack(listHash)
       },
@@ -432,7 +435,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       {!filling && !marking && (can.edit || can.coedit) && (
         <button type="button" className="btn quiet" onClick={() => setEditing(true)}>
           <Ic n="pen" />
-          {can.edit ? '修改' : '代為修改'}
+          {can.coedit ? '代為修改' : '修改'}
         </button>
       )}
       {!filling && !marking && can.export && (
