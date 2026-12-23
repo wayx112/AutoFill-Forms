@@ -1,82 +1,91 @@
-/* 動畫。全部集中在這個檔：不要動畫時，把 main.tsx 的 import 拿掉就好，畫面不會壞。
-   原則（DESIGN.md）：用來說明從哪來、到哪去；只動 opacity 和 transform；不循環。
-   開了「減少動態效果」的裝置，下面整段都不會生效。
-   進場動畫一律用 backwards：結束後放開 transform，才不會困住 fixed 的底部動作列。 */
-:root { --spring: cubic-bezier(.3, 1.3, .5, 1); }
-@supports (transition-timing-function: linear(0, 1)) {
-  :root { --spring: linear(0, 0.049, 0.161, 0.301, 0.445, 0.577, 0.691, 0.785, 0.858, 0.913, 0.953, 0.98, 0.998, 1.008, 1.013, 1.015, 1.015, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1.002, 1); }
-}
+/* 動畫的樣子；程式的部分在 lib/motion.ts（要整個關掉的方法也寫在那裡）。
+   原則：只有按下去、換頁、或真的多了新東西才動，同一個畫面重開不會重播。
+   開了「減少動態效果」的裝置，下面整段都不會生效。 */
+:root { --ios: cubic-bezier(.32, .72, 0, 1); }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* 選中的膠囊滑到新的位置 */
-  .slide::after { transition: transform .5s var(--spring), width .5s var(--spring), height .5s var(--spring); }
-  .tabbar button, .side nav button, .pill { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, color .25s var(--ease); }
-  .tabbar .u-svg.so, .side nav .u-svg.so { animation: m-pop .5s var(--spring) backwards; }
-  .tabbar .n, .side nav .n { animation: m-pop .5s var(--spring) backwards; }
-
-  /* 換頁：往裡面走從右邊進來，返回從左邊進來，切換主選單由下往上；一塊接一塊 */
-  .main { overflow-x: clip; }
   .af-enter { animation: none; }
-  .wrap { --dx: 0px; --dy: 14px; }
-  .wrap[data-dir=in] { --dx: 32px; --dy: 0px; }
-  .wrap[data-dir=out] { --dx: -32px; --dy: 0px; }
-  .wrap > :not(.act, .two, .split, .fixed, dialog, [role=status]),
-  .two > :first-child > *, .two > aside,
-  .split > * { animation: m-in .5s calc(var(--k, 0) * 40ms) var(--spring) backwards; }
-  .wrap > :nth-child(2), .two > :first-child > :nth-child(2) { --k: 1; }
-  .wrap > :nth-child(3), .two > :first-child > :nth-child(3), .two > aside, .split > :nth-child(2) { --k: 2; }
-  .wrap > :nth-child(4), .two > :first-child > :nth-child(4) { --k: 3; }
-  .wrap > :nth-child(n + 5), .two > :first-child > :nth-child(n + 5) { --k: 4; }
-  /* 讀得快就不閃載入畫面 */
-  .wrap [role=status] { animation: af-fade .3s .15s var(--ease) backwards; }
-  /* 審核頁換一份時，右邊只淡入 */
-  .split .detail > :not(.act, dialog) { animation: af-fade .28s var(--ease) backwards; }
 
-  /* 底部的選單和動作列從下面上來 */
-  .tabbar, .shell :not(.detail) > .act { animation: m-bar .5s var(--spring) backwards; }
+  /* ---------- 換頁 ---------- */
+  ::view-transition { pointer-events: none; }
+  /* 選單留在原地，不跟著頁面移動；進到填寫頁時手機的底部選單往下收 */
+  [data-nav] .tabbar { view-transition-name: tabbar; }
+  [data-nav] .side { view-transition-name: side; }
+  [data-nav] .demo-bar { view-transition-name: demo; }
+  ::view-transition-group(tabbar), ::view-transition-group(side), ::view-transition-group(demo) { animation: none; }
+  ::view-transition-old(tabbar), ::view-transition-old(side), ::view-transition-old(demo) { display: none; }
+  ::view-transition-new(tabbar), ::view-transition-new(side), ::view-transition-new(demo) { animation: none; }
+  ::view-transition-old(tabbar):only-child { display: block; animation: m-down .32s var(--ios) both; }
+  ::view-transition-new(tabbar):only-child { animation: m-up .42s var(--ios) both; }
+  /* 換主選單：頁首和選單不動，只有內容淡入 */
+  [data-nav=tab] .af-enter { animation: af-fade .28s var(--ease) backwards; }
+  /* 打開一張、返回：手機整頁滑動，舊的那頁慢一點跟著走 */
+  html[data-nav=in]::view-transition-old(root) { animation: m-under .46s var(--ios) both; }
+  html[data-nav=in]::view-transition-new(root) { animation: m-side-in .46s var(--ios) both; }
+  html[data-nav=out]::view-transition-old(root) { z-index: 1; animation: m-side .42s var(--ios) both; }
+  html[data-nav=out]::view-transition-new(root) { animation: m-under-in .42s var(--ios) both; }
+  html:is([data-nav=in], [data-nav=out])::view-transition-old(root),
+  html:is([data-nav=in], [data-nav=out])::view-transition-new(root) { mix-blend-mode: normal; }
+  html[data-nav=in]::view-transition-new(root), html[data-nav=out]::view-transition-old(root) { box-shadow: 0 0 28px rgb(47 42 39 / .16); }
+  /* 內容慢一點才讀到時，淡入接上 */
+  .wrap [role=status] { animation: af-fade .3s .2s var(--ease) backwards; }
+  .wrap[data-fresh] > *, .wrap[data-fresh] .detail > * { transition: opacity .28s var(--ease); }
 
-  /* 清單：按下去箭頭往前一點 */
-  .lrow { transition: background-color .18s; }
-  .lrow:active { background: var(--hover); }
-  .chev .u-svg { transition: transform .3s var(--spring); }
-  .lrow:active .chev .u-svg, .item:active .chev .u-svg { transform: translateX(4px); }
+  /* ---------- 選中的膠囊：前面那一邊先到，後面那一邊跟上 ---------- */
+  .slide::after { transition: left .42s var(--ios), right .42s var(--ios), top .42s var(--ios), bottom .42s var(--ios); }
+  .slide[data-go=next]::after { transition-duration: .52s, .34s, .52s, .34s; }
+  .slide[data-go=prev]::after { transition-duration: .34s, .52s, .34s, .52s; }
+  .slide[data-go=""]::after { transition: none; }
+  .nic .u-svg { transition: opacity .25s var(--ease); }
 
-  /* 處理過程：由舊到新一筆一筆出現，線往下長 */
-  .tl > li { animation: m-step .5s calc(var(--s, 5) * 70ms + 80ms) var(--spring) backwards; }
-  .tl > li::before { transform-origin: top; animation: m-line .45s calc(var(--s, 5) * 70ms + 200ms) var(--ease-out) backwards; }
-  .tl .dot { animation: m-pop .5s calc(var(--s, 5) * 70ms + 80ms) var(--spring) backwards; }
-  .tl > li:nth-child(1) { --s: 0; }
-  .tl > li:nth-child(2) { --s: 1; }
-  .tl > li:nth-child(3) { --s: 2; }
-  .tl > li:nth-child(4) { --s: 3; }
-  .tl > li:nth-child(5) { --s: 4; }
-  details[open] > .its, details[open] > .tl { animation: m-step .4s var(--spring) backwards; }
+  /* ---------- 按鍵：按下去馬上縮，放開慢慢回來 ---------- */
+  .btn, .pill, .tick, .opt span, .who, .item, .sum button, .panel li button, .tabbar button, .side nav button, .side .me {
+    transition: transform .45s var(--ios), background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease), opacity .25s var(--ease); }
+  .btn:active, .pill:active, .tick:active, .opt:active span, .who:active, .item:active, .sum button:active, .tabbar button:active, .side button:active { transition-duration: .12s; }
+  .lrow { transition: background-color .3s var(--ease); }
+  .lrow:active { background: var(--hover); transition-duration: .05s; }
 
-  /* 打勾、選項：圖示彈一下。✓ 和 × 用不同名字，換邊時才會重播 */
-  .tick.y .u-svg, .opt :checked + span .u-svg { animation: m-pop .4s var(--spring) backwards; }
-  .tick.n .u-svg { animation: m-pop2 .4s var(--spring) backwards; }
-  .opt span { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, color .2s; }
-  .tick { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, box-shadow .2s; }
-  .st.ok .u-svg { animation: m-pop .45s var(--spring) backwards; }
-  .meter i { transition: transform .6s var(--spring); }
+  /* 選項的勾慢慢讓出位置；打勾格只有剛按的那一格會動（data-hit） */
+  .opt .u-svg { transition: width .28s var(--ios), margin .28s var(--ios), opacity .2s var(--ease); }
+  .tick[data-hit].y .u-svg { animation: m-check .28s var(--ios); }
+  .tick[data-hit].n .u-svg { animation: m-cross .28s var(--ios); }
+  .meter i { transition: transform .6s var(--ios); }
 
-  /* 要補的地方、錯誤：出現時往下帶一點 */
-  .err, .sum { animation: m-drop .35s var(--spring) backwards; }
+  /* ---------- 真的多了新東西 ---------- */
+  /* 處理過程剛加上的那一筆 */
+  .tl > li.new { animation: m-rise .5s var(--ios) backwards; }
+  .tl > li.new .dot { animation: m-check .5s .1s var(--ios) backwards; }
+  .act.up { animation: m-up .42s var(--ios) backwards; }
+  .err, .sum { animation: af-fade .25s var(--ease) backwards; }
 
-  /* 對話框、提示、登入 */
-  .ask[open] { animation: m-ask .45s var(--spring) backwards; }
-  .ask[open]::backdrop { animation: af-fade .25s var(--ease) backwards; }
-  .af-toast:not(.out) { animation: m-toast .45s var(--spring) backwards; }
-  .login > div { animation: m-in .55s var(--spring) backwards; --dy: 16px; }
-  .login > div + div { animation-delay: 80ms; }
+  /* ---------- 對話框、提示 ---------- */
+  .ask[open] { animation: m-ask .42s var(--ios) backwards; }
+  .ask[open]::backdrop { animation: af-fade .3s var(--ease) backwards; }
+  .ghost { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(47 42 39 / .4); pointer-events: none; animation: m-out .2s var(--ease) forwards; }
+  .ghost .ask[open] { position: static; animation: m-shrink .2s var(--ease) forwards; }
+  .af-toast:not(.out) { animation: m-toast .42s var(--ios) backwards; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 960px) {
+  /* 電腦畫面大，整頁滑動太晃：舊頁淡掉，新頁移一點點淡入 */
+  html:is([data-nav=in], [data-nav=out])::view-transition-old(root) { z-index: 0; animation: m-out .14s var(--ease) both; box-shadow: none; }
+  html[data-nav=in]::view-transition-new(root) { --dx: 20px; animation: m-near .36s .04s var(--ios) both; box-shadow: none; }
+  html[data-nav=out]::view-transition-new(root) { --dx: -20px; animation: m-near .36s .04s var(--ios) both; }
+}
+@starting-style {
+  .wrap[data-fresh] > *, .wrap[data-fresh] .detail > * { opacity: 0; }
 }
 
-@keyframes m-in { from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 14px)); } }
-@keyframes m-pop { from { opacity: 0; transform: scale(.55); } }
-@keyframes m-pop2 { from { opacity: 0; transform: scale(.55); } }
-@keyframes m-bar { from { transform: translateY(100%); } }
-@keyframes m-step { from { opacity: 0; transform: translateY(8px); } }
-@keyframes m-line { from { transform: scaleY(0); } }
-@keyframes m-drop { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes m-ask { from { opacity: 0; transform: translateY(12px) scale(.94); } }
-@keyframes m-toast { from { opacity: 0; transform: translate(-50%, 16px) scale(.94); } }
+@keyframes m-side { to { transform: translateX(100%); } }
+@keyframes m-under { to { transform: translateX(-26%); filter: brightness(.95); } }
+@keyframes m-side-in { from { transform: translateX(100%); } }
+@keyframes m-under-in { from { transform: translateX(-26%); filter: brightness(.95); } }
+@keyframes m-near { from { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes m-down { to { transform: translateY(100%); } }
+@keyframes m-up { from { transform: translateY(100%); } }
+@keyframes m-out { to { opacity: 0; } }
+@keyframes m-check { from { opacity: 0; transform: scale(.7); } }
+@keyframes m-cross { from { opacity: 0; transform: scale(.7); } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes m-ask { from { opacity: 0; transform: translateY(20px) scale(.97); } }
+@keyframes m-shrink { to { transform: scale(.97); } }
+@keyframes m-toast { from { opacity: 0; transform: translate(-50%, 14px); } }

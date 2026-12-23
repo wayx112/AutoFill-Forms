@@ -6,9 +6,11 @@ import './styles/ui.css'
 import './styles/motion.css'
 import { PrefsProvider } from '@/stores/prefs'
 import { initPillDropdown } from '@/components/ui/pillDropdown'
+import { watchTaps } from '@/lib/motion'
 import App from './App'
 
 initPillDropdown()
+watchTaps()
 
 const root = createRoot(document.getElementById('root')!)
 

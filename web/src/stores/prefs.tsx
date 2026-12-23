@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { still } from '@/lib/motion'
 import { storage } from '@/api/client'
 
 export type ThemePref = 'light' | 'dark' | 'system'
@@ -30,10 +31,6 @@ function getSystemTheme(): 'light' | 'dark' {
 
 function getIsMobile(): boolean {
   return window.matchMedia?.('(max-width: 599px)').matches ?? false
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
 function applyThemeDom(resolved: 'light' | 'dark') {
@@ -86,7 +83,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       const doc = document as Document & {
         startViewTransition?: (cb: () => void) => unknown
       }
-      if (doc.startViewTransition && !prefersReducedMotion()) {
+      if (doc.startViewTransition && !still()) {
         doc.startViewTransition(() => {
           applyThemeDom(nextResolved)
           flushSync(() => setThemeState(next))

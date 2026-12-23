@@ -19,13 +19,15 @@
 /* 選中的膠囊底只畫一個，位置由 useSlide 量好放進變數 */
 .slide { position: relative; isolation: isolate; }
 .tabbar.slide { position: fixed; }
-.slide[data-on]::after { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: var(--w); height: var(--h); transform: translate(var(--x), var(--y)); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
+.slide[data-on]::after { content: ""; position: absolute; z-index: -1; inset: var(--t) var(--r) var(--b) var(--l); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
 .tabbar .n { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 /* 選中的項目：膠囊底加實心圖示，其他維持線條圖示 */
-.u-svg.so { display: none; fill: currentColor; stroke-width: 1.4; }
+.nic { display: grid; flex: none; }
+.nic .u-svg { grid-area: 1 / 1; }
+.u-svg.so { opacity: 0; fill: currentColor; stroke-width: 1.4; }
 .u-svg.so .cut { fill: none; stroke: var(--soft); stroke-width: 1.9; }
-[aria-current=page] > .u-svg.so { display: block; }
-[aria-current=page] > .u-svg.li { display: none; }
+[aria-current=page] .u-svg.so { opacity: 1; }
+[aria-current=page] .u-svg.li { opacity: 0; }
 .who { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-width: 0; min-height: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-weight: 700; font-size: 1rem; }
 button.who { cursor: pointer; }
 /* 字級調小時按鍵會跟著變小，可以點的範圍仍然至少 44px */
@@ -150,9 +152,9 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .opt { position: relative; display: inline-flex; max-width: 100%; }
 .opt input { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 100%; height: max(100% + 4px, 44px); margin: 0; opacity: 0; cursor: pointer; }
 .opt span { display: inline-flex; align-items: center; gap: 5px; min-height: 2.5rem; padding: .25rem 1.125rem; border-radius: 1.25rem; font-size: 1.0625rem; font-weight: 500; line-height: 1.4; background: var(--fill); }
-.opt .u-svg { display: none; width: 1.0625rem; height: 1.0625rem; stroke-width: 2.2; }
+.opt .u-svg { width: 0; height: 1.0625rem; margin-right: -5px; opacity: 0; stroke-width: 2.2; }
 .opt :checked + span { background: var(--accent); color: var(--onaccent); font-weight: 600; }
-.opt :checked + span .u-svg { display: block; }
+.opt :checked + span .u-svg { width: 1.0625rem; margin-right: 0; opacity: 1; }
 .opt :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* 檢查表：每一項右邊一條膠囊，正常／異常二選一 */
 .ck { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); scroll-margin: 80px; }

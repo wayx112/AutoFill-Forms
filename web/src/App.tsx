@@ -13,6 +13,10 @@ import { RecordView, type RecordQueryTarget } from '@/features/record/RecordView
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
+import { swapPage, type Swap } from '@/lib/motion'
+
+/** 跟 ReviewView 的左右兩欄用同一個寬度 */
+const WIDE = '(min-width: 1180px)'
 
 function readHash(): string {
   return decodeURIComponent(window.location.hash.replace(/^#/, '')) || 'todo'
@@ -33,7 +37,16 @@ const NAV_OF: Record<string, NavName> = {
 function level(route: string): number {
   const [head, sub] = route.split('/')
   if (head === 'fill' || head === 'new' || head === 'rec') return 2
+  // 窄螢幕的審核，點一份會打開整頁
+  if (head === 'review' && sub && sub !== 'hist' && !window.matchMedia(WIDE).matches) return 2
   return head === 'form' || (head === 'admin' && sub) ? 1 : 0
+}
+
+/** 從 a 換到 b 要用哪一種換頁；同一頁裡切換（表單和我的紀錄、審核的兩份之間）不用 */
+function swapOf(a: string, b: string): Swap | null {
+  const step = level(b) - level(a)
+  if (step) return step > 0 ? 'in' : 'out'
+  return a.split('/')[0] === b.split('/')[0] && level(b) < 2 ? null : 'tab'
 }
 
 export default function App() {
@@ -45,9 +58,8 @@ export default function App() {
   const [offline, setOffline] = useState(() => !navigator.onLine)
   /** 在這個網頁裡走過幾頁；有走過才能用瀏覽器的上一頁 */
   const depth = useRef(0)
-  /** 往裡面走還是返回，換頁動畫的方向用 */
-  const [dir, setDir] = useState<'in' | 'out' | undefined>()
-  const shown = useRef(route)
+  /** 每一頁離開時捲到哪裡，返回時回到同一個位置 */
+  const spots = useRef(new Map<string, number>())
   /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
   const from = useRef<NavName>('home')
 
@@ -61,20 +73,29 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    let shown = readHash()
+    // iPhone 從螢幕邊緣滑回上一頁時，系統自己已經有動畫，不要再疊一次
+    let swiped = false
+    const onPop = (e: PopStateEvent) => (swiped = !!e.hasUAVisualTransition)
     const onHash = () => {
       const next = readHash()
-      const step = level(next) - level(shown.current)
-      shown.current = next
-      setDir(step > 0 ? 'in' : step < 0 ? 'out' : undefined)
-      setRoute(next)
-      window.scrollTo({ top: 0, behavior: 'auto' })
+      const kind = swapOf(shown, next)
+      swapPage(swiped ? null : kind, () => {
+        setRoute(next)
+        window.scrollTo({ top: kind === 'out' ? spots.current.get(next) || 0 : 0, behavior: 'auto' })
+      })
+      shown = next
+      swiped = false
     }
+    window.history.scrollRestoration = 'manual'
     const onOff = () => setOffline(true)
     const onOn = () => setOffline(false)
+    window.addEventListener('popstate', onPop)
     window.addEventListener('hashchange', onHash)
     window.addEventListener('offline', onOff)
     window.addEventListener('online', onOn)
     return () => {
+      window.removeEventListener('popstate', onPop)
       window.removeEventListener('hashchange', onHash)
       window.removeEventListener('offline', onOff)
       window.removeEventListener('online', onOn)
@@ -85,6 +106,7 @@ export default function App() {
     const clean = hash.replace(/^#/, '') || 'todo'
     if (readHash() !== clean) {
       depth.current++
+      spots.current.set(readHash(), window.scrollY)
       window.location.hash = clean
     }
   }, [])
@@ -185,7 +207,6 @@ export default function App() {
         >
           <div
             key={['review', 'forms'].includes(head) ? head : route}
-            data-dir={dir}
             className={`af-enter wrap ${['review', 'admin'].includes(head) ? 'wide' : ''}`}
           >
             {page(boot)}

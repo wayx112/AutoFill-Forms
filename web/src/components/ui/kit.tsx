@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { formatError } from '@/api/client'
+import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
 
 /** 新版畫面的共用小元件：圖示、狀態字、清單列、篩選膠囊、對話框。樣式在 styles/ui.css。 */
@@ -49,7 +50,7 @@ export function Ic({ n }: { n: IcName }) {
 export function NavIc({ n }: { n: NavName }) {
   const [solid, cut] = SOLID[n]
   return (
-    <>
+    <span className="nic">
       <svg className="u-svg li" viewBox="0 0 24 24" aria-hidden="true">
         <path d={P[n]} />
       </svg>
@@ -57,7 +58,7 @@ export function NavIc({ n }: { n: NavName }) {
         <path d={solid} />
         {cut && <path className="cut" d={cut} />}
       </svg>
-    </>
+    </span>
   )
 }
 
@@ -128,25 +129,30 @@ export function Group({ title, n, children }: { title: string; n?: number; child
   )
 }
 
-/** 選中的膠囊：量出選中那一格的位置交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
+/** 選中的膠囊：量出選中那一格離四邊多遠，交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
 export function useSlide<T extends HTMLElement>() {
   const ref = useRef<T>(null)
-  const put = useCallback(() => {
+  const put = useCallback((move: boolean) => {
     const box = ref.current
     if (!box) return
     const on = box.querySelector<HTMLElement>('[aria-current=page], [aria-pressed=true]')
     // 沒有顯示（例如手機上的左選單）就先不畫，等顯示時直接出現在正確位置
-    if (on?.offsetWidth) {
-      box.style.setProperty('--x', `${on.offsetLeft}px`)
-      box.style.setProperty('--y', `${on.offsetTop}px`)
-      box.style.setProperty('--w', `${on.offsetWidth}px`)
-      box.style.setProperty('--h', `${on.offsetHeight}px`)
-    }
     box.toggleAttribute('data-on', !!on?.offsetWidth)
+    if (!on?.offsetWidth) return
+    const l = on.offsetLeft
+    const t = on.offsetTop
+    const old = parseFloat(box.style.getPropertyValue('--l')) + parseFloat(box.style.getPropertyValue('--t'))
+    // 前面那一邊走得快、後面那一邊跟上來
+    if (l + t !== old) box.dataset.go = l + t > old ? 'next' : 'prev'
+    if (!move) box.dataset.go = ''
+    box.style.setProperty('--l', `${l}px`)
+    box.style.setProperty('--t', `${t}px`)
+    box.style.setProperty('--r', `${box.clientWidth - l - on.offsetWidth}px`)
+    box.style.setProperty('--b', `${box.clientHeight - t - on.offsetHeight}px`)
   }, [])
-  useLayoutEffect(put)
+  useLayoutEffect(() => put(true))
   useEffect(() => {
-    const ro = new ResizeObserver(put)
+    const ro = new ResizeObserver(() => put(false))
     if (ref.current) ro.observe(ref.current)
     return () => ro.disconnect()
   }, [put])
@@ -232,8 +238,13 @@ export function Opt({
 
 /* ---------- 載入中、空白、連不上 ---------- */
 export function Loading() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    return () => fadeNext(el)
+  }, [])
   return (
-    <div role="status" aria-label="載入中">
+    <div ref={ref} role="status" aria-label="載入中">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="sk" />
       ))}
@@ -310,6 +321,12 @@ export function Ask({
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useBodyScrollLock()
+  useLayoutEffect(() => {
+    const d = ref.current
+    return () => {
+      if (d?.open) fadeAway(d)
+    }
+  }, [])
   useEffect(() => {
     const d = ref.current
     if (!d) return

@@ -70,11 +70,13 @@ export function RecordFlow({ title, schema, data, hist, wait, sentDiffs, markSta
   // 來回很多次時，只攤開最近一次退回之後的
   const cut = wait && lastBackAt > 1 ? lastBackAt : 0
 
+  // 打開時已經有的不動；之後多出來的（剛送出的留言）才有動畫
+  const [had] = useState(hist.length)
   const li = (h: RecordHistoryItem, i: number) => {
     const [icon, word, tone = ''] = whatOf(h.act)
     const diffs = h === send && sentDiffs?.length ? sentDiffs : (h.diffs || []).map(parseDiff)
     return (
-      <li key={`${h.at}-${i}`}>
+      <li key={`${h.at}-${i}`} className={hist.indexOf(h) >= had ? 'new' : undefined}>
         <span className={`dot ${tone}`}>
           <Ic n={icon} />
         </span>

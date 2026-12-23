@@ -238,7 +238,7 @@ export function PermsView({ boot }: { boot: BootData }) {
       {changes.length > 0 && (
         <>
           <div style={{ height: '5rem' }} />
-          <div className="act">
+          <div className="act up">
             <span className="grow">改了 {changes.length} 項，還沒儲存</span>
             <button type="button" className="btn" onClick={() => setGrant(saved)}>
               取消
