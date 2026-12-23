@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
-import { still } from '@/lib/motion'
+import { fadeTheme } from '@/lib/motion'
 import { storage } from '@/api/client'
 
 export type ThemePref = 'light' | 'dark' | 'system'
@@ -76,25 +75,12 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     storage.set('rf_prefs', { theme, fs })
   }, [theme, resolvedTheme, fs, effectiveFs, isSmall])
 
-  /** 切換深淺色時啟用 View Transition 0.32s 平滑交叉淡入淡出（還原 v2.22.1 漸變） */
-  const setTheme = useCallback(
-    (next: ThemePref) => {
-      const nextResolved = next === 'system' ? getSystemTheme() : next
-      const doc = document as Document & {
-        startViewTransition?: (cb: () => void) => unknown
-      }
-      if (doc.startViewTransition && !still()) {
-        doc.startViewTransition(() => {
-          applyThemeDom(nextResolved)
-          flushSync(() => setThemeState(next))
-        })
-      } else {
-        applyThemeDom(nextResolved)
-        setThemeState(next)
-      }
-    },
-    [],
-  )
+  const setTheme = useCallback((next: ThemePref) => {
+    fadeTheme(() => {
+      applyThemeDom(next === 'system' ? getSystemTheme() : next)
+      setThemeState(next)
+    })
+  }, [])
 
   return (
     <PrefsContext.Provider

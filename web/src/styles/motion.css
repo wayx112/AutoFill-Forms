@@ -36,6 +36,8 @@
   .slide[data-go=next]::after { transition-duration: .52s, .34s, .52s, .34s; }
   .slide[data-go=prev]::after { transition-duration: .34s, .52s, .34s, .52s; }
   .slide[data-go=""]::after { transition: none; }
+  /* 用手指拖的時候緊跟著手指 */
+  .slide.seg[data-drag]::after { transition-duration: .14s; }
   .nic .u-svg { transition: opacity .25s var(--ease); }
 
   /* ---------- 按鍵：按下去馬上縮，放開慢慢回來 ---------- */
@@ -63,6 +65,10 @@
   .ask[open]::backdrop { animation: af-fade .3s var(--ease) backwards; }
   .ghost { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(47 42 39 / .4); pointer-events: none; animation: m-out .2s var(--ease) forwards; }
   .ghost .ask[open] { position: static; animation: m-shrink .2s var(--ease) forwards; }
+  /* 選單從按的那個角落長出來 */
+  .menu[open] { animation: m-menu .34s var(--ios) backwards; }
+  .ghost:has(> .menu) { background: none; }
+  .ghost .menu[open] { animation: m-menu-out .2s var(--ease) forwards; }
   .af-toast:not(.out) { animation: m-toast .42s var(--ios) backwards; }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 960px) {
@@ -87,5 +93,7 @@
 @keyframes m-cross { from { opacity: 0; transform: scale(.7); } }
 @keyframes m-rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes m-ask { from { opacity: 0; transform: translateY(20px) scale(.97); } }
+@keyframes m-menu { from { opacity: 0; transform: scale(.86); } }
+@keyframes m-menu-out { to { transform: scale(.94); } }
 @keyframes m-shrink { to { transform: scale(.97); } }
 @keyframes m-toast { from { opacity: 0; transform: translate(-50%, 14px); } }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
 import { formatError } from '@/api/client'
 import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
@@ -132,6 +132,7 @@ export function Group({ title, n, children }: { title: string; n?: number; child
 /** 選中的膠囊：量出選中那一格離四邊多遠，交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
 export function useSlide<T extends HTMLElement>() {
   const ref = useRef<T>(null)
+  const went = useRef(-1e4)
   const put = useCallback((move: boolean) => {
     const box = ref.current
     if (!box) return
@@ -143,8 +144,12 @@ export function useSlide<T extends HTMLElement>() {
     const t = on.offsetTop
     const old = parseFloat(box.style.getPropertyValue('--l')) + parseFloat(box.style.getPropertyValue('--t'))
     // 前面那一邊走得快、後面那一邊跟上來
-    if (l + t !== old) box.dataset.go = l + t > old ? 'next' : 'prev'
-    if (!move) box.dataset.go = ''
+    if (move && l + t !== old) {
+      box.dataset.go = l + t > old ? 'next' : 'prev'
+      if (old >= 0) went.current = performance.now()
+    }
+    // 只是大小變了就直接對齊；剛按下去還在滑的（例如改字體大小），讓它滑完
+    if (!move && performance.now() - went.current > 500) box.dataset.go = ''
     box.style.setProperty('--l', `${l}px`)
     box.style.setProperty('--t', `${t}px`)
     box.style.setProperty('--r', `${box.clientWidth - l - on.offsetWidth}px`)
@@ -178,6 +183,81 @@ export function Pills({
         <button key={o.v} type="button" className="pill" aria-pressed={o.v === value} onClick={() => onChange(o.v)}>
           {o.t ?? o.v}
           {o.n != null && <i>{o.n}</i>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** 二選一、多選一的滑動膠囊：點哪一格就滑過去，也可以用手指按著拖 */
+export function Seg({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: [value: string, text: string][]
+  onChange: (v: string) => void
+}) {
+  const ref = useSlide<HTMLDivElement>()
+  const grab = useRef<{ id: number; x: number; to: number } | null>(null)
+  const dragged = useRef(false)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+
+  function follow(e: PointerEvent) {
+    const g = grab.current
+    const box = ref.current
+    if (!g || !box || e.pointerId !== g.id) return
+    if (g.to < 0) {
+      if (Math.abs(e.clientX - g.x) < 6) return
+      box.setPointerCapture(g.id)
+      box.dataset.drag = ''
+    }
+    const x = e.clientX - box.getBoundingClientRect().left
+    const cells = [...box.children] as HTMLElement[]
+    const past = cells.findIndex((c) => x < c.offsetLeft + c.offsetWidth)
+    g.to = past < 0 ? cells.length - 1 : past
+    const w = cells[g.to].offsetWidth
+    const l = Math.min(Math.max(x - w / 2, 3), box.clientWidth - 3 - w)
+    box.style.setProperty('--l', `${l}px`)
+    box.style.setProperty('--r', `${box.clientWidth - l - w}px`)
+    cells.forEach((c, i) => c.toggleAttribute('data-near', i === g.to))
+  }
+
+  function drop(done: boolean) {
+    const g = grab.current
+    const box = ref.current
+    grab.current = null
+    if (!g || g.to < 0 || !box) return
+    delete box.dataset.drag
+    for (const c of box.children) c.removeAttribute('data-near')
+    // 放開後瀏覽器還會補一次點擊，不要算
+    dragged.current = true
+    setTimeout(() => (dragged.current = false), 60)
+    const v = options[g.to][0]
+    if (done && v !== value) onChange(v)
+    else redraw()
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="pills slide seg"
+      role="group"
+      aria-label={label}
+      onPointerDown={(e) => {
+        if (e.button === 0 && e.isPrimary) grab.current = { id: e.pointerId, x: e.clientX, to: -1 }
+      }}
+      onPointerMove={(e) => follow(e.nativeEvent)}
+      onPointerUp={() => drop(true)}
+      onPointerCancel={() => drop(false)}
+      onClickCapture={(e) => dragged.current && e.stopPropagation()}
+    >
+      {options.map(([v, t]) => (
+        <button key={v} type="button" className="pill" aria-pressed={v === value} onClick={() => onChange(v)}>
+          {t}
         </button>
       ))}
     </div>
@@ -306,6 +386,33 @@ export function Meter({ done, total, full }: { done: number; total: number; full
   )
 }
 
+/** 對話框和選單共用：打開、焦點、關掉後焦點回到原來的按鍵 */
+function useDialog(back?: HTMLElement) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useBodyScrollLock()
+  useLayoutEffect(() => {
+    const d = ref.current
+    return () => {
+      if (d?.open) fadeAway(d)
+    }
+  }, [])
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    const from = back ?? (document.activeElement as HTMLElement | null)
+    d.showModal()
+    const first = d.querySelector<HTMLElement>('[data-first]')
+    if (first) first.focus()
+    // 瀏覽器會自動停在第一個按鍵，iPhone 會多畫一圈外框，看起來像選了兩個；不是打字的欄位就停在視窗本身
+    else if (!document.activeElement?.matches('input:not([type=radio], [type=checkbox]), textarea')) d.focus()
+    return () => {
+      d.close()
+      if (from?.isConnected) from.focus({ preventScroll: true })
+    }
+  }, [back])
+  return ref
+}
+
 /** 對話框：游標留在框內、Esc 可關、關掉後回到原本的按鍵 */
 export function Ask({
   title,
@@ -318,30 +425,13 @@ export function Ask({
   foot: ReactNode
   onClose: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useDialog()
   const titleId = useId()
-  useBodyScrollLock()
-  useLayoutEffect(() => {
-    const d = ref.current
-    return () => {
-      if (d?.open) fadeAway(d)
-    }
-  }, [])
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    const from = document.activeElement as HTMLElement | null
-    d.showModal()
-    d.querySelector<HTMLElement>('[data-first]')?.focus()
-    return () => {
-      d.close()
-      if (from?.isConnected) from.focus({ preventScroll: true })
-    }
-  }, [])
   return (
     <dialog
       ref={ref}
       className="ask"
+      tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault()
@@ -353,6 +443,68 @@ export function Ask({
       </h2>
       {children}
       <div className="acts foot">{foot}</div>
+    </dialog>
+  )
+}
+
+/** 從按鍵旁邊展開的選單；點外面或按 Esc 關掉 */
+export function Menu({
+  label,
+  at,
+  onClose,
+  children,
+}: {
+  label: string
+  at: HTMLElement
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useDialog(at)
+  useLayoutEffect(() => {
+    const d = ref.current
+    if (!d) return
+    const place = () => {
+      const r = at.getBoundingClientRect()
+      const down = r.top < innerHeight / 2
+      const left = r.left < innerWidth / 2
+      d.style.top = down ? `${r.bottom + 8}px` : 'auto'
+      d.style.bottom = down ? 'auto' : `${innerHeight - r.top + 8}px`
+      d.style.left = left ? `${r.left}px` : 'auto'
+      d.style.right = left ? 'auto' : `${document.documentElement.clientWidth - r.right}px`
+      d.style.maxHeight = `${(down ? innerHeight - r.bottom : r.top) - 20}px`
+      d.style.transformOrigin = `${left ? 'left' : 'right'} ${down ? 'top' : 'bottom'}`
+    }
+    place()
+    // 改字體大小時按鍵和選單都會變，跟著重新對齊
+    const ro = new ResizeObserver(place)
+    ro.observe(d)
+    ro.observe(at)
+    window.addEventListener('resize', place)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  }, [at, ref])
+  return (
+    <dialog
+      ref={ref}
+      className="menu"
+      aria-label={label}
+      tabIndex={-1}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <div>
+        {children}
+        <button type="button" className="sr-only" tabIndex={-1} onClick={onClose}>
+          關閉選單
+        </button>
+      </div>
     </dialog>
   )
 }

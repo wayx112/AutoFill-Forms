@@ -33,6 +33,17 @@ export function swapPage(kind: Swap | null, update: () => void) {
   void live.finished.finally(end)
 }
 
+/** 換深淺色：整個畫面淡過去。途中點別的地方一樣算數（passTaps） */
+export function fadeTheme(update: () => void) {
+  if (still() || !document.startViewTransition) return update()
+  const v = document.startViewTransition(() => flushSync(update))
+  live = v
+  v.ready.catch(() => {})
+  void v.finished.finally(() => {
+    if (live === v) live = null
+  })
+}
+
 /** 滑動的那半秒瀏覽器不收點擊：點了就直接跳到滑完，再把這一下交給手指下面的按鍵 */
 function passTaps() {
   let want: { x: number; y: number } | null = null

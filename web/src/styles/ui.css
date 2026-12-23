@@ -78,6 +78,11 @@ button.who { cursor: pointer; }
 .pill::after { inset: -3px 0; }
 .pill[aria-pressed=true] { font-weight: 700; }
 .pills.slide::after { background: var(--segsel); box-shadow: 0 1px 4px rgb(47 42 39 / .16); }
+/* 可以按著拖的膠囊：每格一樣寬，左右拖歸膠囊、上下滑還是捲動頁面 */
+.seg { touch-action: pan-y; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.seg .pill { flex: 1 1 0; }
+.seg[data-drag] .pill { font-weight: 500; }
+.seg[data-drag] .pill[data-near] { font-weight: 700; }
 .pill i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--mute); font-weight: 500; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -288,12 +293,21 @@ div.item { background: none; padding: 0; }
 .pw .btn::after { inset: -6px 0; }
 
 /* ---------- 對話框、提示 ---------- */
+.ask:focus, .menu:focus { outline: none; }
 .ask { width: min(calc(100vw - 32px), 440px); max-height: 85dvh; margin: auto; overflow: auto; padding: 22px; border: 1px solid var(--line); border-radius: 28px; background: var(--pop); backdrop-filter: var(--blur); color: var(--ink); font-size: 1.125rem; line-height: 1.6; }
 .ask::backdrop { background: rgb(47 42 39 / .4); }
 .ask > .t2 { font-size: 1.25rem; margin-bottom: 8px; }
 .ask > .foot { margin-top: 22px; gap: 8px; }
 @media (max-width: 599.98px) { .acts.foot .btn { flex: 1 1 auto; } }
 .ask > .foot .btn { flex: 1 1 auto; min-height: max(2.75rem, 44px); }
+
+/* 從按鍵旁邊展開的選單；寬度固定，改字體大小時裡面的膠囊才不會左右跑掉 */
+.menu { position: fixed; inset: auto; width: min(340px, calc(100vw - 32px)); margin: 0; padding: 0; overflow: auto; border: 1px solid var(--popborder); border-radius: 26px; background: var(--pop); backdrop-filter: var(--blur); box-shadow: var(--popsh); color: var(--ink); font-size: 1rem; line-height: 1.6; }
+.menu::backdrop { background: none; }
+.menu > div { display: grid; gap: 16px; padding: min(18px, 5vw); }
+.menu .pills { display: flex; width: auto; margin: 0; }
+.menu .acts { align-items: center; margin-top: 4px; }
+.menu .note { margin: 0 0 0 auto; }
 
 @media (max-width: 959.98px) { .w-only { display: none !important; } }
 @media (min-width: 600px) {

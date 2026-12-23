@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { apiCall, clearDrafts, formatError, getAppVersion, setSession } from '@/api/client'
 import type { BootData } from '@/api/types'
-import { Ask, Err, Ic, NavIc, Opt, useSlide, type NavName } from '@/components/ui/kit'
+import { Ask, Err, Ic, Menu, NavIc, Seg, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { usePrefs, type FontScalePref, type ThemePref } from '@/stores/prefs'
 
@@ -20,7 +20,8 @@ const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'r
 
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
 export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogout, children }: ShellProps) {
-  const [dialog, setDialog] = useState<'me' | 'pw' | null>(null)
+  /** 個人選單打開時，記住是從哪個按鍵打開的 */
+  const [dialog, setDialog] = useState<HTMLElement | 'pw' | null>(null)
   const sideRef = useSlide<HTMLElement>()
   const tabRef = useSlide<HTMLElement>()
   const nav: [NavName, string, boolean][] = [
@@ -31,6 +32,11 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
     ['admin', '管理', boot.can.admin],
   ]
   const { name, role, titles } = boot.who
+  const opener = {
+    'aria-haspopup': 'dialog' as const,
+    'aria-expanded': dialog instanceof HTMLElement,
+    onClick: (e: MouseEvent<HTMLElement>) => setDialog(e.currentTarget),
+  }
   const items = nav
     .filter((x) => x[2])
     .map(([k, label]) => (
@@ -63,7 +69,7 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
         <nav ref={sideRef} className="slide" aria-label="主選單">
           {items}
         </nav>
-        <button type="button" className="me" onClick={() => setDialog('me')}>
+        <button type="button" className="me" {...opener}>
           <span className="who">{name[0]}</span>
           <span>
             {name}
@@ -73,7 +79,7 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
       </div>
       <div className="top">
         {logo}
-        <button type="button" className="who" aria-label={`${name}，個人選單`} onClick={() => setDialog('me')}>
+        <button type="button" className="who" aria-label={`${name}，個人選單`} {...opener}>
           {name[0]}
         </button>
       </div>
@@ -82,9 +88,10 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
         {items}
       </nav>
 
-      {dialog === 'me' && (
+      {dialog && dialog !== 'pw' && (
         <Me
           boot={boot}
+          at={dialog}
           onClose={() => setDialog(null)}
           onPw={() => setDialog('pw')}
           onLogout={() => {
@@ -99,13 +106,16 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
   )
 }
 
+/** 個人選單：手機從右上角的頭像往下展開，電腦從左下角的名字往上展開 */
 function Me({
   boot,
+  at,
   onClose,
   onPw,
   onLogout,
 }: {
   boot: BootData
+  at: HTMLElement
   onClose: () => void
   onPw: () => void
   onLogout: () => void
@@ -118,49 +128,33 @@ function Me({
     ['1.25', '特大'],
   ]
   const looks: [ThemePref, string][] = [
-    ['system', '跟著裝置'],
     ['light', '淺色'],
     ['dark', '深色'],
+    ['system', '跟隨系統'],
   ]
   return (
-    <Ask
-      title={boot.who.name}
-      onClose={onClose}
-      foot={
-        <>
-          <button type="button" className="btn" onClick={onLogout}>
-            登出
-          </button>
-          <button type="button" className="btn" onClick={onPw}>
-            改密碼
-          </button>
-          <button type="button" className="btn go" onClick={onClose}>
-            關閉
-          </button>
-        </>
-      }
-    >
-      <p className="sub">{[boot.who.role, boot.who.titles?.join('、')].filter(Boolean).join('，')}</p>
-      <fieldset className="f" style={{ marginTop: 18 }}>
-        <legend className="lab">字的大小</legend>
-        <div className="opts">
-          {sizes.map(([v, t]) => (
-            <Opt key={v} type="radio" name="fs" value={t} checked={effectiveFs === v} onChange={() => setFs(v)} />
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="f" style={{ marginTop: 18 }}>
-        <legend className="lab">顏色</legend>
-        <div className="opts">
-          {looks.map(([v, t]) => (
-            <Opt key={v} type="radio" name="theme" value={t} checked={theme === v} onChange={() => setTheme(v)} />
-          ))}
-        </div>
-      </fieldset>
-      <p className="note" style={{ marginTop: 18 }}>
-        例行表單系統 v{getAppVersion()}
+    <Menu label="個人選單" at={at} onClose={onClose}>
+      <p className="sub">
+        {boot.who.name}｜{boot.who.role}
       </p>
-    </Ask>
+      <div>
+        <span className="lab">外觀</span>
+        <Seg label="外觀" value={theme} options={looks} onChange={(v) => setTheme(v as ThemePref)} />
+      </div>
+      <div>
+        <span className="lab">字體大小</span>
+        <Seg label="字體大小" value={effectiveFs} options={sizes} onChange={(v) => setFs(v as FontScalePref)} />
+      </div>
+      <div className="acts">
+        <button type="button" className="btn" onClick={onPw}>
+          改密碼
+        </button>
+        <button type="button" className="btn" onClick={onLogout}>
+          登出
+        </button>
+        <span className="note">v{getAppVersion()}</span>
+      </div>
+    </Menu>
   )
 }
 
