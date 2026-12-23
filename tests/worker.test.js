@@ -106,13 +106,75 @@ test('Worker：存檔後重新打開、再存一次，內容都還在', { skip: 
   assert.ok(next.res, JSON.stringify(next));
   assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
   const head = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
-  const names = ['內容', '內容2', '內容3', '內容4'];
-  assert.deepStrictEqual(head.filter(x => /^內容/.test(String(x))), names);
+  const names = ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+  assert.deepStrictEqual(head.filter(x => /內容\d?$/.test(String(x))), names);
   // 舊版已經把標題列的內容欄名清掉的資料庫：打開就補回原位，之前存的內容讀得到
   const broken = JSON.stringify(head.map(x => (names.includes(x) ? null : x)));
   await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(broken).run();
   assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
   assert.deepStrictEqual(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v), head);
+  await settle();
+});
+
+test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄讀得到；退回留底、核可清掉，都存得進 D1', { skip: !DatabaseSync }, async () => {
+  const { post, settle, env } = await startWorker();
+  const tok = {};
+  for (const id of ['wang', 'chu']) tok[id] = (await post({ fn: 'login', params: { id, pw: 'pass1234' } })).res.token;
+  const go = async (who, fn, params) => { const x = await post({ fn, tok: tok[who], params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
+  const boot = await go('wang', 'boot', {});
+  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true });
+  const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
+  assert.ok(schema);
+  let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
+  // 還原成升級前：標題只有 4 個內容欄，big 也只有 4 格
+  const row = async r => env.DB.prepare("SELECT v, big FROM rows WHERE sheet = '填寫紀錄' AND r = ?").bind(r).first();
+  const head = JSON.parse((await row(1)).v), old = await row(2);
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -4))).run();
+  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -4)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
+  const opened = await go('wang', 'openRecord', { id: rec.id });
+  assert.strictEqual(opened.data.time, '08:00');
+  assert.strictEqual(opened.base, null);
+  assert.strictEqual(opened.rec.rev, rec.rev, '升級不會讓人存檔時誤報衝突');
+  // 直接改成送審，走退回 → 存草稿 → 核可
+  const st = head.indexOf('狀態');
+  const set = async s => { const v = JSON.parse((await row(2)).v); v[st] = s; await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(v)).run(); };
+  await set('送審');
+  await go('chu', 'reviewRecord', { id: rec.id, ok: false, comment: '時間不對' });
+  await go('wang', 'saveRecord', { id: rec.id, action: 'draft', data: { time: '09:30' } });
+  const back = await go('wang', 'openRecord', { id: rec.id });
+  assert.deepStrictEqual([back.rec.status, back.base.time, back.data.time], ['退回', '08:00', '09:30']);
+  assert.strictEqual(JSON.parse((await row(2)).big).length, 8);
+  await set('送審');
+  const done = await go('chu', 'reviewRecord', { id: rec.id, ok: true });
+  assert.deepStrictEqual([done.rec.status, done.base, done.data.time], ['核可', null, '09:30']);
+  assert.strictEqual((await go('wang', 'myRecords', {}))[0].id, rec.id);
+  await settle();
+});
+
+test('Worker：少了某個內容欄名時，其他欄不會錯位；只缺「內容～內容4」時會補回來', { skip: !DatabaseSync }, async () => {
+  const { applyOps, gridOf, mirrorOps, Book } = await import('../worker/src/shim.js');
+  const { env, settle } = await startWorker();
+  const H = ['紀錄ID', '表單序號', '內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+  const row = ['x1', '211', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4'];
+  const put = async () => { await applyOps(env.DB, [{ t: 'grid', sheet: '填寫紀錄', grid: [H, row] }]); };
+  const setHead = h => env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(h)).run();
+  const read = async () => {
+    const b = await new Book(env.DB).load(); await b.loadBig(['211']);
+    const sh = b.sheets.get('填寫紀錄'), o = {};
+    sh.rows[0].vals.forEach((h, i) => { if (h) o[h] = sh.rows[1].vals[i]; });
+    return o;
+  };
+  await put();
+  await setHead(H.map(h => (h === '內容4' ? '' : h)));                    // 有人在試算表刪掉一個用不到的欄名
+  let o = await read();
+  assert.deepStrictEqual([o['內容3'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a3', undefined, 'b1', 'b4']);
+  assert.deepStrictEqual((await gridOf(env.DB, '填寫紀錄'))[1].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
+  const ops = await mirrorOps(env.DB, { grid: new Set(), recKeys: new Set(['x1']), recDel: [], append: {} });
+  assert.deepStrictEqual(ops[0].put[0].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
+  await put();
+  await setHead(H.map(h => (/^內容/.test(h) ? '' : h)));
+  o = await read();
+  assert.deepStrictEqual([o['內容'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a1', 'a4', 'b1', 'b4']);
   await settle();
 });
 

@@ -1,0 +1,137 @@
+// 被退回的表單：標位置、退回時內容、誰要改、留言、我的紀錄。
+// 執行：TZ=Asia/Taipei node --test tests/*.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const { load, FORMS, STAFF } = require('./harness');
+
+const PEOPLE = [['許泰彬', 'admin'], ['許哲源', 'boss'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee']];
+const SCHEMA = { summary: ['time'], sections: [{ title: '檢查', fields: [
+  { k: 'time', label: '檢查時間', type: 'time', req: true },
+  { k: 'chk', label: '環境', type: 'checklist', options: ['合格', '不合格'], items: [{ k: 'a-1', label: '地面' }, { k: 'b', g: '浴室', label: '扶手' }, { k: 'c', g: '浴室', label: '止滑墊' }] },
+  { k: 'room', label: '房間', type: 'table', rows: ['橘子房', '蘋果房'], cols: [{ k: 'memo', label: '備註', type: 'text' }] },
+  { k: 'fix', label: '改善追蹤', type: 'table', add: true, cols: [{ k: 'what', label: '事項', type: 'text' }] }
+] }] };
+const FULL = { time: '08:00', chk: { 'a-1': { v: '合格' } }, room: { 0: { memo: '' } }, fix: [{ what: '甲' }, { what: '乙' }] };
+
+function setup() {
+  const h = load({ '表單清單': FORMS, '員工': STAFF });
+  const sh = h.sheets['員工'];
+  h.run('staffTable_()');
+  const col = n => sh.d[0].indexOf(n) + 1, row = n => sh.d.findIndex(r => r[0] === n) + 1;
+  PEOPLE.forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
+  h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
+  h.run('forms_()');
+  const fs = h.sheets['表單清單'], fc = n => fs.d[0].findIndex(x => String(x).replace(/\s/g, '') === n) + 1;
+  fs.set(fs.d.findIndex(r => String(r[0]) === '211') + 1, fc('欄位設定'), JSON.stringify(SCHEMA));
+  const post = q => { h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;'); return JSON.parse(h.ctx.doPost({ postData: { contents: JSON.stringify(q) } }).s); };
+  const tok = {};
+  PEOPLE.forEach(([, id]) => { tok[id] = post({ fn: 'login', params: { id, pw: 'pass1234' } }).res.token; });
+  const call = (who, fn, params) => post({ fn, tok: tok[who], params });
+  const ok = (who, fn, params) => { const r = call(who, fn, params); assert.ok(!r.err, fn + '：' + r.err); return r.res; };
+  const label = ok('wang', 'boot', {}).today;
+  const send = (data, more) => ok('wang', 'saveRecord', { no: '211', cycle: '每日', label, action: 'submit', data, ...more });
+  return { h, sh, col, row, call, ok, send, label, post, tok };
+}
+const last = x => x.rec.history[x.rec.history.length - 1];
+
+test('退回：標位置、位置要真的存在、只有標記也能退', () => {
+  const s = setup(), sent = s.send(FULL), id = sent.rec.id;
+  const ids = sent.data.fix.map(r => r._id);
+  assert.ok(ids[0] && ids[1] && ids[0] !== ids[1], '可增減列的表格有列代號');
+  assert.ok(!('_id' in sent.data.room[0]), '固定列不用');
+  const back = marks => s.call('chu', 'reviewRecord', { id, ok: false, comment: '', marks });
+  assert.strictEqual(back([]).code, 'need_comment');
+  assert.strictEqual(back([{ k: 'time', text: ' ' }]).code, 'need_comment');
+  for (const m of [{ k: 'nope' }, { k: 'chk', item: 'zz' }, { k: 'room', row: 5 }, { k: 'fix', row: 'rnope' }, { k: 'time', row: 0 }, null])
+    assert.strictEqual(back([m && { ...m, text: 'x' }]).code, 'bad_request', JSON.stringify(m));
+  assert.strictEqual(back('x').code, 'bad_request');
+  const marks = [{ k: 'fix', row: ids[1], text: '寫清楚' }, { k: 'chk', item: 'a-1', text: 'a' }, { k: 'chk', item: 'c', text: 'c' }, { k: 'room', row: 0, col: 'memo', text: 'r' }, { k: 'time', text: 't' }];
+  const r = back(marks).res;
+  assert.strictEqual(r.rec.status, '退回');
+  assert.deepStrictEqual(last(r).marks.map(m => m.label), ['改善追蹤第 2 筆', '地面', '浴室：止滑墊', '橘子房', '檢查時間']);
+  assert.deepStrictEqual(last(r).marks.map(({ label, ...m }) => m), marks);
+  assert.strictEqual(r.rec.comment, '改善追蹤第 2 筆：寫清楚（共 5 處）');
+  const card = s.ok('wang', 'myTodo', {}).back[0];
+  assert.deepStrictEqual([card.id, card.reviewer, card.comment, card.markCount, card.firstMark], [id, '朱淑靜', '', 5, { label: '改善追蹤第 2 筆', text: '寫清楚' }]);
+  assert.ok(card.pa && card.due);
+});
+
+test('舊的位置參數也能帶標記；沒有 _id 的舊紀錄在退回時補上', () => {
+  const s = setup(), sent = s.send(FULL), id = sent.rec.id;
+  const rs = s.h.sheets['填寫紀錄'], c = rs.d[0].indexOf('內容') + 1;
+  rs.set(2, c, JSON.stringify(FULL));                                   // 改版前存的：列沒有 _id
+  const r = s.post({ fn: 'reviewRecord', tok: s.tok.chu, args: [id, false, '看標記', [{ k: 'fix', row: '1', text: '寫清楚' }]] }).res;
+  assert.ok(r.data.fix[1]._id);
+  assert.strictEqual(last(r).marks[0].row, r.data.fix[1]._id);
+  assert.deepStrictEqual(r.base, r.data);
+});
+
+test('退回時內容：存草稿仍是退回，重送後還在，核可清掉；歷程寫到列和欄', () => {
+  const s = setup(), sent = s.send(FULL), id = sent.rec.id, d = sent.data;
+  assert.strictEqual(sent.base, null);
+  s.ok('chu', 'reviewRecord', { id, ok: false, comment: '補備註' });
+  const v1 = { ...d, room: { 0: { memo: '已交護理站保管' } } };
+  const draft = s.ok('wang', 'saveRecord', { id, action: 'draft', data: v1 });
+  assert.deepStrictEqual([draft.rec.status, draft.base.room[0].memo, draft.data.room[0].memo], ['退回', '', '已交護理站保管']);
+  assert.strictEqual(s.ok('wang', 'myTodo', {}).back.length, 1, '存草稿後首頁還是列在被退回');
+  const again = s.send({ ...v1, fix: [{ ...d.fix[1], what: '乙二' }, { what: '丙' }] }, { id });
+  assert.strictEqual(again.rec.status, '送審');
+  assert.strictEqual(again.base.fix.length, 2);
+  assert.deepStrictEqual(last(again).diffs, ['橘子房，備註：「（空）」→「已交護理站保管」', '改善追蹤第 1 筆，事項：「乙」→「乙二」', '改善追蹤第 2 筆，事項：「（空）」→「丙」', '改善追蹤第 1 筆：「有這一筆」→「刪掉了」']);
+  assert.strictEqual(s.ok('wang', 'myTodo', {}).back.length, 0);
+  const twice = s.ok('chu', 'reviewRecord', { id, ok: false, comment: '再補' });
+  assert.strictEqual(twice.base.fix[0].what, '乙二', '再退回就換成這次的內容');
+  s.send(twice.data, { id });
+  const done = s.ok('chu', 'reviewRecord', { id, ok: true });
+  assert.deepStrictEqual([done.rec.status, done.base], ['核可', null]);
+});
+
+test('被退回的只列給原本填的人；他停用時換成其他負責人，都沒有就是退回的人', () => {
+  const s = setup(), sent = s.send(FULL), id = sent.rec.id;
+  s.ok('chu', 'reviewRecord', { id, ok: false, comment: '補' });
+  const who = () => PEOPLE.map(p => p[1]).filter(u => { const t = s.call(u, 'myTodo', {}); return t.res && t.res.back.some(c => c.id === id); });
+  const others = () => PEOPLE.map(p => p[1]).filter(u => { const t = s.call(u, 'myTodo', {}).res; return t && ['overdue', 'today', 'soon', 'later'].some(k => t[k].some(c => c.id === id)); });
+  assert.deepStrictEqual([who(), others()], [['wang'], []]);
+  const assign = names => s.h.run(`(function () { var t = table_(ASSIGN_SHEET, ASSIGN_HEAD), row = rows_(t).filter(function (r) { return String(r['表單序號']) === '211'; })[0]; var at = row ? row._row : t.sh.getLastRow() + 1; t.sh.getRange(at, t.col['表單序號']).setValue('211'); t.sh.getRange(at, t.col['填寫人']).setValue('${names}'); bumpCache_(); })()`);
+  assign('王又生、李婕瑀');
+  assert.deepStrictEqual(who(), ['wang']);
+  s.sh.set(s.row('王又生'), s.col('在職'), '否'); s.h.run('bumpCache_()');   // 直接改試算表時，onEdit 會讓快取失效
+  assert.deepStrictEqual(who(), ['lee']);
+  assign('王又生');
+  assert.deepStrictEqual(who(), ['chu']);
+  // 換人處理時，通知信也要換人；停用的帳號不能再收到內容
+  const to = () => s.h.run("(function () { MEMO_ = {}; var got = [], old = mail_, r = recOf_('" + id + "'); useMail_ = function () { return true; }; mail_ = function (a) { got.push(a); }; staff_().forEach(function (a) { a.email = a.id + '@x'; }); try { notifyReturned_(formOf_('211'), r); } finally { mail_ = old; } return got.join(); })()");
+  assert.strictEqual(to(), '', '退回的人自己不用收');
+  assign('李婕瑀');
+  assert.strictEqual(to(), 'lee@x');
+  s.sh.set(s.row('王又生'), s.col('在職'), '是'); s.h.run('bumpCache_()');
+  assign('王又生、李婕瑀');
+  assert.strictEqual(to(), 'wang@x');
+  // 表單停用：誰的首頁都不列
+  const fsh = s.h.sheets['表單清單'], fc = fsh.d[0].findIndex(x => String(x).replace(/\s/g, '') === '啟用填寫') + 1;
+  fsh.set(fsh.d.findIndex(r => String(r[0]) === '211') + 1, fc, '否'); s.h.run('bumpCache_()');
+  assert.deepStrictEqual(who(), []);
+});
+
+test('留言：填寫人在送審、退回時可以，核可後和草稿不行；看不到表單的人不行', () => {
+  const s = setup(), id = s.ok('wang', 'saveRecord', { no: '211', cycle: '每日', label: s.label, action: 'draft', data: FULL }).rec.id;
+  const say = who => s.call(who, 'reviewRecord', { id, ok: 'comment', comment: '說明' });
+  assert.strictEqual(say('wang').code, 'forbidden');
+  s.send(FULL, { id });
+  const r = say('wang').res;
+  assert.deepStrictEqual([last(r).act, last(r).by, r.can.comment], ['留言', '王又生', true]);
+  s.ok('chu', 'reviewRecord', { id, ok: false, comment: '補' });
+  assert.ok(say('wang').res); assert.ok(say('chu').res);
+  assert.strictEqual(say('lee').code, 'forbidden');
+  s.send(FULL, { id }); s.ok('chu', 'reviewRecord', { id, ok: true });
+  assert.strictEqual(say('wang').code, 'forbidden');
+  assert.strictEqual(s.ok('wang', 'openRecord', { id }).can.comment, false);
+});
+
+test('我的紀錄：只有自己填的', () => {
+  const s = setup(), id = s.send(FULL).rec.id;
+  const mine = s.ok('wang', 'myRecords', {});
+  assert.deepStrictEqual(mine.map(r => [r.id, r.no, r.status]), [[id, '211', '送審']]);
+  assert.ok(mine[0].name && mine[0].label && mine[0].updated && !('_json' in mine[0]) && !('_base' in mine[0]));
+  assert.deepStrictEqual(s.ok('chu', 'myRecords', {}), []);
+});

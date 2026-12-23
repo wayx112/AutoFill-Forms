@@ -49,7 +49,8 @@
   "who": { "id": "lee", "name": "…", "role": "主任", "roles": ["主任", "填寫者"], "level": 3, "titles": ["護理師"] },
   "perms": { "forms.fill": true, "overview.view": true, "staff.view": false },
   "can": { "review": true, "overview": true, "admin": false },
-  "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" }
+  "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" },
+  "features": { "flow": true, "perms": true, "myRecords": true }
 }
 ```
 
@@ -61,6 +62,7 @@
 | --- | --- | --- |
 | `listForms` | 無 | 只回看得到的表 |
 | `openForm`、`listRecords` | `no`（序號或網址代號） | 看得到這張表 |
+| `myRecords` | 無 | 登入即可。自己填過的紀錄（含草稿），最近更新的在前，最多 200 筆；欄位和 `listRecords` 相同 |
 | `openRecord` | `{ id }`、`{ no, pa }` 或 `{ no, cycle, label }` | 看得到這張表 |
 | `newRecord` | `no` | 看得到這張表 |
 | `saveRecord` | `id, rev, no, cycle, label, data, action, editNote`；`action`＝`draft`／`submit`／`coedit` | 能填這張表；`coedit` 要 `review.coedit` 或 `records.editAny` |
@@ -69,8 +71,36 @@
 | `exportRecord` | `id, fmt`（`PDF`／`Word`／`兩者`） | `records.export` |
 | `exportMonth` | `no, ym, fmt` | `records.export` |
 | `reviewQueue`、`reviewHistory` | 無 | 沒有 `review.do` 時回空陣列 |
-| `reviewRecord` | `id, ok, comment, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人 |
+| `reviewRecord` | `id, ok, comment, marks, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人；留言另外開放給填寫人 |
 | `overview` | 無 | `overview.view` |
+
+## 退回處理過程
+
+退回：`reviewRecord({ id, ok: false, comment, marks, rev })`。舊的位置寫法是 `args: [id, false, comment, marks, rev]`。`comment` 和 `marks` 至少要有一個，否則回 `need_comment`。
+
+`marks` 是陣列，最多 50 筆：
+
+| 標在哪裡 | 格式 |
+| --- | --- |
+| 一般欄位（或整個檢查表、整張表格） | `{ k, text }` |
+| 檢查表的一項 | `{ k, item, text }` |
+| 固定列表格的一列 | `{ k, row, text }`，`row` 是從 0 開始的數字 |
+| 可增減列表格的一列 | `{ k, row, text }`，`row` 是那一列的 `_id` |
+
+- `text` 必填，最多 300 字。`col` 目前不使用，收到就照存。位置不存在回 `bad_request`。
+- 存在 `rec.history[i].marks`（`act` 是「退回」或「複核退回」），每筆多一個後端組好的 `label`。
+- 可增減列表格的 `_id` 由後端在存檔時補上，前端存檔時要原樣送回。改版前的舊紀錄沒有 `_id`，這時 `row` 送列序，後端會補上 `_id` 並換成它。
+- 沒寫整體意見時，`rec.comment` 會是「第一處的名稱：內容（共 N 處）」，歷程的 `msg` 維持空字串。
+
+退回之後：
+
+- `openRecord` 回傳 `base`＝最近一次退回當下的內容，格式同 `data`。重新送審後還在，到核可才變成 `null`；再退回一次就換成新的。
+- 在退回的紀錄存草稿，狀態維持「退回」。
+- 重新送審的那筆歷程有 `diffs`（文字陣列），和 `base` 比對，表格寫到列和欄：`橘子房，備註：「（空）」→「已交護理站保管」`。刪掉的列是 `改善追蹤第 1 筆：「有這一筆」→「刪掉了」`。最多 40 項，超過時最後一項是「另外還有 N 處」。
+- 留言只在送審、待複核、退回時可以，看 `can.comment`。留言不通知任何人。
+- `myTodo.back` 每筆多了 `reviewer`、`comment`（整體意見，可能是空字串）、`markCount`、`firstMark: { label, text }`（沒有標記時是 `null`）。
+- 被退回的只列給原本填的人，退回通知信和每日提醒信也一樣。他停用了、或已經不能填這張表時，改給這張表的負責人；沒有負責人就給退回的人（他要能填這張表）。表單停用時不列。
+- 別人在退回的紀錄存檔，填寫人就換成他，和草稿的規則相同；之後只列給他。
 
 ## 管理
 

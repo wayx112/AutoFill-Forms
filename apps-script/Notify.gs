@@ -177,8 +177,12 @@ function notifyReviewers_(f, r) {
 }
 function notifyReturned_(f, r) {
   if (!useMail_() || !r) return;
-  var p = acctOf_(r.by);
-  if (p && p.email) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。', '意見：' + escH_(r.comment)]);
+  var h = lastBack_(r), marks = (h && h.marks) || [];
+  fixersOf_(f, r).forEach(function (p) {
+    if (p.email && p.id !== r.reviewerId) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。']
+    .concat(h && h.msg || !marks.length ? ['意見：' + escH_(h ? h.msg : r.comment)] : [])
+    .concat(marks.map(function (m, i) { return (i + 1) + '. ' + escH_(m.label) + '：' + escH_(m.text); })));
+  });
 }
 
 // ---------- 每日排程 ----------
@@ -219,7 +223,7 @@ function dailyJob() {
         else if (!daily && (d === before || d === 0)) kind = d === 0 ? 'today' : 'soon';
         if (!kind) return;
         var item = { f: f, p: p, d: d, kind: kind, st: r ? r.status : '' };
-        assignees_(f).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
+        (r && r.status === ST.back ? fixersOf_(f, r) : assignees_(f)).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
         if (kind === 'late' && -d >= boss) reviewers_(f).forEach(function (b) { (perBoss[b.id || b.name] = perBoss[b.id || b.name] || { who: b, list: [] }).list.push(item); });
       });
     });

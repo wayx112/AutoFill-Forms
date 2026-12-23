@@ -103,7 +103,7 @@ var CACHE_TTL = 600;
 var CACHE_PIECE = 30000;              // 每段字數（快取單筆上限 100KB）
 var CACHE_MAX_PIECES = 30;
 var CACHE_SKIP = { '修改紀錄': 1, '提醒紀錄': 1, '日曆事件': 1 };
-var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4'] };   // 這些欄太大，不放快取，要用時再讀
+var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'] };   // 這些欄太大，不放快取，要用時再讀
 function cache_() { return MEMO_.cache || (MEMO_.cache = CacheService.getScriptCache()); }
 function cacheVer_() {
   if (MEMO_.ver) return MEMO_.ver;

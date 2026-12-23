@@ -32,6 +32,7 @@ function apiTable_() { return {
   // 表單中心、填寫頁
   listForms: { run: listForms, p: [], read: 1, perm: null },
   openForm: { run: openForm, p: ['no'], read: 1, perm: null },
+  myRecords: { run: myRecords, p: [], read: 1, perm: null },
   listRecords: { run: listRecords, p: ['no'], read: 1, perm: null },
   openRecord: { run: openRecord, read: 1, perm: null },
   newRecord: { run: newRecord, p: ['no'], read: 1, perm: null },
@@ -43,7 +44,7 @@ function apiTable_() { return {
   // 審核（沒有審核權的人，清單回空陣列）
   reviewQueue: { run: reviewQueue, p: [], read: 1, perm: null },
   reviewHistory: { run: reviewHistory, p: [], read: 1, perm: null },
-  reviewRecord: { run: reviewRecord, p: ['id', 'ok', 'comment', 'rev'], perm: null },
+  reviewRecord: { run: reviewRecord, p: ['id', 'ok', 'comment', 'marks', 'rev'], perm: null },
   // 總覽
   overview: { run: overview, p: [], read: 1, perm: 'overview.view' },
   // 管理 › 人員
@@ -213,7 +214,8 @@ function boot(withTodo) {
     perms: perms,
     // 主選單要不要顯示；細項看 perms
     can: { review: perms['review.do'] && !reviewOff_(), overview: perms['overview.view'], admin: admin },
-    today: today_()
+    today: today_(),
+    features: { flow: true, perms: true, myRecords: true }      // 前端看這裡決定用新的還是舊的做法
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
   forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
