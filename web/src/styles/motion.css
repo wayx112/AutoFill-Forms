@@ -32,12 +32,12 @@
   .wrap[data-fresh] > *, .wrap[data-fresh] .detail > * { transition: opacity .28s var(--ease); }
 
   /* ---------- 選中的膠囊：前面那一邊先到，後面那一邊跟上 ---------- */
-  .slide::after { transition: left .42s var(--ios), right .42s var(--ios), top .42s var(--ios), bottom .42s var(--ios); }
+  .slide::after { transition: left .42s var(--ios), right .42s var(--ios), top .42s var(--ios), bottom .42s var(--ios), scale .3s var(--ios); }
   .slide[data-go=next]::after { transition-duration: .52s, .34s, .52s, .34s; }
   .slide[data-go=prev]::after { transition-duration: .34s, .52s, .34s, .52s; }
   .slide[data-go=""]::after { transition: none; }
   /* 用手指拖的時候緊跟著手指 */
-  .slide.seg[data-drag]::after { transition-duration: .14s; }
+  .slide[data-drag]::after { transition-duration: .14s; }
   .nic .u-svg { transition: opacity .25s var(--ease); }
 
   /* ---------- 左邊選單的「管理」：往下展開 ---------- */

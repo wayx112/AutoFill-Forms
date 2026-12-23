@@ -18,7 +18,7 @@
 .tabbar button[aria-current=page], .side nav button[aria-current=page], .side nav button.in { color: var(--ink); font-weight: 700; }
 /* 選中的膠囊底只畫一個，位置由 useSlide 量好放進變數 */
 .slide { position: relative; isolation: isolate; }
-.tabbar.slide { position: fixed; }
+.tabbar.slide { position: fixed; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .slide[data-on]::after { content: ""; position: absolute; z-index: -1; inset: var(--t) var(--r) var(--b) var(--l); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
 .tabbar .n { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 /* 選中的項目：膠囊底加實心圖示，其他維持線條圖示 */
@@ -28,6 +28,11 @@
 .u-svg.so .cut { fill: none; stroke: var(--soft); stroke-width: 1.9; }
 [aria-current=page] .u-svg.so, .in .u-svg.so { opacity: 1; }
 [aria-current=page] .u-svg.li, .in .u-svg.li { opacity: 0; }
+/* 拖著膠囊時，亮的是手指下面那一格 */
+.tabbar[data-drag] button { color: var(--mute); font-weight: 400; }
+.tabbar[data-drag] button[data-near] { color: var(--ink); font-weight: 700; }
+.tabbar[data-drag] button:not([data-near]) .u-svg.so, .tabbar[data-drag] [data-near] .u-svg.li { opacity: 0; }
+.tabbar[data-drag] button:not([data-near]) .u-svg.li, .tabbar[data-drag] [data-near] .u-svg.so { opacity: 1; }
 .who { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-width: 0; min-height: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-weight: 700; font-size: 1rem; }
 button.who { cursor: pointer; }
 /* 字級調小時按鍵會跟著變小，可以點的範圍仍然至少 44px */

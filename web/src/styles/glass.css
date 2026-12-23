@@ -47,6 +47,8 @@
 [data-skin=glass] .tabbar { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 5px; border-radius: var(--pill); }
 [data-skin=glass] :is(.tabbar, .act)::before { content: none; }
 [data-skin=glass] .tabbar.slide::after, [data-skin=glass] .side .slide::after { background: var(--glass-on); box-shadow: var(--rim-btn); }
+/* 拖的時候膠囊浮起來一點，像一顆水滴 */
+[data-skin=glass] .tabbar.slide[data-drag]::after { scale: 1.05 1.1; box-shadow: var(--rim-btn), 0 3px 12px rgb(47 42 39 / .22); }
 /* 底部動作列（存草稿、送審）：同一種浮著的玻璃 */
 [data-skin=glass] .act:not(.split .act) { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 9px 10px 9px 16px; border-radius: 30px; }
 

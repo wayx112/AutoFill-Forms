@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { formatError } from '@/api/client'
 import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
@@ -164,6 +176,61 @@ export function useSlide<T extends HTMLElement>() {
   return ref
 }
 
+/** 按著膠囊左右拖：膠囊跟著手指，放開時選那一格。搭配 useSlide，每個子元素是一格 */
+export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: number) => void) {
+  const grab = useRef<{ id: number; x: number; to: number } | null>(null)
+  const dragged = useRef(false)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+
+  function follow(e: ReactPointerEvent) {
+    const g = grab.current
+    const box = ref.current
+    if (!g || !box || e.pointerId !== g.id) return
+    if (g.to < 0) {
+      if (Math.abs(e.clientX - g.x) < 6) return
+      box.setPointerCapture(g.id)
+      box.dataset.drag = ''
+    }
+    const x = e.clientX - box.getBoundingClientRect().left
+    const cells = [...box.children] as HTMLElement[]
+    const past = cells.findIndex((c) => x < c.offsetLeft + c.offsetWidth)
+    g.to = past < 0 ? cells.length - 1 : past
+    const w = cells[g.to].offsetWidth
+    const last = cells[cells.length - 1]
+    const l = Math.min(Math.max(x - w / 2, cells[0].offsetLeft), last.offsetLeft + last.offsetWidth - w)
+    box.style.setProperty('--l', `${l}px`)
+    box.style.setProperty('--r', `${box.clientWidth - l - w}px`)
+    cells.forEach((c, i) => c.toggleAttribute('data-near', i === g.to))
+  }
+
+  function drop(done: boolean) {
+    const g = grab.current
+    const box = ref.current
+    grab.current = null
+    if (!g || g.to < 0 || !box) return
+    delete box.dataset.drag
+    for (const c of box.children) c.removeAttribute('data-near')
+    // 放開後瀏覽器還會補一次點擊，不要算
+    dragged.current = true
+    setTimeout(() => (dragged.current = false), 60)
+    if (done) onPick(g.to)
+    // 沒有換格時，膠囊也要滑回原位
+    redraw()
+  }
+
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.button === 0 && e.isPrimary) grab.current = { id: e.pointerId, x: e.clientX, to: -1 }
+    },
+    onPointerMove: follow,
+    onPointerUp: () => drop(true),
+    onPointerCancel: () => drop(false),
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (dragged.current) e.stopPropagation()
+    },
+  }
+}
+
 /** 篩選或切換用的一整條膠囊 */
 export function Pills({
   label,
@@ -202,44 +269,9 @@ export function Seg({
   onChange: (v: string) => void
 }) {
   const ref = useSlide<HTMLDivElement>()
-  const grab = useRef<{ id: number; x: number; to: number } | null>(null)
-  const dragged = useRef(false)
-  const [, redraw] = useReducer((n: number) => n + 1, 0)
-
-  function follow(e: PointerEvent) {
-    const g = grab.current
-    const box = ref.current
-    if (!g || !box || e.pointerId !== g.id) return
-    if (g.to < 0) {
-      if (Math.abs(e.clientX - g.x) < 6) return
-      box.setPointerCapture(g.id)
-      box.dataset.drag = ''
-    }
-    const x = e.clientX - box.getBoundingClientRect().left
-    const cells = [...box.children] as HTMLElement[]
-    const past = cells.findIndex((c) => x < c.offsetLeft + c.offsetWidth)
-    g.to = past < 0 ? cells.length - 1 : past
-    const w = cells[g.to].offsetWidth
-    const l = Math.min(Math.max(x - w / 2, 3), box.clientWidth - 3 - w)
-    box.style.setProperty('--l', `${l}px`)
-    box.style.setProperty('--r', `${box.clientWidth - l - w}px`)
-    cells.forEach((c, i) => c.toggleAttribute('data-near', i === g.to))
-  }
-
-  function drop(done: boolean) {
-    const g = grab.current
-    const box = ref.current
-    grab.current = null
-    if (!g || g.to < 0 || !box) return
-    delete box.dataset.drag
-    for (const c of box.children) c.removeAttribute('data-near')
-    // 放開後瀏覽器還會補一次點擊，不要算
-    dragged.current = true
-    setTimeout(() => (dragged.current = false), 60)
-    const v = options[g.to][0]
-    if (done && v !== value) onChange(v)
-    else redraw()
-  }
+  const drag = useDrag(ref, (i) => {
+    if (options[i][0] !== value) onChange(options[i][0])
+  })
 
   return (
     <div
@@ -247,13 +279,7 @@ export function Seg({
       className="pills slide seg"
       role="group"
       aria-label={label}
-      onPointerDown={(e) => {
-        if (e.button === 0 && e.isPrimary) grab.current = { id: e.pointerId, x: e.clientX, to: -1 }
-      }}
-      onPointerMove={(e) => follow(e.nativeEvent)}
-      onPointerUp={() => drop(true)}
-      onPointerCancel={() => drop(false)}
-      onClickCapture={(e) => dragged.current && e.stopPropagation()}
+      {...drag}
     >
       {options.map(([v, t]) => (
         <button key={v} type="button" className="pill" aria-pressed={v === value} onClick={() => onChange(v)}>
