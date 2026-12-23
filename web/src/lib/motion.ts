@@ -9,8 +9,18 @@ export type Swap = 'in' | 'out' | 'tab'
 
 let turn = 0
 let live: ViewTransition | null = null
-/** 換頁。換主選單只淡入；往裡面走和返回時，瀏覽器先拍下舊頁，和新頁一起滑動（不支援的瀏覽器也是淡入） */
-export function swapPage(kind: Swap | null, update: () => void) {
+/** 上次換頁的時間 */
+let swapped = -Infinity
+/**
+ * 換頁。換主選單只淡入；往裡面走和返回時，瀏覽器先拍下舊頁，和新頁一起滑動（不支援的瀏覽器也是淡入）。
+ * after 在新頁排好之後才做，捲動位置要等新頁的高度出來才對。
+ */
+export function swapPage(kind: Swap | null, change: () => void, after: () => void) {
+  const update = () => {
+    flushSync(change)
+    after()
+  }
+  if (kind) swapped = performance.now()
   if (!kind || still()) return update()
   const root = document.documentElement
   const mine = ++turn
@@ -26,7 +36,7 @@ export function swapPage(kind: Swap | null, update: () => void) {
     return
   }
   root.dataset.nav = kind
-  live = document.startViewTransition(() => flushSync(update))
+  live = document.startViewTransition(update)
   live.ready.catch(() => {
     /* 連續點很快時前一個會被跳過，畫面還是會換 */
   })
@@ -44,23 +54,33 @@ export function fadeTheme(update: () => void) {
   })
 }
 
+type Spot = { x: number; y: number }
+const near = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y) < 24
+
 /** 滑動的那半秒瀏覽器不收點擊：點了就直接跳到滑完，再把這一下交給手指下面的按鍵 */
 function passTaps() {
-  let want: { x: number; y: number } | null = null
-  let down = [0, 0]
+  let want: Spot | null = null
+  let down: Spot = { x: 0, y: 0 }
+  /** 上一次算數的點擊；sent 是剛剛補過的那一下 */
+  let last: Spot = { x: -99, y: -99 }
+  let sent = -Infinity
+  /** 同一個地方連點兩下，第一下已經換頁了，第二下不要按到新頁剛好在那裡的按鍵 */
+  const twice = (at: Spot) => performance.now() - swapped < 400 && near(at, last)
   const pass = () => {
     if (!want) return
-    const el = document.elementFromPoint(want.x, want.y)
+    last = want
     want = null
-    el?.closest<HTMLElement>('button, a, label, input')?.click()
+    document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('button, a, label, input')?.click()
+    sent = performance.now()
   }
-  document.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]), true)
+  document.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }), true)
   document.addEventListener(
     'pointerup',
     (e) => {
-      if (!live || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return
+      const at = { x: e.clientX, y: e.clientY }
+      if (!live || !near(at, down) || twice(at)) return
       live.skipTransition()
-      want = { x: e.clientX, y: e.clientY }
+      want = at
       // 有的瀏覽器這時不會再送 click，等一下自己補
       setTimeout(pass, 120)
     },
@@ -69,8 +89,18 @@ function passTaps() {
   document.addEventListener(
     'click',
     (e) => {
-      if (e.target === document.documentElement) pass()
-      else want = null
+      // 程式補的、用鍵盤按的沒有位置，不用管
+      if (!e.detail) return
+      const at = { x: e.clientX, y: e.clientY }
+      // 補完之後瀏覽器自己的 click 才到，同一下也不要算兩次
+      if (twice(at) || (performance.now() - sent < 300 && near(at, last))) {
+        e.preventDefault()
+        e.stopPropagation()
+      } else if (e.target === document.documentElement) pass()
+      else {
+        want = null
+        last = at
+      }
     },
     true,
   )
