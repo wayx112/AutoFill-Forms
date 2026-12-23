@@ -137,7 +137,7 @@ function writeGrid_(sh, grid) {
   var w = grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
   if (!w) return;
   grid = grid.map(function (r) { var x = r.map(dec_); while (x.length < w) x.push(''); return x; });
-  if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  widen_(sh, w);
   var last = Math.max(sh.getLastRow(), 1), lastC = Math.max(sh.getLastColumn(), 1);
   if (last > grid.length) sh.getRange(grid.length + 1, 1, last - grid.length, lastC).clearContent();
   if (lastC > w) sh.getRange(1, w + 1, grid.length, lastC - w).clearContent();
@@ -159,8 +159,8 @@ function applyOps_(ops) {
       var w = Math.max(sh.getLastColumn(), 1);
       var H = sh.getLastRow() ? sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); }) : [];
       var add = head.filter(function (h) { return h && H.indexOf(h) < 0; });
-      if (!H.filter(String).length) { H = head.slice(); sh.getRange(1, 1, 1, H.length).setValues([H]); }
-      else if (add.length) { sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
+      if (!H.filter(String).length) { H = head.slice(); widen_(sh, H.length); sh.getRange(1, 1, 1, H.length).setValues([H]); }
+      else if (add.length) { widen_(sh, H.length + add.length); sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
       var n = sh.getLastRow(), keys = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
       (op.put || []).forEach(function (row) {
         var vals = H.map(function (h) { var i = head.indexOf(h); return i < 0 ? '' : dec_(row[i]); });

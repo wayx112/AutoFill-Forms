@@ -121,7 +121,7 @@ function login(id, pw) {
   c.remove(fk);
   try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); bumpCache_(); } catch (e) {}
   var exp = Date.now() + SESS_HOURS * 3600e3, body = [id, exp, a.salt.slice(0, 8)].join('|');
-  return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
+  return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
 }
 function parseTs_(s) {
   var m = String(s || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
@@ -258,7 +258,7 @@ function firstLogin(id, code, newPw) {
     c.remove(fk);
     log_('首次設密碼', cur.id, '');
     var exp = Date.now() + SESS_HOURS * 3600e3, body = [cur.id, exp, salt.slice(0, 8)].join('|');
-    return { token: body + '|' + sign_(body), name: cur.name, role: cur.role, exp: exp };
+    return { token: body + '|' + sign_(body), id: cur.id, name: cur.name, role: cur.role, exp: exp };
   });
 }
 /** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過。 */
@@ -284,7 +284,7 @@ function changePassword(oldPw, newPw) {
     MEMO_.staff = null;
     log_('改密碼', a.id, '');
     var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, salt.slice(0, 8)].join('|');
-    return { token: body + '|' + sign_(body), name: a.name, role: a.role, exp: exp };
+    return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
   });
 }
 

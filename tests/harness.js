@@ -14,7 +14,10 @@ const bytesOf = b => Buffer.from(b.map ? b.map(x => (x + 256) % 256) : b);
 const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
 
 class Range {
-  constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 }); }
+  constructor(sh, r, c, nr, nc) {
+    Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 });
+    if (c + this.nc - 1 > sh.getMaxColumns()) throw new Error('範圍的座標超出工作表的大小');      // 真的試算表也會：要先 insertColumnsAfter
+  }
   getValues() {
     const out = [];
     for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.get(this.r + i, this.c + j)); out.push(row); }

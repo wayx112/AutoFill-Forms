@@ -97,6 +97,7 @@ export class Book {
     // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
     const rec = this.sheets.get(REC);
     if (rec.rows[0] && !rec.bigIdx().slice(0, 4).some(i => i >= 0)) {
+      rec.repaired = true;
       const at = rec.bigIdx();
       BIG.forEach((b, i) => { if (!(at[i] >= 0)) rec.set(1, rec.getLastColumn() + 1, b); });
     }
@@ -226,6 +227,7 @@ export class Book {
         }
         if (isRec && row !== sh.rows[0] && row.vals[0]) ch.recKeys.add(String(row.vals[0]));
         else if (isApp && row !== sh.rows[0]) { if (!row.orig) (ch.append[sh.name] = ch.append[sh.name] || []).push(row.vals.map(enc)); }
+        else if (isRec && !sh.repaired) ch.recKeys.add('_head');     // 只是多了欄位：送標題就好，整張表晚到會蓋掉剛抄過去的新內容
         else ch.grid.add(sh.name);
       });
       sh.deleted.slice().sort((a, b) => b.orig - a.orig).forEach(d => {
@@ -300,6 +302,17 @@ function splitRow(sheet, v, idx, noCol) {
   idx.forEach(i => { if (i >= 0 && i < w.length) w[i] = null; });
   return { v: JSON.stringify(w), big: JSON.stringify(big), k2: noCol >= 0 ? String(v[noCol] == null ? '' : v[noCol]) : null };
 }
+/**
+ * Google 端執行完的功能帶回來的 ops：填寫紀錄只收「輸出檔」。
+ * 其他欄是試算表當時的樣子，可能比 D1 舊（有人剛存檔，還沒抄過去），整列收下會把內容和狀態蓋回舊的。
+ */
+export function fromGas(ops) {
+  return (ops || []).filter(op => op.sheet !== REC || op.t === 'rows').map(op => {
+    if (op.sheet !== REC) return op;
+    const at = (op.head || []).map((h, i) => [norm(h), i]).filter(([h]) => h === '紀錄ID' || h === '輸出檔');
+    return { t: 'rows', sheet: REC, only: true, head: at.map(x => x[0]), put: (op.put || []).map(r => at.map(x => r[x[1]])), del: op.del || [] };
+  });
+}
 /** 試算表上的修改（或 Google 端執行的功能改到的內容）→ 寫進 D1。 */
 export async function applyOps(db, ops) {
   for (const op of ops || []) {
@@ -331,7 +344,7 @@ export async function applyOps(db, ops) {
         const vals = H.map((h, k) => { const i = src.indexOf(h); return i < 0 ? (old[k] == null ? '' : old[k]) : row[i] == null ? '' : row[i]; });
         const x = splitRow(sheet, vals, idx, noCol);
         if (at) await db.prepare('UPDATE rows SET v = ?, big = ?, k2 = ? WHERE sheet = ? AND r = ?').bind(x.v, x.big, x.k2, sheet, at.r).run();
-        else await db.prepare('INSERT INTO rows (sheet, r, v, big, k2) SELECT ?, COALESCE(MAX(r), 0) + 1, ?, ?, ? FROM rows WHERE sheet = ?').bind(sheet, x.v, x.big, x.k2, sheet).run();
+        else if (!op.only) await db.prepare('INSERT INTO rows (sheet, r, v, big, k2) SELECT ?, COALESCE(MAX(r), 0) + 1, ?, ?, ? FROM rows WHERE sheet = ?').bind(sheet, x.v, x.big, x.k2, sheet).run();
       }
       for (const key of op.del || []) {
         const at = await db.prepare("SELECT r FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind(sheet, String(key)).first();

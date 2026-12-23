@@ -3,7 +3,7 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, mirrorOps, STALE } from './shim.js';
+import { Book, applyOps, fromGas, mirrorOps, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
@@ -122,7 +122,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
     if (book.kv.get('pend')) await afterCommit(env, env.DB, NO_CHANGE(), []);
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
-    if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
+    if (x.ops && x.ops.length) await applyOps(env.DB, fromGas(x.ops));
     res = x.res;
   } else res = gas.api(q.tok, fn, args);
 

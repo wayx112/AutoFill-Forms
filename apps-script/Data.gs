@@ -207,6 +207,7 @@ function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.chk 
 /** 寫回一列（只寫有給的欄位）。 */
 function writeRec_(row, o) {
   var t = recTable_();
+  ['json', 'base'].forEach(function (k) { if (o[k]) o[k] = o[k].replace(/'/g, '\\u0027'); });      // 儲存格開頭的 ' 會被試算表吃掉，分段時可能剛好切在那裡
   ['json', 'base'].forEach(function (k) { if (o[k] && o[k].length > CHUNK * 4) throw new Error('too_big'); });   // 先檢查再寫：試算表沒有交易，寫到一半會壞
   Object.keys(o).forEach(function (k) {
     var big = k === 'json' ? REC_DATA : k === 'base' ? REC_BASE : null;
@@ -410,7 +411,7 @@ function fixersOf_(f, r) {
   if (!f.ready) return [];
   var a = acctOf_(r.by);
   if (a && a.on && canFillAs_(f, a)) return [a];
-  var list = assignees_(f).filter(function (p) { return canFillAs_(f, p); });
+  var list = assignees_(f).filter(function (p) { return p.id && canFillAs_(f, p); });     // 沒有帳號的人登入不了
   if (list.length) return list;
   a = acctOf_(r.reviewerId);
   return a && a.on && canFillAs_(f, a) ? [a] : [];
@@ -523,14 +524,29 @@ function newRecord(no) { return openRecord({ no: no, isNew: true }); }
 
 /** 比對代修前後的欄位變更摘要（給審核時間軸顯示）。 */
 function fmtVal_(v) {
-  if (v == null || v === '') return '（空）';
-  if (v instanceof Array) return v.length ? v.map(function (x) { return typeof x === 'object' ? JSON.stringify(x) : String(x); }).join('、').slice(0, 60) : '（空）';
-  if (typeof v === 'object') return JSON.stringify(v).slice(0, 60);
-  return String(v).slice(0, 60);
+  if (v instanceof Array) v = v.map(function (x) { return x && typeof x === 'object' ? String(x.name || JSON.stringify(x)) : String(x); }).join('、');
+  else if (v && typeof v === 'object') v = JSON.stringify(v);
+  return v == null || v === '' ? '（空）' : String(v);
+}
+/** 一處修改寫成「項目：「原本」→「改成」」；沒有變（空的換空的也算沒變）回空字串。太長時從不同的地方開始取 60 字。 */
+function diffLine_(label, a, b) {
+  var none = function (v) { return v == null || v === '' || (v instanceof Array && !v.length) ? '' : v; };
+  if (JSON.stringify(none(a)) === JSON.stringify(none(b))) return '';
+  var x = fmtVal_(a), y = fmtVal_(b), i = 0;
+  if (x === y) y += '（換過）';                       // 同檔名的另一個檔案
+  if (x.length > 60 || y.length > 60) while (i < x.length && x[i] === y[i]) i++;
+  var from = i > 50 ? i - 10 : 0, cut = function (s) { return (from ? '…' : '') + s.slice(from, from + 60) + (s.length > from + 60 ? '…' : ''); };
+  return label + '：「' + cut(x) + '」→「' + cut(y) + '」';
+}
+/** 檢查表一項的名稱，和畫面上的相同。 */
+function itemLabel_(fd, it) {
+  if (!it.g) return it.label || it.k;
+  return fd.items.filter(function (x) { return x.g === it.g; }).length > 1 ? it.g + '：' + (it.label || it.k) : it.g;
 }
 function diffData_(schema, oldD, newD) {
   var out = [];
   oldD = oldD || {}; newD = newD || {};
+  var add = function (label, a, b) { var s = diffLine_(label, a, b); if (s) out.push(s); };
   (schema.sections || []).forEach(function (s) {
     (s.fields || []).forEach(function (fd) {
       if (!fd.k || fd.type === 'note') return;
@@ -540,9 +556,7 @@ function diffData_(schema, oldD, newD) {
         var oa = a || {}, nb = b || {};
         fd.items.forEach(function (it) {
           var ov = oa[it.k] || {}, nv = nb[it.k] || {};
-          if (JSON.stringify(ov) !== JSON.stringify(nv)) {
-            out.push((it.label || it.k) + '：「' + fmtVal_([ov.v, ov.note].filter(Boolean).join('／')) + '」→「' + fmtVal_([nv.v, nv.note].filter(Boolean).join('／')) + '」');
-          }
+          add(itemLabel_(fd, it), [ov.v, ov.note].filter(Boolean).join('／'), [nv.v, nv.note].filter(Boolean).join('／'));
         });
       } else if (fd.type === 'table') {
         var was = tableRows_(fd, a), used = [];
@@ -550,14 +564,11 @@ function diffData_(schema, oldD, newD) {
           // 舊資料的列沒有 _id，照順序對
           var o = was.filter(function (x) { return x.own && x.id === n.id; })[0] || (was[i] && !was[i].own ? was[i] : null);
           if (o) used.push(o);
-          (fd.cols || []).forEach(function (c) {
-            var x = o ? o.row[c.k] : '', y = n.row[c.k];
-            if (JSON.stringify(x == null ? '' : x) !== JSON.stringify(y == null ? '' : y)) out.push(n.name + '，' + (c.label || c.k) + '：「' + fmtVal_(x) + '」→「' + fmtVal_(y) + '」');
-          });
+          (fd.cols || []).forEach(function (c) { add(n.name + '，' + (c.label || c.k), o ? o.row[c.k] : '', n.row[c.k]); });
         });
         was.forEach(function (o) { if (used.indexOf(o) < 0) out.push(o.name + '：「有這一筆」→「刪掉了」'); });
       } else {
-        out.push((fd.label || fd.k) + '：「' + fmtVal_(a) + '」→「' + fmtVal_(b) + '」');
+        add(fd.label || fd.k, a, b);
       }
     });
   });
@@ -571,15 +582,14 @@ function cleanMarks_(schema, marks, data) {
   var fields = {};
   (schema.sections || []).forEach(function (s) { (s.fields || []).forEach(function (f) { if (f.k && f.type !== 'note') fields['k:' + f.k] = f; }); });
   return marks.map(function (m) {
-    var fd = m && fields['k:' + m.k], text = String((m && m.text) || '').trim().slice(0, 300);
+    var fd = m && fields['k:' + m.k], text = String((m && m.text) || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, 300);   // 控制字元存成 JSON 會變 6 倍長
     if (!fd) throw new Error('bad_request');
     if (!text) throw new Error('need_comment');
     var out = { k: fd.k }, label = fd.label || fd.k, hit;
     if (m.item != null) {
       hit = (fd.type === 'checklist' && fd.items || []).filter(function (it) { return it.k === m.item; })[0];
       if (!hit) throw new Error('bad_request');
-      out.item = hit.k; label = hit.label || hit.k;
-      if (hit.g) label = fd.items.filter(function (it) { return it.g === hit.g; }).length > 1 ? hit.g + '：' + label : hit.g;   // 和畫面上的項目名稱相同
+      out.item = hit.k; label = itemLabel_(fd, hit);
     } else if (m.row != null) {
       var rows = fd.type === 'table' ? tableRows_(fd, data[fd.k]) : [], at = String(m.row);
       hit = rows.filter(function (x) { return x.id === at; })[0] || (/^\d+$/.test(at) ? rows[Number(at)] : null);   // 舊資料的列沒有 _id 時，畫面送來的是列序
@@ -594,8 +604,10 @@ function cleanMarks_(schema, marks, data) {
 function pushHistory_(r, entry) {
   var h = (r && r.history ? r.history.slice() : []);
   h.push(entry);
-  if (h.length > 50) h = h.slice(-50);
-  while (JSON.stringify(h).length > 40000 && h.length > 1) h.shift();
+  while (h.length > 1 && (h.length > 50 || JSON.stringify(h).length > 40000)) {       // 太長時先丟最舊的留言，送審和退回留到最後
+    var i = h.findIndex(function (x) { return x.act === '留言'; });
+    h.splice(i < 0 || i === h.length - 1 ? 0 : i, 1);
+  }
   return JSON.stringify(h);
 }
 
@@ -701,6 +713,7 @@ function reviewRecord(id, ok, comment, marks, rev) {
     if (checking ? !canCheck_(r) : !canReview_(f, r)) throw new Error('forbidden');
     checkRecRev_(rev, r);
     if (!checking && r.status !== ST.sub) throw new Error('forbidden');
+    if (!ok) { loadBig_(r); try { JSON.parse(r._json || '{}'); } catch (e) { throw new Error('broken_rec'); } }   // 退回會重寫內容，不能把讀不出來的蓋成空的
     var data = ok ? null : addRowIds_(f.schema, dataOf_(r));
     marks = ok ? [] : cleanMarks_(f.schema, marks, data);
     if (!ok && !comment && !marks.length) throw new Error('need_comment');

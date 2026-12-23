@@ -7,6 +7,7 @@ const { load, FORMS, STAFF } = require('./harness');
 const PEOPLE = [['許泰彬', 'admin'], ['許哲源', 'boss'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee']];
 const SCHEMA = { summary: ['time'], sections: [{ title: '檢查', fields: [
   { k: 'time', label: '檢查時間', type: 'time', req: true },
+  { k: 'note', label: '經過', type: 'textarea' }, { k: 'pic', label: '照片', type: 'file' }, { k: 'many', label: '處置', type: 'checks', options: ['甲', '乙'] },
   { k: 'chk', label: '環境', type: 'checklist', options: ['合格', '不合格'], items: [{ k: 'a-1', label: '地面' }, { k: 'b', g: '浴室', label: '扶手' }, { k: 'c', g: '浴室', label: '止滑墊' }] },
   { k: 'room', label: '房間', type: 'table', rows: ['橘子房', '蘋果房'], cols: [{ k: 'memo', label: '備註', type: 'text' }] },
   { k: 'fix', label: '改善追蹤', type: 'table', add: true, cols: [{ k: 'what', label: '事項', type: 'text' }] }
@@ -99,6 +100,9 @@ test('被退回的只列給原本填的人；他停用時換成其他負責人�
   assert.deepStrictEqual(who(), ['lee']);
   assign('王又生');
   assert.deepStrictEqual(who(), ['chu']);
+  assign('王又生、蘇筱雯');                       // 有職位但沒有帳號的人登入不了，不能只列給他
+  assert.deepStrictEqual(who(), ['chu']);
+  assign('王又生');
   // 換人處理時，通知信也要換人；停用的帳號不能再收到內容
   const to = () => s.h.run("(function () { MEMO_ = {}; var got = [], old = mail_, r = recOf_('" + id + "'); useMail_ = function () { return true; }; mail_ = function (a) { got.push(a); }; staff_().forEach(function (a) { a.email = a.id + '@x'; }); try { notifyReturned_(formOf_('211'), r); } finally { mail_ = old; } return got.join(); })()");
   assert.strictEqual(to(), '', '退回的人自己不用收');
@@ -126,6 +130,40 @@ test('留言：填寫人在送審、退回時可以，核可後和草稿不行�
   s.send(FULL, { id }); s.ok('chu', 'reviewRecord', { id, ok: true });
   assert.strictEqual(say('wang').code, 'forbidden');
   assert.strictEqual(s.ok('wang', 'openRecord', { id }).can.comment, false);
+});
+
+test('歷程的差異：長文字看得到改的地方、附件寫檔名、項目帶組名、空的換空的不算', () => {
+  const s = setup(), long = '一'.repeat(77), pic = u => [{ name: 'image.jpg', id: u, url: 'https://x/' + u }];
+  const sent = s.send({ ...FULL, note: long, pic: pic('F1'), chk: { c: { v: '合格' } } }), id = sent.rec.id;
+  s.ok('chu', 'reviewRecord', { id, ok: false, comment: '補' });
+  const r = s.send({ ...sent.data, note: long + '，結果正常。', pic: pic('F2'), many: [], chk: { c: { v: '不合格', note: '鬆了' }, b: { v: '', note: '' } } }, { id });
+  const tail = '一'.repeat(10);
+  assert.deepStrictEqual(last(r).diffs, ['經過：「…' + tail + '」→「…' + tail + '，結果正常。」', '照片：「image.jpg」→「image.jpg（換過）」', '浴室：止滑墊：「合格」→「不合格／鬆了」']);
+});
+
+test('留言再多也不會把退回和標記擠掉；內容讀不出來時不能退回；單引號不會不見', () => {
+  const s = setup(), sent = s.send({ ...FULL, note: "a'b\\'c" }), id = sent.rec.id;
+  assert.strictEqual(sent.data.note, "a'b\\'c");
+  s.ok('chu', 'reviewRecord', { id, ok: false, comment: '', marks: [{ k: 'time', text: 'x\u0001'.repeat(100) }] });
+  for (let i = 0; i < 52; i++) s.ok('wang', 'reviewRecord', { id, ok: 'comment', comment: '第 ' + i });
+  const h = s.ok('wang', 'openRecord', { id }).rec.history;
+  assert.strictEqual(h.length, 50);
+  assert.deepStrictEqual([h[0].act, h[1].act, h[1].marks.length, h[49].msg], ['送審', '退回', 1, '第 51']);
+  assert.ok(!/\u0001/.test(h[1].marks[0].text));
+  s.send(FULL, { id });
+  const rs = s.h.sheets['填寫紀錄'], c = rs.d[0].indexOf('內容') + 1, bad = '{"time":"08:00","memo":"i';
+  rs.set(2, c, bad); s.h.run('bumpCache_()');
+  assert.strictEqual(s.call('chu', 'reviewRecord', { id, ok: false, comment: '補' }).code, 'broken_rec');
+  assert.strictEqual(rs.get(2, c), bad);
+});
+
+test('抄到試算表：表單紀錄表剛好 26 欄時，新欄位要先加寬', () => {
+  const h = load({ '表單清單': FORMS, '員工': STAFF });
+  h.run("table_(REC_SHEET, REC_HEAD.slice(0, 26))");
+  const sh = h.sheets['填寫紀錄'];
+  assert.deepStrictEqual([sh.d[0].length, sh.maxCols], [26, 26]);
+  h.run("applyOps_([{ t: 'rows', sheet: REC_SHEET, head: REC_HEAD, put: [], del: [] }])");
+  assert.strictEqual(sh.d[0][29], '退回時內容4');
 });
 
 test('我的紀錄：只有自己填的', () => {

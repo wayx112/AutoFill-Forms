@@ -48,6 +48,7 @@ function table_(name, head) {
   var sh = ss_().getSheetByName(name);
   if (!sh) {
     sh = ss_().insertSheet(name);
+    widen_(sh, head.length);
     sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -55,14 +56,15 @@ function table_(name, head) {
   var H = sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); });
   var miss = (head || []).filter(function (c) { return H.indexOf(c) < 0; });
   if (miss.length) {
-    var max = sh.getMaxColumns(), need = H.length + miss.length;
-    if (need > max) sh.insertColumnsAfter(max, need - max);
+    widen_(sh, H.length + miss.length);
     sh.getRange(1, H.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold');
     H = H.concat(miss);
     bumpCache_();
   }
   return (MEMO_[key] = tableObj_(name, sh, H, null));
 }
+/** 新工作表只有 26 欄，寫到更右邊之前要先加欄。 */
+function widen_(sh, w) { var max = sh.getMaxColumns(); if (w > max) sh.insertColumnsAfter(max, w - max); }
 function tableObj_(name, sh, H, grid) {
   var col = {};
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });

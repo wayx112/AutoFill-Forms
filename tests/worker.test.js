@@ -178,6 +178,37 @@ test('Worker：少了某個內容欄名時，其他欄不會錯位；只缺「�
   await settle();
 });
 
+test('Worker：輸出時 Google 帶回舊的整列，只收「輸出檔」；補欄位只送標題，不送整張表', { skip: !DatabaseSync }, async () => {
+  const { gridOf } = await import('../worker/src/shim.js');
+  const { post, settle, env } = await startWorker();
+  const sent = [], real = globalThis.fetch;
+  let reply = null;
+  env.GAS_URL = 'https://gas.example/'; env.SYNC_KEY = 'k'.repeat(24);
+  globalThis.fetch = async (u, o) => { const q = JSON.parse(o.body); sent.push(q); return new Response(JSON.stringify(q.fn === '_call' ? reply() : { ok: true })); };
+  try {
+    const login = (await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).res, tok = login.token;
+    assert.strictEqual(login.id, 'wang');
+    const go = async (fn, params) => { const x = await post({ fn, tok, params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
+    const label = (await go('boot', {})).today;
+    const rec = (await go('saveRecord', { no: '211', cycle: '每日', label, action: 'draft', data: { time: '08:00' } })).rec;
+    await settle();
+    const ops = sent.filter(q => q.fn === '_mirror').flatMap(q => q.ops).filter(o => o.sheet === '填寫紀錄');
+    assert.ok(ops.length && ops.every(o => o.t === 'rows'), '填寫紀錄不整張送');
+    assert.ok(ops[0].head.includes('退回時內容4'));
+    const old = await gridOf(env.DB, '填寫紀錄');                                  // 試算表當時的樣子
+    old[1][old[0].indexOf('輸出檔')] = 'https://file';
+    await go('saveRecord', { id: rec.id, action: 'draft', data: { time: '10:30' } });
+    reply = () => ({ res: [], ops: [{ t: 'grid', sheet: '填寫紀錄', grid: old }, { t: 'rows', sheet: '填寫紀錄', head: old[0], put: [old[1], ['gone', '211']], del: [] }] });
+    await go('exportRecord', { id: rec.id, fmt: 'PDF' });
+    const now = await go('openRecord', { id: rec.id });
+    assert.strictEqual(now.data.time, '10:30');
+    const grid = await gridOf(env.DB, '填寫紀錄');
+    assert.strictEqual(grid[1][grid[0].indexOf('輸出檔')], 'https://file');
+    assert.strictEqual(grid.length, 2, '已刪除的紀錄不會變回一列');
+    await settle();
+  } finally { globalThis.fetch = real; }
+});
+
 test('Worker：兩人同時存同一份，只有一個成功；用網址代號打開讀得到內容', { skip: !DatabaseSync }, async () => {
   const { post, settle } = await startWorker();
   const tok = {};

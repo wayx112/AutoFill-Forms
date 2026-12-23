@@ -156,6 +156,7 @@ var ERRORS_ = {
   rule: '有內容不符規定：',
   need_comment: '請寫意見。',
   no_month: '這張表沒有月彙整。',
+  broken_rec: '這份紀錄的內容讀不出來，先不要退回，請通知系統管理員。',
   too_big: '檔案或內容太大（檔案上限 10 MB）。',
   bad_type: '只能上傳圖片或 PDF。',
   no_account: '找不到這個人員，請重新整理。',
