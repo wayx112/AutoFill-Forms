@@ -8,6 +8,9 @@ import { Book, applyOps, mirrorOps } from './shim.js';
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord']);
+// 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
+const NO_REC = new Set(['login', 'firstLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
+  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', ...GAS_FNS]);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -102,10 +105,27 @@ async function handleApi(req, env, ctx, h) {
   const fn = String(q.fn || ''), args = Array.isArray(q.args) ? q.args : [];
   const t0 = Date.now();
   try {
-    const book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : []);
+    let book, gas;
+    const open = async (withRec, big) => {
+      book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec);
+      gas = makeGas(book.globals(env));
+      if (BIG_FNS.has(fn)) await book.loadBig(book.guess(args, gas).concat(big));
+    };
+    // 執行後端程式。用到沒先載入的資料就補讀、從頭再跑一次：這時還沒有寫進資料庫，不會重複存檔。
+    const run = async work => {
+      const big = [];
+      for (let i = 0; i < 6; i++) {
+        let res, fail = null;
+        try { res = work(); } catch (e) { fail = e; }
+        const miss = book.missing();
+        if (!miss) { if (fail) throw fail; return res; }
+        big.push(...miss.big);
+        await open(true, big);
+      }
+      throw new Error('busy');
+    };
+    await open(!NO_REC.has(fn), []);
     if (!book.sheets.get('員工').exists()) return await passThrough(env, ctx, q, h);
-    if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args));
-    const gas = makeGas(book.globals(env));
     let res, fail = null;
     if (fn === 'login' || fn === 'firstLogin') {
       const id = cleanId(args[0]), ip = 'tryip:' + (req.headers.get('CF-Connecting-IP') || '');
@@ -115,11 +135,11 @@ async function handleApi(req, env, ctx, h) {
       if (code && !await countTry(env.DB, 'code:' + code.split('|')[0], CODE_MAX, CODE_MS)) throw new Error('expired_code');
       // 失敗也要往下存檔：代碼錯誤次數、作廢、操作紀錄都在裡面
       try {
-        res = fn === 'login' ? gas.login(id, args[1]) : gas.firstLogin(id, args[1], args[2]);
+        res = await run(() => (fn === 'login' ? gas.login(id, args[1]) : gas.firstLogin(id, args[1], args[2])));
         await clearTry(env.DB, id);
       } catch (e) { fail = e; await countTry(env.DB, ip, TRY_MAX_IP); }
     } else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
-      const s = gas.session_(q.tok);
+      const s = await run(() => gas.session_(q.tok));
       if (!s) throw new Error('need_login');
       // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
       if (book.kv.get('pend')) await afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []);
@@ -127,7 +147,7 @@ async function handleApi(req, env, ctx, h) {
       if (x.ops && x.ops.length) await applyOps(env.DB, x.ops);
       res = x.res;
     } else {
-      res = gas.api(q.tok, fn, args);
+      res = await run(() => gas.api(q.tok, fn, args));
       // 管理員重設密碼或發新代碼後，本人可以馬上登入，不用等 10 分鐘
       if (fn === 'issueFirstCode' || fn === 'resetToFirstLogin') await clearTry(env.DB, res.id);
       else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));
