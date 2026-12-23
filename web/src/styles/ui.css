@@ -9,8 +9,8 @@
 .logo { display: block; width: 124px; height: auto; }
 .top button.home, .side button.home { padding: 0; border: 0; background: none; cursor: pointer; min-height: 0; }
 .main { padding: 6px 16px calc(6.5rem + env(safe-area-inset-bottom, 0px)); min-width: 0; }
-.wrap { max-width: 1080px; margin: 0 auto; }
-.wrap.wide { max-width: 1280px; }
+/* 每一頁同一個寬度，換頁時內容才不會左右跳 */
+.wrap { max-width: 1440px; margin: 0 auto; }
 .side { display: none; }
 .tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; background: var(--nav); backdrop-filter: var(--blur); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
 .tabbar button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer;
@@ -357,6 +357,9 @@ div.item { background: none; padding: 0; }
   .side .me { margin-top: auto; padding-left: 6px; min-height: 3.5rem; color: var(--ink); line-height: 1.3; }
   .side .me small { display: block; font-size: .875rem; color: var(--mute); }
   .main { padding: 32px 40px 48px; }
+  /* 電腦版一律從選單右邊同一條線開始；捲軸的位置先留好，內容長短不同也不會跳 */
+  .wrap { margin: 0; }
+  html { scrollbar-gutter: stable; }
   body.focus-page .main { padding-bottom: 7rem; }
   .fillbar { padding: 0 0 14px; }
   .rows.narrow { display: none; }
