@@ -166,6 +166,26 @@ test('抄到試算表：表單紀錄表剛好 26 欄時，新欄位要先加寬'
   assert.strictEqual(sh.d[0][29], '退回時內容4');
 });
 
+test('可增減列的 _id：前端自己先給的會照用，連續存檔不會變成刪掉又新增；重複或格式不對的才換掉', () => {
+  const s = setup(), sent = s.send(FULL), id = sent.rec.id, [x, y] = sent.data.fix;
+  const co = fix => s.ok('chu', 'saveRecord', { id, action: 'coedit', data: { ...sent.data, fix } });
+  // 存檔途中畫面還沒拿到後端補的 _id：再存一次就對不到列
+  co([x, y, { what: '丙' }]);
+  assert.deepStrictEqual(last(co([x, y, { what: '丙二' }])).diffs, ['改善追蹤第 3 筆，事項：「（空）」→「丙二」', '改善追蹤第 3 筆：「有這一筆」→「刪掉了」']);
+  // 前端送出前先給 _id 就沒事
+  const kept = co([x, y, { _id: 'rclient1', what: '丁' }]);
+  assert.strictEqual(kept.data.fix[2]._id, 'rclient1');
+  assert.deepStrictEqual(last(co([x, y, { _id: 'rclient1', what: '丁二' }])).diffs, ['改善追蹤第 3 筆，事項：「丁」→「丁二」']);
+  const ids = co([x, { ...y, _id: x._id }, { _id: '1', what: '戊' }]).data.fix.map(r => r._id);
+  assert.ok(ids[0] === x._id && ids[1] !== x._id && ids[2] !== '1' && new Set(ids).size === 3);
+  // 退回之後新增的列沒有 _id：標記和原本的列不受影響
+  const cur = s.ok('chu', 'reviewRecord', { id, ok: false, comment: '', marks: [{ k: 'fix', row: x._id, text: '補' }] }).data;
+  s.ok('wang', 'saveRecord', { id, action: 'draft', data: { ...cur, fix: [cur.fix[0], { what: '新' }] } });
+  const again = s.ok('wang', 'saveRecord', { id, action: 'submit', data: { ...cur, fix: [{ ...cur.fix[0], what: '甲二' }, { what: '新二' }] } });
+  assert.strictEqual(again.data.fix[0]._id, x._id);
+  assert.deepStrictEqual(last(again).diffs, ['改善追蹤第 1 筆，事項：「甲」→「甲二」', '改善追蹤第 2 筆，事項：「（空）」→「新二」', '改善追蹤第 2 筆：「有這一筆」→「刪掉了」', '改善追蹤第 3 筆：「有這一筆」→「刪掉了」']);
+});
+
 test('我的紀錄：只有自己填的', () => {
   const s = setup(), id = s.send(FULL).rec.id;
   const mine = s.ok('wang', 'myRecords', {});
