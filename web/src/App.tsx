@@ -143,7 +143,7 @@ export default function App() {
         >
           <div
             key={['review', 'forms'].includes(head) ? head : route}
-            className={`af-enter wrap ${['review', 'admin'].includes(head) ? 'wide' : ''}`}
+            className="af-enter wrap"
           >
             {page(boot)}
           </div>
