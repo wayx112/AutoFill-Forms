@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { swapPage, type Swap } from './motion'
 
 /** 跟 ReviewView 的左右兩欄用同一個寬度 */
@@ -10,10 +10,21 @@ function level(route: string): number {
   if (head === 'fill' || head === 'new' || head === 'rec') return 2
   // 窄螢幕的審核，點一份會打開整頁
   if (head === 'review' && sub && sub !== 'hist' && !window.matchMedia(WIDE).matches) return 2
-  return head === 'form' || (head === 'admin' && sub) ? 1 : 0
+  // 電腦版的左邊選單直接列出管理的項目，換過去就像換主選單
+  return head === 'form' || (head === 'admin' && sub && !isWide()) ? 1 : 0
 }
 
 /** 從 a 換到 b 要用哪一種換頁；同一頁裡切換（表單和我的紀錄、審核的兩份之間）不用 */
+/** 有左邊選單的寬度，和 ui.css 的 960px 一致 */
+const SIDE = '(min-width: 960px)'
+const isWide = () => window.matchMedia(SIDE).matches
+export const useWide = () =>
+  useSyncExternalStore((cb) => {
+    const m = window.matchMedia(SIDE)
+    m.addEventListener('change', cb)
+    return () => m.removeEventListener('change', cb)
+  }, isWide)
+
 function swapOf(a: string, b: string): Swap | null {
   const step = level(b) - level(a)
   if (step) return step > 0 ? 'in' : 'out'
@@ -134,5 +145,16 @@ export function useRoute() {
     [run, show, stamp],
   )
 
-  return { route, navigate, goBack }
+  /** 這一頁不該出現：換成別頁，返回時也不會再回到這裡 */
+  const replace = useCallback(
+    (hash: string) => {
+      const t = trail.current
+      t.list[t.at] = hash
+      show(hash, true)
+      stamp(`#${hash}`)
+    },
+    [show, stamp],
+  )
+
+  return { route, navigate, goBack, replace }
 }

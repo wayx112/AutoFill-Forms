@@ -13,6 +13,13 @@ interface FormsViewProps {
 }
 
 const CLOSED = '還沒開放'
+/** 不是固定時間填的兩類；首頁的「快速入口」也直接開這兩類 */
+export const NEWCOMER = '新入住'
+export const ON_DEMAND = '有需要時'
+const PICK_KEY = 'rf_formsf'
+export const pickForms = (pick: string) => storage.set(PICK_KEY, { pick })
+
+const isNewcomer = (f: FormListItem) => f.cycles.includes('新入住')
 
 export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   const [q, setQ] = useState('')
@@ -48,9 +55,9 @@ const NotFound = ({ q }: { q: string }) => (
 
 function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate: (hash: string) => void }) {
   const [pick, setPick] = useState<string>(
-    () => storage.get<{ pick?: string }>('rf_formsf')?.pick || (boot.who.level < 3 ? '我負責的' : '全部'),
+    () => storage.get<{ pick?: string }>(PICK_KEY)?.pick || (boot.who.level < 3 ? '我負責的' : '全部'),
   )
-  useEffect(() => storage.set('rf_formsf', { pick }), [pick])
+  useEffect(() => pickForms(pick), [pick])
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listForms'],
     queryFn: () => apiCall<FormListItem[]>('listForms'),
@@ -63,7 +70,8 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
   const kinds: Record<string, (f: FormListItem) => boolean> = {
     全部: (f) => f.ready,
     我負責的: (f) => f.ready && f.mine,
-    有需要時填: (f) => f.ready && f.event,
+    [NEWCOMER]: (f) => f.ready && isNewcomer(f),
+    [ON_DEMAND]: (f) => f.ready && f.event && !isNewcomer(f),
     [CLOSED]: (f) => !f.ready,
   }
   const hit = (f: FormListItem) =>

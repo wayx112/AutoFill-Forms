@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { BootData } from '@/api/types'
 import { Ic, Row } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
+import { useWide } from '@/lib/useRoute'
 import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
 import { AdminStaffTab } from './AdminStaffTab'
@@ -13,12 +14,19 @@ interface AdminViewProps {
   sub?: string
   onNavigate: (hash: string) => void
   onBack: (fallback: string) => void
+  onReplace: (hash: string) => void
   onOptsChanged: () => void
 }
 
-export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: AdminViewProps) {
+export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
   const [adding, setAdding] = useState(false)
   const cur = adminSub(sub)
+  // 電腦版的左邊選單已經列出每個項目，不需要總頁；舊網址直接換到第一個常用的項目
+  const skip = useWide() && !cur
+  useLayoutEffect(() => {
+    if (skip) onReplace('admin/staff')
+  }, [skip, onReplace])
+  if (skip) return null
   if (!cur) {
     return (
       <>
@@ -37,7 +45,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
   }
   return (
     <>
-      <BackBar label="管理" onClick={() => onBack('admin')}>
+      <BackBar phone label="管理" onClick={() => onBack('admin')}>
         {(cur.id === 'staff' || cur.id === 'forms') && (
           <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
             <Ic n="plus" />

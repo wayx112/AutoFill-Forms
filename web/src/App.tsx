@@ -30,7 +30,7 @@ export default function App() {
   const qc = useQueryClient()
   const [session, setSessionState] = useState<SessionInfo | null>(() => getSession())
   const [reloginResolver, setReloginResolver] = useState<((s: SessionInfo) => void) | null>(null)
-  const { route, navigate, goBack } = useRoute()
+  const { route, navigate, goBack, replace } = useRoute()
   const [reviewCount, setReviewCount] = useState(0)
   const [offline, setOffline] = useState(() => !navigator.onLine)
   /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
@@ -123,6 +123,7 @@ export default function App() {
           sub={parts[1]}
           onNavigate={navigate}
           onBack={(to) => goBack(to, true)}
+          onReplace={replace}
           onOptsChanged={() => void bootQuery.refetch()}
         />
       )
@@ -152,7 +153,7 @@ export default function App() {
           ) : (
             <>
               {(inner || (current === 'admin' && parts[1])) && (
-                <BackBar label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
+                <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
               )}
               <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
             </>

@@ -149,8 +149,8 @@ export function FormBuilderModal({
     staffList && staffList.length
       ? staffList
       : [
-          { name: '王又生', title: '儲備副主任' },
-          { name: '李婕瑀', title: '護理師' },
+          { name: '王小明', title: '副主任' },
+          { name: '林護理師', title: '護理師' },
         ]
 
   function updateSchema(next: FormSchema) {
