@@ -207,6 +207,7 @@ export function AdminDutiesTab() {
           onClose={() => setEditing(null)}
           onSaved={(next) => {
             qc.setQueryData(['listDuties'], next)
+            void qc.invalidateQueries({ queryKey: ['listStaffPage'] })
             setEditing(null)
           }}
         />
@@ -403,13 +404,13 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
   const bumpDone = (k: string) => setDoneTicks((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
   if (!s) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
-  const curVals = vals || s.values
+  // 只記改過的：存檔被擋下、換成最新內容後，自己改的還在
+  const curVals = { ...s.values, ...vals }
 
   async function toggleOpt(k: string, nextVal: string) {
     try {
-      const updated = await apiCall<SettingsPageData>('saveSettings', { [k]: nextVal })
+      const updated = await apiCall<SettingsPageData>('saveSettings', { rev: s!.rev, [k]: nextVal })
       qc.setQueryData(['getSettings'], updated)
-      setVals(updated.values)
       onOptsChanged()
       toast.success('已儲存')
     } catch (e) {
@@ -421,13 +422,9 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
     e.preventDefault()
     setBusy(true)
     try {
-      const patch: Record<string, string> = {}
-      SETTING_KEYS.forEach((k) => {
-        patch[k] = curVals[k] || ''
-      })
-      const updated = await apiCall<SettingsPageData>('saveSettings', patch)
+      const updated = await apiCall<SettingsPageData>('saveSettings', { ...vals, rev: s!.rev })
       qc.setQueryData(['getSettings'], updated)
-      setVals(updated.values)
+      setVals(null)
       bumpDone('saveAll')
       toast.success('設定值已儲存')
     } catch (er) {
@@ -698,7 +695,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
               {k === '通知方式' ? (
                 <select
                   value={curVals[k] || '日曆'}
-                  onChange={(e) => setVals({ ...curVals, [k]: e.target.value })}
+                  onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
                   className="af-select"
                 >
                   {['日曆', 'Email', '兩者', '關閉'].map((o) => (
@@ -711,14 +708,14 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                 <DateTimePicker
                   kind="date"
                   value={curVals[k] || ''}
-                  onChange={(v) => setVals({ ...curVals, [k]: v })}
+                  onChange={(v) => setVals({ ...vals, [k]: v })}
                   ariaLabel="啟用日期"
                 />
               ) : (
                 <input
                   type="text"
                   value={curVals[k] || ''}
-                  onChange={(e) => setVals({ ...curVals, [k]: e.target.value })}
+                  onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
                   className="af-input"
                 />
               )}

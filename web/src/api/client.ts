@@ -49,9 +49,37 @@ export const ERR_MESSAGES: Record<string, string> = {
   bad_setting: '設定值格式不正確。',
   bad_period: '期別不正確。',
   no_month: '這張表沒有月彙整。',
+  conflict: '別人剛剛改過，請看過最新內容再存。',
+  perm_needs: '有權限少了上一層，請重新勾選。',
+  broken_rec: '這份的內容讀不出來，不能退回，請聯絡系統管理員。',
 }
 
+interface ErrBody {
+  err?: string
+  code?: string
+  msg?: string
+  detail?: ApiError['detail']
+}
+
+/** 新版後端除了代碼，還會給一句可以直接顯示的話；舊版只有代碼 */
+export class ApiError extends Error {
+  code: string
+  /** 後端寫好的說明 */
+  msg?: string
+  /** 紀錄被別人改過時：誰、什麼時候 */
+  detail?: { by?: string; at?: string; status?: string } | null
+  constructor(e: ErrBody) {
+    super(e.err || e.code)
+    this.code = e.code || e.err || ''
+    this.msg = e.msg
+    this.detail = e.detail
+  }
+}
+
+export const errorCode = (err: unknown) => (err instanceof ApiError ? err.code : '')
+
 export function formatError(err: unknown): string {
+  if (err instanceof ApiError && err.msg) return err.msg
   const m = String((err as { message?: string })?.message || err || '').replace(/^Error:\s*/, '')
   if (/^[[{]/.test(m)) return '操作沒有完成，請再試一次；還是不行的話請聯絡系統管理員。'
   if (/^missing:/.test(m)) return '還有必填欄位沒填：' + m.slice(8)
@@ -94,9 +122,9 @@ export function setSession(sess: SessionInfo | null) {
 }
 
 /** 上次看到的身分和選單：下次打開時左邊選單先出現，不用等後端回覆 */
-type Frame = Pick<BootData, 'who' | 'can'>
-export function saveFrame({ who, can }: Frame) {
-  storage.set('rf_frame', { who, can })
+type Frame = Pick<BootData, 'who' | 'can' | 'perms'>
+export function saveFrame({ who, can, perms }: Frame) {
+  storage.set('rf_frame', { who, can, perms })
 }
 /** 還沒有存過（第一次登入）就先照職位推測，後端回覆後以後端為準 */
 export function getFrame({ id, name, role }: SessionInfo): Frame {
@@ -123,6 +151,13 @@ export function registerReloginHandler(fn: () => Promise<SessionInfo>) {
   onNeedLoginHandler = fn
 }
 
+let onApiError: ((code: string) => void) | null = null
+
+/** 每次後端回錯誤都會叫一次，用來把過期的選單或清單換新 */
+export function registerErrorHandler(fn: (code: string) => void) {
+  onApiError = fn
+}
+
 export function getApiUrl(): string {
   return window.API_URL || '/api'
 }
@@ -135,7 +170,7 @@ async function postRpc<T>(body: Record<string, unknown>): Promise<T> {
   const url = getApiUrl()
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), 90_000)
-  let parsed: { res?: T; err?: string }
+  let parsed: { res?: T } & ErrBody
   try {
     const r = await fetch(url, {
       method: 'POST',
@@ -144,13 +179,17 @@ async function postRpc<T>(body: Record<string, unknown>): Promise<T> {
       signal: ac.signal,
       redirect: 'follow',
     })
-    parsed = (await r.json()) as { res?: T; err?: string }
+    parsed = (await r.json()) as typeof parsed
   } catch (e) {
     throw new Error((e as { name?: string })?.name === 'AbortError' ? 'timeout' : 'network')
   } finally {
     clearTimeout(timer)
   }
-  if (parsed.err) throw new Error(parsed.err)
+  if (parsed.err || parsed.code) {
+    const e = new ApiError(parsed)
+    onApiError?.(e.code)
+    throw e
+  }
   return parsed.res as T
 }
 
@@ -173,7 +212,7 @@ export async function apiCall<T = unknown>(fn: string, ...args: unknown[]): Prom
   try {
     return await postRpc<T>({ fn, tok, args })
   } catch (e) {
-    if (!/need_login/.test(String((e as { message?: string })?.message || e))) throw e
+    if (!/\bneed_login\b/.test(errorCode(e))) throw e
     setSession(null)
     if (!onNeedLoginHandler) throw e
     if (!pendingRelogin) {

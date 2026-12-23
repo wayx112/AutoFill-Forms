@@ -117,6 +117,17 @@ export const FormSchemaZ = z
           })
         }
         keys.add(fd.k)
+        const miss = !fd.label.trim() && fd.type !== 'note'
+          ? ['label', '標題不可空白']
+          : ['radio', 'checks', 'select', 'checklist'].includes(fd.type) && !fd.options?.some((o) => o.trim())
+            ? ['options', '至少要有一個選項']
+            : fd.type === 'table' && !fd.cols?.length
+              ? ['cols', '表格至少要有一欄']
+              : null
+        if (miss) {
+          const at = `第 ${si + 1} 區段「${sec.title}」第 ${fi + 1} 欄${fd.label.trim() && `「${fd.label}」`}`
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${at}：${miss[1]}`, path: ['sections', si, 'fields', fi, miss[0]] })
+        }
         if (fd.pattern) {
           try {
             new RegExp(fd.pattern)
@@ -131,6 +142,49 @@ export const FormSchemaZ = z
       })
     })
   })
+
+const PROPS: Record<string, string> = {
+  k: '代號', label: '名稱', type: '類型', title: '名稱', g: '組別', options: '選項', items: '檢查項目', cols: '表格的欄',
+  rows: '固定列', fields: '欄位', sections: '區段', req: '必填', wide: '整行寬度', off: '停用', hint: '提示', text: '說明文字',
+  unit: '單位', auto: '自動帶入', multi: '可選多位', noteOn: '要寫原因的選項', show: '顯示條件', eq: '等於', in: '其中之一',
+  min: '最小值', max: '最大值', int: '只能整數', maxLen: '字數上限', digits: '只能數字', pattern: '格式規則',
+  patternMsg: '格式提醒', tap: '點選', add: '可加列', summary: '摘要欄位', periodKey: '期別欄位', monthExport: '月彙整',
+}
+const KINDS: Record<string, string> = {
+  string: '文字', number: '數字', integer: '整數', boolean: ' true 或 false', array: '清單（[ ]）', object: '一組設定（{ }）',
+}
+
+/** 檢查不過的原因換成中文，並指出是哪一區段、哪一欄 */
+function issueText(x: z.ZodIssue, raw: unknown): string {
+  if (x.code === 'custom') return x.message
+  let at: unknown = raw
+  let where = ''
+  let prop = ''
+  x.path.forEach((key, i) => {
+    at = (at as Record<string | number, unknown> | undefined)?.[key]
+    if (typeof key === 'string') return void (prop = PROPS[key] || key)
+    const o = at as { title?: unknown; label?: unknown } | undefined
+    const name = o?.title || o?.label
+    const unit = { sections: '區段', fields: '欄', items: '個檢查項目', cols: '格' }[String(x.path[i - 1])]
+    where += unit ? `第 ${key + 1} ${unit}${name ? `「${String(name)}」` : ''}` : `的${prop}第 ${key + 1} 個`
+    prop = ''
+  })
+  const head = [where, prop && `${where ? '的' : ''}${prop}`].join('') || '欄位設定'
+  // 上面自己寫的提醒已經是中文
+  if (/[\u4e00-\u9fff]/.test(x.message)) return where ? `${where}：${x.message}` : x.message
+  if (x.code === 'invalid_enum_value') {
+    const can = x.options.map((o) => (FIELD_TYPE_LABELS[o as FieldType] ? `${o}（${FIELD_TYPE_LABELS[o as FieldType]}）` : o))
+    return `${head}不能是「${x.received}」，可以用 ${can.join('、')}`
+  }
+  if (x.code === 'invalid_type') return x.received === 'undefined' ? `${head}沒有填` : `${head}要是${KINDS[x.expected] || x.expected}`
+  return `${head}的格式不對`
+}
+
+/** 欄位設定檢查不過時要顯示的話；問題很多時先列三個 */
+export function schemaErrorText(err: z.ZodError, raw: unknown): string {
+  const list = [...new Set(err.issues.map((x) => issueText(x, raw)))]
+  return list.slice(0, 3).join('；') + (list.length > 3 ? `；另外還有 ${list.length - 3} 個地方要改` : '')
+}
 
 export type ShowCond = z.infer<typeof ShowCondSchema>
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>

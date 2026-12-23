@@ -9,7 +9,7 @@ function boot() {
   const sh = h.sheets['員工'], head = sh.d[0];
   h.run('staffTable_()');
   const row = n => sh.d.findIndex(r => r[0] === n) + 1, col = n => head.indexOf(n) + 1;
-  [['許泰彬', 'admin'], ['王又生', 'wang']].forEach(([n, id]) => {
+  [['張大明', 'admin'], ['王小明', 'wang']].forEach(([n, id]) => {
     sh.set(row(n), col('帳號'), id);
     sh.set(row(n), col('密碼'), 'pass1234');
   });
@@ -81,7 +81,7 @@ test('新增表單並透過 saveFormSchema 建立填寫頁、開放填寫與偵�
   assert.strictEqual(rec.schema.sections.length, 2);
   h.api(admin, 'saveRecord', {
     no: created.no, cycle: '每月', label,
-    data: { date: h.run('today_()'), who: '許泰彬', result: '正常', chk: { i1: { v: '符合' }, i2: { v: '符合' } } },
+    data: { date: h.run('today_()'), who: '張大明', result: '正常', chk: { i1: { v: '符合' }, i2: { v: '符合' } } },
     submit: false
   });
 
@@ -246,8 +246,8 @@ test('uploadTemplate 寫入 D1 同步 ops（即使 setNumberFormat 回傳新代�
   const list2 = h.api(admin, 'addFormItem', { item: 'T2', name: '指派測試表', cycle: '每月', fill: 'wang', review: 'admin' });
   const created2 = list2.find(x => x.name === '指派測試表');
   assert.ok(created2);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王又生']);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['許泰彬']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王小明']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['張大明']);
 });
 
 test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳自動建立填寫頁）', () => {
@@ -274,7 +274,7 @@ test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳�
         ['意識狀態評估 * radio 4選1', '○ 清醒 ○ 混亂 ○ 嗜睡 ○ 昏迷'],
         ['整體滿意度 radio 5選1', '○ 非常滿意 ○ 滿意 ○ 普通 ○ 不滿意 ○ 非常不滿意'],
         ['評估理由／導因 * checks複選', '☐ 預防跌倒 ☐ 預防自拔管路 ☐ 認知障礙 ☐ 生命徵象不穩 ☐ 虛弱無力 ☐ 其他（請說明： ）'],
-        ['參與工作人員 staff多選', '☐ 蘇怡如 ☐ 陳庭珍 ☐ 李婕瑀 ☐ 洪家貽']
+        ['參與工作人員 staff多選', '☐ 周小雲 ☐ 陳小珍 ☐ 李小華 ☐ 洪小安']
       ]
     },
     { t: 'p', text: '三、多行文字與唯讀說明區塊' },

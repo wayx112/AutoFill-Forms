@@ -1,22 +1,39 @@
 import { apiCall } from './client'
 
-/**
- * 職位權限的項目、上下層和預設等級，照新版後端的權限表（22 項）。
- * 讀寫的函式名稱等後端定案，只要改這個檔。
- */
+/** 職位權限：讀寫都集中在這裡。後端只讓系統管理員呼叫。 */
 export interface Perm {
   key: string
   group: string
   label: string
-  /** 預設從哪個等級開始有：1 填寫者、2 副主任、3 主任、4 管理員、5 系統管理員 */
-  lv: number
   /** 要先有這一項才能開 */
   needs?: string
-  /** 只有系統管理員能有 */
+  /** 只有系統管理員能有，不能改 */
   locked?: boolean
 }
 
-const p = (key: string, group: string, label: string, lv: number, needs?: string, locked?: boolean): Perm => ({
+export interface Role {
+  name: string
+  /** 1 填寫者、2 副主任、3 主任、4 管理員、5 系統管理員 */
+  level: number
+  people?: number
+  /** 固定全開，避免把自己鎖在外面 */
+  locked?: boolean
+}
+
+/** 職位名稱 → 有的權限 */
+export type Grant = Record<string, string[]>
+
+export interface PermsPage {
+  /** 存檔時要送回去，後端才知道中間有沒有別人改過 */
+  rev: string
+  roles: Role[]
+  items: Perm[]
+  grant: Grant
+  defaults: Grant
+}
+
+/* 後端還沒接上時，用這份讓畫面可以看、可以試（第四個值是預設從哪個等級開始有） */
+const p = (key: string, group: string, label: string, lv: number, needs?: string, locked?: boolean) => ({
   key,
   group,
   label,
@@ -24,8 +41,7 @@ const p = (key: string, group: string, label: string, lv: number, needs?: string
   needs,
   locked,
 })
-
-export const PERMS: Perm[] = [
+const ITEMS = [
   p('forms.fill', '表單與紀錄', '填寫自己負責的表單', 1),
   p('records.export', '表單與紀錄', '輸出 PDF／Word', 1),
   p('forms.viewAll', '表單與紀錄', '查看全部表單與紀錄', 3),
@@ -50,39 +66,39 @@ export const PERMS: Perm[] = [
   p('perms.manage', '管理', '管理職位權限與資料庫連線', 5, undefined, true),
 ]
 
-export const ROLES = ['填寫者', '副主任', '主任', '管理員', '系統管理員'] as const
-export type RoleName = (typeof ROLES)[number]
-/** 系統管理員固定全開，避免把自己鎖在外面 */
-export const LOCKED_ROLE: RoleName = '系統管理員'
-
-export type Grants = Record<RoleName, string[]>
-
-export const defaultGrants = (): Grants =>
-  Object.fromEntries(
-    ROLES.map((r, i) => [r, PERMS.filter((x) => i + 1 >= x.lv).map((x) => x.key)]),
-  ) as Grants
-
-export interface PermsPage {
-  grants: Grants
-  people: Partial<Record<RoleName, number>>
+export function samplePerms(): PermsPage {
+  const roles = ['填寫者', '副主任', '主任', '管理員', '系統管理員'].map((name, i) => ({ name, level: i + 1, locked: i === 4 }))
+  const all = () =>
+    Object.fromEntries(roles.map((r) => [r.name, ITEMS.filter((x) => r.level >= x.lv).map((x) => x.key)]))
+  return { rev: '', roles, items: ITEMS.map(({ lv: _lv, ...x }) => x), grant: all(), defaults: all() }
 }
 
-export async function loadPerms(connected: boolean): Promise<PermsPage> {
-  if (!connected) return { grants: defaultGrants(), people: {} }
-  return apiCall<PermsPage>('getPerms')
+export const loadPerms = async (connected: boolean) => (connected ? apiCall<PermsPage>('getPerms') : samplePerms())
+
+const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((k) => b.includes(k))
+
+/** 只送有改的職位，每個送完整清單；不能改的職位和項目不送 */
+export function changedGrant(page: PermsPage, next: Grant): Grant {
+  const fixed = new Set(page.items.filter((x) => x.locked).map((x) => x.key))
+  return Object.fromEntries(
+    page.roles
+      .filter((r) => !r.locked && !same(next[r.name], page.grant[r.name]))
+      .map((r) => [r.name, next[r.name].filter((k) => !fixed.has(k))]),
+  )
 }
 
-export const savePerms = (grants: Grants) => apiCall<PermsPage>('savePerms', { grants })
+export const savePerms = (page: PermsPage, next: Grant) =>
+  apiCall<PermsPage>('savePerms', { rev: page.rev, grant: changedGrant(page, next) })
 
 /** 開一項會連上層一起開，關一項會連下層一起關；回傳一起變動的項目 */
-export function togglePerm(list: string[], key: string, on: boolean): { next: string[]; also: string[] } {
+export function togglePerm(items: Perm[], list: string[], key: string, on: boolean): { next: string[]; also: string[] } {
   const g = new Set(list)
   const also: string[] = []
   if (on) {
     g.add(key)
-    let cur = PERMS.find((x) => x.key === key)
+    let cur = items.find((x) => x.key === key)
     while (cur?.needs) {
-      const up = PERMS.find((x) => x.key === cur!.needs)
+      const up = items.find((x) => x.key === cur!.needs)
       if (up && !g.has(up.key)) {
         g.add(up.key)
         also.push(up.label)
@@ -92,15 +108,27 @@ export function togglePerm(list: string[], key: string, on: boolean): { next: st
   } else {
     const off = (k: string) => {
       g.delete(k)
-      PERMS.filter((x) => x.needs === k && g.has(x.key)).forEach((x) => {
-        also.push(x.label)
-        off(x.key)
-      })
+      items
+        .filter((x) => x.needs === k && g.has(x.key))
+        .forEach((x) => {
+          also.push(x.label)
+          off(x.key)
+        })
     }
     off(key)
   }
-  return { next: PERMS.filter((x) => g.has(x.key)).map((x) => x.key), also }
+  return { next: items.filter((x) => g.has(x.key)).map((x) => x.key), also }
 }
+
+/** 管理頁的每個分頁要有哪個權限才看得到 */
+export const ADMIN_PERMS = {
+  perm: 'perms.manage',
+  staff: 'staff.view',
+  duties: 'duties.manage',
+  forms: 'forms.manage',
+  settings: 'settings.manage',
+  log: 'logs.view',
+} as const
 
 /** 這個職位看得到的主選單 */
 export function menusOf(list: string[]): { label: string; on: boolean }[] {
@@ -110,6 +138,6 @@ export function menusOf(list: string[]): { label: string; on: boolean }[] {
     { label: '表單中心', on: true },
     { label: '審核', on: has('review.do') },
     { label: '總覽', on: has('overview.view') },
-    { label: '管理', on: PERMS.some((x) => x.group === '管理' && has(x.key)) },
+    { label: '管理', on: Object.values(ADMIN_PERMS).some(has) },
   ]
 }

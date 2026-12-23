@@ -23,6 +23,7 @@ import {
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
   FormSchemaZ,
+  schemaErrorText,
   nextFieldNumber,
   type FieldDef,
   type FieldType,
@@ -149,8 +150,8 @@ export function FormBuilderModal({
     staffList && staffList.length
       ? staffList
       : [
-          { name: '王又生', title: '儲備副主任' },
-          { name: '李婕瑀', title: '護理師' },
+          { name: '王小明', title: '副主任' },
+          { name: '林護理師', title: '護理師' },
         ]
 
   function updateSchema(next: FormSchema) {
@@ -292,7 +293,7 @@ export function FormBuilderModal({
       const raw = JSON.parse(jsonDraft)
       const parsed = FormSchemaZ.safeParse(raw)
       if (!parsed.success) {
-        setErr(parsed.error.issues.map((i) => i.message).join('；'))
+        setErr(schemaErrorText(parsed.error, raw))
         return
       }
       setSchema(parsed.data)
@@ -336,7 +337,7 @@ export function FormBuilderModal({
   async function handleSave() {
     const parsed = FormSchemaZ.safeParse(schema)
     if (!parsed.success) {
-      const msg = parsed.error.issues.map((i) => i.message).join('；')
+      const msg = schemaErrorText(parsed.error, schema)
       setErr(msg)
       toast.error(msg)
       return
@@ -346,6 +347,7 @@ export function FormBuilderModal({
     try {
       await apiCall('saveFormSchema', {
         no: formNo,
+        rev: payload?.rev,
         schema: parsed.data,
         enableReady,
       })

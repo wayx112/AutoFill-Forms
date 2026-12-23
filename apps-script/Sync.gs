@@ -61,10 +61,12 @@ function syncPost_(q) {
     if (!GAS_ONLY[q.name]) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));
     if (!a || !a.on || !a.level) throw new Error('need_login');
-    SESSION_ = { id: a.id, name: a.name, role: a.role, level: a.level, titles: a.titles, email: a.email };
+    SESSION_ = sessionOf_(a);
+    var spec = apiTable_()[q.name];
+    gate_(spec);                                // Cloudflare 已經驗過，這裡用試算表的資料再驗一次
     CAPTURE_ = { grid: {}, rows: {}, del: [], append: [] };
     var res;
-    try { res = apiTable_()[q.name].apply(null, q.args || []); }
+    try { res = spec.run.apply(null, q.args || []); }
     finally { var ops = captureOps_(); CAPTURE_ = null; }
     return { res: res, ops: ops };
   }
@@ -136,7 +138,7 @@ function writeGrid_(sh, grid) {
   var w = grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
   if (!w) return;
   grid = grid.map(function (r) { var x = r.map(dec_); while (x.length < w) x.push(''); return x; });
-  if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  widen_(sh, w);
   var last = Math.max(sh.getLastRow(), 1), lastC = Math.max(sh.getLastColumn(), 1);
   if (last > grid.length) sh.getRange(grid.length + 1, 1, last - grid.length, lastC).clearContent();
   if (lastC > w) sh.getRange(1, w + 1, grid.length, lastC - w).clearContent();
@@ -158,8 +160,8 @@ function applyOps_(ops) {
       var w = Math.max(sh.getLastColumn(), 1);
       var H = sh.getLastRow() ? sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); }) : [];
       var add = head.filter(function (h) { return h && H.indexOf(h) < 0; });
-      if (!H.filter(String).length) { H = head.slice(); sh.getRange(1, 1, 1, H.length).setValues([H]); }
-      else if (add.length) { sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
+      if (!H.filter(String).length) { H = head.slice(); widen_(sh, H.length); sh.getRange(1, 1, 1, H.length).setValues([H]); }
+      else if (add.length) { widen_(sh, H.length + add.length); sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
       var n = sh.getLastRow(), keys = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
       (op.put || []).forEach(function (row) {
         var vals = H.map(function (h) { var i = head.indexOf(h); return i < 0 ? '' : dec_(row[i]); });
@@ -225,7 +227,6 @@ function pushAll_(withLogs) {
 // ---------- 系統設定頁：連接 Cloudflare ----------
 /** 系統管理員：設定 Cloudflare 網址與同步金鑰，送出整份資料，並安裝同步用的觸發。 */
 function connectWorker(o) {
-  need_(LV.系統管理員);
   o = o || {};
   var url = String(o.url || '').trim().replace(/\/+$/, ''), key = String(o.key || '').trim() || workerConf_().key;
   if (!/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(url)) throw new Error('bad_setting');

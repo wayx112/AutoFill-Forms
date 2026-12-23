@@ -151,7 +151,6 @@ function syncCalendar_() {
 }
 /** 網頁：系統管理員按「同步日曆」。 */
 function syncCalendar() {
-  need_(LV.系統管理員);
   var r = withLock_(syncCalendar_);
   log_('同步日曆', '', JSON.stringify(r));
   return r;
@@ -178,8 +177,12 @@ function notifyReviewers_(f, r) {
 }
 function notifyReturned_(f, r) {
   if (!useMail_() || !r) return;
-  var p = acctOf_(r.by);
-  if (p && p.email) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。', '意見：' + escH_(r.comment)]);
+  var h = lastBack_(r), marks = (h && h.marks) || [];
+  fixersOf_(f, r).forEach(function (p) {
+    if (p.email && p.id !== r.reviewerId) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。']
+    .concat(h && h.msg || !marks.length ? ['意見：' + escH_(h ? h.msg : r.comment)] : [])
+    .concat(marks.map(function (m, i) { return (i + 1) + '. ' + escH_(m.label) + '：' + escH_(m.text); })));
+  });
 }
 
 // ---------- 每日排程 ----------
@@ -220,7 +223,7 @@ function dailyJob() {
         else if (!daily && (d === before || d === 0)) kind = d === 0 ? 'today' : 'soon';
         if (!kind) return;
         var item = { f: f, p: p, d: d, kind: kind, st: r ? r.status : '' };
-        assignees_(f).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
+        (r && r.status === ST.back ? fixersOf_(f, r) : assignees_(f)).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
         if (kind === 'late' && -d >= boss) reviewers_(f).forEach(function (b) { (perBoss[b.id || b.name] = perBoss[b.id || b.name] || { who: b, list: [] }).list.push(item); });
       });
     });
@@ -250,7 +253,6 @@ function dailyJob() {
 
 /** 安裝（或重裝）每日排程。 */
 function installTriggers() {
-  if (SESSION_) need_(LV.系統管理員);
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyJob') ScriptApp.deleteTrigger(t); });
   var h = Math.min(23, Math.max(0, Number(setting_('每日提醒時間')) || 7));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(h).inTimezone('Asia/Taipei').create();
@@ -264,19 +266,28 @@ function installTriggers() {
 
 // ---------- 設定頁 ----------
 function getSettings() {
-  need_(LV.系統管理員);
   var trig = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dailyJob'; }).length > 0;
   var quota = -1;
   try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
-  return { values: settings_(), notes: SETTING_NOTES, url: appUrl_(), trigger: trig, quota: quota, worker: workerConf_().url,
+  var url = appUrl_(), values = Object.assign({}, settings_());
+  delete values[PERM_SETTING];                                      // 在「職位權限」頁改
+  return { rev: settingsRev_(), values: values, notes: SETTING_NOTES, url: url, trigger: trig, quota: quota, worker: workerConf_().url,
            calendar: setting_('日曆ID') ? 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(setting_('日曆ID')) : '' };
 }
+/** 只看系統設定頁能改的項目（日曆ID、網址由系統自己寫，不算）。 */
+function settingsRev_() {
+  var s = settings_();
+  return revOf_(SETTING_EDITABLE.map(function (k) { return s[k] || ''; }));
+}
+var SETTING_EDITABLE = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
 function saveSettings(o) {
-  need_(LV.系統管理員);
-  o = o || {};
-  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
+  o = Object.assign({}, o);
+  var rev = o.rev;
+  delete o.rev;
   withLock_(function () {
-    ok.forEach(function (k) {
+    MEMO_.settings = null;
+    checkRev_(rev, settingsRev_());
+    SETTING_EDITABLE.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
       if (k === '通知方式' && !/^(日曆|Email|兩者|關閉)$/.test(v)) throw new Error('bad_setting');

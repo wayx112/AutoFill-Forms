@@ -10,11 +10,11 @@ import {
 import { apiCall, formatError } from '@/api/client'
 import type {
   DutiesPageData,
+  StaffPageData,
   FieldRuleItem,
   FieldRulesPayload,
   FormConfigItem,
   StaffMember,
-  StaffPageData,
 } from '@/api/types'
 import {
   ActionBtn,
@@ -86,18 +86,22 @@ function resolveStaffFor(
 ): string[] {
   const names: string[] = []
   const onStaff = staffList.filter((a) => a.on && a.dept !== '管理員')
+  // 沒有審核權的人，指定了後端也不會算
+  const cannot = (a: StaffMember) => isReview && !(a.canReview ?? /副主任|主任|管理員/.test(a.role || ''))
   if (people.length) {
     people.forEach((p) => {
       const hit = onStaff.find((a) => a.id === p || a.name === p)
+      if (hit && cannot(hit)) return
       const label = hit ? hit.name : p
       if (label && !names.includes(label)) names.push(label)
     })
   }
-  if (units.length) {
+  // 有指定同仁時，單位不算
+  if (units.length && !people.length) {
     onStaff.forEach((a) => {
       const ts = parseUnitList(a.titles || '')
       if (!units.some((u) => ts.includes(u))) return
-      if (isReview && !/副主任|主任|管理員/.test(a.role || '')) return
+      if (cannot(a)) return
       if (!names.includes(a.name)) names.push(a.name)
     })
   }
@@ -149,7 +153,7 @@ function CycleSelectField({
   )
 }
 
-/** 合併式「負責單位 + 指定同仁」挑選器（與職務負責人完全同步，並支援自訂單位） */
+/** 「負責單位 + 指定同仁」挑選器。和後端一樣：有指定同仁時只算指定的人，沒有才看單位（與職務負責人完全同步，並支援自訂單位） */
 function AssigneeUnitPicker({
   label,
   hint,
@@ -185,6 +189,8 @@ function AssigneeUnitPicker({
     () => resolveStaffFor(units, people, staffList, isReview),
     [units, people, staffList, isReview],
   )
+  // 有對到人，但都沒有審核權：後端會改由主任審核。這裡的名單沒有職位，算不出是誰，存檔後清單上會顯示
+  const toDirector = isReview && !previewNames.length && resolveStaffFor(units, people, staffList).length > 0
 
   const handleSelect = (val: string) => {
     if (!val) return
@@ -309,9 +315,12 @@ function AssigneeUnitPicker({
           <span className="font-semibold text-[var(--ink)]">{previewNames.join('、')}</span>
         ) : (
           <span className="text-[var(--coral)]">
-            尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）
+            {toDirector
+              ? '選的人都沒有審核權，會改由主任審核（儲存後可在清單看到是誰）'
+              : '尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）'}
           </span>
         )}
+        {units.length > 0 && people.length > 0 && <span className="ib">（已指定同仁，{units.join('、')}先不算）</span>}
       </div>
     </div>
   )
@@ -320,10 +329,16 @@ function AssigneeUnitPicker({
 /** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
 export function AdminFormsTab({
   today,
+  seeStaff,
+  canDelete,
   adding,
   onAdded,
 }: {
   today: string
+  /** 可不可以看人員清單 */
+  seeStaff: boolean
+  /** 可不可以刪除項次 */
+  canDelete: boolean
   adding: boolean
   onAdded: () => void
 }) {
@@ -341,11 +356,6 @@ export function AdminFormsTab({
     queryFn: () => apiCall<FormConfigItem[]>('listFormConfig'),
   })
 
-  const staffQuery = useQuery({
-    queryKey: ['listStaffPage'],
-    queryFn: () => apiCall<StaffPageData>('listStaffPage'),
-  })
-
   const dutiesQuery = useQuery({
     queryKey: ['listDuties'],
     queryFn: () => apiCall<DutiesPageData>('listDuties'),
@@ -357,14 +367,21 @@ export function AdminFormsTab({
       const c = cleanTitle(d.title)
       if (c && !out.includes(c)) out.push(c)
     })
-    ;(staffQuery.data?.list || [])
-      .filter((a) => a.on)
-      .forEach((a) => {
-        parseUnitList(a.titles || '').forEach((t) => {
-          if (!out.includes(t)) out.push(t)
-        })
-      })
     return out
+  }, [dutiesQuery.data])
+
+  const staffQuery = useQuery({
+    queryKey: ['listStaffPage'],
+    queryFn: () => apiCall<StaffPageData>('listStaffPage'),
+    enabled: seeStaff,
+  })
+  const staffList = useMemo<StaffMember[]>(() => {
+    const full = staffQuery.data?.list || []
+    const pick = dutiesQuery.data?.staff || []
+    if (!pick.some((a) => a.canReview != null)) return full
+    // 新版後端：只管表單的人看不到人員清單，名單用職務負責人那一份。
+    // 那份不給帳號；看得到人員的人再補上，才認得出以前用帳號指定的人
+    return pick.map((a) => ({ ...a, on: true, id: full.find((x) => x.row === a.row)?.id || '' }))
   }, [dutiesQuery.data, staffQuery.data])
 
   if (!list) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
@@ -590,8 +607,9 @@ export function AdminFormsTab({
       {editing && (
         <EditFormConfigModal
           form={editing}
+          canDelete={canDelete}
           dutyTitles={dutyTitles}
-          staffList={staffQuery.data?.list || []}
+          staffList={staffList}
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
           onOpenRules={() => {
@@ -617,13 +635,18 @@ export function AdminFormsTab({
           formNo={rulesTarget.no}
           formName={rulesTarget.name}
           onClose={() => setRulesTarget(null)}
+          onSaved={(rev) => {
+            // 底下的表單設定還開著，接著存要用新的版本
+            if (rev) setEditing((cur) => cur && { ...cur, rev })
+            void qc.invalidateQueries({ queryKey: ['listFormConfig'] })
+          }}
         />
       )}
 
       {(addOpen || adding) && (
         <AddFormItemModal
           dutyTitles={dutyTitles}
-          staffList={staffQuery.data?.list || []}
+          staffList={staffList}
           onClose={closeAdd}
           onSaved={(next) => {
             qc.setQueryData(['listFormConfig'], next)
@@ -639,7 +662,7 @@ export function AdminFormsTab({
           formNo={builderTarget.no}
           formName={builderTarget.name}
           hasTpl={!!builderTarget.tpl}
-          staffList={(staffQuery.data?.list || [])
+          staffList={staffList
             .filter((s) => s.on)
             .map((s) => ({ name: s.name, title: s.title || s.role || '' }))}
           today={today}
@@ -657,6 +680,7 @@ export function AdminFormsTab({
 
 function EditFormConfigModal({
   form,
+  canDelete,
   dutyTitles,
   staffList,
   onClose,
@@ -666,6 +690,7 @@ function EditFormConfigModal({
   onSaved,
 }: {
   form: FormConfigItem
+  canDelete: boolean
   dutyTitles: string[]
   staffList: StaffMember[]
   onClose: () => void
@@ -724,6 +749,7 @@ function EditFormConfigModal({
     setErr('')
     try {
       const next = await apiCall<FormConfigItem[]>('saveFormConfig', {
+        rev: form.rev,
         no: form.no,
         item: item.trim(),
         cycle: cycle.trim(),
@@ -800,7 +826,7 @@ function EditFormConfigModal({
 
         <AssigneeUnitPicker
           label="填寫人（負責單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           units={respUnits}
           people={fillPeople}
           dutyTitles={dutyTitles}
@@ -811,7 +837,7 @@ function EditFormConfigModal({
 
         <AssigneeUnitPicker
           label="審核人（督促協助單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           isReview
           units={supUnits}
           people={reviewPeople}
@@ -919,9 +945,11 @@ function EditFormConfigModal({
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
         <Foot>
-          <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
-            {delConfirm ? '再按一次刪除' : '刪除項次'}
-          </button>
+          {canDelete && (
+            <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
+              {delConfirm ? '再按一次刪除' : '刪除項次'}
+            </button>
+          )}
           {form.hasSchema && (
             <button type="button" className="btn big" onClick={onOpenRules}>
               填寫限制
@@ -947,10 +975,13 @@ function FieldRulesModal({
   formNo,
   formName,
   onClose,
+  onSaved,
 }: {
   formNo: string
   formName: string
   onClose: () => void
+  /** 存好後的新版本；和表單設定共用同一個 */
+  onSaved: (rev?: string) => void
 }) {
   const [data, setData] = useState<FieldRulesPayload | null>(null)
   const [draft, setDraft] = useState<
@@ -1053,8 +1084,9 @@ function FieldRulesModal({
       rules[f.k] = r
     })
     try {
-      await apiCall('saveFieldRules', { no: formNo, rules })
+      const u = await apiCall<{ rev?: string } | null>('saveFieldRules', { no: formNo, rev: data.rev, rules })
       toast.success('已儲存填寫限制')
+      onSaved(u?.rev)
       onClose()
     } catch (er) {
       setErr(formatError(er))
@@ -1346,7 +1378,7 @@ function AddFormItemModal({
 
         <AssigneeUnitPicker
           label="填寫人（負責單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           units={respUnits}
           people={fillPeople}
           dutyTitles={dutyTitles}
@@ -1357,7 +1389,7 @@ function AddFormItemModal({
 
         <AssigneeUnitPicker
           label="審核人（督促協助單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           isReview
           units={supUnits}
           people={reviewPeople}

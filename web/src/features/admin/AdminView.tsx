@@ -6,7 +6,7 @@ import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
 import { AdminStaffTab } from './AdminStaffTab'
 import { PermsView } from './PermsView'
-import { ADMIN_SUBS, adminSub } from './subs'
+import { adminSub, adminSubs } from './subs'
 
 interface AdminViewProps {
   boot: BootData
@@ -18,7 +18,8 @@ interface AdminViewProps {
 
 export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: AdminViewProps) {
   const [adding, setAdding] = useState(false)
-  const cur = adminSub(sub)
+  const has = (key: string) => !boot.perms || !!boot.perms[key]
+  const cur = adminSub(sub, boot.perms)
   if (!cur) {
     return (
       <>
@@ -28,7 +29,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
           </h1>
         </div>
         <ul className="rows card">
-          {ADMIN_SUBS.map((s) => (
+          {adminSubs(boot.perms).map((s) => (
             <Row key={s.id} title={s.label} info={s.desc} onClick={() => onNavigate(`admin/${s.id}`)} />
           ))}
         </ul>
@@ -57,7 +58,15 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
           <div className="flex min-w-0 flex-col gap-4">
             {cur.id === 'staff' && <AdminStaffTab adding={adding} onAdded={() => setAdding(false)} />}
             {cur.id === 'duties' && <AdminDutiesTab />}
-            {cur.id === 'forms' && <AdminFormsTab today={boot.today} adding={adding} onAdded={() => setAdding(false)} />}
+            {cur.id === 'forms' && (
+              <AdminFormsTab
+                today={boot.today}
+                seeStaff={has('staff.view')}
+                canDelete={has('forms.delete')}
+                adding={adding}
+                onAdded={() => setAdding(false)}
+              />
+            )}
             {cur.id === 'settings' && <AdminSettingsTab onOptsChanged={onOptsChanged} />}
             {cur.id === 'log' && <AdminLogTab />}
           </div>

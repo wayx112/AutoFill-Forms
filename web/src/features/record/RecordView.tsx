@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, formatError, storage } from '@/api/client'
+import { ApiError, apiCall, formatError, storage } from '@/api/client'
 import {
   approveRecord,
   COMMENT_MAX,
   commentRecord,
+  deleteRecord,
   foldMarks,
   NOTE_MAX,
   saveRecord,
@@ -17,7 +18,19 @@ import { toast } from '@/components/ui/toast'
 import { names, nowHM, periodText, stampText } from '@/lib/format'
 import { badItems, checkItems, cleanForSubmit, isFieldShown, type RecordData } from '@/schemas/formSchema'
 import { DynamicFormRenderer, type UploadedFile } from './DynamicFormRenderer'
-import { diffData, historyOf, isGone, labelAt, lastSend, markOf, pendingBack, posOf } from './flow'
+import {
+  diffCount,
+  diffData,
+  fixedAfterSend,
+  historyOf,
+  isGone,
+  labelAt,
+  lastSend,
+  markOf,
+  pendingBack,
+  posOf,
+  withRowIds,
+} from './flow'
 import { keepTyped } from './keepTyped'
 import { DiffList, NoteAsk, RecordFlow } from './RecordFlow'
 
@@ -43,7 +56,11 @@ interface RecordViewProps {
   onHold?: (hold: boolean) => void
 }
 
-type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | null
+type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | 'clash' | null
+interface Kept {
+  data: RecordData
+  at: number
+}
 interface Marks {
   marks: Record<string, string>
   why: string
@@ -66,7 +83,9 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const [marking, setMarking] = useState<Marks | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [files, setFiles] = useState<ExportFileItem[] | null>(null)
-  const [offer, setOffer] = useState<{ data: RecordData; at: number } | null>(null)
+  const [offer, setOffer] = useState<Kept | null>(null)
+  /** 存檔被擋下：打開之後有別人改過這一份 */
+  const [clash, setClash] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
   /** 正在送審或代為修改：欄位先鎖住，免得打了字卻沒送到 */
   const [locked, setLocked] = useState(false)
@@ -86,8 +105,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const keyOf = (r: OpenRecordData) =>
     `rf_d_${boot.who.name}_${r.rec.id || [r.form.no, r.rec.cycle, r.rec.label].join('/')}`
 
-  useEffect(() => {
-    if (!fetched) return
+  /** 換成剛讀到的內容。kept、marks 是被別人先改過、重新讀取時要留著的 */
+  function load(fetched: OpenRecordData, kept?: Kept | null, marks?: Marks | null) {
     const next: RecordData = { ...(fetched.data || {}) }
     if (!fetched.rec.id && fetched.can.edit) {
       fetched.schema.sections.forEach((s) =>
@@ -104,23 +123,28 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     setDirty(false)
     setTried(false)
     setEditing(false)
-    setMarking(null)
+    setMarking(marks && fetched.can.review ? stillThere(marks, fetched) : null)
     setSaved(savedText(fetched.rec))
 
     // 這台裝置 24 小時內填到一半、還沒存的內容
     setOffer(null)
     if (fetched.can.edit || fetched.can.coedit) {
-      const mine = storage.get<{ data: RecordData; at: number }>(keyOf(fetched))
+      if (kept) storage.set(keyOf(fetched), kept)
+      const mine = kept || storage.get<Kept>(keyOf(fetched))
       const upd = fetched.rec.updated ? new Date(String(fetched.rec.updated).replace(' ', 'T')).getTime() : 0
       if (
         mine &&
         Date.now() - mine.at < DAY_MS &&
-        (!upd || mine.at > upd) &&
+        (kept || !upd || mine.at > upd) &&
         JSON.stringify(mine.data) !== JSON.stringify(next)
       ) {
         setOffer(mine)
       }
-    }
+    } else if (kept) toast.info('這一份現在不能改了，你剛才填的沒有存進去')
+  }
+
+  useEffect(() => {
+    if (fetched) load(fetched)
     // 只在重新讀取這張表時跑。日期跨過午夜也不能重來，畫面上填的會被一開始的內容蓋掉
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetched])
@@ -150,8 +174,14 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     const status = rec.rec.status || ''
     // 退回當下的內容：新版後端會給；舊版只有狀態還是「退回」時，打開的內容就是那一份
     const base = rec.base || (status === '退回' ? rec.data : null)
-    const sent = rec.base && !back && lastSend(hist) ? diffData(rec.schema, rec.base, rec.data) : []
-    return { hist, back, status, base, sent }
+    const send = lastSend(hist)
+    /** 退回之後到現在改過的地方 */
+    const delta = rec.base && !back && send ? diffData(rec.schema, rec.base, rec.data) : []
+    // 重新送審後審核的人又代為修改過：兩個人改的混在一起，填寫的人改了哪些要看歷程
+    const mixed = fixedAfterSend(hist)
+    const sent = mixed ? [] : delta
+    const sentN = mixed ? diffCount(send?.diffs || []) : sent.length
+    return { hist, back, status, base, delta, sent, sentN }
   }, [rec])
 
   if (error && !rec) {
@@ -172,7 +202,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   }
 
   const { form: f, rec: r, can, schema, staff, prev } = rec
-  const { hist, back, status, base, sent } = view
+  const { hist, back, status, base, delta, sent, sentN } = view
   const alias = boot.aliases?.[f.no] || f.no
   const listHash = `form/${alias}`
   const flowOn = !!boot.features?.flow
@@ -262,6 +292,32 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       refreshLists()
       done(u)
     } catch (e) {
+      refused(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 後端沒有收：別人先改過，或已經核可，就請他先看最新的內容 */
+  function refused(e: unknown) {
+    if (e instanceof ApiError && ['conflict', 'locked_rec'].includes(e.code)) {
+      setClash(e)
+      setDialog('clash')
+    } else toast.error(formatError(e))
+  }
+
+  /** 重新讀取。填到一半的先留著，看過最新的內容再決定要不要放回來 */
+  async function reload() {
+    const kept = filling && dirty ? { data: latest.current, at: Date.now() } : null
+    if (timer.current) window.clearTimeout(timer.current)
+    if (kept) storage.set(keyOf(rec!), kept)
+    setBusy(true)
+    try {
+      // 新的一份還沒有 id，照同一期打開，會拿到別人先開的那一份
+      load(await apiCall<OpenRecordData>('openRecord', r.id ? { id: r.id } : target), kept, marking)
+      setDialog(null)
+      refreshLists()
+    } catch (e) {
       toast.error(formatError(e))
     } finally {
       setBusy(false)
@@ -274,14 +330,21 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       return toast.info('檔案還在上傳，傳完再送')
     }
     setLocked(action !== 'draft')
+    // 新加的列先補上代號，畫面和送出的是同一份，存檔途中再改也認得出是同一列
+    const sending = flowOn ? withRowIds(schema, data) : data
+    if (sending !== data) {
+      setData(sending)
+      latest.current = sending
+    }
     await run(
       () =>
         saveRecord({
           id: r.id,
+          rev: r.rev,
           no: f.no,
           cycle: r.cycle,
           label: r.label,
-          data: action === 'draft' ? data : cleanForSubmit(schema, data),
+          data: action === 'draft' ? sending : cleanForSubmit(schema, sending),
           action,
           note,
         }),
@@ -292,15 +355,15 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         setRec({ ...u, base: u.base ?? (action === 'draft' ? base : u.base) })
         setOffer(null)
         // 等後端回應時又填了別的：留在畫面上，也先暫存在這台裝置
-        if (action === 'draft' && latest.current !== data) {
-          const next = keepTyped(data, latest.current, u.data || data)
+        if (action === 'draft' && latest.current !== sending) {
+          const next = keepTyped(sending, latest.current, u.data || sending)
           setData(next)
           storage.set(keyOf(u), { data: next, at: Date.now() })
           setSaved(`已存 ${nowHM()}，之後填的還沒存`)
           toast.success('已存。剛剛又填的還沒存，請再存一次')
           return
         }
-        setData(u.data || data)
+        setData(u.data || sending)
         setDirty(false)
         if (action === 'draft' && openStatus) {
           setEditing(false)
@@ -360,7 +423,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
 
   const approve = () =>
     run(
-      () => approveRecord(r.id!),
+      () => approveRecord(r.id!, r.rev),
       (u) => afterReview(u, u.rec.status === '待複核' ? '已審核，等另一位管理員複核' : `已核可「${f.name}」`),
     )
 
@@ -387,7 +450,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       return
     }
     void run(
-      () => sendBackRecord(r.id!, m.why.trim(), list, flowOn),
+      () => sendBackRecord(r.id!, m.why.trim(), list, flowOn, r.rev),
       (u) => afterReview(u, `已退回給${r.byName}${list.length ? '，對方會看到你標的地方' : ''}`),
     )
   }
@@ -407,13 +470,13 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   async function remove() {
     setBusy(true)
     try {
-      await apiCall('deleteRecord', r.id)
+      await deleteRecord(r.id!, r.rev)
       storage.set(keyOf(rec!), null)
       refreshLists()
       toast.success('已刪除')
       onBack(listHash)
     } catch (e) {
-      toast.error(formatError(e))
+      refused(e)
       setBusy(false)
     }
   }
@@ -429,8 +492,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     filling ? dueText : r.byName && `${r.byName}填寫`,
   ].filter(Boolean)
   const flowTitle = !filling
-    ? sent.length && reviewing
-      ? `${lastSend(hist)?.by || ''}改了 ${sent.length} 處，重新送審`
+    ? sentN && reviewing
+      ? `${lastSend(hist)?.by || ''}改了 ${sentN} 處，重新送審`
       : '處理過程'
     : back
       ? `${back.by}退回，請修改${back.marks?.length ? ` ${back.marks.length} 處` : ''}`
@@ -497,7 +560,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       staff={staff}
       errs={errs}
       notes={new Map(back?.marks?.map((m) => [posOf(m), { by: back.by || '', text: m.text }]) || [])}
-      changed={new Set(!filling ? sent.map((d) => d.pos || '') : [])}
+      changed={new Set(!filling ? delta.map((d) => d.pos || '') : [])}
       marking={
         marking
           ? {
@@ -833,15 +896,41 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
           onClose={() => setDialog(null)}
           onOk={(text) =>
             void run(
-              () => commentRecord(r.id!, text),
+              () => commentRecord(r.id!, text, r.rev),
               (u) => {
-                // 只更新過程，填到一半的內容不動
-                setRec({ ...rec, rec: u.rec, can: u.can })
+                // 只更新過程，填到一半的內容不動。版本也留原本的：畫面上還是舊內容，換了就看不出別人改過
+                setRec({ ...rec, rec: { ...u.rec, rev: r.rev }, can: u.can })
                 toast.success('留言已送出')
               },
             )
           }
         />
+      )}
+
+      {dialog === 'clash' && clash && (
+        <Ask
+          title={clash.code === 'conflict' ? '這一份剛剛有人改過' : '這一份不能再改了'}
+          onClose={() => setDialog(null)}
+          foot={
+            <>
+              <button type="button" className="btn" onClick={() => setDialog(null)}>
+                先不要
+              </button>
+              <button type="button" className="btn go" disabled={busy} onClick={() => void reload()}>
+                {busy ? '讀取中…' : '看最新的內容'}
+              </button>
+            </>
+          }
+        >
+          <p className="sub">
+            {clash.detail?.by
+              ? `${clash.detail.by}在 ${stampText(clash.detail.at)} 改過，所以這次沒有存。`
+              : formatError(clash)}
+          </p>
+          {filling && dirty && (
+            <p className="sub">你填的會先留在這台裝置。看過最新的內容後，按「接著填」就能放回來。</p>
+          )}
+        </Ask>
       )}
 
       {dialog === 'drop' && (
@@ -920,6 +1009,16 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       )}
     </>
   )
+}
+
+/** 重新讀取後，標過的地方如果不在了，寫好的意見併進整體說明，不要不見 */
+function stillThere(m: Marks, o: OpenRecordData): Marks {
+  const gone = Object.keys(m.marks).filter((pos) => isGone(o.schema, pos, o.data))
+  return {
+    ...m,
+    marks: Object.fromEntries(Object.entries(m.marks).filter(([pos]) => !gone.includes(pos))),
+    why: [m.why, ...gone.map((pos) => m.marks[pos])].filter((t) => t.trim()).join('\n'),
+  }
 }
 
 export function BackBar({

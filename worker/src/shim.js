@@ -6,14 +6,20 @@ import { Buffer } from 'node:buffer';
 
 export const FULL = ['員工', '表單清單', '指派', '設定', '系統職位'];
 export const REC = '填寫紀錄';
-export const BIG = ['內容', '內容2', '內容3', '內容4'];
+// 新的欄位只能加在後面：D1 的 big 照這個順序存
+export const BIG = ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
 export const APPEND = ['修改紀錄', '提醒紀錄', '日曆事件'];
 const enc = v => (v instanceof Date ? { $d: v.getTime() } : v === undefined ? '' : v);
 const dec = v => (v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v == null ? '' : v);
 const norm = h => String(h).replace(/\s+/g, '');
+/** BIG 每一欄在標題列的位置，順序固定（缺的是 -1，不能略過：略過的話後面的內容會錯位到別欄）。全部都沒有時是 []。 */
+const bigAt = head => { const at = BIG.map(b => head.indexOf(b)); return at.some(i => i >= 0) ? at : []; };
+
+/** 讀取之後資料被別的呼叫改過：這次全部不寫，由 index.js 用最新資料重做一次。 */
+export const STALE = 'stale_write';
 
 class Row {
-  constructor(orig, vals) { this.orig = orig; this.vals = vals; this.dirty = false; this.bigDirty = false; }
+  constructor(orig, vals, raw) { this.orig = orig; this.vals = vals; this.raw = raw; this.dirty = false; this.bigDirty = false; }
 }
 
 class Range {
@@ -38,8 +44,7 @@ export class Sheet {
   constructor(name) { this.name = name; this.rows = []; this.deleted = []; this.extraCols = 0; this.loaded = 0; }
   bigIdx() {
     if (this.name !== REC || !this.rows[0]) return [];
-    const h = this.rows[0].vals.map(norm);
-    return BIG.map(b => h.indexOf(b)).filter(i => i >= 0);
+    return bigAt(this.rows[0].vals.map(norm));
   }
   getName() { return this.name; }
   get(r, c) { const row = this.rows[r - 1]; const v = row ? row.vals[c - 1] : ''; return v == null ? '' : v; }
@@ -62,7 +67,7 @@ export class Sheet {
   deleteRow(r) {
     const row = this.rows[r - 1];
     if (!row) return;
-    if (row.orig) this.deleted.push({ orig: row.orig, key: String(row.vals[0] == null ? '' : row.vals[0]) });
+    if (row.orig) this.deleted.push({ orig: row.orig, raw: row.raw, key: String(row.vals[0] == null ? '' : row.vals[0]) });
     this.rows.splice(r - 1, 1);
   }
   setFrozenRows() {}
@@ -85,36 +90,41 @@ export class Book {
     rs.results.concat(hs.results).forEach(x => {
       const sh = this.sheets.get(x.sheet);
       while (sh.rows.length < x.r - 1) sh.rows.push(new Row(null, []));       // 中間空列
-      sh.rows[x.r - 1] = new Row(x.r, JSON.parse(x.v).map(dec));
+      sh.rows[x.r - 1] = new Row(x.r, JSON.parse(x.v).map(dec), x.v);
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
+    // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
+    const rec = this.sheets.get(REC);
+    if (rec.rows[0] && !rec.bigIdx().slice(0, 4).some(i => i >= 0)) {
+      rec.repaired = true;
+      const at = rec.bigIdx();
+      BIG.forEach((b, i) => { if (!(at[i] >= 0)) rec.set(1, rec.getLastColumn() + 1, b); });
+    }
     return this;
   }
   /** 填寫紀錄的內容欄：只讀這些表單的。 */
   async loadBig(nos) {
     nos = [...new Set(nos.filter(Boolean).map(String))];
     if (!nos.length) return;
-    const sh = this.sheets.get(REC);
-    if (!sh.exists()) return;
-    // 舊版清掉的欄名先補回來（位置和 table_ 補欄位時相同），不然升級後第一次打開舊紀錄會是空白
-    if (!sh.bigIdx().length) { const w = sh.getLastColumn(); BIG.forEach((b, i) => sh.set(1, w + 1 + i, b)); }
-    const idx = sh.bigIdx();
+    const sh = this.sheets.get(REC), idx = sh.bigIdx();
+    if (!idx.length) return;
     const res = await this.db.prepare(`SELECT r, big FROM rows WHERE sheet = ? AND k2 IN (${nos.map(() => '?').join(',')})`).bind(REC, ...nos).all();
     res.results.forEach(x => {
       const row = sh.rows[x.r - 1];
       if (!row || row.orig !== x.r || !x.big) return;
-      JSON.parse(x.big).forEach((v, i) => { if (idx[i] != null) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
+      row.rawBig = x.big;
+      JSON.parse(x.big).forEach((v, i) => { if (idx[i] >= 0) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
     });
   }
-  /** 從參數猜這次呼叫跟哪些表單有關（紀錄ID 或表單序號）。 */
-  formNosIn(args) {
+  /** 從參數猜這次呼叫跟哪些表單有關（紀錄ID、表單序號，或網址用的 12 碼代號，代號由 aliasToNo 換回序號）。 */
+  formNosIn(args, aliasToNo) {
     const rec = this.sheets.get(REC), forms = this.sheets.get('表單清單');
     const recHead = rec.rows[0] ? rec.rows[0].vals.map(norm) : [], noCol = recHead.indexOf('表單序號');
     const ids = new Map(rec.rows.slice(1).map(r => [String(r.vals[0]), String(r.vals[noCol])]));
     const fnos = new Set(forms.rows.slice(1).map(r => String(r.vals[0])));
     const out = [];
-    const see = v => { if (v == null || typeof v === 'object') return; v = String(v); if (ids.has(v)) out.push(ids.get(v)); else if (fnos.has(v)) out.push(v); };
+    const see = v => { if (v == null || typeof v === 'object') return; v = String(v); if (ids.has(v)) out.push(ids.get(v)); else if (fnos.has(v)) out.push(v); else if (aliasToNo && /^[\w-]{12}$/.test(v)) out.push(aliasToNo(v)); };
     (args || []).forEach(a => { if (a && typeof a === 'object') { see(a.id); see(a.no); } else see(a); });
     return out;
   }
@@ -171,14 +181,37 @@ export class Book {
   // ---------- 寫回 D1 ----------
   rowSql(sh, row) {
     const idx = sh.bigIdx(), v = row.vals.map(enc);
-    // 標題列要原樣存：把它的「內容」欄名也抽掉的話，之後就找不到內容欄，打開會是空白
+    // 標題列不拆：「內容」這幾個欄名清掉的話，下次就認不出內容欄，讀出來會是空白
     if (sh.name !== REC || !idx.length || row === sh.rows[0]) return { v: JSON.stringify(v), big: null, k2: null };
     const head = sh.rows[0].vals.map(norm), noCol = head.indexOf('表單序號');
-    const big = idx.map(i => (v[i] == null ? '' : v[i]));
-    idx.forEach(i => { if (i < v.length) v[i] = null; });
+    const big = idx.map(i => (i < 0 || v[i] == null ? '' : v[i]));
+    idx.forEach(i => { if (i >= 0 && i < v.length) v[i] = null; });
     return { v: JSON.stringify(v), big: JSON.stringify(big), k2: noCol >= 0 ? String(row.vals[noCol] == null ? '' : row.vals[noCol]) : null };
   }
-  /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。 */
+  /**
+   * 寫入前的檢查，和寫入放在同一個 batch（D1 的 batch 是一筆交易，其中一句失敗就全部不寫）。
+   * D1 沒有 LockService 那種鎖，所以用比對代替：要改或刪的列必須和讀進來時一樣、要新增列的表不能多出別的列。
+   * 不符合時故意違反 kv.v 的 NOT NULL，讓整批取消。
+   */
+  guards() {
+    const db = this.db, old = [], max = [];
+    for (const sh of this.sheets.values()) {
+      if (APPEND.indexOf(sh.name) >= 0) continue;                 // 只附加的紀錄表：同時寫也不會互蓋
+      sh.deleted.forEach(d => old.push([sh.name, d.orig, d.raw]));
+      let added = false;
+      sh.rows.forEach(row => {
+        if (!row.dirty) return;
+        if (row.orig) old.push([sh.name, row.orig, row.raw, row.rawBig || null]); else added = true;
+      });
+      if (added) max.push([sh.name, sh.loaded]);
+    }
+    const stop = "INSERT INTO kv (k, v) SELECT '_guard', NULL WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE ";
+    const at = i => `json_extract(j.value, '$[${i}]')`, st = [];
+    if (old.length) st.push(db.prepare(`${stop} NOT EXISTS (SELECT 1 FROM rows WHERE sheet = ${at(0)} AND r = ${at(1)} AND v = ${at(2)} AND (${at(3)} IS NULL OR big = ${at(3)})))`).bind(JSON.stringify(old)));
+    if (max.length) st.push(db.prepare(`${stop} (SELECT COALESCE(MAX(r), 0) FROM rows WHERE sheet = ${at(0)}) <> ${at(1)})`).bind(JSON.stringify(max)));
+    return st;
+  }
+  /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
   async commit() {
     const db = this.db, st = [], ch = { grid: new Set(), recKeys: new Set(), recDel: [], append: {} };
     for (const sh of this.sheets.values()) {
@@ -194,6 +227,7 @@ export class Book {
         }
         if (isRec && row !== sh.rows[0] && row.vals[0]) ch.recKeys.add(String(row.vals[0]));
         else if (isApp && row !== sh.rows[0]) { if (!row.orig) (ch.append[sh.name] = ch.append[sh.name] || []).push(row.vals.map(enc)); }
+        else if (isRec && !sh.repaired) ch.recKeys.add('_head');     // 只是多了欄位：送標題就好，整張表晚到會蓋掉剛抄過去的新內容
         else ch.grid.add(sh.name);
       });
       sh.deleted.slice().sort((a, b) => b.orig - a.orig).forEach(d => {
@@ -213,7 +247,10 @@ export class Book {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
       else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
     }
-    if (st.length) await db.batch(st);
+    if (st.length) {
+      try { await db.batch(this.guards().concat(st)); }
+      catch (e) { throw /NOT NULL constraint failed: kv\.v/i.test(String((e && e.message) || e)) ? new Error(STALE) : e; }
+    }
     return ch;
   }
 }
@@ -225,8 +262,8 @@ export async function gridOf(db, sheet) {
   let idx = [];
   res.results.forEach(x => {
     const v = JSON.parse(x.v);
-    if (x.r === 1 && sheet === REC) idx = BIG.map(b => v.map(norm).indexOf(b)).filter(i => i >= 0);
-    if (x.big) JSON.parse(x.big).forEach((b, i) => { if (idx[i] != null) { while (v.length <= idx[i]) v.push(''); v[idx[i]] = b; } });
+    if (x.r === 1 && sheet === REC) idx = bigAt(v.map(norm));
+    if (x.big) JSON.parse(x.big).forEach((b, i) => { if (idx[i] >= 0) { while (v.length <= idx[i]) v.push(''); v[idx[i]] = b; } });
     while (grid.length < x.r - 1) grid.push([]);
     grid[x.r - 1] = v.map(y => (y == null ? '' : y));
   });
@@ -239,7 +276,7 @@ export async function mirrorOps(db, ch) {
   if (ch.recKeys.size || ch.recDel.length) {
     const head = await db.prepare('SELECT v FROM rows WHERE sheet = ? AND r = 1').bind(REC).first();
     const h = head ? JSON.parse(head.v) : [];
-    const idx = BIG.map(b => h.map(norm).indexOf(b)).filter(i => i >= 0);
+    const idx = bigAt(h.map(norm));
     const keys = [...ch.recKeys];
     const put = [];
     for (let i = 0; i < keys.length; i += 50) {
@@ -247,7 +284,7 @@ export async function mirrorOps(db, ch) {
       const res = await db.prepare(`SELECT v, big FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') IN (${part.map(() => '?').join(',')})`).bind(REC, ...part).all();
       res.results.forEach(x => {
         const v = JSON.parse(x.v);
-        if (x.big) JSON.parse(x.big).forEach((b, j) => { if (idx[j] != null) { while (v.length <= idx[j]) v.push(''); v[idx[j]] = b; } });
+        if (x.big) JSON.parse(x.big).forEach((b, j) => { if (idx[j] >= 0) { while (v.length <= idx[j]) v.push(''); v[idx[j]] = b; } });
         put.push(v.map(y => (y == null ? '' : y)));
       });
     }
@@ -260,10 +297,30 @@ export async function mirrorOps(db, ch) {
 }
 function splitRow(sheet, v, idx, noCol) {
   if (sheet !== REC || !idx.length) return { v: JSON.stringify(v), big: null, k2: null };
-  const big = idx.map(i => (v[i] == null ? '' : v[i]));
+  const big = idx.map(i => (i < 0 || v[i] == null ? '' : v[i]));
   const w = v.slice();
-  idx.forEach(i => { if (i < w.length) w[i] = null; });
+  idx.forEach(i => { if (i >= 0 && i < w.length) w[i] = null; });
   return { v: JSON.stringify(w), big: JSON.stringify(big), k2: noCol >= 0 ? String(v[noCol] == null ? '' : v[noCol]) : null };
+}
+/**
+ * Google 端做完輸出、上傳後帶回來的變更。它送回整列，但這段時間 D1 可能已經有人存了更新的內容，
+ * 所以填寫紀錄只收 Google 端會寫的「輸出檔」，而且只改輸出的那一筆（id）的那一格。
+ */
+export async function applyFromGas(db, ops, id) {
+  await applyOps(db, ops.filter(op => op.sheet !== REC));
+  for (const op of ops) {
+    if (op.sheet !== REC) continue;
+    // 試算表剛好補了標題欄時，送回來的是整張表
+    const [names, put] = op.t === 'grid' ? [op.grid[0], op.grid.slice(1)] : [op.head, op.put];
+    const from = (names || []).map(norm).indexOf('輸出檔');
+    if (from < 0) continue;
+    const head = await db.prepare('SELECT v FROM rows WHERE sheet = ? AND r = 1').bind(REC).first();
+    const to = head ? JSON.parse(head.v).map(norm).indexOf('輸出檔') : -1;
+    if (to < 0) continue;
+    const st = (put || []).filter(row => row[from] && String(row[0]) === String(id)).map(row => db.prepare("UPDATE rows SET v = json_set(v, ?, ?) WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?")
+      .bind('$[' + to + ']', String(row[from]), REC, String(row[0])));
+    if (st.length) await db.batch(st);
+  }
 }
 /** 試算表上的修改（或 Google 端執行的功能改到的內容）→ 寫進 D1。 */
 export async function applyOps(db, ops) {
@@ -273,7 +330,7 @@ export async function applyOps(db, ops) {
     if (op.t === 'grid') {
       const grid = (op.grid || []).filter((r, i) => i === 0 || (r || []).some(x => x !== '' && x != null));
       const head = (grid[0] || []).map(norm);
-      const idx = BIG.map(b => head.indexOf(b)).filter(i => i >= 0), noCol = head.indexOf('表單序號');
+      const idx = bigAt(head), noCol = head.indexOf('表單序號');
       const st = [db.prepare('DELETE FROM rows WHERE sheet = ?').bind(sheet)];
       grid.forEach((row, i) => {
         const x = splitRow(sheet, row, i ? idx : [], noCol);
@@ -287,11 +344,11 @@ export async function applyOps(db, ops) {
       const add = src.filter(h => h && H.indexOf(h) < 0);
       if (!hrow) { H = src.slice(); await db.prepare('INSERT INTO rows (sheet, r, v) VALUES (?, 1, ?)').bind(sheet, JSON.stringify(H)).run(); }
       else if (add.length) { H = H.concat(add); await db.prepare('UPDATE rows SET v = ? WHERE sheet = ? AND r = 1').bind(JSON.stringify(H), sheet).run(); }
-      const idx = BIG.map(b => H.indexOf(b)).filter(i => i >= 0), noCol = H.indexOf('表單序號');
+      const idx = bigAt(H), noCol = H.indexOf('表單序號');
       for (const row of op.put || []) {
         const at = await db.prepare("SELECT r, v, big FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind(sheet, String(row[0])).first();
         const old = at ? JSON.parse(at.v) : [];
-        if (at && at.big) JSON.parse(at.big).forEach((b, j) => { if (idx[j] != null) old[idx[j]] = b; });
+        if (at && at.big) JSON.parse(at.big).forEach((b, j) => { if (idx[j] >= 0) old[idx[j]] = b; });
         // 只覆蓋送來的欄位，其他欄保留 D1 原本的值
         const vals = H.map((h, k) => { const i = src.indexOf(h); return i < 0 ? (old[k] == null ? '' : old[k]) : row[i] == null ? '' : row[i]; });
         const x = splitRow(sheet, vals, idx, noCol);

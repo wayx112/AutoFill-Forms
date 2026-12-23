@@ -36,6 +36,8 @@ button.who { cursor: pointer; }
 /* 填寫、審核時專心做一件事：手機收起頁首和底部選單 */
 @media (max-width: 959.98px) {
   body.focus-page .top, body.focus-page .tabbar { display: none; }
+  /* 有東西還沒儲存：底下先放儲存的按鍵，存完或取消選單才回來 */
+  body:has(.act.up) .tabbar { display: none; }
   body.focus-page .main { padding-top: max(6px, env(safe-area-inset-top)); }
 }
 

@@ -414,6 +414,7 @@ function StaffEditModal({
       const isNewNoPw = !member.row && !pwv && !!idv && !!role && on
       let nextList = await apiCall<StaffMember[]>('saveAccount', {
         row: member.row,
+        rev: member.rev,
         name,
         title,
         campus,

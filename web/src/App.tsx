@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, getFrame, getSession, registerReloginHandler, saveFrame } from '@/api/client'
+import { apiCall, getFrame, getSession, registerErrorHandler, registerReloginHandler, saveFrame } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
 import { Shell } from '@/components/layout/Shell'
 import { Fail, Loading, useFocusPage, type NavName } from '@/components/ui/kit'
@@ -43,7 +43,15 @@ export default function App() {
           setReloginResolver(() => resolve)
         }),
     )
-  }, [])
+    registerErrorHandler((code) => {
+      // 權限剛被改過：選單換成現在的
+      if (code === 'forbidden') void qc.invalidateQueries({ queryKey: ['boot'] })
+      // 別人先改過：清單換新，再打開就是最新的內容
+      if (code === 'conflict') {
+        ;['listStaffPage', 'listFormConfig', 'getSettings'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }))
+      }
+    })
+  }, [qc])
 
   useEffect(() => {
     const onOff = () => setOffline(true)

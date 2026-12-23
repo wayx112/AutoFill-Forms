@@ -8,7 +8,7 @@ const { load, FORMS, STAFF } = require('./harness');
 const h = load({ '表單清單': FORMS, '員工': STAFF });
 h.run('staffTable_()');
 const sh = h.sheets['員工'], head = sh.d[0];
-[['許泰彬', 'admin'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee']].forEach(([n, id]) => {
+[['張大明', 'admin'], ['陳小美', 'chen'], ['王小明', 'wang'], ['李小華', 'lee']].forEach(([n, id]) => {
   const r = sh.d.findIndex(x => x[0] === n) + 1;
   sh.set(r, head.indexOf('帳號') + 1, id); sh.set(r, head.indexOf('密碼') + 1, 'pass1234');
 });
