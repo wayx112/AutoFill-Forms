@@ -1,14 +1,20 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
-import { apiCall, clearDrafts, formatError, getAppVersion, setSession } from '@/api/client'
+import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
+import { apiCall, clearDrafts, formatError, getAppVersion, setSession, storage } from '@/api/client'
 import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { ADMIN_SUBS, adminSub } from '@/features/admin/subs'
 import { usePrefs, type FontScalePref, type ThemePref } from '@/stores/prefs'
 
+/** 外框只需要身分和看得到哪些選單，後端還沒回覆時也能先畫 */
+type Frame = Pick<BootData, 'who' | 'can'>
+
 interface ShellProps {
-  boot: BootData
+  boot: Frame
   /** 目前在哪個主選單 */
   current: NavName
+  /** 在管理的哪個項目 */
+  sub?: string
   reviewCount: number
   offline: boolean
   onNavigate: (hash: string) => void
@@ -19,9 +25,16 @@ interface ShellProps {
 const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'review', overview: 'overview', admin: 'admin' }
 
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
-export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogout, children }: ShellProps) {
+export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, onLogout, children }: ShellProps) {
   /** 個人選單打開時，記住是從哪個按鍵打開的 */
   const [dialog, setDialog] = useState<HTMLElement | 'pw' | null>(null)
+  /** 電腦版左邊的「管理」有沒有展開。進到管理時自動展開，之後照使用者按的 */
+  const [open, setOpen] = useState(current === 'admin')
+  const [was, setWas] = useState(current)
+  if (current !== was) {
+    setWas(current)
+    if (current === 'admin') setOpen(true)
+  }
   const sideRef = useSlide<HTMLElement>()
   const tabRef = useSlide<HTMLElement>()
   const nav: [NavName, string, boolean][] = [
@@ -50,6 +63,40 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
         )}
       </button>
     ))
+  const at = current === 'admin' ? adminSub(sub)?.id : undefined
+  /** 電腦版：「管理」點了往下展開，直接列出每個項目 */
+  const adminMenu = (
+    <Fragment key="admin">
+      <button
+        type="button"
+        className={current === 'admin' ? 'in' : undefined}
+        aria-expanded={open}
+        aria-controls="admin-subs"
+        aria-current={current === 'admin' && !(open && at) ? 'page' : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <NavIc n="admin" />
+        管理
+        <span className="fold">
+          <Ic n="go" />
+        </span>
+      </button>
+      <div id="admin-subs" className="subs" data-open={open || undefined} inert={!open}>
+        <div>
+          {ADMIN_SUBS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-current={open && s.id === at ? 'page' : undefined}
+              onClick={() => onNavigate(`admin/${s.id}`)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Fragment>
+  )
   const logo = (
     <button type="button" className="home" aria-label="回到首頁" onClick={() => onNavigate('todo')}>
       <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
@@ -67,7 +114,7 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
       <div className="side">
         {logo}
         <nav ref={sideRef} className="slide" aria-label="主選單">
-          {items}
+          {items.map((x) => (x.key === 'admin' ? adminMenu : x))}
         </nav>
         <button type="button" className="me" {...opener}>
           <span className="who">{name[0]}</span>
@@ -96,6 +143,7 @@ export function Shell({ boot, current, reviewCount, offline, onNavigate, onLogou
           onPw={() => setDialog('pw')}
           onLogout={() => {
             clearDrafts()
+            storage.set('rf_frame', null)
             setSession(null)
             onLogout()
           }}
@@ -114,7 +162,7 @@ function Me({
   onPw,
   onLogout,
 }: {
-  boot: BootData
+  boot: Frame
   at: HTMLElement
   onClose: () => void
   onPw: () => void
@@ -158,7 +206,7 @@ function Me({
   )
 }
 
-function ChangePw({ boot, onClose }: { boot: BootData; onClose: () => void }) {
+function ChangePw({ boot, onClose }: { boot: Frame; onClose: () => void }) {
   const [p0, setP0] = useState('')
   const [p1, setP1] = useState('')
   const [err, setErr] = useState('')

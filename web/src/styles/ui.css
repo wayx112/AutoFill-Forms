@@ -15,7 +15,7 @@
 .tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; background: var(--nav); backdrop-filter: var(--blur); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
 .tabbar button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer;
   font-size: clamp(0.75rem, .875rem, 4vw); line-height: 1.35; white-space: nowrap; }
-.tabbar button[aria-current=page], .side nav button[aria-current=page] { color: var(--ink); font-weight: 700; }
+.tabbar button[aria-current=page], .side nav button[aria-current=page], .side nav button.in { color: var(--ink); font-weight: 700; }
 /* 選中的膠囊底只畫一個，位置由 useSlide 量好放進變數 */
 .slide { position: relative; isolation: isolate; }
 .tabbar.slide { position: fixed; }
@@ -26,8 +26,8 @@
 .nic .u-svg { grid-area: 1 / 1; }
 .u-svg.so { opacity: 0; fill: currentColor; stroke-width: 1.4; }
 .u-svg.so .cut { fill: none; stroke: var(--soft); stroke-width: 1.9; }
-[aria-current=page] .u-svg.so { opacity: 1; }
-[aria-current=page] .u-svg.li { opacity: 0; }
+[aria-current=page] .u-svg.so, .in .u-svg.so { opacity: 1; }
+[aria-current=page] .u-svg.li, .in .u-svg.li { opacity: 0; }
 .who { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-width: 0; min-height: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-weight: 700; font-size: 1rem; }
 button.who { cursor: pointer; }
 /* 字級調小時按鍵會跟著變小，可以點的範圍仍然至少 44px */
@@ -120,6 +120,9 @@ button.who { cursor: pointer; }
 .empty b { display: block; color: var(--ink); font-size: 1.1875rem; margin-bottom: 4px; }
 .empty .btn { margin-top: 16px; }
 .sk { height: 4.75rem; margin-bottom: 10px; border-radius: var(--r); background: var(--soft); animation: sk 1.4s ease-in-out infinite alternate; }
+.sk.t { width: 9rem; height: 1.925rem; margin: 4px 0 16px; border-radius: var(--pill); }
+.sk.s { width: 7rem; height: 1.125rem; margin: 4px 0 .5rem; border-radius: var(--pill); }
+.slow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 2px 12px; color: var(--mute); }
 @keyframes sk { to { opacity: .45; } }
 .demo-note { display: flex; gap: 8px; align-items: baseline; margin: 0 0 16px; padding: 12px 16px; border: 1px dashed var(--border); border-radius: var(--r); font-size: 1rem; line-height: 1.5; }
 .demo-note .u-svg { position: relative; top: .2rem; width: 1.125rem; height: 1.125rem; }
@@ -349,11 +352,22 @@ div.item { background: none; padding: 0; }
   .top, .tabbar { display: none; }
   .act { left: 236px; padding-inline: 40px; }
   .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 24px 14px 14px; overflow: auto; background: var(--nav); backdrop-filter: var(--blur); }
+  .side > * { flex: none; }
   .side .logo { width: 150px; margin: 0 8px 22px; }
   .side nav { display: grid; gap: 4px; }
   .side nav button, .side .me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: max(2.875rem, 44px); padding: 0 14px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); font: inherit; font-size: 1.0625rem; text-align: left; cursor: pointer; }
   .side nav button:not([aria-current]):hover, .side .me:hover { background: var(--hover); }
   .side nav .n { margin-left: auto; font-size: 1rem; font-variant-numeric: tabular-nums; }
+  /* 管理往下展開的項目：字和「管理」對齊，收起來時高度是 0 */
+  .side .fold { margin-left: auto; display: grid; }
+  .side .fold .u-svg { width: 1.125rem; height: 1.125rem; }
+  .side [aria-expanded=true] .fold { transform: rotate(90deg); }
+  .subs { display: grid; grid-template-rows: 0fr; margin-top: -4px; }
+  .subs[data-open] { grid-template-rows: 1fr; }
+  .subs > div { display: grid; gap: 2px; min-height: 0; overflow: hidden; }
+  .subs > div::before { content: ""; height: 2px; }
+  .side .subs button { min-height: 44px; padding-left: calc(26px + 1.5rem); font-size: 1rem; }
+  .side .subs button:focus-visible { outline-offset: -3px; }
   .side .me { margin-top: auto; padding-left: 6px; min-height: 3.5rem; color: var(--ink); line-height: 1.3; }
   .side .me small { display: block; font-size: .875rem; color: var(--mute); }
   .main { padding: 32px 40px 48px; }

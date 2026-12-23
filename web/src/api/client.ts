@@ -1,4 +1,4 @@
-import type { SessionInfo } from './types'
+import type { BootData, SessionInfo } from './types'
 
 declare global {
   interface Window {
@@ -80,12 +80,30 @@ export const storage = {
   },
 }
 
+/** 後端登入時不一定會回傳帳號，憑證的第一段就是。沒有帳號就認不出是同一個人，重新登入時畫面會重來 */
+function withId<T extends SessionInfo | null>(s: T): T {
+  return s && !s.id ? { ...s, id: s.token.split('|')[0] } : s
+}
+
 export function getSession(): SessionInfo | null {
-  return storage.get<SessionInfo>('rf_sess')
+  return withId(storage.get<SessionInfo>('rf_sess'))
 }
 
 export function setSession(sess: SessionInfo | null) {
   storage.set('rf_sess', sess)
+}
+
+/** 上次看到的身分和選單：下次打開時左邊選單先出現，不用等後端回覆 */
+type Frame = Pick<BootData, 'who' | 'can'>
+export function saveFrame({ who, can }: Frame) {
+  storage.set('rf_frame', { who, can })
+}
+/** 還沒有存過（第一次登入）就先照職位推測，後端回覆後以後端為準 */
+export function getFrame({ id, name, role }: SessionInfo): Frame {
+  const level = ['', '填寫者', '副主任', '主任', '管理員', '系統管理員'].indexOf(role)
+  const last = storage.get<Frame>('rf_frame')
+  if (last?.who?.id === id && last.can) return last
+  return { who: { id, name, role, level }, can: { review: level >= 2, overview: level >= 3, admin: level >= 5 } }
 }
 
 export function clearDrafts() {
@@ -137,14 +155,14 @@ async function postRpc<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export async function rpcLogin(id: string, pw: string): Promise<SessionInfo> {
-  const sess = await postRpc<SessionInfo>({ fn: 'login', args: [id, pw] })
+  const sess = withId(await postRpc<SessionInfo>({ fn: 'login', args: [id, pw] }))
   setSession(sess)
   storage.set('rf_lastid', id)
   return sess
 }
 
 export async function rpcFirstLogin(id: string, code: string, pw: string): Promise<SessionInfo> {
-  const sess = await postRpc<SessionInfo>({ fn: 'firstLogin', args: [id, code, pw] })
+  const sess = withId(await postRpc<SessionInfo>({ fn: 'firstLogin', args: [id, code, pw] }))
   setSession(sess)
   storage.set('rf_lastid', id)
   return sess

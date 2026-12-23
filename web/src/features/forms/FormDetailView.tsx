@@ -33,7 +33,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
       </>
     )
   }
-  if (!x) return <Loading />
+  if (!x) return <>{back}<Loading title /></>
 
   const f = x.form
   const alias = boot.aliases?.[f.no] || f.no

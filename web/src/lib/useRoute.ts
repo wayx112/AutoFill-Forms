@@ -114,12 +114,12 @@ export function useRoute() {
     [show, stamp],
   )
 
-  /** 回到剛才那一頁；一打開就在這一頁的話，去 fallback */
+  /** 回到剛才那一頁；一打開就在這一頁的話，去 fallback。up＝按鍵上寫明了要回哪一頁，剛才不在那裡也去 fallback */
   const goBack = useCallback(
-    (fallback: string) => {
+    (fallback: string, up?: boolean) => {
       const t = trail.current
-      if (!t.at) {
-        t.list = [fallback]
+      if (!t.at || (up && t.list[t.at - 1] !== fallback)) {
+        t.list = [...t.list.slice(0, t.at), fallback]
         show(fallback)
         stamp(`#${fallback}`)
         return

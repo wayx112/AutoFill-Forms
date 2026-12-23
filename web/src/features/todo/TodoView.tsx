@@ -41,7 +41,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
   })
 
   if (error && !t) return <Fail error={error} onRetry={() => void refetch()} />
-  if (!t) return <Loading />
+  if (!t) return <Loading title="home" />
 
   const lists: Record<Kind, TodoCardItem[]> = {
     退回: t.back,

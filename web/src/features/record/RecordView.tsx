@@ -162,7 +162,14 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       </>
     )
   }
-  if (!rec || !view) return <Loading />
+  if (!rec || !view) {
+    return (
+      <>
+        {!embedded && <BackBar onClick={() => onBack('todo')} />}
+        <Loading title />
+      </>
+    )
+  }
 
   const { form: f, rec: r, can, schema, staff, prev } = rec
   const { hist, back, status, base, sent } = view
