@@ -20,6 +20,9 @@ function memoryStorage() {
   } catch {
     /* 讀不到就用預設 */
   }
+  // 給人看 Liquid Glass 用的示範版：VITE_SKIN=glass npm run demo
+  const skin = import.meta.env.VITE_SKIN
+  if (skin && !mem.rf_prefs) mem.rf_prefs = JSON.stringify({ skin })
   Object.defineProperty(window, 'localStorage', { value: mem, configurable: true })
 }
 

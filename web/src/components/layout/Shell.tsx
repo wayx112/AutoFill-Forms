@@ -4,7 +4,7 @@ import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { ADMIN_SUBS, adminSub } from '@/features/admin/subs'
-import { usePrefs, type FontScalePref, type ThemePref } from '@/stores/prefs'
+import { usePrefs, type FontScalePref, type SkinPref, type ThemePref } from '@/stores/prefs'
 
 /** 外框只需要身分和看得到哪些選單，後端還沒回覆時也能先畫 */
 type Frame = Pick<BootData, 'who' | 'can'>
@@ -168,7 +168,7 @@ function Me({
   onPw: () => void
   onLogout: () => void
 }) {
-  const { theme, effectiveFs, isMobile, setTheme, setFs } = usePrefs()
+  const { theme, effectiveFs, isMobile, skin, setTheme, setFs, setSkin } = usePrefs()
   const sizes: [FontScalePref, string][] = [
     ...(isMobile ? ([['0.86', '小']] as [FontScalePref, string][]) : []),
     ['1', '標準'],
@@ -188,6 +188,18 @@ function Me({
       <div>
         <span className="lab">外觀</span>
         <Seg label="外觀" value={theme} options={looks} onChange={(v) => setTheme(v as ThemePref)} />
+      </div>
+      <div>
+        <span className="lab">介面風格</span>
+        <Seg
+          label="介面風格"
+          value={skin}
+          options={[
+            ['plain', '一般'],
+            ['glass', 'Liquid Glass'],
+          ]}
+          onChange={(v) => setSkin(v as SkinPref)}
+        />
       </div>
       <div>
         <span className="lab">字體大小</span>
