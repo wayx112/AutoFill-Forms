@@ -3,7 +3,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -164,6 +163,7 @@ export function useSlide<T extends HTMLElement>() {
     if (!move && performance.now() - went.current > 500) box.dataset.go = ''
     box.style.setProperty('--l', `${l}px`)
     box.style.setProperty('--t', `${t}px`)
+    box.style.setProperty('--w', `${on.offsetWidth}px`)
     box.style.setProperty('--r', `${box.clientWidth - l - on.offsetWidth}px`)
     box.style.setProperty('--b', `${box.clientHeight - t - on.offsetHeight}px`)
   }, [])
@@ -176,55 +176,89 @@ export function useSlide<T extends HTMLElement>() {
   return ref
 }
 
-/** 按著膠囊左右拖：膠囊跟著手指，放開時選那一格。搭配 useSlide，每個子元素是一格 */
+/**
+ * 按著膠囊左右拖：膠囊緊跟著手指，放開時選那一格。搭配 useSlide，每個子元素是一格、每格一樣寬。
+ * 拖的時候每一格畫面直接寫位置，不靠 CSS 的 transition，才不會慢半拍。
+ */
 export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: number) => void) {
-  const grab = useRef<{ id: number; x: number; to: number } | null>(null)
+  /** x＝手指、off＝膠囊中心離手指還有多遠（剛按下時會很快歸零）、v＝手指的速度（px/ms） */
+  const grab = useRef<{ id: number; x: number; t: number; v: number; off: number; to: number; raf: number } | null>(null)
   const dragged = useRef(false)
-  const [, redraw] = useReducer((n: number) => n + 1, 0)
+
+  const centers = (box: HTMLElement) => ([...box.children] as HTMLElement[]).map((c) => c.offsetLeft + c.offsetWidth / 2)
+  const nearest = (all: number[], x: number) =>
+    all.reduce((best, c, i) => (Math.abs(c - x) < Math.abs(all[best] - x) ? i : best), 0)
+
+  function draw(box: HTMLElement) {
+    const g = grab.current!
+    const all = centers(box)
+    const mid = Math.min(Math.max(g.x - box.getBoundingClientRect().left + g.off, all[0]), all[all.length - 1])
+    box.style.setProperty('--l', `${mid - (box.children[0] as HTMLElement).offsetWidth / 2}px`)
+    const to = nearest(all, mid)
+    if (to === g.to) return
+    g.to = to
+    ;[...box.children].forEach((c, i) => c.toggleAttribute('data-near', i === to))
+  }
 
   function follow(e: ReactPointerEvent) {
     const g = grab.current
     const box = ref.current
     if (!g || !box || e.pointerId !== g.id) return
     if (g.to < 0) {
-      if (Math.abs(e.clientX - g.x) < 6) return
+      if (Math.abs(e.clientX - g.x) < 4) return
       box.setPointerCapture(g.id)
       box.dataset.drag = ''
+      const l = parseFloat(box.style.getPropertyValue('--l')) + (box.children[0] as HTMLElement).offsetWidth / 2
+      g.off = l - (e.clientX - box.getBoundingClientRect().left)
+      let then = performance.now()
+      const close = (now: number) => {
+        g.off *= Math.exp(-(now - then) / 40)
+        then = now
+        if (Math.abs(g.off) < 0.5) g.off = 0
+        draw(box)
+        if (g.off) g.raf = requestAnimationFrame(close)
+      }
+      g.raf = requestAnimationFrame(close)
     }
-    const x = e.clientX - box.getBoundingClientRect().left
-    const cells = [...box.children] as HTMLElement[]
-    const past = cells.findIndex((c) => x < c.offsetLeft + c.offsetWidth)
-    g.to = past < 0 ? cells.length - 1 : past
-    const w = cells[g.to].offsetWidth
-    const last = cells[cells.length - 1]
-    const l = Math.min(Math.max(x - w / 2, cells[0].offsetLeft), last.offsetLeft + last.offsetWidth - w)
-    box.style.setProperty('--l', `${l}px`)
-    box.style.setProperty('--r', `${box.clientWidth - l - w}px`)
-    cells.forEach((c, i) => c.toggleAttribute('data-near', i === g.to))
+    if (e.timeStamp > g.t) g.v = (e.clientX - g.x) / (e.timeStamp - g.t)
+    g.x = e.clientX
+    g.t = e.timeStamp
+    draw(box)
   }
 
-  function drop(done: boolean) {
+  function drop(e: ReactPointerEvent, done: boolean) {
     const g = grab.current
     const box = ref.current
+    if (!g || e.pointerId !== g.id) return
     grab.current = null
-    if (!g || g.to < 0 || !box) return
+    cancelAnimationFrame(g.raf)
+    if (g.to < 0 || !box) return
+    const cells = [...box.children] as HTMLElement[]
+    const was = cells.findIndex((c) => c.matches('[aria-current=page], [aria-pressed=true]'))
+    // 放開前還在滑的話，往那個方向多算一點，最多不到半格
+    const half = cells[0].offsetWidth * 0.45
+    const flick = e.timeStamp - g.t < 60 ? Math.min(Math.max(g.v * 70, -half), half) : 0
+    const to = done ? nearest(centers(box), g.x - box.getBoundingClientRect().left + flick) : was
     delete box.dataset.drag
-    for (const c of box.children) c.removeAttribute('data-near')
+    // 不是空的，放開後才會滑進那一格（剛開頁時是空的，直接對齊）
+    box.dataset.go = 'next'
+    for (const c of cells) c.removeAttribute('data-near')
     // 放開後瀏覽器還會補一次點擊，不要算
     dragged.current = true
     setTimeout(() => (dragged.current = false), 60)
-    if (done) onPick(g.to)
-    // 沒有換格時，膠囊也要滑回原位
-    redraw()
+    if (cells[to]) box.style.setProperty('--l', `${cells[to].offsetLeft}px`)
+    // 膠囊先動起來，下一格畫面才換頁；新頁排版要花時間，不能讓膠囊等它
+    if (to !== was) requestAnimationFrame(() => setTimeout(() => onPick(to)))
   }
 
   return {
     onPointerDown: (e: ReactPointerEvent) => {
-      if (e.button === 0 && e.isPrimary) grab.current = { id: e.pointerId, x: e.clientX, to: -1 }
+      if (e.button === 0 && e.isPrimary)
+        grab.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, v: 0, off: 0, to: -1, raf: 0 }
     },
     onPointerMove: follow,
-    onPointerUp: () => drop(true),
-    onPointerCancel: () => drop(false),
+    onPointerUp: (e: ReactPointerEvent) => drop(e, true),
+    onPointerCancel: (e: ReactPointerEvent) => drop(e, false),
     onClickCapture: (e: ReactMouseEvent) => {
       if (dragged.current) e.stopPropagation()
     },

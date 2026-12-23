@@ -20,6 +20,8 @@
 .slide { position: relative; isolation: isolate; }
 .tabbar.slide { position: fixed; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .slide[data-on]::after { content: ""; position: absolute; z-index: -1; inset: var(--t) var(--r) var(--b) var(--l); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
+/* 可以拖的（每格一樣寬）用 translate 移動，只搬圖層、不重新排版，拖起來才跟手 */
+.tabbar.slide::after, .seg.slide::after { inset: var(--t) auto var(--b) 0; width: var(--w); translate: var(--l); will-change: translate; }
 .tabbar .n { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 /* 選中的項目：膠囊底加實心圖示，其他維持線條圖示 */
 .nic { display: grid; flex: none; }
