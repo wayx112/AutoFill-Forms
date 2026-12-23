@@ -1,34 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Check,
-  Download,
-  FileText,
-  History,
-  MessageSquare,
-  PenLine,
-  RotateCcw,
-  Save,
-  Send,
-  Trash2,
-  X,
-} from 'lucide-react'
 import { apiCall, formatError, storage } from '@/api/client'
-import type { BootData, ExportFileItem, OpenRecordData, RecordHistoryItem } from '@/api/types'
 import {
-  badOptionOf,
-  checkRecordData,
-  type RecordData,
-} from '@/schemas/formSchema'
-import {
-  ActionBtn,
-  ModalShell,
-  PageSkeleton,
-  StatusPill,
-} from '@/components/ui/Adaptive'
-import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+  approveRecord,
+  COMMENT_MAX,
+  commentRecord,
+  foldMarks,
+  NOTE_MAX,
+  saveRecord,
+  sendBackRecord,
+} from '@/api/flow'
+import type { BootData, ExportFileItem, OpenRecordData } from '@/api/types'
+import { ModalShell } from '@/components/ui/Adaptive'
+import { Ask, Empty, Err, Fail, Ic, jumpTo, Loading, Meter, St, useFocusPage } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { names, nowHM, periodText, stampText } from '@/lib/format'
+import { badItems, checkItems, cleanForSubmit, isFieldShown, type RecordData } from '@/schemas/formSchema'
 import { DynamicFormRenderer, type UploadedFile } from './DynamicFormRenderer'
+import { diffData, historyOf, isGone, labelAt, lastSend, markOf, pendingBack, posOf } from './flow'
+import { DiffList, NoteAsk, RecordFlow } from './RecordFlow'
 
 export interface RecordQueryTarget {
   id?: string
@@ -42,803 +32,905 @@ export interface RecordQueryTarget {
 interface RecordViewProps {
   boot: BootData
   target: RecordQueryTarget
-  onNavigate: (hash: string) => void
+  /** 回到上一頁；沒有上一頁時去 fallback */
+  onBack: (fallback: string) => void
+  /** 審核頁右側：不用返回鍵，也不收起選單 */
+  embedded?: boolean
+  /** 核可或退回之後（審核頁用來接下一份） */
+  onReviewed?: () => void
+  /** 退回寫到一半時，審核頁不要換到別份 */
+  onHold?: (hold: boolean) => void
 }
 
-function nowHM(): string {
-  const d = new Date()
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | null
+interface Marks {
+  marks: Record<string, string>
+  why: string
+  showErr: boolean
 }
 
-function historyAccent(act: string): { border: string; badge: string } {
-  if (act.includes('退回')) return { border: 'border-l-[var(--coral)]', badge: 'bg-[var(--coralbg)] text-[var(--coral)]' }
-  if (act.includes('核可') || act.includes('複核')) return { border: 'border-l-[var(--ok)]', badge: 'bg-[var(--okbg)] text-[var(--ok)]' }
-  if (act.includes('代修')) return { border: 'border-l-[var(--warn)]', badge: 'bg-[var(--warnbg)] text-[var(--warn)]' }
-  if (act.includes('留言')) return { border: 'border-l-[var(--accent)]', badge: 'bg-[var(--lime)] text-[var(--accent)]' }
-  return { border: 'border-l-[var(--line)]', badge: 'bg-[var(--soft)] text-[var(--mute)]' }
-}
+const DAY_MS = 86_400_000
 
-export function RecordView({ boot, target, onNavigate }: RecordViewProps) {
+const savedText = (r: OpenRecordData['rec']) =>
+  !r.id ? '還沒存' : r.status === '草稿' ? `草稿已存 ${stampText(r.updated)}` : ''
+
+export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold }: RecordViewProps) {
   const qc = useQueryClient()
-  const [recordState, setRecordState] = useState<OpenRecordData | null>(null)
+  const [rec, setRec] = useState<OpenRecordData | null>(null)
   const [data, setData] = useState<RecordData>({})
   const [dirty, setDirty] = useState(false)
-  const [statusMsg, setStatusMsg] = useState('')
-  const [missKeys, setMissKeys] = useState<Set<string>>(new Set())
-  const [probsModal, setProbsModal] = useState<{ text: string }[] | null>(null)
-  const [showPrev, setShowPrev] = useState(false)
-  const [rejectOpen, setRejectOpen] = useState(false)
-  const [rejectComment, setRejectComment] = useState('')
-  const [commentOpen, setCommentOpen] = useState(false)
-  const [commentText, setCommentText] = useState('')
-  const [coeditOpen, setCoeditOpen] = useState(false)
-  const [coeditNote, setCoeditNote] = useState('')
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [filesModal, setFilesModal] = useState<ExportFileItem[] | null>(null)
-  const [draftOffer, setDraftOffer] = useState<{ data: RecordData; at: number } | null>(null)
+  const [saved, setSaved] = useState('')
+  const [tried, setTried] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [marking, setMarking] = useState<Marks | null>(null)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [files, setFiles] = useState<ExportFileItem[] | null>(null)
+  const [offer, setOffer] = useState<{ data: RecordData; at: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [doneTicks, setDoneTicks] = useState<Record<string, number>>({})
-  const draftTimer = useRef<number | null>(null)
+  const timer = useRef<number | null>(null)
+  const latest = useRef<RecordData>({})
+  latest.current = data
 
-  const bumpDone = (key: string) => setDoneTicks((p) => ({ ...p, [key]: (p[key] || 0) + 1 }))
-
-  const targetKey = JSON.stringify(target)
-  const { data: fetched, isLoading, error } = useQuery({
-    queryKey: ['openRecord', targetKey],
+  const { data: fetched, error, refetch } = useQuery({
+    queryKey: ['openRecord', JSON.stringify(target)],
     queryFn: () => apiCall<OpenRecordData>('openRecord', target),
+    // 別人可能剛改過；進頁面一律重抓，但填到一半不會自己換掉
+    staleTime: Infinity,
+    gcTime: 0,
   })
 
-  const draftKey = useMemo(() => {
-    if (!recordState) return ''
-    const r = recordState.rec
-    return `rf_d_${boot.who.name}_${r.id || [recordState.form.no, r.cycle, r.label].join('/')}`
-  }, [recordState, boot.who.name])
+  const keyOf = (r: OpenRecordData) =>
+    `rf_d_${boot.who.name}_${r.rec.id || [r.form.no, r.rec.cycle, r.rec.label].join('/')}`
 
   useEffect(() => {
     if (!fetched) return
-    const nextData: RecordData = { ...(fetched.data || {}) }
+    const next: RecordData = { ...(fetched.data || {}) }
     if (!fetched.rec.id && fetched.can.edit) {
-      fetched.schema.sections.forEach((sec) =>
-        sec.fields.forEach((fd) => {
-          if (nextData[fd.k] != null) return
-          if (fd.auto === 'me') nextData[fd.k] = boot.who.name
-          else if (fd.auto === 'today') nextData[fd.k] = boot.today
-          else if (fd.auto === 'now') nextData[fd.k] = nowHM()
+      fetched.schema.sections.forEach((s) =>
+        s.fields.forEach((fd) => {
+          if (next[fd.k] != null) return
+          if (fd.auto === 'me') next[fd.k] = fd.multi ? [boot.who.name] : boot.who.name
+          else if (fd.auto === 'today') next[fd.k] = boot.today
+          else if (fd.auto === 'now') next[fd.k] = nowHM()
         }),
       )
     }
-    setRecordState(fetched)
-    setData(nextData)
+    setRec(fetched)
+    setData(next)
     setDirty(false)
-    setMissKeys(new Set())
-    setStatusMsg(
-      fetched.rec.id
-        ? `${fetched.rec.byName || ''} ${String(fetched.rec.updated || '').slice(0, 16)} 更新`
-        : '尚未儲存',
-    )
+    setTried(false)
+    setEditing(false)
+    setMarking(null)
+    setSaved(savedText(fetched.rec))
 
-    // 檢查 24 小時內的本機暫存草稿
-    if (fetched.can.edit) {
-      const dk = `rf_d_${boot.who.name}_${
-        fetched.rec.id || [fetched.form.no, fetched.rec.cycle, fetched.rec.label].join('/')
-      }`
-      const saved = storage.get<{ data: RecordData; at: number }>(dk)
-      const updTs = fetched.rec.updated
-        ? new Date(String(fetched.rec.updated).replace(' ', 'T')).getTime()
-        : 0
+    // 這台裝置 24 小時內填到一半、還沒存的內容
+    setOffer(null)
+    if (fetched.can.edit || fetched.can.coedit) {
+      const mine = storage.get<{ data: RecordData; at: number }>(keyOf(fetched))
+      const upd = fetched.rec.updated ? new Date(String(fetched.rec.updated).replace(' ', 'T')).getTime() : 0
       if (
-        saved &&
-        Date.now() - saved.at < 86_400_000 &&
-        (!updTs || saved.at > updTs) &&
-        JSON.stringify(saved.data) !== JSON.stringify(nextData)
+        mine &&
+        Date.now() - mine.at < DAY_MS &&
+        (!upd || mine.at > upd) &&
+        JSON.stringify(mine.data) !== JSON.stringify(next)
       ) {
-        setDraftOffer(saved)
-      } else {
-        setDraftOffer(null)
+        setOffer(mine)
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetched, boot.today, boot.who.name])
 
   useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirty) {
-        e.preventDefault()
-        e.returnValue = ''
-      }
+    if (!dirty) return
+    const stop = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
     }
-    window.addEventListener('beforeunload', onBeforeUnload)
-    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+    window.addEventListener('beforeunload', stop)
+    return () => window.removeEventListener('beforeunload', stop)
   }, [dirty])
 
-  function handleDataChange(next: RecordData) {
+  const hold = !!marking && (Object.keys(marking.marks).length > 0 || !!marking.why.trim())
+  useEffect(() => {
+    onHold?.(hold)
+    return () => onHold?.(false)
+  }, [hold, onHold])
+
+  useFocusPage(!embedded)
+
+  const view = useMemo(() => {
+    if (!rec) return null
+    const hist = historyOf(rec.rec)
+    const back = pendingBack(hist)
+    const status = rec.rec.status || ''
+    // 退回當下的內容：新版後端會給；舊版只有狀態還是「退回」時，打開的內容就是那一份
+    const base = rec.base || (status === '退回' ? rec.data : null)
+    const sent = rec.base && !back && lastSend(hist) ? diffData(rec.schema, rec.base, rec.data) : []
+    return { hist, back, status, base, sent }
+  }, [rec])
+
+  if (error && !rec) {
+    return (
+      <>
+        {!embedded && <BackBar onClick={() => onBack('todo')} />}
+        <Fail error={error} onRetry={() => void refetch()} />
+      </>
+    )
+  }
+  if (!rec || !view) return <Loading />
+
+  const { form: f, rec: r, can, schema, staff, prev } = rec
+  const { hist, back, status, base, sent } = view
+  const alias = boot.aliases?.[f.no] || f.no
+  const listHash = `form/${alias}`
+  const flowOn = !!boot.features?.flow
+  const openStatus = ['', '草稿', '退回'].includes(status)
+  const filling = (can.edit && openStatus) || editing
+  // 改別人送審中的內容一律算代為修改：狀態不變，過程留下改了哪裡
+  const coedit = editing && !!can.coedit
+  const checks = checkItems(schema, data, { today: boot.today, allReq: boot.opts.allReq })
+  const steps = checks.filter((c) => !c.extra)
+  const doneN = steps.filter((c) => c.done).length
+  const left = checks.filter((c) => !c.done)
+  const errs = new Map(tried ? left.map((c) => [c.pos, c.msg]) : [])
+  const now = base && filling ? diffData(schema, base, data) : []
+  const moved = (pos: string) => now.some((d) => d.pos === pos)
+  const canTalk = !!can.comment && ['送審', '待複核', '退回'].includes(status)
+  const who = names(f.reviewers || [], '主管')
+  const wait = filling
+    ? back
+      ? '等你修改後重新送審'
+      : ''
+    : status === '送審'
+      ? can.review
+        ? '等你審核'
+        : `等${who}審核`
+      : status === '待複核'
+        ? can.review
+          ? '等你複核'
+          : '等另一位管理員複核'
+        : back
+          ? `等${r.byName || '填寫的人'}修改後重新送審`
+          : ''
+
+  /* ---------- 填寫 ---------- */
+  function change(next: RecordData) {
     setData(next)
+    latest.current = next
     setDirty(true)
-    setStatusMsg('尚未儲存（已暫存在這台裝置）')
-    if (draftKey) {
-      if (draftTimer.current) window.clearTimeout(draftTimer.current)
-      draftTimer.current = window.setTimeout(() => {
-        storage.set(draftKey, { data: next, at: Date.now() })
-      }, 600)
-    }
+    if (timer.current) window.clearTimeout(timer.current)
+    const key = keyOf(rec!)
+    timer.current = window.setTimeout(() => {
+      storage.set(key, { data: next, at: Date.now() })
+      setSaved(`已暫存在這台裝置 ${nowHM()}`)
+    }, 500)
   }
 
-  async function handleUploadFile(fieldKey: string, files: FileList) {
-    if (!recordState) return
-    let curData = { ...data }
-    for (const file of Array.from(files)) {
+  async function upload(k: string, list: FileList) {
+    for (const file of Array.from(list)) {
       if (file.size > 10 * 1024 * 1024) {
         toast.error(`${file.name} 超過 10 MB`)
         continue
       }
-      setStatusMsg(`上傳中：${file.name}`)
-      const b64 = await new Promise<string>((resolve) => {
-        const fr = new FileReader()
-        fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '')
-        fr.readAsDataURL(file)
-      })
+      setSaved(`上傳中：${file.name}`)
       try {
-        const uploaded = await apiCall<UploadedFile>('uploadFile', {
-          no: recordState.form.no,
-          name: file.name,
-          type: file.type,
-          b64,
+        const b64 = await new Promise<string>((resolve, reject) => {
+          const fr = new FileReader()
+          fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '')
+          fr.onerror = () => reject(new Error('network'))
+          fr.readAsDataURL(file)
         })
-        const list = Array.isArray(curData[fieldKey]) ? [...(curData[fieldKey] as UploadedFile[])] : []
-        list.push(uploaded)
-        curData = { ...curData, [fieldKey]: list }
-        handleDataChange(curData)
-        toast.success(`已加入附件：${file.name}`)
+        const up = await apiCall<UploadedFile>('uploadFile', { no: f.no, name: file.name, type: file.type, b64 })
+        // 上傳要一段時間，這中間可能又填了別的格子，所以接在最新的內容後面
+        const cur = latest.current
+        change({ ...cur, [k]: [...(Array.isArray(cur[k]) ? (cur[k] as UploadedFile[]) : []), up] })
+        toast.success(`已加入 ${file.name}`)
       } catch (e) {
+        setSaved('有檔案沒有傳上去')
         toast.error(formatError(e))
       }
     }
   }
 
-  if (isLoading || !recordState) return <PageSkeleton />
-  if (error) {
-    return (
-      <div className="rounded-2xl bg-[var(--coralbg)] p-5 text-[var(--coral)]">
-        {formatError(error)}
-      </div>
+  const refreshLists = () =>
+    ['myTodo', 'overview', 'reviewQueue', 'reviewHistory', 'openForm', 'myRecords'].forEach(
+      (k) => void qc.invalidateQueries({ queryKey: [k] }),
+    )
+
+  async function run(job: () => Promise<OpenRecordData>, done: (u: OpenRecordData) => void) {
+    setBusy(true)
+    try {
+      const u = await job()
+      setDialog(null)
+      refreshLists()
+      done(u)
+    } catch (e) {
+      toast.error(formatError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function save(action: 'draft' | 'submit' | 'coedit', note?: string) {
+    return run(
+      () =>
+        saveRecord({
+          id: r.id,
+          no: f.no,
+          cycle: r.cycle,
+          label: r.label,
+          data: action === 'draft' ? data : cleanForSubmit(schema, data),
+          action,
+          note,
+        }),
+      (u) => {
+        if (timer.current) window.clearTimeout(timer.current)
+        storage.set(keyOf(rec!), null)
+        // 後端這次沒帶 base 時沿用原本的，存草稿後才比對得出改了哪裡
+        setRec({ ...u, base: u.base ?? (action === 'draft' ? base : u.base) })
+        setData(u.data || data)
+        setDirty(false)
+        setOffer(null)
+        if (action === 'draft' && openStatus) {
+          setSaved(`草稿已存 ${nowHM()}`)
+          toast.success('草稿已存，換一台裝置也能繼續填')
+          return
+        }
+        setEditing(false)
+        setTried(false)
+        toast.success(
+          action === 'draft'
+            ? '已儲存修改'
+            : action === 'coedit'
+              ? '已儲存修改，處理過程會留下紀錄'
+              : `「${f.name}」已${back ? '重新' : ''}${u.rec.status === '核可' ? '送出' : '送審'}`,
+        )
+        if (action === 'submit' && !embedded) onBack(listHash)
+      },
     )
   }
 
-  const f = recordState.form
-  const r = recordState.rec
-  const c = recordState.can
-  const editable = !!(c.edit || c.coedit)
-  const alias = boot.aliases?.[f.no] || f.no
-  const check = checkRecordData(recordState.schema, data, {
-    today: boot.today,
-    allReq: boot.opts.allReq,
-  })
-  const pct = check.total ? Math.round((check.done / check.total) * 100) : 100
-  const firstChecklist = recordState.schema.sections
-    .flatMap((s) => s.fields)
-    .find((fd) => fd.type === 'checklist')
-  const badWord = firstChecklist ? badOptionOf(firstChecklist) : '異常'
-  const historyList: RecordHistoryItem[] = Array.isArray(r.history) ? r.history : []
-
-  async function save(action: 'draft' | 'submit' | 'coedit', editNote?: string) {
-    if (!recordState) return
-    if (action === 'submit' && check.probs.length > 0) {
-      const nextMiss = new Set(check.probs.map((p) => p.row || p.k))
-      setMissKeys(nextMiss)
-      setProbsModal(check.probs)
-      setStatusMsg(`還有 ${check.probs.length} 個地方要補`)
-      const firstKey = check.probs[0]?.row || check.probs[0]?.k
-      const targetEl = document.querySelector(`[data-field-key="${firstKey}"]`)
-      if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      return
-    }
-    setBusy(true)
-    setStatusMsg(action === 'submit' ? '送審中…' : action === 'coedit' ? '儲存代修中…' : '儲存中…')
-    try {
-      const updated = await apiCall<OpenRecordData>('saveRecord', {
-        id: r.id,
-        no: f.no,
-        cycle: r.cycle,
-        label: r.label,
-        data,
-        action,
-        editNote: editNote || undefined,
+  function submit() {
+    if (left.length) {
+      setTried(true)
+      requestAnimationFrame(() => {
+        const box = document.getElementById('todo-left')
+        box?.focus()
+        box?.scrollIntoView({ block: 'center' })
       })
-      if (draftKey) storage.set(draftKey, null)
-      setRecordState(updated)
-      setData(updated.data || data)
-      setDirty(false)
-      setMissKeys(new Set())
-      setCoeditOpen(false)
-      setCoeditNote('')
-      setStatusMsg(
-        action === 'submit' ? '已送審' : action === 'coedit' ? '已儲存代修' : '已儲存草稿',
-      )
-      bumpDone(action)
-      toast.success(
-        action === 'submit' ? '已送出審核' : action === 'coedit' ? '已儲存代修並寫入歷程' : '已儲存草稿',
-      )
-      void qc.invalidateQueries({ queryKey: ['myTodo'] })
-      void qc.invalidateQueries({ queryKey: ['overview'] })
-      void qc.invalidateQueries({ queryKey: ['reviewQueue'] })
-    } catch (e) {
-      const msg = formatError(e)
-      setStatusMsg(msg)
-      toast.error(msg)
-    } finally {
-      setBusy(false)
+      return
     }
+    if (back) setDialog('resend')
+    else void save('submit')
   }
 
-  async function handleReview(action: boolean | 'comment', comment: string) {
-    if (!r.id) return
-    if (action === false && !comment.trim()) {
-      toast.error('退回時請填寫退回意見')
-      return
-    }
-    if (action === 'comment' && !comment.trim()) {
-      toast.error('請輸入留言內容')
-      return
-    }
-    setBusy(true)
-    try {
-      const updated = await apiCall<OpenRecordData>('reviewRecord', r.id, action, comment.trim())
-      setRecordState(updated)
-      setRejectOpen(false)
-      setRejectComment('')
-      setCommentOpen(false)
-      setCommentText('')
-      if (action === 'comment') {
-        bumpDone('comment')
-        toast.success('已送出留言')
-      } else if (action === true) {
-        bumpDone('approve')
-        toast.success(
-          updated.rec.status === '待複核'
-            ? '已審核，等待另一位管理員複核'
-            : '已核可',
+  function stopEditing() {
+    if (timer.current) window.clearTimeout(timer.current)
+    storage.set(keyOf(rec!), null)
+    setData(rec!.data)
+    setDirty(false)
+    setTried(false)
+    setEditing(false)
+    setDialog(null)
+    setSaved(savedText(r))
+  }
+
+  /* ---------- 審核 ---------- */
+  function afterReview(u: OpenRecordData, text: string) {
+    setMarking(null)
+    toast.success(text)
+    if (onReviewed) return onReviewed()
+    setRec(u)
+    setData(u.data)
+    if (!embedded) onBack('review')
+  }
+
+  const approve = () =>
+    run(
+      () => approveRecord(r.id!),
+      (u) => afterReview(u, u.rec.status === '待複核' ? '已審核，等另一位管理員複核' : `已核可「${f.name}」`),
+    )
+
+  function sendBack() {
+    const m = marking!
+    const list = Object.entries(m.marks).map(([pos, text]) => ({
+      ...markOf(schema, pos, text.trim()),
+      label: labelAt(schema, pos, data),
+    }))
+    const empty = Object.keys(m.marks).find((pos) => !m.marks[pos].trim())
+    if (empty || (!list.length && !m.why.trim())) {
+      setMarking({ ...m, showErr: true })
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(
+          empty ? `[data-mark="${CSS.escape(empty)}"]` : '#back-why',
         )
-      } else {
-        toast.success('已退回')
-      }
-      void qc.invalidateQueries({ queryKey: ['reviewQueue'] })
-      void qc.invalidateQueries({ queryKey: ['reviewHistory'] })
-      void qc.invalidateQueries({ queryKey: ['myTodo'] })
-      void qc.invalidateQueries({ queryKey: ['overview'] })
-    } catch (e) {
-      toast.error(formatError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleExport(fmt: 'PDF' | 'Word') {
-    if (!r.id) return
-    if (dirty) {
-      toast.error('請先存檔再輸出')
+        el?.focus({ preventScroll: true })
+        el?.scrollIntoView({ block: 'center' })
+      })
       return
     }
+    if (!flowOn && foldMarks(m.why.trim(), list).length > COMMENT_MAX) {
+      toast.error(`退回意見合起來超過 ${COMMENT_MAX} 字，請寫短一點`)
+      return
+    }
+    void run(
+      () => sendBackRecord(r.id!, m.why.trim(), list, flowOn),
+      (u) => afterReview(u, `已退回給${r.byName}${list.length ? '，對方會看到你標的地方' : ''}`),
+    )
+  }
+
+  async function exportAs(fmt: 'PDF' | 'Word') {
     setBusy(true)
-    setStatusMsg('輸出中，約需 10–20 秒…')
     try {
-      const files = await apiCall<ExportFileItem[]>('exportRecord', r.id, fmt)
-      setStatusMsg('已輸出')
-      bumpDone(`export-${fmt}`)
-      setFilesModal(files)
+      setFiles(await apiCall<ExportFileItem[]>('exportRecord', r.id, fmt))
+      setDialog(null)
     } catch (e) {
-      setStatusMsg('輸出失敗')
       toast.error(formatError(e))
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleDelete() {
-    if (!r.id) return
+  async function remove() {
     setBusy(true)
     try {
       await apiCall('deleteRecord', r.id)
-      setDeleteOpen(false)
+      storage.set(keyOf(rec!), null)
+      refreshLists()
       toast.success('已刪除')
-      void qc.invalidateQueries({ queryKey: ['myTodo'] })
-      onNavigate(`form/${alias}`)
+      onBack(listHash)
     } catch (e) {
       toast.error(formatError(e))
-    } finally {
       setBusy(false)
     }
   }
 
-  const titleMeta = f.event
-    ? r.label && r.id
-      ? r.label
-      : '新增一筆'
-    : `${r.label || ''}${r.due ? `（${r.due} 到期）` : ''}`
+  /* ---------- 畫面 ---------- */
+  const reviewing = can.review && !filling
+  const flags = !filling && !marking ? badItems(schema, rec.data) : []
+  const cycle = f.event ? '' : r.cycle || ''
+  const dueText = filling && r.due && r.due !== r.label && openStatus ? `${periodText(r.due)}到期` : ''
+  const sub = [
+    cycle,
+    f.event && !r.id ? '新的一筆' : periodText(r.label),
+    filling ? dueText : r.byName && `${r.byName}填寫`,
+  ].filter(Boolean)
+  const flowTitle = !filling
+    ? sent.length && reviewing
+      ? `${lastSend(hist)?.by || ''}改了 ${sent.length} 處，重新送審`
+      : '處理過程'
+    : back
+      ? `${back.by}退回，請修改${back.marks?.length ? ` ${back.marks.length} 處` : ''}`
+      : '處理過程'
+  const sendWord = back ? '重新送審' : openStatus ? '送審' : '更新並送審'
 
-  // 決定底部 ActionPill 的預設展開主按鈕
-  const defSubmit = !!c.edit
-  const defCoedit = !defSubmit && !!c.coedit
-  const defApprove = !defSubmit && !defCoedit && !!c.review
-  const defComment = !defSubmit && !defCoedit && !defApprove && !!c.comment
-  const defPdf = !defSubmit && !defCoedit && !defApprove && !defComment && !!c.export
+  const fillActs = coedit ? (
+    <button type="button" className="btn go" disabled={busy || !dirty} onClick={() => setDialog('coedit')}>
+      儲存修改
+    </button>
+  ) : (
+    <>
+      <button type="button" className="btn" disabled={busy} onClick={() => void save('draft')}>
+        {openStatus ? '存草稿' : '儲存修改'}
+      </button>
+      <button type="button" className="btn go" disabled={busy} onClick={submit}>
+        {busy ? '傳送中…' : sendWord}
+      </button>
+    </>
+  )
+  const progress = (
+    <>
+      {steps.length ? `必填 ${doneN}／${steps.length}` : '沒有必填'}
+      <Meter done={doneN} total={steps.length} />
+    </>
+  )
 
-  return (
-    <div className="flex w-full flex-col gap-5 pb-28">
-      <div className="no-print flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onNavigate(`form/${alias}`)}
-          className="min-h-[2.75rem] cursor-pointer border-0 bg-transparent px-0 text-[1rem] text-[var(--accent)] hover:underline"
-        >
-          ‹ 返回紀錄列表
+  const tools = (
+    <>
+      {prev && filling && (
+        <button type="button" className="btn quiet" onClick={() => setDialog('prev')}>
+          看上一份
         </button>
-        {recordState.prev && (
-          <ActionPill sm>
-            <ActionPillBtn
-              defaultOpen
-              icon={<History className="size-4" />}
-              label={`看上一份（${recordState.prev.label}）`}
-              onClick={() => setShowPrev(true)}
-            />
-          </ActionPill>
-        )}
-      </div>
+      )}
+      {!filling && !marking && (can.edit || can.coedit) && (
+        <button type="button" className="btn quiet" onClick={() => setEditing(true)}>
+          <Ic n="pen" />
+          {can.coedit ? '代為修改' : '修改'}
+        </button>
+      )}
+      {!filling && !marking && can.export && (
+        <button type="button" className="btn quiet" onClick={() => setDialog('export')}>
+          <Ic n="down" />
+          輸出
+        </button>
+      )}
+      {can.del && !marking && (!filling || !!r.id) && !editing && (
+        <button type="button" className="btn quiet warn" onClick={() => setDialog('del')}>
+          刪除
+        </button>
+      )}
+    </>
+  )
 
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">{f.name}</h2>
-        <span className="text-[0.9375rem] text-[var(--mute)]">{titleMeta}</span>
-        <StatusPill status={r.status} />
-      </div>
+  const body = (
+    <DynamicFormRenderer
+      schema={schema}
+      data={data}
+      readOnly={!filling}
+      flat={embedded}
+      today={boot.today}
+      allReq={boot.opts.allReq}
+      tickAllEnabled={boot.opts.tickAll !== false}
+      staff={staff}
+      errs={errs}
+      notes={new Map(back?.marks?.map((m) => [posOf(m), { by: back.by || '', text: m.text }]) || [])}
+      changed={new Set(!filling ? sent.map((d) => d.pos || '') : [])}
+      marking={
+        marking
+          ? {
+              marks: marking.marks,
+              showErr: marking.showErr,
+              onToggle: (pos) => {
+                const marks = { ...marking.marks }
+                const on = !(pos in marks)
+                if (on) marks[pos] = ''
+                else delete marks[pos]
+                setMarking({ ...marking, marks })
+                if (on) {
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLElement>(`[data-mark="${CSS.escape(pos)}"]`)
+                      ?.focus({ preventScroll: true }),
+                  )
+                }
+              },
+              onText: (pos, text) => setMarking({ ...marking, marks: { ...marking.marks, [pos]: text } }),
+            }
+          : undefined
+      }
+      onChange={change}
+      onUploadFile={upload}
+    />
+  )
 
-      {/* 狀態橫幅 */}
-      {r.status === '退回' && (
-        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-3.5 text-[1rem]">
-          <b className="text-[var(--coral)]">被 {r.reviewer} 退回：</b>
-          {r.comment}
-        </div>
+  const main = (
+    <>
+      {marking ? (
+        <section className="card flow">
+          <h2 className="t2" id="back-title" tabIndex={-1}>
+            退回給{r.byName}
+          </h2>
+          <p style={{ margin: 0 }}>往下看內容，在有問題的地方按「要改這裡」，寫要改什麼。</p>
+          <label className="lab" htmlFor="back-why" style={{ marginTop: 14 }}>
+            整體說明<small>可以不填</small>
+          </label>
+          <textarea
+            id="back-why"
+            className="in low"
+            maxLength={500}
+            value={marking.why}
+            onChange={(e) => setMarking({ ...marking, why: e.target.value })}
+          />
+          {marking.showErr && !Object.keys(marking.marks).length && !marking.why.trim() && (
+            <Err>請標出要改的地方，或寫整體說明</Err>
+          )}
+        </section>
+      ) : (
+        hist.length > 0 && (
+          <RecordFlow
+            title={flowTitle}
+            schema={schema}
+            data={data}
+            hist={hist}
+            wait={wait}
+            sentDiffs={filling ? undefined : sent}
+            markState={
+              filling && base
+                ? (pos) =>
+                    moved(pos)
+                      ? { done: true, text: '已修改' }
+                      : { done: false, text: isGone(schema, pos, data) ? '現在不用填' : '還沒改' }
+                : undefined
+            }
+            onJump={(pos) => jumpTo(pos, !filling)}
+            onTalk={canTalk ? () => setDialog('talk') : undefined}
+          />
+        )
       )}
-      {r.status === '核可' && (
-        <div className="rounded-2xl bg-[var(--okbg)] px-5 py-3.5 text-[1rem] text-[var(--ok)]">
-          {r.reviewer
-            ? `${r.checker ? `已由 ${r.reviewer} 審核、${r.checker} 複核` : `已由 ${r.reviewer}`} 於 ${String(r.checked || r.reviewed || '').slice(0, 16)} 核可。${r.comment ? `意見：${r.comment}` : ''}`
-            : `已送出，免審核（${String(r.submitted || '').slice(0, 16)}）。`}
-        </div>
+
+      {flags.map((t) => (
+        <p key={t} className="st bad long" style={{ margin: '0 2px 10px', display: 'flex' }}>
+          <Ic n="warn" />
+          <span>異常：{t}</span>
+        </p>
+      ))}
+
+      {!can.edit && !can.coedit && !r.id && (
+        <Empty title="這一期還沒有人填">你可以看這張表的內容，但不是負責填寫的人。</Empty>
       )}
-      {r.status === '待複核' && (
-        <div className="rounded-2xl bg-[var(--lime)] px-5 py-3.5 text-[1rem] text-[var(--accent)]">
-          已由 {r.reviewer} 審核，等待另一位管理員複核。
-        </div>
-      )}
-      {!editable && !r.status && (
-        <div className="rounded-2xl bg-[var(--soft)] px-5 py-3.5 text-[1rem] text-[var(--mute)]">
-          你可以檢視這張表，但不是負責填寫的人。
-        </div>
-      )}
-      {c.coedit && !c.edit && (
-        <div className="rounded-2xl bg-[var(--warnbg)] px-5 py-3 text-[0.9375rem] text-[var(--warn)]">
-          管理者代修模式：可直接修改欄位內容，完成後按底部「儲存代修」，系統會自動記錄修改前後差異。
+
+      {offer && (can.edit || can.coedit) && (
+        <div className="card offer">
+          <span>
+            這台裝置有 {new Date(offer.at).getHours()}:{String(new Date(offer.at).getMinutes()).padStart(2, '0')}{' '}
+            填到一半、還沒存的內容。
+          </span>
+          <div className="acts">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                storage.set(keyOf(rec), null)
+                setOffer(null)
+              }}
+            >
+              不用了
+            </button>
+            <button
+              type="button"
+              className="btn go"
+              onClick={() => {
+                if (!openStatus) setEditing(true)
+                change(offer.data)
+                setOffer(null)
+                toast.success('已接回上次的內容，記得存檔')
+              }}
+            >
+              接著填
+            </button>
+          </div>
         </div>
       )}
 
-      {/* 已送出紀錄的異常摘要 */}
-      {r.status && r.status !== '草稿' && check.flags.length > 0 && (
-        <div className="rounded-2xl bg-[var(--coralbg)] px-5 py-4 text-[1rem]">
-          <b className="text-[var(--coral)]">
-            有 {check.flags.length} 項{badWord}
+      {filling && tried && left.length > 0 && (
+        <div className="card sum" id="todo-left" tabIndex={-1} role="alert">
+          <b>
+            <Ic n="warn" />
+            還有 {left.length} 項要補，才能送審
           </b>
-          <ul className="mt-2 mb-0 pl-5">
-            {check.flags.map((fl) => (
-              <li key={fl.label}>
-                {fl.label}
-                {fl.note ? `：${fl.note}` : <span className="text-[var(--mute)]">（未說明）</span>}
+          <ul>
+            {left.slice(0, 6).map((x, i) => (
+              <li key={`${x.pos}-${i}`}>
+                <button type="button" onClick={() => jumpTo(x.pos)}>
+                  {x.text.length > 24 ? `${x.text.slice(0, 24)}…` : x.text}（{x.msg}）
+                </button>
               </li>
             ))}
           </ul>
+          {left.length > 6 && <p className="sub">另外還有 {left.length - 6} 項</p>}
         </div>
       )}
 
-      {/* 本機暫存還原提示 */}
-      {draftOffer && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--lime)] px-5 py-3.5">
-          <span className="flex-1 text-[0.9375rem]">
-            這台裝置有{' '}
-            {new Date(draftOffer.at).toLocaleString('zh-TW', {
-              month: 'numeric',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false,
-            })}{' '}
-            還沒存檔的內容。
-          </span>
-          <ActionPill sm>
-            <ActionPillBtn
-              variant="primary"
-              defaultOpen
-              icon={<RotateCcw className="size-4" />}
-              label="還原草稿"
-              onClick={() => {
-                setData(draftOffer.data)
-                setDirty(true)
-                setDraftOffer(null)
-                setStatusMsg('已還原，記得存檔')
-                toast.success('已還原暫存內容')
-              }}
-            />
-            <ActionPillBtn
-              variant="danger"
-              icon={<X className="size-4" />}
-              label="捨棄"
-              onClick={() => {
-                if (draftKey) storage.set(draftKey, null)
-                setDraftOffer(null)
-              }}
-            />
-          </ActionPill>
-        </div>
-      )}
+      {body}
+    </>
+  )
 
-      {/* 動態欄位內容 */}
-      <DynamicFormRenderer
-        schema={recordState.schema}
-        data={data}
-        readOnly={!editable}
-        today={boot.today}
-        allReq={boot.opts.allReq}
-        tickAllEnabled={boot.opts.tickAll !== false}
-        staff={recordState.staff}
-        missKeys={missKeys}
-        onChange={handleDataChange}
-        onUploadFile={handleUploadFile}
-      />
+  const head = (
+    <div className="head">
+      <h1 className="t1" tabIndex={-1}>
+        {f.name}
+      </h1>
+      <p className="sub">
+        {sub.join('，')}
+        {!filling && !!r.id && (
+          <>
+            {'　'}
+            <St s={status} />
+            {status === '核可' && !r.reviewer && '　免審核'}
+          </>
+        )}
+      </p>
+      {embedded && <div className="acts">{tools}</div>}
+    </div>
+  )
 
-      {/* 審核與修改歷程時間軸 (v2.18.0) */}
-      {historyList.length > 0 && (
-        <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <div className="mb-4 flex items-center gap-2">
-            <History className="size-5 text-[var(--accent)]" />
-            <h3 className="m-0 text-[1.1875rem] font-bold text-[var(--ink)]">
-              審核與修改歷程（{historyList.length}）
-            </h3>
-          </div>
-          <ol className="m-0 flex list-none flex-col gap-3 p-0">
-            {historyList.map((h, i) => {
-              const sty = historyAccent(h.act || '')
-              return (
-                <li
-                  key={`${h.at}-${i}`}
-                  className={`rounded-xl border border-[var(--line)] border-l-4 ${sty.border} bg-[var(--bg)]/60 px-4 py-3`}
-                >
-                  <div className="flex flex-wrap items-center gap-2 text-[0.875rem]">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[0.75rem] font-bold ${sty.badge}`}>
-                      {h.act}
-                    </span>
-                    <b className="text-[var(--ink)]">{h.by}</b>
-                    {h.role && <span className="text-[var(--mute)]">（{h.role}）</span>}
-                    <span className="ml-auto tabular-nums text-[0.8125rem] text-[var(--mute)]">
-                      {String(h.at || '').slice(0, 16)}
-                    </span>
-                  </div>
-                  {h.msg && (
-                    <p className="mt-1.5 mb-0 whitespace-pre-wrap text-[0.9375rem] text-[var(--ink)]">
-                      {h.msg}
-                    </p>
-                  )}
-                  {h.diffs && h.diffs.length > 0 && (
-                    <ul className="mt-2 mb-0 flex flex-col gap-1 pl-5 text-[0.875rem] text-[var(--mute)]">
-                      {h.diffs.map((d, di) => (
-                        <li key={di}>{d}</li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
-
-      {/* 底部貼底工具列（Morphing Action Pill） */}
-      <div className="no-print sticky bottom-0 z-20 -mx-[clamp(16px,2vw,32px)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[16px] border-t border-[var(--line)] bg-[var(--bg)]/90 px-[clamp(16px,2vw,32px)] py-3 backdrop-blur-xl">
-          <div className="flex flex-wrap items-center gap-3">
-            {editable && check.total > 0 && (
-              <div className="flex items-center gap-2.5">
-                <span className="block h-2.5 w-24 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
-                  <span
-                    className="block h-full rounded-full bg-[var(--ok)] transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </span>
-                <span className="tabular-nums text-[0.9375rem] font-semibold">
-                  必填 {check.done}／{check.total}
-                </span>
-              </div>
-            )}
-            {check.flags.length > 0 && (
-              <span className="text-[0.875rem] font-bold text-[var(--coral)]">
-                {check.flags.length} 項{badWord}
-              </span>
-            )}
-            <span className="text-[0.875rem] text-[var(--mute)]">{statusMsg}</span>
-          </div>
-
-          {(c.del || c.export || c.review || c.comment || c.coedit || c.edit) && (
-            <ActionPill>
-              {c.del && (
-                <ActionPillBtn
-                  variant="danger"
-                  disabled={busy}
-                  icon={<Trash2 className="size-4" />}
-                  label="刪除"
-                  onClick={() => setDeleteOpen(true)}
-                />
-              )}
-              {c.export && (
-                <>
-                  <ActionPillBtn
-                    defaultOpen={defPdf}
-                    disabled={busy}
-                    doneTick={doneTicks['export-PDF']}
-                    doneLabel="已輸出"
-                    icon={<Download className="size-4" />}
-                    label="輸出 PDF"
-                    onClick={() => void handleExport('PDF')}
-                  />
-                  <ActionPillBtn
-                    disabled={busy}
-                    doneTick={doneTicks['export-Word']}
-                    doneLabel="已輸出"
-                    icon={<FileText className="size-4" />}
-                    label="輸出 Word"
-                    onClick={() => void handleExport('Word')}
-                  />
-                </>
-              )}
-              {c.comment && (
-                <ActionPillBtn
-                  defaultOpen={defComment}
-                  disabled={busy}
-                  doneTick={doneTicks.comment}
-                  doneLabel="已留言"
-                  icon={<MessageSquare className="size-4" />}
-                  label="留言"
-                  onClick={() => setCommentOpen(true)}
-                />
-              )}
-              {c.coedit && !c.edit && (
-                <ActionPillBtn
-                  variant="primary"
-                  defaultOpen={defCoedit}
-                  disabled={busy}
-                  doneTick={doneTicks.coedit}
-                  doneLabel="已儲存代修"
-                  icon={<PenLine className="size-4" />}
-                  label="儲存代修"
-                  onClick={() => {
-                    if (!dirty) {
-                      toast.info('尚未修改任何欄位')
-                      return
-                    }
-                    setCoeditOpen(true)
-                  }}
-                />
-              )}
-              {c.review && (
-                <>
-                  <ActionPillBtn
-                    variant="danger"
-                    disabled={busy}
-                    icon={<X className="size-4" />}
-                    label="退回"
-                    onClick={() => setRejectOpen(true)}
-                  />
-                  <ActionPillBtn
-                    variant="ok"
-                    defaultOpen={defApprove}
-                    disabled={busy}
-                    doneTick={doneTicks.approve}
-                    doneLabel="已核可"
-                    icon={<Check className="size-4" />}
-                    label="核可"
-                    onClick={() => void handleReview(true, '')}
-                  />
-                </>
-              )}
-              {c.edit && (
-                <>
-                  <ActionPillBtn
-                    disabled={busy}
-                    doneTick={doneTicks.draft}
-                    doneLabel="已儲存"
-                    icon={<Save className="size-4" />}
-                    label="儲存草稿"
-                    onClick={() => void save('draft')}
-                  />
-                  <ActionPillBtn
-                    variant="primary"
-                    defaultOpen={defSubmit}
-                    disabled={busy}
-                    doneTick={doneTicks.submit}
-                    doneLabel="已送審"
-                    icon={<Send className="size-4" />}
-                    label={r.status === '送審' ? '更新並送出審核' : '送出審核'}
-                    onClick={() => void save('submit')}
-                  />
-                </>
-              )}
-            </ActionPill>
+  return (
+    <>
+      {!embedded && (
+        <div className="fillbar">
+          {editing ? (
+            <button
+              type="button"
+              className="btn quiet"
+              onClick={() => (dirty ? setDialog('drop') : stopEditing())}
+            >
+              <Ic n="x" />
+              不改了
+            </button>
+          ) : marking ? (
+            <span />
+          ) : (
+            <button type="button" className="btn quiet" onClick={() => onBack(reviewing ? 'review' : listHash)}>
+              <Ic n="back" />
+              返回
+            </button>
           )}
+          <div className="acts">{tools}</div>
         </div>
-      </div>
+      )}
+      {head}
+      {embedded && editing && (
+        <div className="acts" style={{ marginBottom: 14 }}>
+          <button type="button" className="btn" onClick={() => (dirty ? setDialog('drop') : stopEditing())}>
+            不改了
+          </button>
+        </div>
+      )}
+      {filling && saved && <p className="note m-saved">{saved}</p>}
 
-      {/* 缺漏欄位提示彈窗 */}
-      {probsModal && (
-        <ModalShell title={`還有 ${probsModal.length} 個地方要補`} onClose={() => setProbsModal(null)}>
-          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
-            補好之後再按「送出審核」。內容可以先按「儲存草稿」保留。
-          </p>
-          <ul className="my-3 flex flex-col gap-1.5 pl-5 text-[1rem]">
-            {probsModal.slice(0, 10).map((p, i) => (
-              <li key={i}>{p.text}</li>
-            ))}
-            {probsModal.length > 10 && <li>…還有 {probsModal.length - 10} 項</li>}
-          </ul>
-          <div className="mt-4 flex justify-end">
-            <ActionBtn variant="primary" size="md" onClick={() => setProbsModal(null)}>
-              去補填
-            </ActionBtn>
-          </div>
-        </ModalShell>
+      {filling && !embedded ? (
+        <div className="two">
+          <div>{main}</div>
+          <aside className="card panel" aria-label="填寫進度">
+            <div className="tabular-nums">{progress}</div>
+            <ol>
+              {schema.sections.map((s, i) => {
+                const mine = checks.filter((c) => c.si === i)
+                const lack = mine.filter((c) => !c.done).length
+                if (!s.fields.some((x) => isFieldShown(x, data))) return null
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: 'smooth' })}
+                    >
+                      <span>{s.title}</span>
+                      {lack ? (
+                        <span className="note">差 {lack} 項</span>
+                      ) : mine.length ? (
+                        <span className="st ok">
+                          <Ic n="ok" />
+                          <span className="sr-only">完成</span>
+                        </span>
+                      ) : (
+                        <span className="note">選填</span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            <div className="acts">{fillActs}</div>
+          </aside>
+        </div>
+      ) : (
+        main
       )}
 
-      {/* 退回意見彈窗 */}
-      {rejectOpen && (
-        <ModalShell title="退回這份表單" onClose={() => setRejectOpen(false)}>
-          <label className="flex flex-col gap-2">
-            <span className="text-[1rem] font-semibold">退回意見（必填）</span>
-            <textarea
-              value={rejectComment}
-              onChange={(e) => setRejectComment(e.target.value)}
-              placeholder="請說明需要修改或補充的地方"
-              className="af-textarea"
-            />
-          </label>
-          <div className="mt-4 flex justify-end">
-            <ActionPill>
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={() => setRejectOpen(false)} />
-              <ActionPillBtn
-                variant="danger"
-                defaultOpen
-                disabled={busy}
-                icon={<X className="size-4" />}
-                label="確認退回"
-                onClick={() => void handleReview(false, rejectComment)}
-              />
-            </ActionPill>
-          </div>
-        </ModalShell>
+      {filling && (
+        <div className={`act ${embedded ? '' : 'm'}`}>
+          <div className="grow">{progress}</div>
+          {fillActs}
+        </div>
+      )}
+      {marking && (
+        <div className="act">
+          <span className="grow">標了 {Object.keys(marking.marks).length} 處</span>
+          <button type="button" className="btn" disabled={busy} onClick={() => setMarking(null)}>
+            取消
+          </button>
+          <button type="button" className="btn go" disabled={busy} onClick={sendBack}>
+            退回給{r.byName}
+          </button>
+        </div>
+      )}
+      {reviewing && !marking && (
+        <div className="act">
+          <span className="grow" />
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              setMarking({ marks: {}, why: '', showErr: false })
+              requestAnimationFrame(() => {
+                const el = document.getElementById('back-title')
+                el?.focus({ preventScroll: true })
+                el?.scrollIntoView({ block: 'center' })
+              })
+            }}
+          >
+            退回
+          </button>
+          <button type="button" className="btn go" disabled={busy} onClick={() => void approve()}>
+            {busy ? '傳送中…' : status === '待複核' ? '複核通過' : '核可'}
+          </button>
+        </div>
       )}
 
-      {/* 審核留言彈窗 */}
-      {commentOpen && (
-        <ModalShell title="新增留言" onClose={() => setCommentOpen(false)}>
-          <label className="flex flex-col gap-2">
-            <span className="text-[1rem] font-semibold">留言內容</span>
-            <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="留給填寫人或審核主管的補充說明（不會變更審核狀態）"
-              className="af-textarea"
-            />
-          </label>
-          <div className="mt-4 flex justify-end">
-            <ActionPill>
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={() => setCommentOpen(false)} />
-              <ActionPillBtn
-                variant="primary"
-                defaultOpen
-                disabled={busy}
-                icon={<MessageSquare className="size-4" />}
-                label="送出留言"
-                onClick={() => void handleReview('comment', commentText)}
-              />
-            </ActionPill>
-          </div>
-        </ModalShell>
+      {dialog === 'resend' && (() => {
+        const stay = base
+          ? (back?.marks || []).map(posOf).filter((pos) => !moved(pos) && !isGone(schema, pos, data))
+          : []
+        return (
+          <NoteAsk
+            title="重新送審"
+            label="給審核人的說明"
+            tag={stay.length ? '必填' : '可以不填'}
+            must={stay.length ? '請寫為什麼不用改' : undefined}
+            max={NOTE_MAX}
+            ok="確認送審"
+            cancel="繼續修改"
+            busy={busy}
+            onClose={() => setDialog(null)}
+            onOk={(text) => void save('submit', text)}
+          >
+            {base &&
+              (now.length ? (
+                <>
+                  <p className="sub">這次改了 {now.length} 處{flowOn ? '，審核的人會直接看到這些' : ''}。</p>
+                  <DiffList list={now} />
+                </>
+              ) : (
+                <p className="sub">內容和退回時一樣，還沒有改。</p>
+              ))}
+            {stay.length > 0 && (
+              <Err>
+                「{stay.map((pos) => labelAt(schema, pos, data)).join('」「')}」還沒改。不用改的話，請說明原因。
+              </Err>
+            )}
+          </NoteAsk>
+        )
+      })()}
+
+      {dialog === 'coedit' && (
+        <NoteAsk
+          title="儲存代為修改的內容"
+          label="說明"
+          tag="可以不填"
+          max={NOTE_MAX}
+          ok="儲存"
+          busy={busy}
+          hint={`${r.byName}會在處理過程看到你改了哪裡。`}
+          onClose={() => setDialog(null)}
+          onOk={(text) => void save('coedit', text)}
+        />
       )}
 
-      {/* 管理者代修備註彈窗 */}
-      {coeditOpen && (
-        <ModalShell title="儲存管理者代修" onClose={() => setCoeditOpen(false)}>
-          <label className="flex flex-col gap-2">
-            <span className="text-[1rem] font-semibold">代修說明（選填）</span>
-            <textarea
-              value={coeditNote}
-              onChange={(e) => setCoeditNote(e.target.value)}
-              placeholder="例：補登遺漏數據、更正日期（系統會自動記錄修改前後的欄位差異）"
-              className="af-textarea"
-            />
-          </label>
-          <div className="mt-4 flex justify-end">
-            <ActionPill>
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={() => setCoeditOpen(false)} />
-              <ActionPillBtn
-                variant="primary"
-                defaultOpen
-                disabled={busy}
-                icon={<Save className="size-4" />}
-                label="確認儲存代修"
-                onClick={() => void save('coedit', coeditNote)}
-              />
-            </ActionPill>
-          </div>
-        </ModalShell>
+      {dialog === 'talk' && (
+        <NoteAsk
+          title="留言"
+          label="想說的話"
+          tag="雙方都看得到"
+          must="還沒寫內容"
+          max={COMMENT_MAX}
+          ok="留言"
+          busy={busy}
+          hint="只是留言，不會退回，也不會送審。"
+          onClose={() => setDialog(null)}
+          onOk={(text) =>
+            void run(
+              () => commentRecord(r.id!, text),
+              (u) => {
+                // 只更新過程，填到一半的內容不動
+                setRec({ ...rec, rec: u.rec, can: u.can })
+                toast.success('留言已送出')
+              },
+            )
+          }
+        />
       )}
 
-      {/* 刪除確認彈窗 */}
-      {deleteOpen && (
-        <ModalShell title="刪除這份紀錄？" onClose={() => setDeleteOpen(false)}>
-          <p className="mt-0 text-[1rem]">刪除後無法復原。</p>
-          <div className="mt-4 flex justify-end">
-            <ActionPill>
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={() => setDeleteOpen(false)} />
-              <ActionPillBtn
-                variant="danger"
-                defaultOpen
-                disabled={busy}
-                icon={<Trash2 className="size-4" />}
-                label="確認刪除"
-                onClick={() => void handleDelete()}
-              />
-            </ActionPill>
-          </div>
-        </ModalShell>
-      )}
-
-      {/* 輸出結果彈窗 */}
-      {filesModal && (
-        <ModalShell title="已輸出" onClose={() => setFilesModal(null)}>
-          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
-            檔案已存到雲端「例行表單輸出」資料夾。
-          </p>
-          <div className="my-4 flex flex-col gap-2">
-            {filesModal.map((file) => (
-              <a
-                key={file.url}
-                href={file.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
-              >
-                {file.name}
-              </a>
-            ))}
-          </div>
-          <div className="flex justify-end">
-            <ActionBtn variant="primary" size="md" onClick={() => setFilesModal(null)}>
-              關閉
-            </ActionBtn>
-          </div>
-        </ModalShell>
-      )}
-
-      {/* 上一份紀錄彈窗 */}
-      {showPrev && recordState.prev && (
-        <ModalShell
-          title={`上一份：${recordState.prev.label}（${recordState.prev.by}）`}
-          wide
-          onClose={() => setShowPrev(false)}
+      {dialog === 'drop' && (
+        <Ask
+          title="不要這次的修改？"
+          onClose={() => setDialog(null)}
+          foot={
+            <>
+              <button type="button" className="btn" onClick={() => setDialog(null)}>
+                繼續修改
+              </button>
+              <button type="button" className="btn warn" onClick={stopEditing}>
+                不要修改
+              </button>
+            </>
+          }
         >
+          <p className="sub">內容會回到上次存的樣子。</p>
+        </Ask>
+      )}
+
+      {dialog === 'del' && (
+        <Ask
+          title="刪除這份紀錄？"
+          onClose={() => setDialog(null)}
+          foot={
+            <>
+              <button type="button" className="btn" onClick={() => setDialog(null)}>
+                取消
+              </button>
+              <button type="button" className="btn warn" disabled={busy} onClick={() => void remove()}>
+                {busy ? '刪除中…' : '刪除'}
+              </button>
+            </>
+          }
+        >
+          <p className="sub">
+            「{f.name}」{periodText(r.label)}。刪除後不能復原。
+          </p>
+        </Ask>
+      )}
+
+      {dialog === 'export' && (
+        <Ask
+          title="輸出"
+          onClose={() => setDialog(null)}
+          foot={
+            <>
+              <button type="button" className="btn" disabled={busy} onClick={() => void exportAs('Word')}>
+                Word
+              </button>
+              <button type="button" className="btn go" disabled={busy} onClick={() => void exportAs('PDF')}>
+                PDF
+              </button>
+            </>
+          }
+        >
+          <p className="sub">{busy ? '輸出中，大約要 10 到 20 秒…' : '要輸出成哪一種檔案？'}</p>
+        </Ask>
+      )}
+
+      {files && <FilesAsk files={files} onClose={() => setFiles(null)} />}
+
+      {dialog === 'prev' && prev && (
+        <ModalShell title={`上一份：${periodText(prev.label)}，${prev.by}填寫`} wide onClose={() => setDialog(null)}>
           <DynamicFormRenderer
-            schema={recordState.schema}
-            data={recordState.prev.data}
+            schema={schema}
+            data={prev.data}
             readOnly
+            flat
             today={boot.today}
-            staff={recordState.staff}
+            staff={staff}
             onChange={() => undefined}
           />
         </ModalShell>
       )}
+    </>
+  )
+}
+
+export function BackBar({
+  onClick,
+  label = '返回',
+  children,
+}: {
+  onClick: () => void
+  label?: string
+  /** 右邊的按鍵 */
+  children?: ReactNode
+}) {
+  return (
+    <div className="fillbar">
+      <button type="button" className="btn quiet" onClick={onClick}>
+        <Ic n="back" />
+        {label}
+      </button>
+      {children}
     </div>
+  )
+}
+
+export function FilesAsk({ files, onClose }: { files: ExportFileItem[]; onClose: () => void }) {
+  return (
+    <Ask
+      title="已輸出"
+      onClose={onClose}
+      foot={
+        <button type="button" className="btn go" onClick={onClose}>
+          關閉
+        </button>
+      }
+    >
+      <p className="sub">檔案已存到雲端「例行表單輸出」資料夾。</p>
+      <ul className="lst">
+        {files.map((x) => (
+          <li key={x.url}>
+            <a className="link" href={x.url} target="_blank" rel="noopener noreferrer">
+              {x.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Ask>
   )
 }

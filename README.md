@@ -68,6 +68,7 @@ Windows 可執行 `scripts/一鍵更新.ps1`。
 ```bash
 npm test          # 期別計算與後端流程測試
 npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wang／chu／lee，密碼 pass1234）
+npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後端，產生 web/demo-dist/index.html，直接打開就能點
 ```
 
 ## 新增表單

@@ -1,0 +1,495 @@
+/**
+ * 示範版的假後端：全部在瀏覽器裡，重新整理就還原。只有 `vite build --mode demo` 會用到，正式版不會打包進去。
+ * 人名、住民都是假的，請不要放真的資料。
+ */
+import master from '../../../forms/表單欄位總表.json'
+import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
+import type { FieldDef, FormSchema, RecordData } from '@/schemas/formSchema'
+import { defaultGrants, type Grants } from '@/api/perms'
+
+const TODAY = '2026-12-22'
+type Raw = { name: string; summary?: string[]; sections: (string | { title: string; fields: FieldDef[] })[] }
+const shared = master['共用'] as unknown as Record<string, { title: string; fields: FieldDef[] }>
+const FORMS = Object.fromEntries(
+  Object.entries(master['表單'] as unknown as Record<string, Raw>).map(([no, f]) => [
+    no,
+    { name: f.name, schema: { sections: f.sections.map((s) => (typeof s === 'string' ? shared[s] : s)) } as FormSchema },
+  ]),
+)
+
+/** 序號 → 週期、項次、負責、審核 */
+const META: Record<string, [string, string, string[], string[]]> = {
+  9: ['每月', 'A1', ['李小華', '王小明'], ['陳主任', '王小明']],
+  10: ['每月', 'A1', ['王小明', '李小華'], ['陳主任']],
+  55: ['發生時', 'A14', ['李小華', '王小明'], ['陳主任']],
+  88: ['每年', 'B6', ['李小華'], ['陳主任']],
+  117: ['每月', 'B12', ['林護理師', '王小明'], ['陳主任']],
+  134: ['新入住', 'B16', ['林護理師', '李小華', '王小明'], ['陳主任']],
+  170: ['發生時', 'B25', ['林護理師', '王小明'], ['陳主任']],
+  173: ['每日', 'B25', ['李小華', '林護理師'], ['陳主任']],
+  174: ['每年', 'B25', ['李小華', '林護理師'], ['陳主任']],
+  183: ['每日', 'B27', ['李小華', '王小明', '張美玲'], ['陳主任', '王小明']],
+  199: ['每日', 'C8', ['王小明', '張美玲'], ['陳主任']],
+  223: ['發生時', 'C11', ['王小明'], ['陳主任']],
+  226: ['每半年', 'C11', ['王小明'], ['陳主任']],
+  262: ['每年', 'D9', ['李小華', '王小明'], ['陳主任']],
+}
+const EVENT = new Set(['發生時', '新入住'])
+
+export const PEOPLE = [
+  { id: 'wang', name: '王小明', title: '副主任', role: '系統管理員', level: 5, says: '王小明（系統管理員）' },
+  { id: 'lee', name: '李小華', title: '社工行政', role: '填寫者', level: 1, says: '李小華（填寫者）' },
+  { id: 'chen', name: '陳主任', title: '主任', role: '主任', level: 3, says: '陳主任（主任）' },
+]
+interface DemoStaff extends Partial<StaffMember> {
+  name: string
+  title: string
+}
+const STAFF: DemoStaff[] = [
+  ...PEOPLE.map(({ id, name, title, role }) => ({ id, name, title, role, dept: '行政組', email: `${id}@example.com`, last: '2026-12-22 08:30' })),
+  { name: '張美玲', title: '照服員', last: '2026-12-21 16:05', email: 'chang@example.com' },
+  { name: '林護理師', title: '護理師', last: '2026-12-22 07:55', email: 'lin@example.com', titles: '護理師、感染管制人員' },
+  { name: '黃照服員', title: '照服員', hasPw: false },
+  { name: '周護理長', title: '護理長', role: '主任', last: '2026-12-22 08:02', email: 'chou@example.com', titles: '護理長、護理師、感染管制人員、藥品管理人員' },
+  { name: '吳護理師', title: '護理師', last: '2026-12-20 15:40' },
+  { name: '蔡照服員', title: '照服員', hasPw: false, hasCode: true },
+  { name: '劉照服員', title: '照服員', last: '2026-11-30 09:12' },
+  { name: '鄭總務', title: '總務', dept: '行政組', last: '2026-12-18 10:20', email: 'cheng@example.com', titles: '總務、防火管理人、設備維護人員' },
+  { name: '郭營養師', title: '營養師', dept: '行政組', email: 'kuo@example.com' },
+  { name: '趙司機', title: '司機', dept: '行政組', role: '' },
+  { name: '孫照服員', title: '照服員', on: false, last: '2026-10-31 17:30' },
+]
+let me = PEOPLE[0]
+export const loginAs = (id: string) => (me = PEOPLE.find((p) => p.id === id) || PEOPLE[0])
+
+interface Rec {
+  id: string
+  no: string
+  cycle: string
+  label: string
+  due: string
+  status: string
+  by: string
+  byName: string
+  updated: string
+  submitted?: string
+  reviewer?: string
+  reviewed?: string
+  comment?: string
+  history: RecordHistoryItem[]
+  data: RecordData
+  base?: RecordData
+}
+
+const DUE: Record<string, [string, string]> = {
+  每月: ['2026-12', '2026-12-31'],
+  每半年: ['2026-H2', '2026-12-31'],
+  每年: ['2026', '2026-12-31'],
+}
+const PREV: Record<string, [string, string][]> = {
+  每月: [['2026-11', '2026-11-30'], ['2026-10', '2026-10-31']],
+  每半年: [['2026-H1', '2026-06-30']],
+  每年: [['2025', '2025-12-31']],
+  每日: [21, 20, 19, 18, 17].map((d) => [`2026-12-${d}`, `2026-12-${d}`]),
+}
+const periodsOf = (cycle: string) => [DUE[cycle] || [TODAY, TODAY], ...(PREV[cycle] || [])]
+
+const clone = <T,>(x: T): T => structuredClone(x)
+const roleOf = (n: string) => STAFF.find((s) => s.name === n)?.title || ''
+const h = (at: string, by: string, act: string, more: Partial<RecordHistoryItem> = {}): RecordHistoryItem => ({
+  at: `2026-${at}:00`,
+  by,
+  role: roleOf(by),
+  act,
+  ...more,
+})
+const mark = (k: string, at: Partial<Mark>, text: string): Mark => ({ k, ...at, text })
+
+const rooms = (over: Record<number, Record<string, string>> = {}) =>
+  Object.fromEntries(
+    Array.from({ length: 9 }, (_, i) => [
+      i,
+      { lighter: '✓', knife: '✓', scissors: '✓', cleaner: '✓', rope: '✓', needle: '✓', ...over[i] },
+    ]),
+  )
+
+/** 沒有特別準備內容的紀錄，用欄位設定湊一份看得懂的 */
+function sample(no: string, date: string, by: string): RecordData {
+  const one = (fd: { type?: string; options?: string[]; auto?: string; label?: string }): unknown =>
+    fd.auto === 'me'
+      ? by
+      : (({ date, time: '09:00', number: 3, radio: fd.options?.[0], select: fd.options?.[0], checks: fd.options?.slice(0, 1) }) as Record<string, unknown>)[
+          fd.type || ''
+        ] ?? '示範內容'
+  return Object.fromEntries(
+    FORMS[no].schema.sections.flatMap((s) =>
+      s.fields
+        .filter((fd) => !['files', 'note'].includes(fd.type) && !fd.show)
+        .map((fd) => [
+          fd.k,
+          fd.type === 'checklist'
+            ? Object.fromEntries((fd.items || []).map((it) => [it.k, { v: fd.options?.[0] || '正常' }]))
+            : fd.type === 'staff'
+              ? fd.multi
+                ? [by]
+                : by
+              : fd.type === 'table'
+                ? fd.rows
+                  ? Object.fromEntries(fd.rows.map((_, i) => [i, Object.fromEntries((fd.cols || []).filter((c) => c.type === 'select').map((c) => [c.k, c.options?.[0]]))]))
+                  : [{ _id: 'r1', ...Object.fromEntries((fd.cols || []).map((c) => [c.k, one(c)])) }]
+                : one(fd),
+        ]),
+    ),
+  )
+}
+
+let seq = 100
+const rec = (no: string, label: string, status: string, byName: string, history: RecordHistoryItem[], data?: RecordData, base?: RecordData): Rec => {
+  const cycle = META[no][0]
+  const sent = [...history].reverse().find((x) => x.act === '送審')
+  const judged = [...history].reverse().find((x) => /退回$|核可$/.test(x.act || ''))
+  const day = String(sent?.at || `${TODAY} 08:00`).slice(0, 10)
+  return {
+    id: `demo${++seq}`,
+    no,
+    cycle,
+    label,
+    due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '',
+    status,
+    by: PEOPLE.find((p) => p.name === byName)?.id || byName,
+    byName,
+    updated: String(history.at(-1)?.at || `${TODAY} 08:00:00`),
+    submitted: sent?.at,
+    reviewer: judged?.by,
+    reviewed: judged?.at,
+    comment: judged?.msg,
+    history,
+    data: data || sample(no, day, byName),
+    base,
+  }
+}
+
+const badRooms = rooms({ 3: { scissors: '×', memo: '抽屜有一把剪刀，已交護理站保管' } })
+const seedRecs = (): Rec[] => [
+  // 被退回：檢查表的一項加一個欄位
+  rec('10', '2026-12', '退回', '王小明', [
+    h('12-20 16:20', '王小明', '送審'),
+    h('12-21 09:15', '陳主任', '退回', {
+      marks: [
+        mark('items', { item: 'ext' }, '勾了異常，但沒有寫原因，請補上。'),
+        mark('date', {}, '請填實際檢查的日期，不是送出的日期。'),
+      ],
+    }),
+  ], { date: '2026-12-20', who: '王小明', items: { ac: { v: '正常' }, heater: { v: '正常' }, cooker: { v: '正常' }, ext: { v: '異常' }, gas: { v: '正常' } } }),
+  // 改過再送審：等王小明審
+  rec('9', '2026-12', '送審', '李小華', [
+    h('12-20 09:10', '李小華', '送審'),
+    h('12-20 14:30', '王小明', '退回', { marks: [mark('rooms', { row: 3 }, '剪刀打了 ×，請在備註寫怎麼處理。')] }),
+    h('12-21 16:40', '李小華', '送審', {
+      msg: '已經問過住民，剪刀收到護理站了。',
+      diffs: ['草莓房，備註：「（空）」→「抽屜有一把剪刀，已交護理站保管」', '異常處理紀錄：「待處理」→「已向住民說明並代為保管，下週再確認一次。」'],
+    }),
+  ], { date: '2026-12-21', who: '李小華', rooms: badRooms, result: '有異常', handle: '已向住民說明並代為保管，下週再確認一次。' },
+  { date: '2026-12-21', who: '李小華', rooms: rooms({ 3: { scissors: '×' } }), result: '有異常', handle: '待處理' }),
+  rec('183', '2026-12-21', '送審', '張美玲', [h('12-21 17:05', '張美玲', '送審')], {
+    date: '2026-12-21',
+    who: '張美玲',
+    rows: [
+      { _id: 'a1', resident: '示範住民甲', item: '腳踏器', memo: '10 分鐘' },
+      { _id: 'a2', resident: '示範住民乙', item: '象棋' },
+    ],
+  }),
+  rec('226', '2026-H2', '草稿', '王小明', [], { date: '2026-12-18', shift: '夜間', from: '19:00', staff: ['王小明', '林護理師'] }),
+  rec('9', '2026-11', '核可', '王小明', [
+    h('11-24 10:05', '王小明', '送審'),
+    h('11-24 15:20', '陳主任', '退回', { marks: [mark('rooms', { row: 6 }, '縫紉針是哪一位住民的？請寫在備註。')] }),
+    h('11-24 15:48', '陳主任', '留言', { msg: '不急，這週補好就可以。' }),
+    h('11-25 08:40', '王小明', '送審', { msg: '已補上。', diffs: ['橘子房，備註：「（空）」→「縫扣子用，已交護理站保管」'] }),
+    h('11-25 09:30', '陳主任', '核可', { msg: '謝謝，寫得很清楚。' }),
+  ], { date: '2026-11-24', who: '王小明', rooms: rooms({ 6: { needle: '×', memo: '縫扣子用，已交護理站保管' } }), result: '有異常', handle: '已交護理站保管，要用時再借。' }),
+  ...[
+    ['173', TODAY, '李小華', '12-22 09:20', '12-22 10:05'],
+    ['174', '2026', '李小華', '12-02 11:00', '12-03 09:10'],
+    ['199', '2026-12-20', '王小明', '12-20 16:00', '12-21 09:00'],
+    ['199', '2026-12-19', '王小明', '12-19 16:10', '12-20 09:00'],
+    ['199', '2026-12-18', '張美玲', '12-18 16:05', '12-19 08:50'],
+    ['117', '2026-11', '王小明', '11-27 14:10', '11-28 10:20'],
+    ['10', '2026-11', '王小明', '11-20 11:00', '11-20 16:45'],
+    ['55', '2026-12-10', '李小華', '12-10 15:00', '12-11 09:30'],
+    ['223', '2026-07-08', '王小明', '07-08 15:00', '07-09 09:00'],
+  ].map(([no, label, by, a, b]) => rec(no, label, '核可', by, [h(a, by, '送審'), h(b, '陳主任', '核可')])),
+]
+let recs = seedRecs()
+let grants: Grants = defaultGrants()
+
+const stamp = () => `${TODAY} ${new Date().toTimeString().slice(0, 8)}`
+const fail = (code: string): never => {
+  throw new Error(code)
+}
+const meta = (r: Rec) => {
+  const { data: _d, base: _b, ...m } = r
+  return { name: FORMS[r.no].name, ...clone(m) }
+}
+const find = (id: string) => recs.find((r) => r.id === id) || fail('no_rec')
+const formInfo = (no: string) => {
+  const [cycle, item, fill, review] = META[no]
+  return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true }
+}
+const canReview = (r: Rec) => r.status === '送審' && r.byName !== me.name && (META[r.no][3].includes(me.name) || me.level >= 3)
+const queue = () => recs.filter(canReview)
+
+/** 退回當下的內容要留著，重新送審時才比對得出改了哪裡 */
+function openRecord(q: { id?: string; no?: string; cycle?: string; label?: string; pa?: string; isNew?: boolean }) {
+  const no = q.id ? find(q.id).no : String(q.no)
+  if (!FORMS[no]) fail('no_form')
+  const cycle = META[no][0]
+  const label = q.label || q.pa || (EVENT.has(cycle) ? '' : periodsOf(cycle)[0][0])
+  const r = q.id ? find(q.id) : EVENT.has(cycle) ? undefined : recs.find((x) => x.no === no && x.label === label)
+  const info = formInfo(no)
+  const fill = info.mine || me.level >= 3
+  const own = r?.by === me.id
+  const open = !r || ['草稿', '退回', ''].includes(r.status)
+  const prev = recs.find((x) => x.no === no && x.id !== r?.id && x.status === '核可' && x.label < (r?.label || label || '9'))
+  return {
+    form: info,
+    schema: FORMS[no].schema,
+    staff: STAFF.filter((s) => s.on !== false),
+    rec: r ? meta(r) : { id: '', no, cycle, label, due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '', status: '' },
+    data: clone(r?.data || {}),
+    base: r?.base ? clone(r.base) : r?.status === '退回' ? clone(r.data) : null,
+    prev: prev ? { label: prev.label, by: prev.byName, data: clone(prev.data) } : null,
+    can: {
+      edit: fill && (open ? !r || own || me.level >= 5 : own && r!.status === '送審'),
+      review: !!r && canReview(r),
+      coedit: !!r && canReview(r),
+      comment: !!r && (own || canReview(r) || me.level >= 3),
+      del: !!r && own && r.status !== '核可',
+      export: !!r,
+    },
+  }
+}
+
+const show = (v: unknown) => (v == null || v === '' ? '（空）' : Array.isArray(v) ? v.join('、') : String(v))
+function diffText(schema: FormSchema, a: RecordData, b: RecordData): string[] {
+  const out: string[] = []
+  const add = (label: string, x: unknown, y: unknown) => show(x) !== show(y) && out.push(`${label}：「${show(x)}」→「${show(y)}」`)
+  type Cells = Record<string, Record<string, unknown>>
+  schema.sections.forEach((s) =>
+    s.fields.forEach((fd) => {
+      const p = (a[fd.k] || {}) as Cells
+      const q = (b[fd.k] || {}) as Cells
+      if (fd.type === 'checklist') fd.items?.forEach((it) => add(it.g || it.label, [p[it.k]?.v, p[it.k]?.note].filter(Boolean).join('，'), [q[it.k]?.v, q[it.k]?.note].filter(Boolean).join('，')))
+      else if (fd.type === 'table')
+        Array.from({ length: Math.max(fd.rows?.length || 0, Object.keys(p).length, Object.keys(q).length) }).forEach((_, i) =>
+          fd.cols?.forEach((c) => add(`${fd.rows?.[i] || `第 ${i + 1} 筆`}，${c.label}`, p[i]?.[c.k], q[i]?.[c.k])),
+        )
+      else if (fd.type !== 'files') add(fd.label, a[fd.k], b[fd.k])
+    }),
+  )
+  return out
+}
+
+interface SaveIn {
+  id?: string
+  no: string
+  cycle?: string
+  label?: string
+  data: RecordData
+  action: string
+  editNote?: string
+}
+function saveRecord(o: SaveIn) {
+  const submit = o.action === 'submit'
+  const schema = FORMS[o.no].schema
+  const data = clone(o.data)
+  schema.sections.forEach((s) =>
+    s.fields.forEach((fd) => {
+      const v = data[fd.k]
+      if (fd.type === 'table' && Array.isArray(v)) v.forEach((r) => (r._id ||= `n${++seq}`))
+    }),
+  )
+  let r = o.id ? find(o.id) : undefined
+  if (!r) {
+    r = rec(o.no, o.label || TODAY, '草稿', me.name, [], data)
+    recs.unshift(r)
+  }
+  const old = r.data
+  const add = (act: string, diffs?: string[]) =>
+    r!.history.push({ at: stamp(), by: me.name, role: me.title, act, msg: o.editNote, diffs: diffs?.length ? diffs : undefined })
+  if (o.action === 'draft' && r.status === '退回') r.base ||= clone(old)
+  if (submit) {
+    const back = r.history.some((x) => x.act === '退回')
+    if (r.status === '退回') r.base = clone(old)
+    add('送審', back && r.base ? diffText(schema, r.base, data) : undefined)
+    r.status = '送審'
+    r.submitted = stamp()
+  } else if (o.action === 'coedit') add('代修', diffText(schema, old, data))
+  else if (r.status === '退回') r.status = '草稿'
+  r.data = data
+  r.updated = stamp()
+  return openRecord({ id: r.id })
+}
+
+function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks?: Mark[]) {
+  const r = find(id)
+  if (ok !== 'comment') {
+    if (!canReview(r)) fail('forbidden')
+    r.status = ok ? '核可' : '退回'
+    r.reviewer = me.name
+    r.reviewed = stamp()
+    r.comment = comment
+    if (!ok) r.base = clone(r.data)
+  }
+  r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks })
+  r.updated = stamp()
+  return openRecord({ id })
+}
+
+const daysLeft = (due: string) => Math.round((Date.parse(due) - Date.parse(TODAY)) / 86_400_000)
+function myTodo() {
+  const out: Record<string, unknown[]> = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] }
+  Object.keys(META).forEach((no) => {
+    const f = formInfo(no)
+    if (!f.mine) return
+    const cycle = f.cycles[0]
+    if (f.event) return out.events.push({ no, name: f.name, cycle, item: f.item })
+    periodsOf(cycle)
+      .slice(0, 2)
+      .forEach(([label, due], i) => {
+        const r = recs.find((x) => x.no === no && x.label === label)
+        // 退回的只給原本填的人改
+        if (r && (r.status === '退回' ? r.by !== me.id : r.status !== '草稿')) return
+        // 上一期只留「環境清潔」這張當逾期的例子
+        if (i && no !== '199') return
+        const card: Record<string, unknown> = { no, name: f.name, item: f.item, cycle, label, pa: label, due, status: r?.status || '', id: r?.id, days: daysLeft(due) }
+        const back = [...(r?.history || [])].reverse().find((x) => x.act === '退回')
+        if (back && r?.status !== '草稿') {
+          const m = back.marks?.[0]
+          const fd = FORMS[no].schema.sections.flatMap((s) => s.fields).find((x) => x.k === m?.k)
+          const label1 = fd?.items?.find((x) => x.k === m?.item)
+          out.back.push({
+            ...card,
+            reviewer: back.by,
+            comment: back.msg,
+            markCount: back.marks?.length || 0,
+            firstMark: m && { label: label1?.g || label1?.label || (m.row != null ? fd?.rows?.[Number(m.row)] : '') || fd?.label || '', text: m.text },
+          })
+        } else out[daysLeft(due) < 0 ? 'overdue' : daysLeft(due) === 0 ? 'today' : daysLeft(due) <= 7 ? 'soon' : 'later'].push(card)
+      })
+  })
+  return { ...out, reviews: queue().length }
+}
+
+function openForm(no: string) {
+  if (!FORMS[no]) fail('no_form')
+  const f = formInfo(no)
+  const mine = recs.filter((r) => r.no === no)
+  return {
+    form: { ...f, monthExport: false },
+    canFill: f.mine || me.level >= 3,
+    periods: f.event
+      ? []
+      : periodsOf(f.cycles[0]).map(([label, due]) => {
+          const r = mine.find((x) => x.label === label)
+          return { cycle: f.cycles[0], label, due, pa: label, status: r?.status || '', id: r?.id, by: r?.byName, late: due < TODAY && !['送審', '核可'].includes(r?.status || '') && no === '199' }
+        }),
+    records: f.event ? mine.map(meta) : [],
+  }
+}
+
+function overview() {
+  const rows = Object.keys(META).map((no) => {
+    const f = formInfo(no)
+    const [label] = periodsOf(f.cycles[0])[0]
+    const r = recs.find((x) => x.no === no && x.label === label)
+    const late = no === '199' && !recs.some((x) => x.no === '199' && x.label === '2026-12-21') ? 1 : 0
+    return { ...f, count: recs.filter((x) => x.no === no).length, cur: f.event ? [] : [{ label, status: r?.status || '' }], late }
+  })
+  return { rows, tot: { forms: rows.length, done: 0, late: 0, unassigned: 0, review: 0 } }
+}
+
+/* ---------- 管理頁只給看，不能存 ---------- */
+const staffList = (): StaffMember[] =>
+  STAFF.map((s, i) => ({ row: i + 2, campus: '民雄', dept: '護理組', id: `demo${i}`, role: '填寫者', titles: s.title, email: '', on: true, hasPw: true, last: '', ...s }))
+/** 幾張表故意缺東西，才看得到提醒的樣子 */
+const config = () => [
+  ...Object.keys(META).map((no) => {
+    const f = formInfo(no)
+    const tpl = Number(no) < 100 ? `${f.name}.docx` : ''
+    return { ...f, sup: '主任', hasSchema: true, ready: no !== '134', fmt: 'PDF', assign: no === '170' ? null : { fill: f.assignees.join('、'), review: '' }, assignees: no === '170' ? [] : f.assignees, tpl, tplName: tpl }
+  }),
+  ...[
+    ['201', 'A7', '示範：滅火器自主檢查表', true],
+    ['202', 'B3', '示範：凱琳已經有的表', false],
+  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '' })),
+]
+const ADMIN: Record<string, (...a: never[]) => unknown> = {
+  listAccounts: staffList,
+  listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構' }),
+  listDuties: () => ({
+    duties: Object.entries({ 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
+    staff: staffList(),
+  }),
+  listFormConfig: config,
+  getFormSchema: (no: string) => ({ no, name: FORMS[no]?.name || no, hasRecords: !!FORMS[no], hasCustom: true, ready: true, schema: clone(FORMS[no]?.schema || { sections: [] }), builtInPresets: [] }),
+  getFieldRules: (no: string) => ({
+    name: FORMS[no].name,
+    fields: FORMS[no].schema.sections.flatMap((s) => s.fields.map((fd) => ({ k: fd.k, label: fd.label, section: s.title, type: fd.type || 'text', rules: { req: fd.req } }))),
+  }),
+  getSettings: () => ({
+    values: { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否' },
+    notes: {},
+    quota: 100,
+    trigger: true,
+  }),
+  getLog: () => [
+    [`${TODAY} 09:20:11`, 'lee', '李小華', '送審', '提供感官刺激及認知功能訓練紀錄 2026-12-22', ''],
+    ['2026-12-21 16:40:02', 'lee', '李小華', '送審', '住民危險物品保管定期檢查表 2026-12', ''],
+    ['2026-12-21 09:15:33', 'chen', '陳主任', '退回', '常用電器設備及瓦斯管路定期檢查表 2026-12', ''],
+  ],
+}
+
+const API: Record<string, (...a: never[]) => unknown> = {
+  ...ADMIN,
+  login: () => session(),
+  firstLogin: () => session(),
+  changePassword: () => ({ token: me.id }),
+  boot: () => ({
+    who: { id: me.id, name: me.name, role: me.role, level: me.level, titles: [me.title] },
+    org: '雙福寶佛門老人長期照顧機構',
+    opts: { tickAll: true },
+    can: { review: me.level >= 2, overview: me.level >= 3, admin: me.level >= 5 },
+    today: TODAY,
+    aliases: {},
+    todo: myTodo(),
+    features: { flow: true, perms: false, myRecords: true },
+  }),
+  myTodo,
+  listForms: () => Object.keys(META).map(formInfo),
+  openForm,
+  openRecord,
+  saveRecord,
+  reviewRecord,
+  reviewQueue: () => queue().map(meta),
+  reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
+  overview,
+  myRecords: () => recs.filter((r) => r.by === me.id && r.status !== '草稿').map(meta),
+  deleteRecord: (id: string) => {
+    recs = recs.filter((r) => r.id !== id)
+  },
+  uploadFile: ({ name }: { name: string }) => ({ name, url: '#demo-file' }),
+  exportRecord: () => fail('rule_bad:示範版不會真的輸出檔案。'),
+  getPerms: () => ({ grants, people: {} }),
+}
+
+export const session = () => ({ token: me.id, id: me.id, name: me.name, role: me.role, level: me.level })
+
+export async function handle(fn: string, args: unknown[]): Promise<{ res?: unknown; err?: string }> {
+  await new Promise((r) => setTimeout(r, 120))
+  try {
+    if (!API[fn]) fail('rule_bad:示範版只能看，這裡的設定不會存。')
+    return { res: clone(API[fn](...(args as never[])) ?? null) }
+  } catch (e) {
+    return { err: String((e as Error).message) }
+  }
+}

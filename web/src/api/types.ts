@@ -23,7 +23,7 @@ export interface BootData {
     name: string
     role: string
     level: number
-    titles: string
+    titles?: string[]
   }
   org: string
   opts: BootOpts
@@ -35,6 +35,25 @@ export interface BootData {
   today: string
   aliases: Record<string, string>
   todo?: TodoData
+  /** 新版後端才有的功能；沒給就當作還沒接上，畫面走原本的做法 */
+  features?: Features
+}
+
+export interface Features {
+  /** 退回時可以標出位置、openRecord 會給退回當下的內容（base） */
+  flow?: boolean
+  /** 細分的職位權限可以讀寫 */
+  perms?: boolean
+  /** 有 myRecords（我送出過的紀錄） */
+  myRecords?: boolean
+}
+
+/** 退回時標的位置：欄位、檢查表的一項，或表格的一列（固定列用列號，可加列的用那一列的 _id） */
+export interface Mark {
+  k: string
+  item?: string
+  row?: number | string
+  text: string
 }
 
 export interface TodoCardItem {
@@ -49,7 +68,12 @@ export interface TodoCardItem {
   summary?: string
   id?: string
   pa?: string
-  group?: boolean
+  group?: boolean | string[]
+  /** 以下只有被退回的卡片才有，新版後端提供 */
+  reviewer?: string
+  comment?: string
+  markCount?: number
+  firstMark?: { label: string; text: string }
 }
 
 export interface TodoData {
@@ -110,6 +134,7 @@ export interface RecordHistoryItem {
   act?: string
   msg?: string
   diffs?: string[]
+  marks?: Mark[]
 }
 
 export interface OpenRecordData {
@@ -118,6 +143,8 @@ export interface OpenRecordData {
     name: string
     event?: boolean
     item?: string
+    cycles?: string[]
+    reviewers?: string[]
   }
   rec: {
     id?: string
@@ -137,6 +164,8 @@ export interface OpenRecordData {
   }
   schema: FormSchema
   data: RecordData
+  /** 最近一次退回當下的內容，用來比對這次改了哪裡；新版後端提供 */
+  base?: RecordData | null
   staff: { name: string; title: string }[]
   can: {
     edit: boolean
@@ -164,6 +193,17 @@ export interface ReviewItem {
   reviewer?: string
   reviewed?: string
   comment?: string
+  history?: RecordHistoryItem[]
+}
+
+/** 我送出過的紀錄 */
+export interface MyRecordItem {
+  id: string
+  no: string
+  name: string
+  label: string
+  status: string
+  updated?: string
 }
 
 export interface OverviewData {

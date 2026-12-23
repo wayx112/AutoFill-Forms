@@ -4,12 +4,8 @@ import {
   Eye,
   LayoutGrid,
   Plus,
-  Save,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
-  Trash2,
-  X,
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type {
@@ -30,8 +26,10 @@ import {
 } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
+import { Foot } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { FormBuilderModal } from './FormBuilderModal'
+import { FormsPhone } from './FormsPhone'
 
 const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 const CYCLE_OPTS = ['每日', '每週', '每月', '每季', '每半年', '每年', '發生時', '新入住', '退住時', '有需求時']
@@ -212,10 +210,10 @@ function AssigneeUnitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/55 p-3.5">
+    <div className="flex flex-col gap-2 rounded-2xl bg-[var(--card)] p-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[0.9375rem] font-semibold text-[var(--ink)]">{label}</span>
-        <span className="text-[0.75rem] text-[var(--mute)]">{hint}</span>
+        <span className="text-[0.875rem] text-[var(--mute)]">{hint}</span>
       </div>
 
       {/* 已選標籤（單位 + 個別同仁） */}
@@ -223,7 +221,7 @@ function AssigneeUnitPicker({
         {units.map((u) => (
           <span
             key={`u-${u}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.8125rem] font-semibold text-[var(--accent)]"
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--accent)]"
           >
             單位：{u}
             <button
@@ -239,7 +237,7 @@ function AssigneeUnitPicker({
         {people.map((p) => (
           <span
             key={`p-${p}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.8125rem] font-semibold text-[var(--ok)]"
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--ok)]"
           >
             指定：{staffLabel(p)}
             <button
@@ -253,7 +251,7 @@ function AssigneeUnitPicker({
           </span>
         ))}
         {units.length === 0 && people.length === 0 && (
-          <span className="text-[0.8125rem] text-[var(--mute)]">尚未選擇單位或指定同仁</span>
+          <span className="text-[0.875rem] text-[var(--mute)]">尚未選擇單位或指定同仁</span>
         )}
       </div>
 
@@ -305,7 +303,7 @@ function AssigneeUnitPicker({
         </div>
       )}
 
-      <div className="text-[0.8125rem] text-[var(--mute)]">
+      <div className="text-[0.875rem] text-[var(--mute)]">
         實際名單：
         {previewNames.length ? (
           <span className="font-semibold text-[var(--ink)]">{previewNames.join('、')}</span>
@@ -319,7 +317,16 @@ function AssigneeUnitPicker({
   )
 }
 
-export function AdminFormsTab({ today }: { today: string }) {
+/** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
+export function AdminFormsTab({
+  today,
+  adding,
+  onAdded,
+}: {
+  today: string
+  adding: boolean
+  onAdded: () => void
+}) {
   const qc = useQueryClient()
   const [cov, setCov] = useState(false)
   const [q, setQ] = useState('')
@@ -364,15 +371,17 @@ export function AdminFormsTab({ today }: { today: string }) {
 
   const scope = list.filter((f) => (cov ? !f.sys : f.sys))
   const kw = q.trim().toLowerCase()
-  const rows = scope.filter(
-    (f) =>
-      (!kw ||
-        [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' ')]
-          .join(' ')
-          .toLowerCase()
-          .includes(kw)) &&
-      (!tplFilter || (tplFilter === 'yes') === !!f.tpl),
-  )
+  const found = (f: FormConfigItem) =>
+    !kw ||
+    [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' ')]
+      .join(' ')
+      .toLowerCase()
+      .includes(kw)
+  const rows = scope.filter((f) => found(f) && (!tplFilter || (tplFilter === 'yes') === !!f.tpl))
+  const closeAdd = () => {
+    setAddOpen(false)
+    onAdded()
+  }
   const upCount = scope.filter((f) => f.tpl).length
 
   async function handleUploadTemplate(no: string, file: File): Promise<boolean> {
@@ -397,6 +406,7 @@ export function AdminFormsTab({ today }: { today: string }) {
       if (Array.isArray(nextList)) {
         qc.setQueryData(['listFormConfig'], nextList)
         const after = nextList.find((x) => String(x.no) === String(no))
+        setEditing((cur) => (cur && after && cur.no === after.no ? after : cur))
         if (!hadSchema && after?.hasSchema) {
           toast.success('範本已上傳，已自動對應填寫頁格式！')
         } else if (!hadSchema && after && !after.hasSchema) {
@@ -418,154 +428,163 @@ export function AdminFormsTab({ today }: { today: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
-        「未對應」表示負責單位對不到任何同仁；點任一列可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        <ActionPill>
-          <ActionPillBtn
-            variant="primary"
-            defaultOpen
-            icon={<Plus className="size-4" />}
-            label="新增項次"
-            onClick={() => setAddOpen(true)}
-          />
-          <ActionPillBtn
-            pressed={cov}
-            icon={<Eye className="size-4" />}
-            label={cov ? '隱藏凱琳表單' : '看凱琳的表單'}
-            onClick={() => setCov((v) => !v)}
-          />
-        </ActionPill>
-
-        <AdaptiveInput
-          size="md"
-          className="w-full sm:w-64"
-          start={<Search className="size-4 opacity-60" />}
-          placeholder="搜尋表單、人員、項次"
-          value={q}
-          onValueChange={setQ}
-          clearLabel="清除搜尋"
-        />
-
-        <SegmentedTabs
-          ariaLabel="範本篩選"
-          size="sm"
-          value={tplFilter || 'all'}
-          onChange={(v) => setTplFilter(v === 'all' ? '' : v)}
-          options={[
-            { value: 'all', label: '全部範本' },
-            { value: 'yes', label: '已上傳' },
-            { value: 'no', label: '未上傳' },
-          ]}
-        />
-
-        <span className="ml-auto text-[0.875rem] text-[var(--mute)]">
-          範本已上傳 {upCount} ／ 共 {scope.length} 張
-          {rows.length !== scope.length ? `（目前顯示 ${rows.length} 張）` : ''}
-        </span>
+    <div>
+      <div className="m-only">
+        <FormsPhone list={list} found={found} q={q} onQ={setQ} cov={cov} onCov={setCov} onOpen={setEditing} />
+        <p className="note" style={{ marginTop: 16 }}>
+          點一張表可以改負責人、排程、範本和填寫限制。要改填寫頁的欄位，請用電腦。
+        </p>
       </div>
 
-      <div id="fcl" className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-        <table className="w-full border-collapse text-left text-[0.9375rem]">
-          <thead>
-            <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-              <th className="px-4 py-3">表單</th>
-              <th className="px-4 py-3">週期</th>
-              <th className="px-4 py-3">填寫頁</th>
-              <th className="px-4 py-3">填寫人</th>
-              <th className="px-4 py-3">審核人</th>
-              <th className="px-4 py-3 text-right">範本</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--line)]">
-            {rows.map((f) => (
-              <tr
-                key={f.no}
-                onClick={() => setEditing(f)}
-                className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
-              >
-                <td>
-                  <div className="fc-title">
-                    <span className="fc-code">
-                      {f.item ? `${f.item}・${f.no}` : f.no}
-                    </span>
-                    <span className="fc-name" title={f.name}>
-                      {f.name}
-                      {!f.sys && <span className="ml-1 text-[0.8125rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
-                    </span>
-                  </div>
-                </td>
-                <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
-                  <div>{f.cycles.join('、') || '—'}</div>
-                  {f.schedText && <div className="note text-[0.8125rem] text-[var(--mute)]">{f.schedText}</div>}
-                </td>
-                <td>
-                  <StatusPill
-                    status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
-                  />
-                </td>
-                <td>
-                  {f.assignees.length ? (
-                    <div className="names" title={f.assignees.join('、')}>
-                      {f.assignees.map((n) => (
-                        <span key={n} className="nm">
-                          {n}
-                        </span>
-                      ))}
-                      {f.assign?.fill && (
-                        <span className="ml-1 text-[0.75rem] text-[var(--mute)]">（指定）</span>
-                      )}
-                    </div>
-                  ) : (
-                    <StatusPill status="未對應" />
-                  )}
-                </td>
-                <td>
-                  {f.reviewers.length ? (
-                    <div className="names" title={f.reviewers.join('、')}>
-                      {f.reviewers.map((n) => (
-                        <span key={n} className="nm">
-                          {n}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </td>
-                <td
-                  className="tplc text-right"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="tpl-wrap inline-flex items-center justify-end gap-2">
-                    <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
-                    <ActionPill sm autoFold>
-                      <TplUploadBtn
-                        hasTpl={!!f.tpl}
-                        tplHint={f.tpl ? `重新上傳範本（${f.tplName || '已上傳'}）` : '上傳範本'}
-                        formName={f.name}
-                        accept={TPL_ACCEPT}
-                        onUpload={(file) => handleUploadTemplate(f.no, file)}
-                      />
-                      <ActionPillBtn
-                        className="hidden lg:inline-flex"
-                        icon={<LayoutGrid className="size-4" />}
-                        label={f.hasSchema ? '編輯欄位' : '建立填寫頁'}
-                        onClick={() => setBuilderTarget(f)}
-                      />
-                      <ActionPillBtn
-                        icon={<SlidersHorizontal className="size-4" />}
-                        label="設定"
-                        onClick={() => setEditing(f)}
-                      />
-                    </ActionPill>
-                  </div>
-                </td>
+      <div className="w-only flex flex-col gap-4">
+        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
+          「未對應」表示負責單位對不到任何同仁；點任一列可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ActionPill>
+            <ActionPillBtn
+              variant="primary"
+              defaultOpen
+              icon={<Plus className="size-4" />}
+              label="新增項次"
+              onClick={() => setAddOpen(true)}
+            />
+            <ActionPillBtn
+              pressed={cov}
+              icon={<Eye className="size-4" />}
+              label={cov ? '隱藏凱琳表單' : '看凱琳的表單'}
+              onClick={() => setCov((v) => !v)}
+            />
+          </ActionPill>
+
+          <AdaptiveInput
+            size="md"
+            className="w-full sm:w-64"
+            start={<Search className="size-4 opacity-60" />}
+            placeholder="搜尋表單、人員、項次"
+            value={q}
+            onValueChange={setQ}
+            clearLabel="清除搜尋"
+          />
+
+          <SegmentedTabs
+            ariaLabel="範本篩選"
+            size="sm"
+            value={tplFilter || 'all'}
+            onChange={(v) => setTplFilter(v === 'all' ? '' : v)}
+            options={[
+              { value: 'all', label: '全部範本' },
+              { value: 'yes', label: '已上傳' },
+              { value: 'no', label: '未上傳' },
+            ]}
+          />
+
+          <span className="ml-auto text-[0.875rem] text-[var(--mute)]">
+            範本已上傳 {upCount} ／ 共 {scope.length} 張
+            {rows.length !== scope.length ? `（目前顯示 ${rows.length} 張）` : ''}
+          </span>
+        </div>
+
+        <div id="fcl" className="rounded-[1.375rem] bg-[var(--card)]">
+          <table className="w-full border-collapse text-left text-[0.9375rem]">
+            <thead>
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
+                <th className="px-4 py-3">表單</th>
+                <th className="px-4 py-3">週期</th>
+                <th className="px-4 py-3">填寫頁</th>
+                <th className="px-4 py-3">填寫人</th>
+                <th className="px-4 py-3">審核人</th>
+                <th className="px-4 py-3 text-right">範本</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {rows.map((f) => (
+                <tr
+                  key={f.no}
+                  onClick={() => setEditing(f)}
+                  className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
+                >
+                  <td>
+                    <div className="fc-title">
+                      <span className="fc-code">
+                        {f.item ? `${f.item}・${f.no}` : f.no}
+                      </span>
+                      <span className="fc-name" title={f.name}>
+                        {f.name}
+                        {!f.sys && <span className="ml-1 text-[0.875rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
+                      </span>
+                    </div>
+                  </td>
+                  <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
+                    <div>{f.cycles.join('、') || '—'}</div>
+                    {f.schedText && <div className="note text-[0.875rem] text-[var(--mute)]">{f.schedText}</div>}
+                  </td>
+                  <td>
+                    <StatusPill
+                      status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
+                    />
+                  </td>
+                  <td>
+                    {f.assignees.length ? (
+                      <div className="names" title={f.assignees.join('、')}>
+                        {f.assignees.map((n) => (
+                          <span key={n} className="nm">
+                            {n}
+                          </span>
+                        ))}
+                        {f.assign?.fill && (
+                          <span className="ml-1 text-[0.875rem] text-[var(--mute)]">（指定）</span>
+                        )}
+                      </div>
+                    ) : (
+                      <StatusPill status="未對應" />
+                    )}
+                  </td>
+                  <td>
+                    {f.reviewers.length ? (
+                      <div className="names" title={f.reviewers.join('、')}>
+                        {f.reviewers.map((n) => (
+                          <span key={n} className="nm">
+                            {n}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td
+                    className="tplc text-right"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="tpl-wrap inline-flex items-center justify-end gap-2">
+                      <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
+                      <ActionPill sm autoFold>
+                        <TplUploadBtn
+                          hasTpl={!!f.tpl}
+                          tplHint={f.tpl ? `重新上傳範本（${f.tplName || '已上傳'}）` : '上傳範本'}
+                          formName={f.name}
+                          accept={TPL_ACCEPT}
+                          onUpload={(file) => handleUploadTemplate(f.no, file)}
+                        />
+                        <ActionPillBtn
+                          className="hidden lg:inline-flex"
+                          icon={<LayoutGrid className="size-4" />}
+                          label={f.hasSchema ? '編輯欄位' : '建立填寫頁'}
+                          onClick={() => setBuilderTarget(f)}
+                        />
+                        <ActionPillBtn
+                          icon={<SlidersHorizontal className="size-4" />}
+                          label="設定"
+                          onClick={() => setEditing(f)}
+                        />
+                      </ActionPill>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {editing && (
@@ -574,6 +593,7 @@ export function AdminFormsTab({ today }: { today: string }) {
           dutyTitles={dutyTitles}
           staffList={staffQuery.data?.list || []}
           onClose={() => setEditing(null)}
+          onUpload={(file) => handleUploadTemplate(editing.no, file)}
           onOpenRules={() => {
             const target = editing
             setRulesTarget(target)
@@ -600,16 +620,16 @@ export function AdminFormsTab({ today }: { today: string }) {
         />
       )}
 
-      {addOpen && (
+      {(addOpen || adding) && (
         <AddFormItemModal
           dutyTitles={dutyTitles}
           staffList={staffQuery.data?.list || []}
-          onClose={() => setAddOpen(false)}
+          onClose={closeAdd}
           onSaved={(next) => {
             qc.setQueryData(['listFormConfig'], next)
             void qc.invalidateQueries({ queryKey: ['listDuties'] })
             void qc.invalidateQueries({ queryKey: ['listForms'] })
-            setAddOpen(false)
+            closeAdd()
           }}
         />
       )}
@@ -640,6 +660,7 @@ function EditFormConfigModal({
   dutyTitles,
   staffList,
   onClose,
+  onUpload,
   onOpenRules,
   onOpenBuilder,
   onSaved,
@@ -648,6 +669,7 @@ function EditFormConfigModal({
   dutyTitles: string[]
   staffList: StaffMember[]
   onClose: () => void
+  onUpload: (file: File) => Promise<boolean>
   onOpenRules: () => void
   onOpenBuilder: () => void
   onSaved: (next: FormConfigItem[]) => void
@@ -657,6 +679,13 @@ function EditFormConfigModal({
   const [item, setItem] = useState(form.item || '')
   const [cycle, setCycle] = useState((form.cycles || []).join('、'))
   const [ready, setReady] = useState(form.ready)
+  const [had, setHad] = useState(form.hasSchema)
+  const [sending, setSending] = useState(false)
+  // 上傳範本會自動建立填寫頁；這時「開放填寫」要跟著後端，不然存檔會把它關掉
+  if (form.hasSchema !== had) {
+    setHad(form.hasSchema)
+    setReady(form.ready)
+  }
   const [respUnits, setRespUnits] = useState<string[]>(() => parseUnitList(form.resp || ''))
   const [fillPeople, setFillPeople] = useState<string[]>(() => splitToks(form.assign?.fill || ''))
   const [supUnits, setSupUnits] = useState<string[]>(() => parseUnitList(form.sup || ''))
@@ -796,7 +825,7 @@ function EditFormConfigModal({
           <b className="mb-2 block text-[0.9375rem]">自訂排程（留白＝沿用預設週期）</b>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">最初填寫日期</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">最初填寫日期</span>
               <DateTimePicker
                 kind="date"
                 value={scStart}
@@ -805,7 +834,7 @@ function EditFormConfigModal({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">間隔</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">間隔</span>
               <div className="flex gap-2">
                 <input
                   type="number"
@@ -826,7 +855,7 @@ function EditFormConfigModal({
               </div>
             </div>
             <label className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">每月幾號（1–31）</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">每月幾號（1–31）</span>
               <input
                 type="number"
                 min={1}
@@ -838,7 +867,7 @@ function EditFormConfigModal({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">每年月日（月/日）</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">每年月日（月/日）</span>
               <input
                 type="text"
                 value={scMd}
@@ -848,7 +877,32 @@ function EditFormConfigModal({
               />
             </label>
           </div>
-          <p className="mt-2.5 mb-0 text-[0.8125rem] text-[var(--mute)]">{schedPreview}</p>
+          <p className="mt-2.5 mb-0 text-[0.875rem] text-[var(--mute)]">{schedPreview}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] p-3.5">
+          <div className="min-w-0">
+            <b className="block text-[0.9375rem]">範本</b>
+            <span className="text-[0.9375rem] break-all text-[var(--mute)]">
+              {form.tpl ? form.tplName || '已上傳' : '還沒上傳'}
+            </span>
+          </div>
+          <label className="btn" aria-disabled={sending}>
+            {sending ? '上傳中…' : form.tpl ? '重新上傳' : '上傳範本'}
+            <input
+              type="file"
+              accept={TPL_ACCEPT}
+              className="sr-only"
+              disabled={sending}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                setSending(true)
+                void onUpload(file).finally(() => setSending(false))
+              }}
+            />
+          </label>
         </div>
 
         <label className="flex flex-col gap-1">
@@ -864,39 +918,25 @@ function EditFormConfigModal({
 
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
-        <div className="mt-2 flex flex-wrap items-center justify-end border-t border-[var(--line)] pt-4">
-          <ActionPill>
-            <ActionPillBtn
-              variant="danger"
-              disabled={busy}
-              icon={<Trash2 className="size-4" />}
-              label={delConfirm ? '再按一次刪除' : '刪除項次'}
-              onClick={() => void handleDelete()}
-            />
-            <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-            <ActionPillBtn
-              className="hidden lg:inline-flex"
-              icon={<LayoutGrid className="size-4" />}
-              label={form.hasSchema ? '編輯欄位' : '建立填寫頁'}
-              onClick={onOpenBuilder}
-            />
-            {form.hasSchema && (
-              <ActionPillBtn
-                icon={<ShieldCheck className="size-4" />}
-                label="填寫限制"
-                onClick={onOpenRules}
-              />
-            )}
-            <ActionPillBtn
-              type="submit"
-              variant="primary"
-              defaultOpen
-              disabled={busy}
-              icon={<Save className="size-4" />}
-              label={busy ? '儲存中…' : '儲存'}
-            />
-          </ActionPill>
-        </div>
+        <Foot>
+          <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
+            {delConfirm ? '再按一次刪除' : '刪除項次'}
+          </button>
+          {form.hasSchema && (
+            <button type="button" className="btn big" onClick={onOpenRules}>
+              填寫限制
+            </button>
+          )}
+          <button type="button" className="btn big max-lg:hidden!" onClick={onOpenBuilder}>
+            {form.hasSchema ? '編輯欄位' : '建立填寫頁'}
+          </button>
+          <button type="button" className="btn big" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="btn go big" disabled={busy || sending}>
+            {busy ? '儲存中…' : '儲存'}
+          </button>
+        </Foot>
       </form>
     </ModalShell>
   )
@@ -1044,12 +1084,12 @@ function FieldRulesModal({
             return (
               <div
                 key={f.k}
-                className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/55 p-3.5"
+                className="flex flex-col gap-2.5 rounded-2xl bg-[var(--card)] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <b className="text-[0.9375rem] text-[var(--ink)]">{f.label}</b>
-                    <span className="ml-2 text-[0.8125rem] text-[var(--mute)]">{f.section}</span>
+                    <span className="ml-2 text-[0.875rem] text-[var(--mute)]">{f.section}</span>
                   </div>
                   <label className="flex cursor-pointer items-center gap-1.5 text-[0.875rem] font-semibold">
                     <input
@@ -1066,7 +1106,7 @@ function FieldRulesModal({
                   <>
                     <div className="grid grid-cols-2 gap-2.5">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最小值</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最小值</span>
                         <input
                           inputMode="decimal"
                           value={d.min}
@@ -1075,7 +1115,7 @@ function FieldRulesModal({
                         />
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最大值</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最大值</span>
                         <input
                           inputMode="decimal"
                           value={d.max}
@@ -1099,7 +1139,7 @@ function FieldRulesModal({
                 {f.type === 'date' && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[0.8125rem] text-[var(--mute)]">最早可選</span>
+                      <span className="text-[0.875rem] text-[var(--mute)]">最早可選</span>
                       <select
                         value={d.mnMode}
                         onChange={(e) => patchField(f.k, { mnMode: e.target.value })}
@@ -1119,7 +1159,7 @@ function FieldRulesModal({
                       )}
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[0.8125rem] text-[var(--mute)]">最晚可選</span>
+                      <span className="text-[0.875rem] text-[var(--mute)]">最晚可選</span>
                       <select
                         value={d.mxMode}
                         onChange={(e) => patchField(f.k, { mxMode: e.target.value })}
@@ -1143,7 +1183,7 @@ function FieldRulesModal({
 
                 {f.type === 'textarea' && (
                   <label className="flex flex-col gap-1">
-                    <span className="text-[0.8125rem] text-[var(--mute)]">最多字數</span>
+                    <span className="text-[0.875rem] text-[var(--mute)]">最多字數</span>
                     <input
                       inputMode="numeric"
                       value={d.maxLen}
@@ -1166,7 +1206,7 @@ function FieldRulesModal({
                     </label>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">格式</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">格式</span>
                         <select
                           value={d.fmt}
                           onChange={(e) => patchField(f.k, { fmt: e.target.value })}
@@ -1180,7 +1220,7 @@ function FieldRulesModal({
                         </select>
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[0.8125rem] text-[var(--mute)]">最多字數</span>
+                        <span className="text-[0.875rem] text-[var(--mute)]">最多字數</span>
                         <input
                           inputMode="numeric"
                           value={d.maxLen}
@@ -1192,16 +1232,16 @@ function FieldRulesModal({
                     {d.fmt === 'custom' && (
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] text-[var(--mute)]">自訂正規表示式</span>
+                          <span className="text-[0.875rem] text-[var(--mute)]">自訂正規表示式</span>
                           <input
                             value={d.pat}
                             placeholder="例：^[A-Z]\d{3}$"
                             onChange={(e) => patchField(f.k, { pat: e.target.value })}
-                            className="af-input min-h-[2.5rem] font-mono text-[0.8125rem]"
+                            className="af-input min-h-[2.5rem] font-mono text-[0.875rem]"
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="text-[0.8125rem] text-[var(--mute)]">格式錯誤提示</span>
+                          <span className="text-[0.875rem] text-[var(--mute)]">格式錯誤提示</span>
                           <input
                             value={d.pm}
                             onChange={(e) => patchField(f.k, { pm: e.target.value })}
@@ -1218,21 +1258,16 @@ function FieldRulesModal({
 
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
-          <div className="mt-2 flex justify-end border-t border-[var(--line)] pt-4">
-            <ActionPill>
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-              {data && data.fields.length > 0 && (
-                <ActionPillBtn
-                  type="submit"
-                  variant="primary"
-                  defaultOpen
-                  disabled={saving}
-                  icon={<Save className="size-4" />}
-                  label={saving ? '儲存中…' : '儲存限制'}
-                />
-              )}
-            </ActionPill>
-          </div>
+          <Foot>
+            <button type="button" className="btn big" onClick={onClose}>
+              取消
+            </button>
+            {data && data.fields.length > 0 && (
+              <button type="submit" className="btn go big" disabled={saving}>
+                {saving ? '儲存中…' : '儲存限制'}
+              </button>
+            )}
+          </Foot>
         </form>
       )}
     </ModalShell>
@@ -1333,19 +1368,14 @@ function AddFormItemModal({
         />
 
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
-        <div className="mt-2 flex justify-end border-t border-[var(--line)] pt-4">
-          <ActionPill>
-            <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-            <ActionPillBtn
-              type="submit"
-              variant="primary"
-              defaultOpen
-              disabled={busy}
-              icon={<Plus className="size-4" />}
-              label={busy ? '新增中…' : '新增'}
-            />
-          </ActionPill>
-        </div>
+        <Foot>
+          <button type="button" className="btn big" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="btn go big" disabled={busy}>
+            {busy ? '新增中…' : '新增'}
+          </button>
+        </Foot>
       </form>
     </ModalShell>
   )
