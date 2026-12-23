@@ -38,7 +38,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       </>
     )
   }
-  if (!o) return <Loading />
+  if (!o) return <>{head}<Loading /></>
 
   const all = o.rows.filter((r) => r.ready)
   const regular = all.filter((r) => !r.event)

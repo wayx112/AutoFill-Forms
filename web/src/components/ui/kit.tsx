@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { formatError } from '@/api/client'
 import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
@@ -317,14 +317,32 @@ export function Opt({
 }
 
 /* ---------- 載入中、空白、連不上 ---------- */
-export function Loading() {
+/** title＝標題也還沒出來，先留一個標題的位置（home＝標題上面還有日期），載入後內容才不會往下跳 */
+export function Loading({ title, onRetry }: { title?: boolean | 'home'; onRetry?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 8000)
+    return () => clearTimeout(t)
+  }, [])
   useLayoutEffect(() => {
     const el = ref.current
     return () => fadeNext(el)
   }, [])
   return (
     <div ref={ref} role="status" aria-label="載入中">
+      {title === 'home' && <div className="sk s" />}
+      {title && <div className="sk t" />}
+      {slow && (
+        <p className="slow">
+          連線比較慢，還在讀取。
+          {onRetry && (
+            <button type="button" className="btn" onClick={onRetry}>
+              重新整理
+            </button>
+          )}
+        </p>
+      )}
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="sk" />
       ))}

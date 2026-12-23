@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Foot } from '@/components/ui/kit'
+import { Fail, Foot, Loading } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
@@ -336,7 +336,7 @@ export function AdminFormsTab({
   const [builderTarget, setBuilderTarget] = useState<FormConfigItem | null>(null)
   const [addOpen, setAddOpen] = useState(false)
 
-  const { data: list, isLoading } = useQuery({
+  const { data: list, error, refetch } = useQuery({
     queryKey: ['listFormConfig'],
     queryFn: () => apiCall<FormConfigItem[]>('listFormConfig'),
   })
@@ -367,7 +367,7 @@ export function AdminFormsTab({
     return out
   }, [dutiesQuery.data, staffQuery.data])
 
-  if (isLoading || !list) return <PageSkeleton />
+  if (!list) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
 
   const scope = list.filter((f) => (cov ? !f.sys : f.sys))
   const kw = q.trim().toLowerCase()

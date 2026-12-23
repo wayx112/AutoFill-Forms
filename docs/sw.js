@@ -25,9 +25,11 @@ self.addEventListener('fetch', (event) => {
         if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
+          return res;
         }
-        return res;
+        // 剛更新版本時舊程式檔已經不在伺服器上：這台裝置有留就先用留著的
+        return caches.match(req).then((hit) => hit || res);
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html'))),
+      .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))),
   );
 });

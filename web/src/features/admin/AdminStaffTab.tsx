@@ -3,11 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Search } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { FirstCodeResult, StaffMember, StaffPageData } from '@/api/types'
-import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton } from '@/components/ui/Adaptive'
+import { ActionBtn, AdaptiveInput, ModalShell } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
-import { Foot } from '@/components/ui/kit'
+import { Fail, Foot, Loading } from '@/components/ui/kit'
 import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
@@ -25,7 +25,7 @@ export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: (
   const [codeModal, setCodeModal] = useState<{ fc: FirstCodeResult; head?: string } | null>(null)
   const [copyDone, setCopyDone] = useState(0)
 
-  const { data: pg, isLoading } = useQuery({
+  const { data: pg, error, refetch } = useQuery({
     queryKey: ['listStaffPage'],
     queryFn: () => apiCall<StaffPageData>('listStaffPage'),
   })
@@ -35,7 +35,7 @@ export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: (
     return [...new Set(['管理員', ...list.map((a) => a.dept).filter(Boolean)])]
   }, [pg?.list])
 
-  if (isLoading || !pg) return <PageSkeleton />
+  if (!pg) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
 
   const list = pg.list
   const camps = pg.campuses || []

@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, getSession, registerReloginHandler } from '@/api/client'
+import { apiCall, getFrame, getSession, registerReloginHandler, saveFrame } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
 import { Shell } from '@/components/layout/Shell'
-import { Fail, Loading, type NavName } from '@/components/ui/kit'
+import { Fail, Loading, useFocusPage, type NavName } from '@/components/ui/kit'
 import { Toaster } from '@/components/ui/toast'
 import { LoginView } from '@/features/auth/LoginView'
 import { TodoView } from '@/features/todo/TodoView'
 import { FormsView } from '@/features/forms/FormsView'
 import { FormDetailView } from '@/features/forms/FormDetailView'
-import { RecordView, type RecordQueryTarget } from '@/features/record/RecordView'
+import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/RecordView'
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
@@ -67,9 +67,12 @@ export default function App() {
 
   useEffect(() => {
     if (!boot) return
+    saveFrame(boot)
     document.body.classList.toggle('roomy', !!boot.opts?.roomy)
     if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
   }, [boot])
+  // 直接打開填寫頁時，手機的底部選單一開始就收起來，不會先出現又不見
+  useFocusPage(!!session && !boot && ['fill', 'new', 'rec'].includes(route.split('/')[0]))
 
   if (!session) {
     return (
@@ -119,7 +122,7 @@ export default function App() {
           boot={b}
           sub={parts[1]}
           onNavigate={navigate}
-          onBack={goBack}
+          onBack={(to) => goBack(to, true)}
           onOptsChanged={() => void bootQuery.refetch()}
         />
       )
@@ -129,36 +132,33 @@ export default function App() {
 
   return (
     <>
-      {boot ? (
-        <Shell
-          boot={boot}
-          current={current}
-          reviewCount={reviewCount}
-          offline={offline}
-          onNavigate={navigate}
-          onLogout={() => {
-            qc.clear()
-            setSessionState(null)
-          }}
-        >
-          <div
-            key={['review', 'forms'].includes(head) ? head : route}
-            className="af-enter wrap"
-          >
-            {page(boot)}
-          </div>
-        </Shell>
-      ) : (
-        <div className="main">
-          <div className="wrap">
-            {bootQuery.error ? (
-              <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
-            ) : (
-              <Loading />
-            )}
-          </div>
+      <Shell
+        boot={boot || getFrame(session)}
+        current={current}
+        sub={head === 'admin' ? parts[1] : undefined}
+        reviewCount={reviewCount}
+        offline={offline}
+        onNavigate={navigate}
+        onLogout={() => {
+          qc.clear()
+          setSessionState(null)
+        }}
+      >
+        <div key={['review', 'forms'].includes(head) ? head : route} className="af-enter wrap">
+          {boot ? (
+            page(boot)
+          ) : bootQuery.error ? (
+            <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
+          ) : (
+            <>
+              {(inner || (current === 'admin' && parts[1])) && (
+                <BackBar label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
+              )}
+              <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
+            </>
+          )}
         </div>
-      )}
+      </Shell>
 
       {reloginResolver && (
         <LoginView
