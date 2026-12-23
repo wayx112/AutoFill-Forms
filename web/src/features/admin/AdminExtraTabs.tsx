@@ -108,7 +108,7 @@ export function AdminDutiesTab() {
             key={d.title}
             type="button"
             onClick={() => setEditing(d)}
-            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 text-left shadow-sm transition hover:shadow-md ${
+            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 text-left transition hover:bg-[var(--hover)] ${
               !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
             }`}
           >
@@ -411,7 +411,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       {BOOL_GROUPS.map((grp) => (
         <section
           key={grp.title}
-          className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+          className="rounded-[1.375rem] bg-[var(--card)] p-5"
         >
           <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">{grp.title}</h3>
           {grp.desc && <p className="m-0 mb-3 text-[0.875rem] text-[var(--mute)]">{grp.desc}</p>}
@@ -433,7 +433,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                           type="button"
                           onClick={() => void toggleOpt(k, o)}
                           className={`min-h-[2.375rem] min-w-[3.25rem] cursor-pointer rounded-full border-0 text-[0.875rem] font-semibold ${
-                            active ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'bg-transparent text-[var(--mute)]'
+                            active ? 'bg-[var(--segsel)] text-[var(--ink)] shadow-sm' : 'bg-transparent text-[var(--mute)]'
                           }`}
                         >
                           {o}
@@ -449,7 +449,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       ))}
 
       {/* 職位審核層級表 */}
-      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+      <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
         <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">職位審核層級表</h3>
         <p className="m-0 mb-4 text-[0.875rem] text-[var(--mute)]">
           職級越高權限越大；高階主管代審或代修時，系統都會自動記入表單底部的審核與修改紀錄。
@@ -480,7 +480,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         </div>
       </section>
 
-      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+      <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
         <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">通知與排程</h3>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -637,7 +637,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
 
       <form
         onSubmit={saveAllValues}
-        className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+        className="rounded-[1.375rem] bg-[var(--card)] p-5"
       >
         <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">機構與資料夾設定值</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -815,7 +815,7 @@ export function AdminLogTab() {
         </select>
       </div>
 
-      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)]">
+      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] bg-[var(--card)]">
         {rows.map((r, i) => {
           const open = expanded === i
           const detail = humanLogDetail(r[5] || '')

@@ -502,7 +502,7 @@ export function FormBuilderModal({
                     className={`rounded-2xl border p-2.5 ${
                       si === selSec
                         ? 'border-[var(--accent)] bg-[var(--lime)]/30'
-                        : 'border-[var(--line)] bg-[var(--bg)]'
+                        : 'border-[var(--line)] bg-[var(--card)]'
                     }`}
                   >
                     <div className="mb-1.5 flex items-center gap-1">
@@ -560,7 +560,7 @@ export function FormBuilderModal({
                           >
                             <span className={`min-w-0 flex-1 truncate font-medium ${fd.off ? 'line-through opacity-60' : ''}`}>
                               {fd.label || fd.k}
-                              {fd.req && <span className="ml-0.5 text-[var(--coral)]">*</span>}
+                              {fd.req && <span className={`ml-0.5 ${active ? '' : 'text-[var(--coral)]'}`}>*</span>}
                               {fd.off && <span className="ml-1.5 text-[0.875rem] no-underline opacity-80">（已停用）</span>}
                             </span>
                             <button
@@ -595,7 +595,7 @@ export function FormBuilderModal({
                                     e.stopPropagation()
                                     restoreField(si, fi)
                                   }}
-                                  className="shrink-0 rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)]"
+                                  className={`shrink-0 rounded-full border-0 px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)] ${active ? 'bg-[var(--card)]' : 'bg-[var(--fill)]'}`}
                                 >
                                   復原
                                 </button>
@@ -619,7 +619,7 @@ export function FormBuilderModal({
                                   e.stopPropagation()
                                   disableField(si, fi)
                                 }}
-                                className="shrink-0 rounded-full border-0 bg-[var(--fill)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)]"
+                                className={`shrink-0 rounded-full border-0 px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)] hover:bg-[var(--soft)] ${active ? 'bg-[var(--card)]' : 'bg-[var(--fill)]'}`}
                               >
                                 停用
                               </button>
@@ -643,7 +643,7 @@ export function FormBuilderModal({
                       key={t}
                       type="button"
                       onClick={() => addField(t)}
-                      className="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[0.875rem] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--lime)]"
+                      className="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--card)] px-2 py-0.5 text-[0.875rem] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--lime)]"
                     >
                       ＋{FIELD_TYPE_LABELS[t].split('（')[0]}
                     </button>
@@ -773,7 +773,7 @@ export function FormBuilderModal({
                       onClick={() => setRightTab(tab.k)}
                       className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1.5 text-[0.875rem] font-semibold transition ${
                         active
-                          ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm'
+                          ? 'bg-[var(--segsel)] text-[var(--ink)] shadow-sm'
                           : 'bg-transparent text-[var(--mute)] hover:text-[var(--ink)]'
                       }`}
                     >
@@ -786,7 +786,7 @@ export function FormBuilderModal({
 
               {rightTab === 'props' && (
                 <>
-                  <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5 text-[0.875rem]">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-2.5 text-[0.875rem]">
                     <input
                       type="checkbox"
                       checked={!!schema.monthExport}
@@ -873,7 +873,7 @@ export function FormBuilderModal({
                         </span>
                       </label>
 
-                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-2.5">
+                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-2.5">
                         <label className="flex cursor-pointer items-start gap-2 text-[0.875rem]">
                           <input
                             type="checkbox"
@@ -946,7 +946,7 @@ export function FormBuilderModal({
                       )}
 
                       {currentField.type === 'number' && (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                           <span className="text-[0.875rem] font-semibold text-[var(--ink)]">
                             數字單位與範圍限制（留白＝不限制）
                           </span>
@@ -1007,7 +1007,7 @@ export function FormBuilderModal({
                       )}
 
                       {currentField.type === 'date' && (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                           <span className="text-[0.875rem] font-semibold text-[var(--ink)]">
                             可選日期範圍（留白＝不限制）
                           </span>
@@ -1090,7 +1090,7 @@ export function FormBuilderModal({
                       {(!currentField.type ||
                         currentField.type === 'text' ||
                         currentField.type === 'textarea') && (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                           <span className="text-[0.875rem] font-semibold text-[var(--ink)]">
                             文字長度與格式限制（留白＝不限制）
                           </span>
@@ -1239,7 +1239,7 @@ export function FormBuilderModal({
                       )}
 
                       {currentField.type === 'checklist' && (
-                        <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                           <label className="flex flex-col gap-1">
                             <span className="text-[0.875rem] font-semibold">選到哪個值時必須補充說明</span>
                             <input
@@ -1373,7 +1373,7 @@ export function FormBuilderModal({
                       )}
 
                       {currentField.type === 'table' && (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                           <div className="flex items-center justify-between">
                             <span className="text-[0.875rem] font-semibold">
                               表格各欄設定（共 {currentField.cols?.length || 0} 欄）
@@ -1561,7 +1561,7 @@ export function FormBuilderModal({
                       )}
 
                       {/* 條件顯示 */}
-                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3">
                         <label className="flex flex-col gap-1">
                           <span className="text-[0.875rem] font-semibold text-[var(--ink)]">
                             條件顯示（連動其他題目）
@@ -1626,7 +1626,7 @@ export function FormBuilderModal({
 
               {rightTab === 'tokens' && (
                 <div className="flex flex-col gap-2">
-                  <p className="m-0 rounded-xl bg-[var(--bg)] p-2.5 text-[0.875rem] leading-relaxed text-[var(--mute)]">
+                  <p className="m-0 rounded-xl bg-[var(--card)] p-2.5 text-[0.875rem] leading-relaxed text-[var(--mute)]">
                     把下方任一 <code className="font-mono text-[var(--ink)]">{'{{代碼}}'}</code> 點一下複製，貼到 Word 或 Google 文件範本裡；日後匯出表單時，系統就會自動把同仁填好的內容填進對應位置。
                   </p>
                   {placeholders.map((p) => (
@@ -1637,7 +1637,7 @@ export function FormBuilderModal({
                         void navigator.clipboard?.writeText(p.token)
                         toast.success(`已複製 ${p.token}`)
                       }}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-left hover:bg-[var(--soft)]"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-left hover:bg-[var(--soft)]"
                     >
                       <code className="font-mono text-[0.875rem] font-bold text-[var(--accent)]">
                         {p.token}
@@ -1651,7 +1651,7 @@ export function FormBuilderModal({
 
               {rightTab === 'json' && (
                 <div className="flex flex-col gap-2.5">
-                  <p className="m-0 rounded-xl bg-[var(--bg)] p-2.5 text-[0.875rem] leading-relaxed text-[var(--mute)]">
+                  <p className="m-0 rounded-xl bg-[var(--card)] p-2.5 text-[0.875rem] leading-relaxed text-[var(--mute)]">
                     進階備份與匯入：可「複製」這份表單的完整結構做備份，或貼上另一張表單的 JSON 後按「套用 JSON」快速套用。
                   </p>
                   <textarea

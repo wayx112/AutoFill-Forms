@@ -129,8 +129,8 @@ export function AdminStaffTab() {
               onClick={() => setCampFilter(c)}
               className={`min-h-[2.5rem] cursor-pointer rounded-full border px-3.5 text-[0.875rem] font-semibold ${
                 active
-                  ? 'border-transparent bg-[var(--lime)] text-[var(--accent)]'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]'
+                  ? 'border-transparent bg-[var(--accent)] text-[var(--onaccent)]'
+                  : 'border-transparent bg-[var(--fill)] text-[var(--ink)]'
               }`}
             >
               {c || '全部院區'} <span className="opacity-70">{cnt}</span>
@@ -215,7 +215,7 @@ export function AdminStaffTab() {
                             key={a.row}
                             type="button"
                             onClick={() => setEditing(a)}
-                            className={`flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-left shadow-sm transition hover:shadow-md ${
+                            className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--card)] p-4 text-left transition hover:bg-[var(--hover)] ${
                               a.on ? '' : 'opacity-55'
                             }`}
                           >

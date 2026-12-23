@@ -212,7 +212,7 @@ function AssigneeUnitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/55 p-3.5">
+    <div className="flex flex-col gap-2 rounded-2xl bg-[var(--card)] p-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[0.9375rem] font-semibold text-[var(--ink)]">{label}</span>
         <span className="text-[0.875rem] text-[var(--mute)]">{hint}</span>
@@ -468,7 +468,7 @@ export function AdminFormsTab({ today }: { today: string }) {
         </span>
       </div>
 
-      <div id="fcl" className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
+      <div id="fcl" className="rounded-[1.375rem] bg-[var(--card)]">
         <table className="w-full border-collapse text-left text-[0.9375rem]">
           <thead>
             <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
@@ -1044,7 +1044,7 @@ function FieldRulesModal({
             return (
               <div
                 key={f.k}
-                className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/55 p-3.5"
+                className="flex flex-col gap-2.5 rounded-2xl bg-[var(--card)] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
