@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { BootData } from '@/api/types'
-import { Row } from '@/components/ui/kit'
+import { Ic, Row } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
 import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
@@ -24,6 +25,7 @@ interface AdminViewProps {
 }
 
 export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: AdminViewProps) {
+  const [adding, setAdding] = useState(false)
   // 舊網址 admin/templates 已併進表單設定
   const cur = SUBS.find((s) => s.id === (sub === 'templates' ? 'forms' : sub))
   if (!cur) {
@@ -44,7 +46,14 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
   }
   return (
     <>
-      <BackBar label="管理" onClick={() => onBack('admin')} />
+      <BackBar label="管理" onClick={() => onBack('admin')}>
+        {cur.id === 'staff' && (
+          <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
+            <Ic n="plus" />
+            新增人員
+          </button>
+        )}
+      </BackBar>
       {cur.id === 'perm' ? (
         <PermsView boot={boot} />
       ) : (
@@ -55,7 +64,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
             </h1>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            {cur.id === 'staff' && <AdminStaffTab />}
+            {cur.id === 'staff' && <AdminStaffTab adding={adding} onAdded={() => setAdding(false)} />}
             {cur.id === 'duties' && <AdminDutiesTab />}
             {cur.id === 'forms' && <AdminFormsTab today={boot.today} />}
             {cur.id === 'settings' && <AdminSettingsTab onOptsChanged={onOptsChanged} />}

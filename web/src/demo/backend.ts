@@ -3,7 +3,7 @@
  * 人名、住民都是假的，請不要放真的資料。
  */
 import master from '../../../forms/表單欄位總表.json'
-import type { Mark, RecordHistoryItem } from '@/api/types'
+import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
 import type { FieldDef, FormSchema, RecordData } from '@/schemas/formSchema'
 import { defaultGrants, type Grants } from '@/api/perms'
 
@@ -41,11 +41,23 @@ export const PEOPLE = [
   { id: 'lee', name: '李小華', title: '社工行政', role: '填寫者', level: 1, says: '李小華（填寫者）' },
   { id: 'chen', name: '陳主任', title: '主任', role: '主任', level: 3, says: '陳主任（主任）' },
 ]
-const STAFF = [
-  ...PEOPLE.map(({ name, title }) => ({ name, title })),
-  { name: '張美玲', title: '照服員' },
-  { name: '林護理師', title: '護理師' },
-  { name: '黃照服員', title: '照服員' },
+interface DemoStaff extends Partial<StaffMember> {
+  name: string
+  title: string
+}
+const STAFF: DemoStaff[] = [
+  ...PEOPLE.map(({ id, name, title, role }) => ({ id, name, title, role, dept: '行政組', email: `${id}@example.com`, last: '2026-12-22 08:30' })),
+  { name: '張美玲', title: '照服員', last: '2026-12-21 16:05', email: 'chang@example.com' },
+  { name: '林護理師', title: '護理師', last: '2026-12-22 07:55', email: 'lin@example.com', titles: '護理師、感染管制人員' },
+  { name: '黃照服員', title: '照服員', hasPw: false },
+  { name: '周護理長', title: '護理長', role: '主任', last: '2026-12-22 08:02', email: 'chou@example.com', titles: '護理長、護理師、感染管制人員、藥品管理人員' },
+  { name: '吳護理師', title: '護理師', last: '2026-12-20 15:40' },
+  { name: '蔡照服員', title: '照服員', hasPw: false, hasCode: true },
+  { name: '劉照服員', title: '照服員', last: '2026-11-30 09:12' },
+  { name: '鄭總務', title: '總務', dept: '行政組', last: '2026-12-18 10:20', email: 'cheng@example.com', titles: '總務、防火管理人、設備維護人員' },
+  { name: '郭營養師', title: '營養師', dept: '行政組', email: 'kuo@example.com' },
+  { name: '趙司機', title: '司機', dept: '行政組', role: '' },
+  { name: '孫照服員', title: '照服員', on: false, last: '2026-10-31 17:30' },
 ]
 let me = PEOPLE[0]
 export const loginAs = (id: string) => (me = PEOPLE.find((p) => p.id === id) || PEOPLE[0])
@@ -241,7 +253,7 @@ function openRecord(q: { id?: string; no?: string; cycle?: string; label?: strin
   return {
     form: info,
     schema: FORMS[no].schema,
-    staff: STAFF,
+    staff: STAFF.filter((s) => s.on !== false),
     rec: r ? meta(r) : { id: '', no, cycle, label, due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '', status: '' },
     data: clone(r?.data || {}),
     base: r?.base ? clone(r.base) : r?.status === '退回' ? clone(r.data) : null,
@@ -397,11 +409,8 @@ function overview() {
 }
 
 /* ---------- 管理頁只給看，不能存 ---------- */
-const staffList = () =>
-  STAFF.map((s, i) => {
-    const p = PEOPLE.find((x) => x.name === s.name)
-    return { row: i + 2, name: s.name, title: s.title, campus: '民雄', dept: i < 3 ? '行政組' : '護理組', id: p?.id || `demo${i}`, role: p?.role || '填寫者', titles: s.title, email: '', on: true, hasPw: i < 5, last: i < 3 ? `${TODAY} 08:3${i}` : '' }
-  })
+const staffList = (): StaffMember[] =>
+  STAFF.map((s, i) => ({ row: i + 2, campus: '民雄', dept: '護理組', id: `demo${i}`, role: '填寫者', titles: s.title, email: '', on: true, hasPw: true, last: '', ...s }))
 const config = () =>
   Object.keys(META).map((no) => {
     const f = formInfo(no)

@@ -96,6 +96,8 @@ button.who { cursor: pointer; }
 @media (hover: hover) { .lrow:not([aria-current=true]):hover { background: var(--hover); } }
 .lrow b { font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .lrow .info { grid-column: 1; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 1rem; color: var(--mute); }
+.lrow .job { margin-left: .625em; font-weight: 400; color: var(--mute); }
+.lrow .duty { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; color: var(--mute); }
 .lrow .chev { grid-column: 2; grid-row: 1 / 3; color: var(--border); }
 .lrow .quote .st { display: inline; }
 .lrow .quote .st .u-svg { display: inline-block; vertical-align: -.15em; margin-right: 4px; }
@@ -131,6 +133,10 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .search { position: relative; margin-bottom: 12px; }
 .search .u-svg { position: absolute; left: .9375rem; top: 50%; translate: 0 -50%; color: var(--mute); pointer-events: none; }
 .search .in { padding-left: 2.75rem; }
+/* 搜尋旁邊放一個篩選按鍵 */
+.findbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.findbar .search { flex: 1; min-width: 0; margin: 0; }
+.findbar .in { padding-right: .75rem; }
 .unit { display: flex; align-items: center; gap: 10px; }
 .unit .in { max-width: 11rem; }
 
@@ -285,8 +291,10 @@ div.item { background: none; padding: 0; }
 .ask::backdrop { background: rgb(47 42 39 / .4); }
 .ask > .t2 { font-size: 1.25rem; margin-bottom: 8px; }
 .ask > .foot { margin-top: 22px; gap: 8px; }
+@media (max-width: 599.98px) { .acts.foot .btn { flex: 1 1 auto; } }
 .ask > .foot .btn { flex: 1 1 auto; min-height: max(2.75rem, 44px); }
 
+@media (max-width: 959.98px) { .w-only { display: none !important; } }
 @media (min-width: 600px) {
   .t1 { font-size: 1.625rem; }
   .main { padding-inline: 28px; }

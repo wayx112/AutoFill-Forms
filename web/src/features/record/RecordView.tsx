@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCall, formatError, storage } from '@/api/client'
 import {
@@ -886,13 +886,23 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   )
 }
 
-export function BackBar({ onClick, label = '返回' }: { onClick: () => void; label?: string }) {
+export function BackBar({
+  onClick,
+  label = '返回',
+  children,
+}: {
+  onClick: () => void
+  label?: string
+  /** 右邊的按鍵 */
+  children?: ReactNode
+}) {
   return (
     <div className="fillbar">
       <button type="button" className="btn quiet" onClick={onClick}>
         <Ic n="back" />
         {label}
       </button>
+      {children}
     </div>
   )
 }

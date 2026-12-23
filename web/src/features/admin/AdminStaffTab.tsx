@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Save, Search, X } from 'lucide-react'
+import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Search } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { FirstCodeResult, StaffMember, StaffPageData } from '@/api/types'
 import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
+import { dayText, stampText } from '@/lib/format'
+import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
 
-export function AdminStaffTab() {
+/** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
+export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: () => void }) {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [campFilter, setCampFilter] = useState('')
   const [showOff, setShowOff] = useState(false)
-  const [figFilter, setFigFilter] = useState<'' | 'login' | 'nopw' | 'noemail'>('')
+  const [figFilter, setFigFilter] = useState<StaffFig>('')
   const [editing, setEditing] = useState<Partial<StaffMember> | null>(null)
   const [codeModal, setCodeModal] = useState<{ fc: FirstCodeResult; head?: string } | null>(null)
   const [copyDone, setCopyDone] = useState(0)
@@ -40,23 +43,24 @@ export function AdminStaffTab() {
   const ri = (r: string) => (ROLES.indexOf(r) < 0 ? 5 : ROLES.indexOf(r))
 
   const kw = q.trim().toLowerCase()
+  const roleOk = (a: StaffMember, r: string) => !r || (r === 'none' ? !a.role : a.role === r)
   const baseRows = list.filter(
     (a) =>
       (showOff || a.on) &&
       (!campFilter || campOf(a) === campFilter) &&
-      (!roleFilter || (roleFilter === 'none' ? !a.role : a.role === roleFilter)) &&
+      roleOk(a, roleFilter) &&
       (!kw || [a.name, a.title, a.id, a.titles, a.dept, a.email].join(' ').toLowerCase().includes(kw)),
   )
 
   const onList = baseRows.filter((a) => a.on && a.dept !== '管理員')
   const loginList = onList.filter((a) => a.role)
-  const figOk = (a: StaffMember) =>
-    figFilter === 'login'
+  const figOk = (a: StaffMember, fig = figFilter) =>
+    fig === 'login'
       ? !!a.role
-      : figFilter === 'nopw'
+      : fig === 'nopw'
         ? !!(a.role && !a.hasPw)
-        : figFilter === 'noemail'
-          ? !a.email
+        : fig === 'noemail'
+          ? !!(a.role && !a.email)
           : true
 
   const roleBadgeCls = (r: string) => {
@@ -72,219 +76,256 @@ export function AdminStaffTab() {
     ? []
     : shownCampuses.filter((c) => !baseRows.some((a) => campOf(a) === c))
 
+  const shownNow = list.filter((a) => showOff || a.on)
+  const blank = { on: true, campus: campFilter && campFilter !== NOC ? campFilter : '' }
+  const member = editing || (adding ? blank : null)
+  const closeEdit = () => {
+    setEditing(null)
+    onAdded()
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <ActionPill>
-          <ActionPillBtn
-            variant="primary"
-            defaultOpen
-            icon={<Plus className="size-4" />}
-            label="新增人員"
-            onClick={() => setEditing({ on: true, campus: campFilter && campFilter !== NOC ? campFilter : '' })}
-          />
-          <ActionPillBtn
-            pressed={showOff}
-            icon={<Eye className="size-4" />}
-            label={showOff ? '隱藏離職' : '顯示離職'}
-            onClick={() => setShowOff((v) => !v)}
-          />
-        </ActionPill>
-
-        <AdaptiveInput
-          size="md"
-          className="w-full sm:w-64"
-          start={<Search className="size-4 opacity-60" />}
-          placeholder="搜尋姓名、職稱、帳號…"
-          value={q}
-          onValueChange={setQ}
-          clearLabel="清除搜尋"
+    <div>
+      <div className="m-only">
+        <StaffPhone
+          rows={baseRows}
+          q={q}
+          onQ={setQ}
+          fig={figFilter}
+          figOk={figOk}
+          onFig={setFigFilter}
+          camps={allC.map((c) => ({ v: c, t: c, n: shownNow.filter((a) => campOf(a) === c).length }))}
+          camp={campFilter}
+          onCamp={setCampFilter}
+          roles={[...ROLES.map((x) => ({ v: x, t: x })), { v: 'none', t: '不能登入' }].map((x) => ({
+            ...x,
+            n: shownNow.filter((a) => roleOk(a, x.v)).length,
+          }))}
+          role={roleFilter}
+          onRole={setRoleFilter}
+          showOff={showOff}
+          onShowOff={setShowOff}
+          campOf={campOf}
+          rank={(a) => ri(a.role)}
+          onOpen={setEditing}
         />
-
-        <select
-          aria-label="篩選系統職位"
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="af-select w-auto min-w-[8.75rem]"
-        >
-          <option value="">所有職位</option>
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-          <option value="none">不能登入</option>
-        </select>
       </div>
 
-      {/* 院區篩選 */}
-      <div className="flex flex-wrap gap-2">
-        {['', ...allC].map((c) => {
-          const cnt = list.filter((a) => a.on && (!c || campOf(a) === c)).length
-          const active = campFilter === c
-          return (
-            <button
-              key={c || 'all'}
-              type="button"
-              onClick={() => setCampFilter(c)}
-              className={`min-h-[2.5rem] cursor-pointer rounded-full border px-3.5 text-[0.875rem] font-semibold ${
-                active
-                  ? 'border-transparent bg-[var(--accent)] text-[var(--onaccent)]'
-                  : 'border-transparent bg-[var(--fill)] text-[var(--ink)]'
-              }`}
-            >
-              {c || '全部院區'} <span className="opacity-70">{cnt}</span>
-            </button>
-          )
-        })}
-      </div>
+      <div className="w-only flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ActionPill>
+            <ActionPillBtn
+              variant="primary"
+              defaultOpen
+              icon={<Plus className="size-4" />}
+              label="新增人員"
+              onClick={() => setEditing(blank)}
+            />
+            <ActionPillBtn
+              pressed={showOff}
+              icon={<Eye className="size-4" />}
+              label={showOff ? '隱藏離職' : '顯示離職'}
+              onClick={() => setShowOff((v) => !v)}
+            />
+          </ActionPill>
 
-      {/* 統計快篩 */}
-      <div className="af-fig-strip">
-        {[
-          { k: '' as const, n: onList.length, l: '在職人員', warn: false },
-          { k: 'login' as const, n: loginList.length, l: '可以登入', warn: false },
-          {
-            k: 'nopw' as const,
-            n: loginList.filter((a) => !a.hasPw).length,
-            l: '還沒設密碼',
-            warn: loginList.some((a) => !a.hasPw),
-          },
-          {
-            k: 'noemail' as const,
-            n: loginList.filter((a) => !a.email).length,
-            l: '沒有 Email',
-            warn: loginList.some((a) => !a.email),
-          },
-        ].map((f) => (
-          <button
-            key={f.l}
-            type="button"
-            aria-pressed={figFilter === f.k}
-            onClick={() => setFigFilter(f.k)}
-            className={`af-fig-btn${figFilter === f.k ? ' on' : ''}`}
+          <AdaptiveInput
+            size="md"
+            className="w-64"
+            start={<Search className="size-4 opacity-60" />}
+            placeholder="搜尋姓名、職稱、帳號…"
+            value={q}
+            onValueChange={setQ}
+            clearLabel="清除搜尋"
+          />
+
+          <select
+            aria-label="篩選系統職位"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="af-select min-w-[8.75rem]"
+            style={{ width: 'auto' }}
           >
-            <b className={`block tabular-nums text-[1.75rem] leading-tight ${f.warn ? 'text-[var(--coral)]' : ''}`}>
-              {f.n}
-            </b>
-            <span className="text-[0.875rem] text-[var(--mute)]">{f.l}</span>
-          </button>
-        ))}
+            <option value="">所有職位</option>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+            <option value="none">不能登入</option>
+          </select>
+        </div>
+
+        {/* 院區篩選 */}
+        <div className="flex flex-wrap gap-2">
+          {['', ...allC].map((c) => {
+            const cnt = list.filter((a) => a.on && (!c || campOf(a) === c)).length
+            const active = campFilter === c
+            return (
+              <button
+                key={c || 'all'}
+                type="button"
+                onClick={() => setCampFilter(c)}
+                className={`min-h-[2.5rem] cursor-pointer rounded-full border px-3.5 text-[0.875rem] font-semibold ${
+                  active
+                    ? 'border-transparent bg-[var(--accent)] text-[var(--onaccent)]'
+                    : 'border-transparent bg-[var(--fill)] text-[var(--ink)]'
+                }`}
+              >
+                {c || '全部院區'} <span className="opacity-70">{cnt}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* 統計快篩 */}
+        <div className="af-fig-strip">
+          {[
+            { k: '' as const, n: onList.length, l: '在職人員', warn: false },
+            { k: 'login' as const, n: loginList.length, l: '可以登入', warn: false },
+            {
+              k: 'nopw' as const,
+              n: loginList.filter((a) => !a.hasPw).length,
+              l: '還沒設密碼',
+              warn: loginList.some((a) => !a.hasPw),
+            },
+            {
+              k: 'noemail' as const,
+              n: loginList.filter((a) => !a.email).length,
+              l: '沒有 Email',
+              warn: loginList.some((a) => !a.email),
+            },
+          ].map((f) => (
+            <button
+              key={f.l}
+              type="button"
+              aria-pressed={figFilter === f.k}
+              onClick={() => setFigFilter(f.k)}
+              className={`af-fig-btn${figFilter === f.k ? ' on' : ''}`}
+            >
+              <b className={`block tabular-nums text-[1.75rem] leading-tight ${f.warn ? 'text-[var(--coral)]' : ''}`}>
+                {f.n}
+              </b>
+              <span className="text-[0.875rem] text-[var(--mute)]">{f.l}</span>
+            </button>
+          ))}
+        </div>
+
+        {emptyCampuses.length > 0 && !kw && !roleFilter && (
+          <p className="m-0 text-[0.875rem] text-[var(--mute)]">
+            尚無人員的院區：{emptyCampuses.join('、')}。新增人員時選擇院區即可加入。
+          </p>
+        )}
+
+        {/* 依院區與部門分組 */}
+        {shownCampuses
+          .filter((c) => !emptyCampuses.includes(c))
+          .map((c) => {
+            const ps = baseRows.filter((a) => figOk(a) && campOf(a) === c)
+            if (!ps.length) return null
+            const depts: Record<string, StaffMember[]> = {}
+            ps.forEach((a) => {
+              const d = a.dept || '未分部門'
+              ;(depts[d] = depts[d] || []).push(a)
+            })
+            return (
+              <section key={c} className="mt-2 flex flex-col gap-3">
+                <h3 className="m-0 flex items-baseline gap-2 text-[1.25rem] font-bold text-[var(--ink)]">
+                  {c}
+                  <span className="text-[0.875rem] font-normal text-[var(--mute)]">{ps.length} 人</span>
+                </h3>
+                {Object.keys(depts)
+                  .sort((x, y) => Number(x === '未分部門') - Number(y === '未分部門') || x.localeCompare(y, 'zh-Hant'))
+                  .map((d) => (
+                    <div key={d} className="flex flex-col gap-2">
+                      <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[0.9375rem] font-semibold text-[var(--mute)]">
+                        <span>
+                          {d} ({depts[d].length})
+                        </span>
+                        {d === '管理員' && (
+                          <span className="text-[0.875rem] font-normal">只管理，不列入填寫名單</span>
+                        )}
+                      </h4>
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
+                        {depts[d]
+                          .sort((x, y) => ri(x.role) - ri(y.role) || x.name.localeCompare(y.name, 'zh-Hant'))
+                          .map((a) => (
+                            <button
+                              key={a.row}
+                              type="button"
+                              onClick={() => setEditing(a)}
+                              className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--card)] p-4 text-left transition hover:bg-[var(--hover)] ${
+                                a.on ? '' : 'opacity-55'
+                              }`}
+                            >
+                              <span
+                                className={`grid size-11 shrink-0 place-items-center rounded-full text-[0.9375rem] font-bold ${roleBadgeCls(a.role)}`}
+                              >
+                                {String(a.name || '?').trim().slice(-2)}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <b className="truncate text-[1.125rem] text-[var(--ink)]">{a.name}</b>
+                                  <span className="shrink-0 text-right text-[0.875rem] leading-tight text-[var(--mute)] tabular-nums">
+                                    {a.last ? `${dayText(a.last)}登入` : '還沒登入過'}
+                                  </span>
+                                </div>
+                                <span className="block text-[0.875rem] text-[var(--mute)]">
+                                  {a.title || '（未填職稱）'}
+                                </span>
+                                <div className="mt-1.5 flex flex-wrap gap-1">
+                                  <span className={`rounded-full px-2 py-0.5 text-[0.875rem] font-semibold ${roleBadgeCls(a.role)}`}>
+                                    {a.role || '不能登入'}
+                                  </span>
+                                  {!a.on && (
+                                    <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
+                                      離職
+                                    </span>
+                                  )}
+                                  {a.role && !a.hasPw && (
+                                    <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--coral)]">
+                                      {a.hasCode ? '已發首次代碼' : '未設密碼'}
+                                    </span>
+                                  )}
+                                  {a.role && !a.email && (
+                                    <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
+                                      沒有 Email
+                                    </span>
+                                  )}
+                                  {a.titles && (
+                                    <span
+                                      title={`對應總表職稱：${a.titles}`}
+                                      className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]"
+                                    >
+                                      負責：{a.titles}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ))}
+              </section>
+            )
+          })}
+
       </div>
 
-      {emptyCampuses.length > 0 && !kw && !roleFilter && (
-        <p className="m-0 text-[0.875rem] text-[var(--mute)]">
-          尚無人員的院區：{emptyCampuses.join('、')}。新增人員時選擇院區即可加入。
-        </p>
-      )}
-
-      {/* 依院區與部門分組 */}
-      {shownCampuses
-        .filter((c) => !emptyCampuses.includes(c))
-        .map((c) => {
-          const ps = baseRows.filter((a) => figOk(a) && campOf(a) === c)
-          if (!ps.length) return null
-          const depts: Record<string, StaffMember[]> = {}
-          ps.forEach((a) => {
-            const d = a.dept || '未分部門'
-            ;(depts[d] = depts[d] || []).push(a)
-          })
-          return (
-            <section key={c} className="mt-2 flex flex-col gap-3">
-              <h3 className="m-0 flex items-baseline gap-2 text-[1.25rem] font-bold text-[var(--ink)]">
-                {c}
-                <span className="text-[0.875rem] font-normal text-[var(--mute)]">{ps.length} 人</span>
-              </h3>
-              {Object.keys(depts)
-                .sort((x, y) => Number(x === '未分部門') - Number(y === '未分部門') || x.localeCompare(y, 'zh-Hant'))
-                .map((d) => (
-                  <div key={d} className="flex flex-col gap-2">
-                    <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[0.9375rem] font-semibold text-[var(--mute)]">
-                      <span>
-                        {d} ({depts[d].length})
-                      </span>
-                      {d === '管理員' && (
-                        <span className="text-[0.875rem] font-normal">只管理，不列入填寫名單</span>
-                      )}
-                    </h4>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
-                      {depts[d]
-                        .sort((x, y) => ri(x.role) - ri(y.role) || x.name.localeCompare(y.name, 'zh-Hant'))
-                        .map((a) => (
-                          <button
-                            key={a.row}
-                            type="button"
-                            onClick={() => setEditing(a)}
-                            className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--card)] p-4 text-left transition hover:bg-[var(--hover)] ${
-                              a.on ? '' : 'opacity-55'
-                            }`}
-                          >
-                            <span
-                              className={`grid size-11 shrink-0 place-items-center rounded-full text-[0.9375rem] font-bold ${roleBadgeCls(a.role)}`}
-                            >
-                              {String(a.name || '?').trim().slice(-2)}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <b className="truncate text-[1.125rem] text-[var(--ink)]">{a.name}</b>
-                                <span className="shrink-0 text-right text-[0.875rem] leading-tight text-[var(--mute)] tabular-nums">
-                                  {a.last ? `最後登入 ${a.last.slice(0, 10)}` : '尚未登入'}
-                                </span>
-                              </div>
-                              <span className="block text-[0.875rem] text-[var(--mute)]">
-                                {a.title || '（未填職稱）'}
-                              </span>
-                              <div className="mt-1.5 flex flex-wrap gap-1">
-                                <span className={`rounded-full px-2 py-0.5 text-[0.875rem] font-semibold ${roleBadgeCls(a.role)}`}>
-                                  {a.role || '不能登入'}
-                                </span>
-                                {!a.on && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
-                                    離職
-                                  </span>
-                                )}
-                                {a.role && !a.hasPw && (
-                                  <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--coral)]">
-                                    {a.hasCode ? '已發首次代碼' : '未設密碼'}
-                                  </span>
-                                )}
-                                {a.role && !a.email && (
-                                  <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]">
-                                    沒有 Email
-                                  </span>
-                                )}
-                                {a.titles && (
-                                  <span
-                                    title={`對應總表職稱：${a.titles}`}
-                                    className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]"
-                                  >
-                                    負責：{a.titles}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                ))}
-            </section>
-          )
-        })}
-
-      <p className="m-0 text-[0.875rem] text-[var(--mute)]">
+      <p className="m-0 mt-4 text-[0.875rem] text-[var(--mute)]">
         院區清單在「系統設定」修改。帳號與密碼也可以直接在試算表「員工」工作表填寫，密碼會自動加密。
       </p>
 
-      {editing && (
+      {member && (
         <StaffEditModal
-          member={editing}
+          member={member}
           campuses={camps}
           deptsAll={deptsAll}
-          onClose={() => setEditing(null)}
+          onClose={closeEdit}
           onSaved={(nextList, fc) => {
             qc.setQueryData(['listStaffPage'], { ...pg, list: nextList })
-            setEditing(null)
+            closeEdit()
             if (fc) setCodeModal(fc)
           }}
         />
@@ -461,6 +502,17 @@ function StaffEditModal({
     <>
       <ModalShell title={member.row ? '編輯人員' : '新增人員'} wide onClose={onClose}>
         <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+          {member.row && member.role && (
+            <p className="sub">
+              {member.hasPw
+                ? member.last
+                  ? `最後登入 ${stampText(member.last)}`
+                  : '已設密碼，還沒登入過'
+                : member.hasCode
+                  ? '已發首次代碼，還沒設密碼'
+                  : '還沒設密碼，不能登入'}
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">姓名</span>
@@ -550,38 +602,29 @@ function StaffEditModal({
 
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line)] pt-4">
-            <ActionPill>
-              {member.row && !member.hasPw && member.id && member.role && member.on && (
-                <ActionPillBtn
-                  disabled={busy}
-                  icon={<KeyRound className="size-4" />}
-                  label={member.hasCode ? '重新產生首次代碼' : '產生首次登入代碼'}
-                  onClick={() => void handleIssueCode()}
-                />
-              )}
-              {member.row && member.hasPw && member.id && member.role && member.on && (
-                <ActionPillBtn
-                  disabled={busy}
-                  icon={<KeyRound className="size-4" />}
-                  label="重設密碼"
-                  onClick={() => {
-                    setResetErr('')
-                    setAdminNewPw('')
-                    setResetStep('choose')
-                  }}
-                />
-              )}
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-              <ActionPillBtn
-                type="submit"
-                variant="primary"
-                defaultOpen
+          <div className="acts foot mt-2 border-t border-[var(--line)] pt-4 sm:justify-end">
+            {member.row && member.id && member.role && member.on && (
+              <button
+                type="button"
+                className="btn big"
                 disabled={busy}
-                icon={<Save className="size-4" />}
-                label={busy ? '儲存中…' : '儲存'}
-              />
-            </ActionPill>
+                onClick={() => {
+                  if (!member.hasPw) return void handleIssueCode()
+                  setResetErr('')
+                  setAdminNewPw('')
+                  setResetStep('choose')
+                }}
+              >
+                <KeyRound className="size-4" />
+                {member.hasPw ? '重設密碼' : member.hasCode ? '重新產生首次代碼' : '產生首次登入代碼'}
+              </button>
+            )}
+            <button type="button" className="btn big" onClick={onClose}>
+              取消
+            </button>
+            <button type="submit" className="btn go big" disabled={busy}>
+              {busy ? '儲存中…' : '儲存'}
+            </button>
           </div>
         </form>
       </ModalShell>
