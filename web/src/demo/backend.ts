@@ -411,20 +411,27 @@ function overview() {
 /* ---------- 管理頁只給看，不能存 ---------- */
 const staffList = (): StaffMember[] =>
   STAFF.map((s, i) => ({ row: i + 2, campus: '民雄', dept: '護理組', id: `demo${i}`, role: '填寫者', titles: s.title, email: '', on: true, hasPw: true, last: '', ...s }))
-const config = () =>
-  Object.keys(META).map((no) => {
+/** 幾張表故意缺東西，才看得到提醒的樣子 */
+const config = () => [
+  ...Object.keys(META).map((no) => {
     const f = formInfo(no)
-    return { ...f, sup: '主任', hasSchema: true, fmt: 'PDF', assign: null, tpl: '', tplName: '' }
-  })
+    const tpl = Number(no) < 100 ? `${f.name}.docx` : ''
+    return { ...f, sup: '主任', hasSchema: true, ready: no !== '134', fmt: 'PDF', assign: no === '170' ? null : { fill: f.assignees.join('、'), review: '' }, assignees: no === '170' ? [] : f.assignees, tpl, tplName: tpl }
+  }),
+  ...[
+    ['201', 'A7', '示範：滅火器自主檢查表', true],
+    ['202', 'B3', '示範：凱琳已經有的表', false],
+  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '' })),
+]
 const ADMIN: Record<string, (...a: never[]) => unknown> = {
   listAccounts: staffList,
   listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構' }),
   listDuties: () => ({
-    duties: ['主任', '副主任', '社工行政', '護理師', '照服員'].map((title) => ({ title, resp: 4, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.title === title).map((s) => s.row) })),
+    duties: Object.entries({ 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
     staff: staffList(),
   }),
   listFormConfig: config,
-  getFormSchema: (no: string) => ({ no, name: FORMS[no].name, hasRecords: true, hasCustom: true, ready: true, schema: clone(FORMS[no].schema), builtInPresets: [] }),
+  getFormSchema: (no: string) => ({ no, name: FORMS[no]?.name || no, hasRecords: !!FORMS[no], hasCustom: true, ready: true, schema: clone(FORMS[no]?.schema || { sections: [] }), builtInPresets: [] }),
   getFieldRules: (no: string) => ({
     name: FORMS[no].name,
     fields: FORMS[no].schema.sections.flatMap((s) => s.fields.map((fd) => ({ k: fd.k, label: fd.label, section: s.title, type: fd.type || 'text', rules: { req: fd.req } }))),

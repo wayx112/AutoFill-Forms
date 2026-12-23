@@ -47,10 +47,10 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
   return (
     <>
       <BackBar label="管理" onClick={() => onBack('admin')}>
-        {cur.id === 'staff' && (
+        {(cur.id === 'staff' || cur.id === 'forms') && (
           <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
             <Ic n="plus" />
-            新增人員
+            {cur.id === 'staff' ? '新增人員' : '新增項次'}
           </button>
         )}
       </BackBar>
@@ -66,7 +66,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
           <div className="flex min-w-0 flex-col gap-4">
             {cur.id === 'staff' && <AdminStaffTab adding={adding} onAdded={() => setAdding(false)} />}
             {cur.id === 'duties' && <AdminDutiesTab />}
-            {cur.id === 'forms' && <AdminFormsTab today={boot.today} />}
+            {cur.id === 'forms' && <AdminFormsTab today={boot.today} adding={adding} onAdded={() => setAdding(false)} />}
             {cur.id === 'settings' && <AdminSettingsTab onOptsChanged={onOptsChanged} />}
             {cur.id === 'log' && <AdminLogTab />}
           </div>

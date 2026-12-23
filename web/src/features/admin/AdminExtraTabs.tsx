@@ -11,14 +11,15 @@ import {
   RefreshCw,
   Save,
   Search,
-  X,
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
 import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
+import { Empty, Foot, Ic, Pills, Row, Search as Find } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { names } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
 export function AdminDutiesTab() {
@@ -36,115 +37,167 @@ export function AdminDutiesTab() {
 
   const staffMap = new Map(pg.staff.map((s) => [s.row, s]))
   const kw = q.trim()
-  const noneCount = pg.duties.filter((d) => !d.people.length && d.resp).length
-  const list = pg.duties.filter(
-    (d) =>
-      (!onlyEmpty || d.people.length === 0) &&
-      (!kw ||
-        d.title.includes(kw) ||
-        d.people.some((r) => staffMap.get(r)?.name.includes(kw))),
+  /** 有表單要填、卻沒人負責 */
+  const alone = (d: DutyItem) => !d.people.length && !!d.resp
+  const found = pg.duties.filter(
+    (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
+  const list = onlyEmpty ? found.filter(alone) : found
+  const noneCount = pg.duties.filter(alone).length
+  const about =
+    '表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。'
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
-        表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <AdaptiveInput
-          size="md"
-          className="w-full sm:w-72"
-          start={<Search className="size-4 opacity-60" />}
-          placeholder="搜尋職務或姓名…"
-          value={q}
-          onValueChange={setQ}
-          clearLabel="清除搜尋"
+    <div>
+      {/* 手機、平板：一打開就看到誰負責什麼 */}
+      <div className="m-only">
+        <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+        <Pills
+          label="看哪些職務"
+          value={onlyEmpty ? 'none' : ''}
+          options={[
+            { v: '', t: '全部', n: found.length },
+            { v: 'none', t: '有表單但沒人負責', n: found.filter(alone).length },
+          ]}
+          onChange={(v) => setOnlyEmpty(v === 'none')}
         />
-        <ActionPill sm>
-          <ActionPillBtn
-            defaultOpen
-            pressed={onlyEmpty}
-            variant={onlyEmpty ? 'primary' : 'default'}
-            icon={<Filter className="size-4" />}
-            label={onlyEmpty ? '✓ 只看沒人負責' : '只看沒人負責'}
-            onClick={() => setOnlyEmpty((v) => !v)}
+        {!list.length ? (
+          <Empty title={kw ? `找不到「${kw}」` : '每個職務都有人負責'}>{kw ? '換個關鍵字試試。' : null}</Empty>
+        ) : (
+          <ul className="rows card">
+            {list.map((d) => {
+              const people = d.people.map((r) => staffMap.get(r)?.name).filter((x): x is string => !!x)
+              return (
+                <Row
+                  key={d.title}
+                  title={d.title}
+                  onClick={() => setEditing(d)}
+                  info={
+                    <>
+                      {people.length ? (
+                        <span className="who-does">{names(people)}</span>
+                      ) : alone(d) ? (
+                        <span className="st bad">
+                          <Ic n="warn" />
+                          還沒有人負責
+                        </span>
+                      ) : (
+                        <span>還沒有人</span>
+                      )}
+                      {d.resp > 0 && <span>負責 {d.resp} 張</span>}
+                      {d.sup > 0 && <span>督促 {d.sup} 張</span>}
+                    </>
+                  }
+                />
+              )
+            })}
+          </ul>
+        )}
+        <p className="note" style={{ marginTop: 16 }}>
+          {about}
+        </p>
+      </div>
+
+      <div className="w-only flex flex-col gap-4">
+        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
+          {about}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <AdaptiveInput
+            size="md"
+            className="w-full sm:w-72"
+            start={<Search className="size-4 opacity-60" />}
+            placeholder="搜尋職務或姓名…"
+            value={q}
+            onValueChange={setQ}
+            clearLabel="清除搜尋"
           />
-        </ActionPill>
-      </div>
+          <ActionPill sm>
+            <ActionPillBtn
+              defaultOpen
+              pressed={onlyEmpty}
+              variant={onlyEmpty ? 'primary' : 'default'}
+              icon={<Filter className="size-4" />}
+              label={onlyEmpty ? '✓ 只看沒人負責' : '只看沒人負責'}
+              onClick={() => setOnlyEmpty((v) => !v)}
+            />
+          </ActionPill>
+        </div>
 
-      {/* 2 張 KPI 快篩卡 */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          aria-pressed={!onlyEmpty}
-          onClick={() => setOnlyEmpty(false)}
-          className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
-        >
-          <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
-            {pg.duties.length}
-          </b>
-          <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={onlyEmpty}
-          onClick={() => setOnlyEmpty(true)}
-          className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
-        >
-          <b
-            className={`block tabular-nums text-[1.75rem] leading-tight ${
-              noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
-            }`}
-          >
-            {noneCount}
-          </b>
-          <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        {list.map((d) => (
+        {/* 2 張 KPI 快篩卡 */}
+        <div className="grid grid-cols-2 gap-3">
           <button
-            key={d.title}
             type="button"
-            onClick={() => setEditing(d)}
-            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 text-left transition hover:bg-[var(--hover)] ${
-              !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
-            }`}
+            aria-pressed={!onlyEmpty}
+            onClick={() => setOnlyEmpty(false)}
+            className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
           >
-            <div className="min-w-[12.5rem]">
-              <b className="block text-[1.125rem] text-[var(--ink)]">{d.title}</b>
-              <span className="text-[0.875rem] text-[var(--mute)]">
-                {[
-                  d.resp
-                    ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
-                    : '',
-                  d.sup ? `督促 ${d.sup} 張` : '',
-                ]
-                  .filter(Boolean)
-                  .join('、') || '總表沒有用到'}
-              </span>
-            </div>
-            <div className="flex flex-1 flex-wrap gap-1.5">
-              {d.people.length ? (
-                d.people
-                  .map((r) => staffMap.get(r))
-                  .filter(Boolean)
-                  .map((a) => (
-                    <span
-                      key={a!.row}
-                      className="whitespace-nowrap rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
-                    >
-                      {a!.name}
-                    </span>
-                  ))
-              ) : (
-                <StatusPill status="還沒有人" late />
-              )}
-            </div>
-            <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
+            <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
+              {pg.duties.length}
+            </b>
+            <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
           </button>
-        ))}
+          <button
+            type="button"
+            aria-pressed={onlyEmpty}
+            onClick={() => setOnlyEmpty(true)}
+            className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
+          >
+            <b
+              className={`block tabular-nums text-[1.75rem] leading-tight ${
+                noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
+              }`}
+            >
+              {noneCount}
+            </b>
+            <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {list.map((d) => (
+            <button
+              key={d.title}
+              type="button"
+              onClick={() => setEditing(d)}
+              className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 text-left transition hover:bg-[var(--hover)] ${
+                !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
+              }`}
+            >
+              <div className="min-w-[12.5rem]">
+                <b className="block text-[1.125rem] text-[var(--ink)]">{d.title}</b>
+                <span className="text-[0.875rem] text-[var(--mute)]">
+                  {[
+                    d.resp
+                      ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
+                      : '',
+                    d.sup ? `督促 ${d.sup} 張` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('、') || '總表沒有用到'}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-wrap gap-1.5">
+                {d.people.length ? (
+                  d.people
+                    .map((r) => staffMap.get(r))
+                    .filter(Boolean)
+                    .map((a) => (
+                      <span
+                        key={a!.row}
+                        className="whitespace-nowrap rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
+                      >
+                        {a!.name}
+                      </span>
+                    ))
+                ) : (
+                  <StatusPill status="還沒有人" late />
+                )}
+              </div>
+              <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {editing && (
@@ -271,19 +324,14 @@ function DutyEditModal({
           )}
         </div>
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
-        <div className="flex justify-end">
-          <ActionPill>
-            <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-            <ActionPillBtn
-              variant="primary"
-              defaultOpen
-              disabled={busy}
-              icon={<Save className="size-4" />}
-              label={busy ? '儲存中…' : '儲存'}
-              onClick={() => void handleSave()}
-            />
-          </ActionPill>
-        </div>
+        <Foot>
+          <button type="button" className="btn big" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="btn go big" disabled={busy} onClick={() => void handleSave()}>
+            {busy ? '儲存中…' : '儲存'}
+          </button>
+        </Foot>
       </div>
     </ModalShell>
   )

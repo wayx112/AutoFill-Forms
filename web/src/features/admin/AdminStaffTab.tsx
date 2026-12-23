@@ -7,6 +7,7 @@ import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton } from '@/components
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
+import { Foot } from '@/components/ui/kit'
 import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
@@ -602,7 +603,7 @@ function StaffEditModal({
 
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
-          <div className="acts foot mt-2 border-t border-[var(--line)] pt-4 sm:justify-end">
+          <Foot>
             {member.row && member.id && member.role && member.on && (
               <button
                 type="button"
@@ -625,7 +626,7 @@ function StaffEditModal({
             <button type="submit" className="btn go big" disabled={busy}>
               {busy ? '儲存中…' : '儲存'}
             </button>
-          </div>
+          </Foot>
         </form>
       </ModalShell>
 

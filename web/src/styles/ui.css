@@ -74,7 +74,7 @@ button.who { cursor: pointer; }
 }
 /* 篩選、切換：一整條膠囊，選中的那格浮起來 */
 .pills { display: flex; padding: 3px; margin: 0 0 16px; border-radius: var(--pill); background: var(--fill); overflow-x: auto; }
-.pill { flex: 1 1 auto; min-height: max(2.375rem, 38px); padding: 0 .25rem; gap: 3px; font-weight: 500; background: none; }
+.pill { flex: 1 0 auto; min-height: max(2.375rem, 38px); padding: 0 .25rem; gap: 3px; font-weight: 500; background: none; }
 .pill::after { inset: -3px 0; }
 .pill[aria-pressed=true] { font-weight: 700; }
 .pills.slide::after { background: var(--segsel); box-shadow: 0 1px 4px rgb(47 42 39 / .16); }
@@ -96,9 +96,10 @@ button.who { cursor: pointer; }
 @media (hover: hover) { .lrow:not([aria-current=true]):hover { background: var(--hover); } }
 .lrow b { font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .lrow .info { grid-column: 1; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 1rem; color: var(--mute); }
+.lrow .who-does { font-weight: 500; color: var(--ink); }
 .lrow .job { margin-left: .625em; font-weight: 400; color: var(--mute); }
 .lrow .duty { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; color: var(--mute); }
-.lrow .chev { grid-column: 2; grid-row: 1 / 3; color: var(--border); }
+.lrow .chev { grid-column: 2; grid-row: 1 / 4; color: var(--border); }
 .lrow .quote .st { display: inline; }
 .lrow .quote .st .u-svg { display: inline-block; vertical-align: -.15em; margin-right: 4px; }
 .lrow .quote { grid-column: 1 / -1; font-size: 1rem; color: var(--ink); overflow-wrap: anywhere; }

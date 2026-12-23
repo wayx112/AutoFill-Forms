@@ -520,7 +520,7 @@ body.roomy .btn {
 #fcl td:nth-child(5):empty { display: none; }
 #fcl td:nth-child(6) { grid-column: 3; grid-row: 2; justify-self: end; display: flex; justify-content: flex-end; }
 #fcl .names .nm { white-space: nowrap; }
-#fcl .names .nm:not(:last-child)::after { content: "、"; color: var(--mute); }
+#fcl .names .nm:has(+ .nm)::after { content: "、"; color: var(--mute); }
 
 /* 手機：上傳和設定的按鍵放到最下面一行，週期才不會被擠掉 */
 @media (max-width: 599.98px) {

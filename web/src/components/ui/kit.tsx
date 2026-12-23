@@ -357,6 +357,11 @@ export function Ask({
   )
 }
 
+/** 管理頁編輯視窗最下面那一排按鍵：手機平均分，電腦靠右 */
+export function Foot({ children }: { children: ReactNode }) {
+  return <div className="acts foot mt-2 border-t border-[var(--line)] pt-4 sm:justify-end">{children}</div>
+}
+
 /** 填寫、審核時專心做一件事：手機收起頁首和底部選單 */
 export function useFocusPage(on = true) {
   useEffect(() => {

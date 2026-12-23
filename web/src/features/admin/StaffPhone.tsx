@@ -1,15 +1,9 @@
-import { useState } from 'react'
 import type { StaffMember } from '@/api/types'
-import { Ask, Empty, Group, Ic, Opt, Pills, Row, Search } from '@/components/ui/kit'
+import { Empty, Group, Ic, Opt, Pills, Row } from '@/components/ui/kit'
 import { dayText } from '@/lib/format'
+import { PhoneFind, Pick, type Choice } from './PhoneFind'
 
 export type StaffFig = '' | 'login' | 'nopw' | 'noemail'
-
-interface Choice {
-  v: string
-  t: string
-  n: number
-}
 
 interface StaffPhoneProps {
   /** 照搜尋、院區、職位篩好的；還沒套用 fig */
@@ -48,7 +42,6 @@ function LoginState({ a }: { a: StaffMember }) {
 
 /** 手機、平板的人員名單：篩選收進一個按鍵，一打開就看到人 */
 export function StaffPhone(p: StaffPhoneProps) {
-  const [asking, setAsking] = useState(false)
   const rows = p.rows.filter((a) => p.figOk(a, p.fig))
   const count = (k: StaffFig) => p.rows.filter((a) => p.figOk(a, k)).length
   const camps = p.camps.filter((c) => c.n)
@@ -56,7 +49,7 @@ export function StaffPhone(p: StaffPhoneProps) {
     p.camp,
     p.roles.find((r) => p.role && r.v === p.role)?.t,
     p.showOff && '含離職',
-  ].filter(Boolean)
+  ].filter((x): x is string => !!x)
   const clear = () => {
     p.onCamp('')
     p.onRole('')
@@ -78,52 +71,44 @@ export function StaffPhone(p: StaffPhoneProps) {
     groups.set(key, [...(groups.get(key) || []), a])
   }
 
-  const pick = (name: string, list: Choice[], all: string, value: string, onChange: (v: string) => void) => (
-    <fieldset className="f" style={{ marginTop: 14 }}>
-      <legend className="lab">{name}</legend>
-      <div className="opts">
-        {[{ v: '', t: all, n: 0 }, ...list].map((c) => (
-          <Opt
-            key={c.v}
-            type="radio"
-            name={`staff-${name}`}
-            value={c.n ? `${c.t} ${c.n}` : c.t}
-            checked={value === c.v}
-            onChange={() => onChange(c.v)}
-          />
-        ))}
-      </div>
-    </fieldset>
-  )
-
   return (
     <>
-      <div className="findbar">
-        <Search value={p.q} label="搜尋姓名、職稱、帳號" onChange={p.onQ} />
-        <button type="button" className="btn big" onClick={() => setAsking(true)}>
-          <Ic n="admin" />
-          篩選
-          {picked.length > 0 && <b className="tabular-nums">{picked.length}</b>}
-        </button>
-      </div>
-      <Pills
-        label="看哪些人"
-        value={p.fig}
-        options={[
-          { v: '', t: '全部', n: count('') },
-          { v: 'nopw', t: '還沒設密碼', n: count('nopw') },
-          { v: 'noemail', t: '沒有 Email', n: count('noemail') },
-        ]}
-        onChange={(v) => p.onFig(v as StaffFig)}
-      />
-      {picked.length > 0 && (
-        <div className="acts" style={{ margin: '-4px 0 14px' }}>
-          <button type="button" className="btn" aria-label={`清除篩選：${picked.join('、')}`} onClick={clear}>
-            {picked.join('、')}
-            <Ic n="x" />
-          </button>
-        </div>
-      )}
+      <PhoneFind
+        q={p.q}
+        label="搜尋姓名、職稱、帳號"
+        onQ={p.onQ}
+        title="篩選人員"
+        picked={picked}
+        onClear={clear}
+        seen={`看 ${rows.length} 位`}
+        pills={
+          <Pills
+            label="看哪些人"
+            value={p.fig}
+            options={[
+              { v: '', t: '全部', n: count('') },
+              { v: 'nopw', t: '還沒設密碼', n: count('nopw') },
+              { v: 'noemail', t: '沒有 Email', n: count('noemail') },
+            ]}
+            onChange={(v) => p.onFig(v as StaffFig)}
+          />
+        }
+      >
+        {camps.length > 1 && <Pick name="院區" all="全部院區" list={camps} value={p.camp} onChange={p.onCamp} />}
+        <Pick
+          name="系統職位"
+          all="所有職位"
+          list={p.roles.filter((r) => r.n || r.v === p.role)}
+          value={p.role}
+          onChange={p.onRole}
+        />
+        <fieldset className="f" style={{ marginTop: 14 }}>
+          <legend className="lab">離職的人</legend>
+          <div className="opts">
+            <Opt type="checkbox" name="staff-off" value="也顯示" checked={p.showOff} onChange={p.onShowOff} />
+          </div>
+        </fieldset>
+      </PhoneFind>
       {!rows.length && (
         <Empty title={p.q.trim() ? `找不到「${p.q.trim()}」` : '沒有符合的人員'}>換個關鍵字，或清除篩選。</Empty>
       )}
@@ -154,32 +139,6 @@ export function StaffPhone(p: StaffPhoneProps) {
           ))}
         </Group>
       ))}
-
-      {asking && (
-        <Ask
-          title="篩選人員"
-          onClose={() => setAsking(false)}
-          foot={
-            <>
-              <button type="button" className="btn" disabled={!picked.length} onClick={clear}>
-                清除
-              </button>
-              <button type="button" className="btn go" onClick={() => setAsking(false)}>
-                看 {rows.length} 位
-              </button>
-            </>
-          }
-        >
-          {camps.length > 1 && pick('院區', camps, '全部院區', p.camp, p.onCamp)}
-          {pick('系統職位', p.roles.filter((r) => r.n || r.v === p.role), '所有職位', p.role, p.onRole)}
-          <fieldset className="f" style={{ marginTop: 14 }}>
-            <legend className="lab">離職的人</legend>
-            <div className="opts">
-              <Opt type="checkbox" name="staff-off" value="也顯示" checked={p.showOff} onChange={p.onShowOff} />
-            </div>
-          </fieldset>
-        </Ask>
-      )}
     </>
   )
 }
