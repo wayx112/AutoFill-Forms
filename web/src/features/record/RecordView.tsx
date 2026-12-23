@@ -18,6 +18,7 @@ import { names, nowHM, periodText, stampText } from '@/lib/format'
 import { badItems, checkItems, cleanForSubmit, isFieldShown, type RecordData } from '@/schemas/formSchema'
 import { DynamicFormRenderer, type UploadedFile } from './DynamicFormRenderer'
 import { diffData, historyOf, isGone, labelAt, lastSend, markOf, pendingBack, posOf } from './flow'
+import { keepTyped } from './keepTyped'
 import { DiffList, NoteAsk, RecordFlow } from './RecordFlow'
 
 export interface RecordQueryTarget {
@@ -67,6 +68,9 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const [files, setFiles] = useState<ExportFileItem[] | null>(null)
   const [offer, setOffer] = useState<{ data: RecordData; at: number } | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 正在送審或代為修改：欄位先鎖住，免得打了字卻沒送到 */
+  const [locked, setLocked] = useState(false)
+  const uploading = useRef(0)
   const timer = useRef<number | null>(null)
   const latest = useRef<RecordData>({})
   latest.current = data
@@ -117,8 +121,9 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         setOffer(mine)
       }
     }
+    // 只在重新讀取這張表時跑。日期跨過午夜也不能重來，畫面上填的會被一開始的內容蓋掉
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetched, boot.today, boot.who.name])
+  }, [fetched])
 
   useEffect(() => {
     if (!dirty) return
@@ -165,7 +170,9 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const listHash = `form/${alias}`
   const flowOn = !!boot.features?.flow
   const openStatus = ['', '草稿', '退回'].includes(status)
-  const filling = (can.edit && openStatus) || editing
+  // 別人被退回的表先只能看，按「接手修改」才改：一存檔，填寫人就會換成自己
+  const others = status === '退回' && !!r.by && r.by !== boot.who.id
+  const filling = (can.edit && openStatus && !others) || editing
   // 改別人送審中的內容一律算代為修改：狀態不變，過程留下改了哪裡
   const coedit = editing && !!can.coedit
   const checks = checkItems(schema, data, { today: boot.today, allReq: boot.opts.allReq })
@@ -213,6 +220,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         continue
       }
       setSaved(`上傳中：${file.name}`)
+      uploading.current++
       try {
         const b64 = await new Promise<string>((resolve, reject) => {
           const fr = new FileReader()
@@ -228,6 +236,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       } catch (e) {
         setSaved('有檔案沒有傳上去')
         toast.error(formatError(e))
+      } finally {
+        uploading.current--
       }
     }
   }
@@ -251,8 +261,13 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     }
   }
 
-  function save(action: 'draft' | 'submit' | 'coedit', note?: string) {
-    return run(
+  async function save(action: 'draft' | 'submit' | 'coedit', note?: string) {
+    if (action !== 'draft' && uploading.current) {
+      setDialog(null)
+      return toast.info('檔案還在上傳，傳完再送')
+    }
+    setLocked(action !== 'draft')
+    await run(
       () =>
         saveRecord({
           id: r.id,
@@ -268,10 +283,20 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         storage.set(keyOf(rec!), null)
         // 後端這次沒帶 base 時沿用原本的，存草稿後才比對得出改了哪裡
         setRec({ ...u, base: u.base ?? (action === 'draft' ? base : u.base) })
+        setOffer(null)
+        // 等後端回應時又填了別的：留在畫面上，也先暫存在這台裝置
+        if (action === 'draft' && latest.current !== data) {
+          const next = keepTyped(data, latest.current, u.data || data)
+          setData(next)
+          storage.set(keyOf(u), { data: next, at: Date.now() })
+          setSaved(`已存 ${nowHM()}，之後填的還沒存`)
+          toast.success('已存。剛剛又填的還沒存，請再存一次')
+          return
+        }
         setData(u.data || data)
         setDirty(false)
-        setOffer(null)
         if (action === 'draft' && openStatus) {
+          setEditing(false)
           setSaved(`草稿已存 ${nowHM()}`)
           toast.success('草稿已存，換一台裝置也能繼續填')
           return
@@ -288,6 +313,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         if (action === 'submit' && !embedded) onBack(listHash)
       },
     )
+    setLocked(false)
   }
 
   function submit() {
@@ -435,7 +461,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       {!filling && !marking && (can.edit || can.coedit) && (
         <button type="button" className="btn quiet" onClick={() => setEditing(true)}>
           <Ic n="pen" />
-          {can.coedit ? '代為修改' : '修改'}
+          {can.coedit ? '代為修改' : others ? '接手修改' : '修改'}
         </button>
       )}
       {!filling && !marking && can.export && (
@@ -570,7 +596,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
               type="button"
               className="btn go"
               onClick={() => {
-                if (!openStatus) setEditing(true)
+                if (!openStatus || others) setEditing(true)
                 change(offer.data)
                 setOffer(null)
                 toast.success('已接回上次的內容，記得存檔')
@@ -601,7 +627,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         </div>
       )}
 
-      {body}
+      <div inert={locked}>{body}</div>
     </>
   )
 

@@ -317,6 +317,7 @@ function saveRecord(o: SaveIn) {
   const add = (act: string, diffs?: string[]) =>
     r!.history.push({ at: stamp(), by: me.name, role: me.title, act, msg: o.editNote, diffs: diffs?.length ? diffs : undefined })
   if (o.action === 'draft' && r.status === '退回') r.base ||= clone(old)
+  if (r.status === '退回') Object.assign(r, { by: me.id, byName: me.name })
   if (submit) {
     const back = r.history.some((x) => x.act === '退回')
     if (r.status === '退回') r.base = clone(old)
