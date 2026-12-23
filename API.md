@@ -126,7 +126,7 @@
 - `roles` 送空陣列不是「沒有職位」，而是照員工表的「建議系統職位」欄。要停用帳號請用 `on: false`。
 - 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
 
-表單頁需要人員名單時用 `listDuties` 的 `staff`。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
+表單頁需要人員名單時用 `listDuties` 的 `staff`：`row, name, title, dept, campus, titles`（職務，用「、」隔開）、`canReview`（有沒有審核權，預覽審核人時用）。只含在職、可以指派的人。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
 
 ## 職位權限頁
 

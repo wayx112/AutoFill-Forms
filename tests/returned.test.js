@@ -7,7 +7,7 @@ const { load, FORMS, STAFF } = require('./harness');
 const PEOPLE = [['許泰彬', 'admin'], ['許哲源', 'boss'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee']];
 const SCHEMA = { summary: ['time'], sections: [{ title: '檢查', fields: [
   { k: 'time', label: '檢查時間', type: 'time', req: true },
-  { k: 'note', label: '經過', type: 'textarea' }, { k: 'pic', label: '照片', type: 'file' }, { k: 'many', label: '處置', type: 'checks', options: ['甲', '乙'] },
+  { k: 'note', label: '經過', type: 'textarea' }, { k: 'pic', label: '照片', type: 'files' }, { k: 'many', label: '處置', type: 'checks', options: ['甲', '乙'] },
   { k: 'chk', label: '環境', type: 'checklist', options: ['合格', '不合格'], items: [{ k: 'a-1', label: '地面' }, { k: 'b', g: '浴室', label: '扶手' }, { k: 'c', g: '浴室', label: '止滑墊' }] },
   { k: 'room', label: '房間', type: 'table', rows: ['橘子房', '蘋果房'], cols: [{ k: 'memo', label: '備註', type: 'text' }] },
   { k: 'fix', label: '改善追蹤', type: 'table', add: true, cols: [{ k: 'what', label: '事項', type: 'text' }] }
@@ -184,6 +184,15 @@ test('可增減列的 _id：前端自己先給的會照用，連續存檔不會�
   const again = s.ok('wang', 'saveRecord', { id, action: 'submit', data: { ...cur, fix: [{ ...cur.fix[0], what: '甲二' }, { what: '新二' }] } });
   assert.strictEqual(again.data.fix[0]._id, x._id);
   assert.deepStrictEqual(last(again).diffs, ['改善追蹤第 1 筆，事項：「甲」→「甲二」', '改善追蹤第 2 筆，事項：「（空）」→「新二」', '改善追蹤第 2 筆：「有這一筆」→「刪掉了」', '改善追蹤第 3 筆：「有這一筆」→「刪掉了」']);
+});
+
+test('只管表單的人看不到人員頁，但名單有職務和審核權可以預覽審核人', () => {
+  const s = setup(), p = s.ok('admin', 'getPerms', {});
+  s.ok('admin', 'savePerms', { rev: p.rev, grant: { '管理員': p.grant['管理員'].concat('forms.manage') } });
+  assert.strictEqual(s.call('boss', 'listStaffPage', {}).code, 'forbidden');
+  const list = s.ok('boss', 'listDuties', {}).staff, of = n => list.find(a => a.name === n);
+  assert.deepStrictEqual([of('朱淑靜').canReview, of('李婕瑀').canReview, typeof of('李婕瑀').titles], [true, false, 'string']);
+  assert.ok(!('id' in list[0]) && !('email' in list[0]));
 });
 
 test('我的紀錄：只有自己填的', () => {

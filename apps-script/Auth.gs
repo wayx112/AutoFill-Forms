@@ -393,7 +393,7 @@ function listDuties() {
   return {
     duties: duties,
     staff: staff.map(function (a) {
-      return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus };
+      return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), canReview: permits_(a.roles, 'review.do') };
     })
   };
 }
