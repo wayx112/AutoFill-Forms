@@ -28,6 +28,8 @@
 .nic .u-svg { grid-area: 1 / 1; }
 .u-svg.so { opacity: 0; fill: currentColor; stroke-width: 1.4; }
 .u-svg.so .cut { fill: none; stroke: var(--soft); stroke-width: 1.9; }
+/* 首頁的門：平常是開的（看不到），切換過去時才從關著打開 */
+.u-svg.so .door { stroke: none; transform: scaleX(0); }
 [aria-current=page] .u-svg.so, .in .u-svg.so { opacity: 1; }
 [aria-current=page] .u-svg.li, .in .u-svg.li { opacity: 0; }
 /* 拖著膠囊時，亮的是手指下面那一格 */

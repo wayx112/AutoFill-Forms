@@ -39,14 +39,34 @@ const P = {
 } as const
 export type IcName = keyof typeof P
 
-/** 選中時的實心圖示：[實心的部分, 挖空的線] */
+/** 選中時的實心圖示，拆成一塊一塊：[路徑, class]。cut 是挖空的線；class 決定切換時怎麼動（motion.css） */
 const SOLID = {
-  home: ['M12 3.2 3.2 10.3v9.2A1.3 1.3 0 0 0 4.5 20.8h4.7v-6h5.6v6h4.7a1.3 1.3 0 0 0 1.3-1.3v-9.2Z', ''],
-  forms: ['M7 3.2h7.2L19.2 8.2v11.1a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4.7A1.5 1.5 0 0 1 7 3.2Z', 'M9 12.7h6.7M9 16.4h4.5'],
-  review: ['M9 3h6a1 1 0 0 1 1 1v.8h1.5A1.5 1.5 0 0 1 19 6.3v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.3v-13a1.5 1.5 0 0 1 1.5-1.5H8V4a1 1 0 0 1 1-1Z', 'M8.7 13.2l2.4 2.4 4.3-4.7'],
-  overview: ['M4.2 12.5h2.6a.7.7 0 0 1 .7.7v6.6a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7v-6.6a.7.7 0 0 1 .7-.7ZM10.7 4h2.6a.7.7 0 0 1 .7.7v15.1a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V4.7a.7.7 0 0 1 .7-.7ZM17.2 8.8h2.6a.7.7 0 0 1 .7.7v10.3a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V9.5a.7.7 0 0 1 .7-.7Z', ''],
-  admin: ['M4 7h9M17.5 7H20M4 17h2.5M11 17h9M15.25 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM8.75 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', ''],
-} as const
+  home: [
+    ['M12 3.2 3.2 10.3v9.2A1.3 1.3 0 0 0 4.5 20.8h4.7v-6h5.6v6h4.7a1.3 1.3 0 0 0 1.3-1.3v-9.2Z', 'house'],
+    ['M8.9 14.5h6.2v6.8H8.9Z', 'door'],
+  ],
+  forms: [
+    ['M7 3.2h7.2L19.2 8.2v11.1a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4.7A1.5 1.5 0 0 1 7 3.2Z'],
+    ['M9 12.7h6.7', 'cut ink1'],
+    ['M9 16.4h4.5', 'cut ink2'],
+  ],
+  review: [
+    [
+      'M9 3h6a1 1 0 0 1 1 1v.8h1.5A1.5 1.5 0 0 1 19 6.3v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.3v-13a1.5 1.5 0 0 1 1.5-1.5H8V4a1 1 0 0 1 1-1Z',
+    ],
+    ['M8.7 13.2l2.4 2.4 4.3-4.7', 'cut check'],
+  ],
+  overview: [
+    ['M4.2 12.5h2.6a.7.7 0 0 1 .7.7v6.6a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7v-6.6a.7.7 0 0 1 .7-.7Z', 'bar1'],
+    ['M10.7 4h2.6a.7.7 0 0 1 .7.7v15.1a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V4.7a.7.7 0 0 1 .7-.7Z', 'bar2'],
+    ['M17.2 8.8h2.6a.7.7 0 0 1 .7.7v10.3a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V9.5a.7.7 0 0 1 .7-.7Z', 'bar3'],
+  ],
+  admin: [
+    ['M4 7h16M4 17h16'],
+    ['M15.25 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', 'knob1'],
+    ['M8.75 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', 'knob2'],
+  ],
+} as const satisfies Record<string, readonly (readonly [d: string, cls?: string])[]>
 export type NavName = keyof typeof SOLID
 
 export function Ic({ n }: { n: IcName }) {
@@ -59,15 +79,15 @@ export function Ic({ n }: { n: IcName }) {
 
 /** 主選單圖示：線條版和實心版都畫，由 aria-current 決定顯示哪一個 */
 export function NavIc({ n }: { n: NavName }) {
-  const [solid, cut] = SOLID[n]
   return (
     <span className="nic">
       <svg className="u-svg li" viewBox="0 0 24 24" aria-hidden="true">
         <path d={P[n]} />
       </svg>
       <svg className="u-svg so" viewBox="0 0 24 24" aria-hidden="true">
-        <path d={solid} />
-        {cut && <path className="cut" d={cut} />}
+        {SOLID[n].map(([d, cls]) => (
+          <path key={d} d={d} className={cls} pathLength={cls?.startsWith('cut') ? 1 : undefined} />
+        ))}
       </svg>
     </span>
   )
@@ -242,13 +262,22 @@ export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: numb
     delete box.dataset.drag
     // 不是空的，放開後才會滑進那一格（剛開頁時是空的，直接對齊）
     box.dataset.go = 'next'
-    for (const c of cells) c.removeAttribute('data-near')
+    const calm = () => cells.forEach((c) => c.removeAttribute('data-near'))
     // 放開後瀏覽器還會補一次點擊，不要算
     dragged.current = true
     setTimeout(() => (dragged.current = false), 60)
     if (cells[to]) box.style.setProperty('--l', `${cells[to].offsetLeft}px`)
     // 膠囊先動起來，下一格畫面才換頁；新頁排版要花時間，不能讓膠囊等它
-    if (to !== was) requestAnimationFrame(() => setTimeout(() => onPick(to)))
+    // data-near 留到換完頁才拿掉，圖示的動畫才不會因為中間斷掉又跑一次
+    cells.forEach((c, i) => c.toggleAttribute('data-near', i === to))
+    if (to === was) calm()
+    else
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          onPick(to)
+          setTimeout(calm)
+        }),
+      )
   }
 
   return {

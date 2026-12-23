@@ -42,6 +42,33 @@
   .slide:is(.tabbar, .seg)[data-drag]::after { transition: translate 0s, scale .3s var(--ios); }
   .nic .u-svg { transition: opacity .25s var(--ease); }
 
+  /* ---------- 手機底部選單的圖示：切換過去時各做一個自己的動作，只跑一次 ----------
+     剛打開網站、從填寫頁回來時 data-go 是空的，不會跑 */
+  .nic .so path { transform-box: fill-box; }
+  .nic .so .door { transform-origin: 0 50%; }
+  .nic .so .house { transform-origin: 50% 100%; }
+  .nic .so :is(.bar1, .bar2, .bar3) { transform-origin: 50% 100%; }
+  .tabbar[data-go]:not([data-go=""]) :is([aria-current=page], [data-near]) {
+    /* 線條版很快讓位給實心版，後面的動作才看得清楚；曲線起步慢一點，理由一樣 */
+    --go: cubic-bezier(.45, .05, .15, 1);
+    & .u-svg { transition-duration: .12s; }
+    /* 首頁：房子從地面長高，門往旁邊打開 */
+    & .house { animation: i-rise .48s var(--go) backwards; }
+    & .door { animation: i-door .46s .26s var(--go) backwards; }
+    /* 表單中心：一行一行寫上去 */
+    & .ink1 { animation: i-draw .36s .12s var(--go) backwards; }
+    & .ink2 { animation: i-draw .32s .4s var(--go) backwards; }
+    /* 審核：打勾 */
+    & .check { animation: i-draw .5s .14s var(--go) backwards; }
+    /* 總覽：長條一條一條長出來 */
+    & .bar1 { animation: i-grow .44s .04s var(--go) backwards; }
+    & .bar2 { animation: i-grow .5s .13s var(--go) backwards; }
+    & .bar3 { animation: i-grow .44s .22s var(--go) backwards; }
+    /* 管理：兩個旋鈕往兩邊滑到位 */
+    & .knob1 { --dx: -8px; animation: i-knob .6s .04s var(--go) backwards; }
+    & .knob2 { --dx: 8px; animation: i-knob .6s .1s var(--go) backwards; }
+  }
+
   /* ---------- 左邊選單的「管理」：往下展開 ---------- */
   .subs { transition: grid-template-rows .42s var(--ios); }
   .subs > div { transition: opacity .3s var(--ease); }
@@ -105,3 +132,9 @@
 @keyframes m-menu-out { to { transform: scale(.94); } }
 @keyframes m-shrink { to { transform: scale(.97); } }
 @keyframes m-toast { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes i-rise { from { transform: scaleY(.5); } }
+@keyframes i-door { from { transform: scaleX(1); } }
+/* 線的長度在圖示裡都設成 1（pathLength） */
+@keyframes i-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes i-grow { from { transform: scaleY(.12); } }
+@keyframes i-knob { from { transform: translateX(var(--dx)); } }
