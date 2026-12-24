@@ -19,14 +19,14 @@ import type {
 import {
   ActionBtn,
   AdaptiveInput,
-  ModalShell,
   PageSkeleton,
   SegmentedTabs,
   StatusPill,
 } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Fail, Foot, Loading } from '@/components/ui/kit'
+import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
+import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
@@ -86,18 +86,22 @@ function resolveStaffFor(
 ): string[] {
   const names: string[] = []
   const onStaff = staffList.filter((a) => a.on && a.dept !== '管理員')
+  // 沒有審核權的人，指定了後端也不會算
+  const cannot = (a: StaffMember) => isReview && !(a.canReview ?? /副主任|主任|管理員/.test(a.role || ''))
   if (people.length) {
     people.forEach((p) => {
       const hit = onStaff.find((a) => a.id === p || a.name === p)
+      if (hit && cannot(hit)) return
       const label = hit ? hit.name : p
       if (label && !names.includes(label)) names.push(label)
     })
   }
-  if (units.length) {
+  // 有指定同仁時，單位不算
+  if (units.length && !people.length) {
     onStaff.forEach((a) => {
       const ts = parseUnitList(a.titles || '')
       if (!units.some((u) => ts.includes(u))) return
-      if (isReview && !/副主任|主任|管理員/.test(a.role || '')) return
+      if (cannot(a)) return
       if (!names.includes(a.name)) names.push(a.name)
     })
   }
@@ -149,7 +153,7 @@ function CycleSelectField({
   )
 }
 
-/** 合併式「負責單位 + 指定同仁」挑選器（與職務負責人完全同步，並支援自訂單位） */
+/** 「負責單位 + 指定同仁」挑選器。和後端一樣：有指定同仁時只算指定的人，沒有才看單位（與職務負責人完全同步，並支援自訂單位） */
 function AssigneeUnitPicker({
   label,
   hint,
@@ -185,6 +189,8 @@ function AssigneeUnitPicker({
     () => resolveStaffFor(units, people, staffList, isReview),
     [units, people, staffList, isReview],
   )
+  // 有對到人，但都沒有審核權：後端會改由主任審核。這裡的名單沒有職位，算不出是誰，存檔後清單上會顯示
+  const toDirector = isReview && !previewNames.length && resolveStaffFor(units, people, staffList).length > 0
 
   const handleSelect = (val: string) => {
     if (!val) return
@@ -210,43 +216,37 @@ function AssigneeUnitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-[var(--card)] p-3.5">
+    <div className="mt-3 flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[0.9375rem] font-semibold text-[var(--ink)]">{label}</span>
         <span className="text-[0.875rem] text-[var(--mute)]">{hint}</span>
       </div>
 
       {/* 已選標籤（單位 + 個別同仁） */}
-      <div className="flex min-h-[2.125rem] flex-wrap items-center gap-1.5">
+      <div className="chips">
         {units.map((u) => (
-          <span
-            key={`u-${u}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--accent)]"
-          >
+          <span key={`u-${u}`} className="chip">
             單位：{u}
             <button
               type="button"
               aria-label={`移除單位 ${u}`}
               onClick={() => onChangeUnits(units.filter((x) => x !== u))}
-              className="grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-current hover:bg-black/10"
+              data-edit=""
             >
-              ×
+              <Ic n="x" />
             </button>
           </span>
         ))}
         {people.map((p) => (
-          <span
-            key={`p-${p}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--ok)]"
-          >
+          <span key={`p-${p}`} className="chip ok">
             指定：{staffLabel(p)}
             <button
               type="button"
               aria-label={`移除指定同仁 ${staffLabel(p)}`}
               onClick={() => onChangePeople(people.filter((x) => x !== p))}
-              className="grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-current hover:bg-black/10"
+              data-edit=""
             >
-              ×
+              <Ic n="x" />
             </button>
           </span>
         ))}
@@ -309,9 +309,12 @@ function AssigneeUnitPicker({
           <span className="font-semibold text-[var(--ink)]">{previewNames.join('、')}</span>
         ) : (
           <span className="text-[var(--coral)]">
-            尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）
+            {toDirector
+              ? '選的人都沒有審核權，會改由主任審核（儲存後可在清單看到是誰）'
+              : '尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）'}
           </span>
         )}
+        {units.length > 0 && people.length > 0 && <span className="ib">（已指定同仁，{units.join('、')}先不算）</span>}
       </div>
     </div>
   )
@@ -800,7 +803,7 @@ function EditFormConfigModal({
 
         <AssigneeUnitPicker
           label="填寫人（負責單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           units={respUnits}
           people={fillPeople}
           dutyTitles={dutyTitles}
@@ -811,7 +814,7 @@ function EditFormConfigModal({
 
         <AssigneeUnitPicker
           label="審核人（督促協助單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           isReview
           units={supUnits}
           people={reviewPeople}
@@ -821,7 +824,7 @@ function EditFormConfigModal({
           onChangePeople={setReviewPeople}
         />
 
-        <div className="rounded-2xl border border-dashed border-[var(--line)] p-4">
+        <div className="mt-3">
           <b className="mb-2 block text-[0.9375rem]">自訂排程（留白＝沿用預設週期）</b>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
@@ -880,7 +883,7 @@ function EditFormConfigModal({
           <p className="mt-2.5 mb-0 text-[0.875rem] text-[var(--mute)]">{schedPreview}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] p-3.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <b className="block text-[0.9375rem]">範本</b>
             <span className="text-[0.9375rem] break-all text-[var(--mute)]">
@@ -1084,7 +1087,7 @@ function FieldRulesModal({
             return (
               <div
                 key={f.k}
-                className="flex flex-col gap-2.5 rounded-2xl bg-[var(--card)] p-3.5"
+                className="mt-3 flex flex-col gap-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1346,7 +1349,7 @@ function AddFormItemModal({
 
         <AssigneeUnitPicker
           label="填寫人（負責單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           units={respUnits}
           people={fillPeople}
           dutyTitles={dutyTitles}
@@ -1357,7 +1360,7 @@ function AddFormItemModal({
 
         <AssigneeUnitPicker
           label="審核人（督促協助單位）"
-          hint="單位與指定同仁合併生效"
+          hint="有指定同仁時，只算指定的人"
           isReview
           units={supUnits}
           people={reviewPeople}

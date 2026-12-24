@@ -14,10 +14,11 @@ import {
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
-import { ActionBtn, AdaptiveInput, ModalShell, StatusPill } from '@/components/ui/Adaptive'
+import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find } from '@/components/ui/kit'
+import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
+import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { names } from '@/lib/format'
 
@@ -406,13 +407,18 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
   const curVals = vals || s.values
 
   async function toggleOpt(k: string, nextVal: string) {
+    // 先換過去，存不了再換回來；下面還沒存的欄位不動
+    const put = (v: string) => setVals((p) => ({ ...(p || s!.values), [k]: v }))
+    const was = curVals[k] || ''
+    put(nextVal)
     try {
       const updated = await apiCall<SettingsPageData>('saveSettings', { [k]: nextVal })
       qc.setQueryData(['getSettings'], updated)
-      setVals(updated.values)
+      put(updated.values[k])
       onOptsChanged()
       toast.success('已儲存')
     } catch (e) {
+      put(was)
       toast.error(formatError(e))
     }
   }
@@ -472,23 +478,16 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                     <div className="text-[1rem] font-semibold text-[var(--ink)]">{label}</div>
                     <div className="text-[0.875rem] text-[var(--mute)]">{hint}</div>
                   </div>
-                  <div className="inline-flex shrink-0 rounded-full bg-[var(--fill)] p-1">
-                    {['是', '否'].map((o) => {
-                      const active = (on ? '是' : '否') === o
-                      return (
-                        <button
-                          key={o}
-                          type="button"
-                          onClick={() => void toggleOpt(k, o)}
-                          className={`min-h-[2.375rem] min-w-[3.25rem] cursor-pointer rounded-full border-0 text-[0.875rem] font-semibold ${
-                            active ? 'bg-[var(--segsel)] text-[var(--ink)] shadow-sm' : 'bg-transparent text-[var(--mute)]'
-                          }`}
-                        >
-                          {o}
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <Seg
+                    small
+                    label={label}
+                    value={on ? '是' : '否'}
+                    options={[
+                      ['是', '是'],
+                      ['否', '否'],
+                    ]}
+                    onChange={(v) => void toggleOpt(k, v)}
+                  />
                 </div>
               )
             })}
