@@ -1,0 +1,85 @@
+/* Liquid Glass：個人選單的「介面風格」選了才生效（<html data-skin="glass">）。
+   只換材質，版面、字級、可以點的範圍都不動；一般版完全不受這個檔影響。
+   規則：只有浮在內容上面的東西是玻璃（選單、動作列、對話框），內容方塊維持實心，字才好讀。
+   模糊的半徑刻意小：後面的字會化開，但還看得出東西在動；半徑比膠囊高度的四分之一大時，有些瀏覽器會漏出沒模糊的字。
+   backdrop-filter 很吃效能，同一個畫面最多兩三個，不要加到清單的每一列。 */
+
+:root[data-skin=glass] {
+  /* 玻璃的底色要夠厚：後面捲過去的是白字或深色按鍵時，上面的字仍然至少 4.5:1 */
+  --glass: rgb(255 255 255 / .66);
+  --glass-solid: #fbfaf9;
+  --glass-pop: rgb(255 255 255 / .8);
+  --glass-on: rgb(91 82 77 / .14);
+  --glass-mute: #49423e;
+  --rim: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 0 0 1px rgb(255 255 255 / .5), inset 0 -1px 1px rgb(91 82 77 / .08);
+  --rim-btn: inset 0 1px 0 rgb(255 255 255 / .75), inset 0 -1px 0 rgb(91 82 77 / .07);
+  --lift: 0 0 0 .5px rgb(47 42 39 / .1), 0 2px 6px rgb(47 42 39 / .06), 0 10px 30px rgb(47 42 39 / .14);
+  --glow1: rgb(196 172 154 / .3);
+  --glow2: rgb(160 172 176 / .22);
+}
+:root[data-skin=glass][data-theme=dark] {
+  --glass: rgb(48 43 39 / .64);
+  --glass-solid: #2c2724;
+  --glass-pop: rgb(48 43 40 / .8);
+  --glass-on: rgb(255 244 236 / .15);
+  --glass-mute: #d6cdc6;
+  --rim: inset 0 1px 0 rgb(255 246 240 / .26), inset 0 0 0 1px rgb(255 246 240 / .08), inset 0 -1px 0 rgb(255 246 240 / .06);
+  --rim-btn: inset 0 1px 0 rgb(255 246 240 / .17), inset 0 -1px 0 rgb(0 0 0 / .12);
+  --lift: 0 2px 6px rgb(0 0 0 / .2), 0 12px 34px rgb(0 0 0 / .42);
+  --glow1: rgb(128 98 80 / .2);
+  --glow2: rgb(84 98 106 / .16);
+}
+
+/* 底色仍然整頁同一個，只多一層很淡的光，玻璃才有東西可以透 */
+[data-skin=glass] body { background: transparent; }
+[data-skin=glass] #root::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  /* 一定要有實心的 --bg：html 的底色不算在 backdrop-filter 裡，少了它後面的字會沒被模糊 */
+  background: radial-gradient(60rem 42rem at -6% -8%, var(--glow1), transparent 70%), radial-gradient(56rem 46rem at 104% 108%, var(--glow2), transparent 70%), var(--bg); }
+
+/* ---------- 浮在內容上面的玻璃 ---------- */
+[data-skin=glass] :is(.tabbar, .act, .side, .menu, .ask, .dd-menu) { background: var(--glass); --mute: var(--glass-mute); box-shadow: var(--rim), var(--lift); }
+[data-skin=glass] :is(.tabbar, .act) { -webkit-backdrop-filter: blur(6px) saturate(1.7) brightness(1.08); backdrop-filter: blur(6px) saturate(1.7) brightness(1.08); }
+[data-skin=glass] :is(.menu, .ask, .dd-menu) { background: var(--glass-pop); border-color: transparent; -webkit-backdrop-filter: blur(14px) saturate(1.7) brightness(1.08); backdrop-filter: blur(14px) saturate(1.7) brightness(1.08); }
+[data-skin=glass][data-theme=dark] :is(.tabbar, .act) { -webkit-backdrop-filter: blur(6px) saturate(1.6) brightness(.6); backdrop-filter: blur(6px) saturate(1.6) brightness(.6); }
+[data-skin=glass][data-theme=dark] :is(.menu, .ask, .dd-menu) { -webkit-backdrop-filter: blur(14px) saturate(1.6) brightness(.6); backdrop-filter: blur(14px) saturate(1.6) brightness(.6); }
+
+/* 手機底部選單：離開螢幕邊緣，變成一顆浮著的膠囊 */
+[data-skin=glass] .tabbar { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 5px; border-radius: var(--pill); }
+[data-skin=glass] :is(.tabbar, .act)::before { content: none; }
+[data-skin=glass] .tabbar.slide::after, [data-skin=glass] .side .slide::after { background: var(--glass-on); box-shadow: var(--rim-btn); }
+/* 拖的時候膠囊浮起來一點，像一顆水滴 */
+[data-skin=glass] .tabbar.slide[data-drag]::after { scale: 1.05 1.1; box-shadow: var(--rim-btn), 0 3px 12px rgb(47 42 39 / .22); }
+/* 底部動作列（存草稿、送審）：同一種浮著的玻璃 */
+[data-skin=glass] .act:not(.split .act) { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 9px 10px 9px 16px; border-radius: 30px; }
+
+/* ---------- 膠囊按鍵：只有上緣一道光，不做模糊 ---------- */
+[data-skin=glass] :is(.btn, .who, .pills, .opt span, .tick) { box-shadow: var(--rim-btn); }
+[data-skin=glass] .btn.go { box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .14), 0 1px 3px rgb(47 42 39 / .18); }
+[data-skin=glass] .pills.slide::after { box-shadow: var(--rim-btn), 0 1px 5px rgb(47 42 39 / .18); }
+[data-skin=glass] .card { box-shadow: inset 0 1px 0 rgb(255 255 255 / .7); }
+[data-skin=glass][data-theme=dark] .card { box-shadow: inset 0 1px 0 rgb(255 246 240 / .055); }
+
+@media (min-width: 960px) {
+  /* 左邊選單離開邊緣；裡面的項目往回收，字的位置和一般版一樣 */
+  [data-skin=glass] .side { top: 10px; height: calc(100dvh - 20px); margin: 10px 0 10px 10px; padding: 18px 6px 6px 4px; border-radius: 28px; background: color-mix(in srgb, var(--glass-solid) 55%, transparent); }
+  [data-skin=glass] .side .me { border-radius: 24px; }
+  /* 內容從選單右邊 40px 開始，動作列的按鍵對齊同一條線 */
+  [data-skin=glass] .act:not(.split .act) { inset: auto 28px 16px 264px; padding: 10px 12px; }
+}
+
+/* ---------- 換頁：底部選單往下收時要多走一段，才會完全離開畫面 ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-skin=glass]::view-transition-old(tabbar):only-child { animation-name: g-down; }
+  html[data-skin=glass]::view-transition-new(tabbar):only-child { animation-name: g-up; }
+  [data-skin=glass] .act.up { animation-name: g-up; }
+}
+@keyframes g-down { to { transform: translateY(calc(100% + 40px)); } }
+@keyframes g-up { from { transform: translateY(calc(100% + 40px)); } }
+
+/* ---------- 不能透明的時候改成實心：裝置開了「降低透明度」「增加對比」，或瀏覽器太舊 ---------- */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-skin=glass] :is(.tabbar, .act, .side, .menu, .ask, .dd-menu) { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-skin=glass] :is(.tabbar, .act, .side, .menu, .ask, .dd-menu) { background: var(--glass-solid); }
+}
