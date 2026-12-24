@@ -316,7 +316,6 @@ div.item { background: none; padding: 0; }
 
 /* ---------- 登入 ---------- */
 .login { display: grid; align-content: start; justify-items: center; min-height: 100dvh; padding: max(36px, 8dvh) 24px 32px; background: var(--bg); }
-.login.over { position: fixed; inset: 0; z-index: 60; overflow: auto; }
 .login > div { width: 100%; max-width: 400px; }
 .login .brand { margin-bottom: 32px; }
 .login .brand .logo { width: 166px; margin-bottom: 14px; }
