@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { fadeTheme } from '@/lib/motion'
 import { storage } from '@/api/client'
 
 export type ThemePref = 'light' | 'dark' | 'system'
+/** 介面風格：一般，或 Liquid Glass（樣子都在 styles/glass.css，只換材質，版面不動） */
+export type SkinPref = 'plain' | 'glass'
 export type FontScalePref = '0.86' | '1' | '1.12' | '1.25'
 
 interface PrefsState {
@@ -14,11 +16,14 @@ interface PrefsState {
   isSmall: boolean
   setTheme: (v: ThemePref) => void
   setFs: (v: FontScalePref) => void
+  skin: SkinPref
+  setSkin: (v: SkinPref) => void
 }
 
 interface StoredPrefs {
   theme?: ThemePref
   fs?: FontScalePref
+  skin?: SkinPref
 }
 
 const PrefsContext = createContext<PrefsState | null>(null)
@@ -32,12 +37,13 @@ function getIsMobile(): boolean {
   return window.matchMedia?.('(max-width: 599px)').matches ?? false
 }
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-}
-
 function applyThemeDom(resolved: 'light' | 'dark') {
   document.documentElement.dataset.theme = resolved
+}
+
+function applySkinDom(skin: SkinPref) {
+  if (skin === 'glass') document.documentElement.dataset.skin = 'glass'
+  else delete document.documentElement.dataset.skin
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
@@ -48,6 +54,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [fs, setFsState] = useState<FontScalePref>(
     ALL_FS.includes(saved.fs as FontScalePref) ? (saved.fs as FontScalePref) : '1',
   )
+  const [skin, setSkinState] = useState<SkinPref>(saved.skin === 'glass' ? 'glass' : 'plain')
   const [sysTheme, setSysTheme] = useState<'light' | 'dark'>(getSystemTheme)
   const [isMobile, setIsMobile] = useState<boolean>(getIsMobile)
 
@@ -71,33 +78,28 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const r = document.documentElement
     applyThemeDom(resolvedTheme)
+    applySkinDom(skin)
     // 手機「小」模式以 0.78 倍驅動根字級 rem，讓所有按鈕、文字、圖示與間距等比縮小
     r.style.setProperty('--k', isSmall ? '0.78' : effectiveFs)
     r.dataset.big = Number(effectiveFs) > 1 ? '1' : ''
     if (isSmall) r.dataset.small = '1'
     else delete r.dataset.small
-    storage.set('rf_prefs', { theme, fs })
-  }, [theme, resolvedTheme, fs, effectiveFs, isSmall])
+    storage.set('rf_prefs', { theme, fs, skin })
+  }, [theme, resolvedTheme, fs, effectiveFs, isSmall, skin])
 
-  /** 切換深淺色時啟用 View Transition 0.32s 平滑交叉淡入淡出（還原 v2.22.1 漸變） */
-  const setTheme = useCallback(
-    (next: ThemePref) => {
-      const nextResolved = next === 'system' ? getSystemTheme() : next
-      const doc = document as Document & {
-        startViewTransition?: (cb: () => void) => unknown
-      }
-      if (doc.startViewTransition && !prefersReducedMotion()) {
-        doc.startViewTransition(() => {
-          applyThemeDom(nextResolved)
-          flushSync(() => setThemeState(next))
-        })
-      } else {
-        applyThemeDom(nextResolved)
-        setThemeState(next)
-      }
-    },
-    [],
-  )
+  const setTheme = useCallback((next: ThemePref) => {
+    fadeTheme(() => {
+      applyThemeDom(next === 'system' ? getSystemTheme() : next)
+      setThemeState(next)
+    })
+  }, [])
+
+  const setSkin = useCallback((next: SkinPref) => {
+    fadeTheme(() => {
+      applySkinDom(next)
+      setSkinState(next)
+    })
+  }, [])
 
   return (
     <PrefsContext.Provider
@@ -110,6 +112,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         isSmall,
         setTheme,
         setFs: setFsState,
+        skin,
+        setSkin,
       }}
     >
       {children}

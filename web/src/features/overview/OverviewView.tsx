@@ -2,203 +2,143 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, storage } from '@/api/client'
 import type { BootData, OverviewData } from '@/api/types'
-import { PageSkeleton, StatusPill } from '@/components/ui/Adaptive'
+import { Empty, Fail, Loading, Meter, Pills, Row, Search, St } from '@/components/ui/kit'
+import { names, periodText } from '@/lib/format'
 
 interface OverviewViewProps {
   boot: BootData
-  onNavigate: (hash: string, fromOverview?: boolean) => void
+  onNavigate: (hash: string) => void
 }
 
-interface OvFilter {
-  g: string
-  late: boolean
-  fk: '' | 'done' | 'un'
-}
+type OvRow = OverviewData['rows'][number]
+const isDone = (r: OvRow) => r.cur.length > 0 && r.cur.every((c) => ['送審', '待複核', '核可'].includes(c.status))
 
 export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
-  const [st, setSt] = useState<OvFilter>(() => {
-    const saved = storage.get<Partial<OvFilter>>('rf_ovf') || {}
-    return { g: saved.g || '', late: !!saved.late, fk: saved.fk || '' }
-  })
-
-  useEffect(() => {
-    storage.set('rf_ovf', st)
-  }, [st])
-
-  const { data: o, isLoading } = useQuery({
+  const [pick, setPick] = useState(() => storage.get<{ pick?: string }>('rf_ovf')?.pick || '全部')
+  const [q, setQ] = useState('')
+  useEffect(() => storage.set('rf_ovf', { pick }), [pick])
+  const { data: o, error, refetch } = useQuery({
     queryKey: ['overview'],
     queryFn: () => apiCall<OverviewData>('overview'),
   })
 
-  if (isLoading || !o) return <PageSkeleton />
+  const head = (
+    <div className="head">
+      <h1 className="t1" tabIndex={-1}>
+        總覽
+      </h1>
+      <p className="sub">全機構各表單這一期的完成情形</p>
+    </div>
+  )
+  if (error && !o) {
+    return (
+      <>
+        {head}
+        <Fail error={error} onRetry={() => void refetch()} />
+      </>
+    )
+  }
+  if (!o) return <>{head}<Loading /></>
 
-  const aliasOf = (no: string) => boot.aliases?.[no] || no
-  const rows = o.rows.filter(
-    (r) =>
-      r.ready &&
-      (!st.g || String(r.item).startsWith(st.g)) &&
-      (!st.late || r.late > 0) &&
-      (st.fk !== 'un' || r.assignees.length === 0) &&
-      (st.fk !== 'done' ||
-        (r.cur.length > 0 &&
-          r.cur.every((c) => ['送審', '待複核', '核可'].includes(c.status)))),
+  const all = o.rows.filter((r) => r.ready)
+  const regular = all.filter((r) => !r.event)
+  const done = regular.filter(isDone).length
+  const kinds: Record<string, OvRow[]> = {
+    全部: all,
+    逾期: all.filter((r) => r.late > 0),
+    還沒完成: regular.filter((r) => !isDone(r)),
+    未指派: all.filter((r) => !r.assignees.length),
+  }
+  const cur = kinds[pick] ? pick : '全部'
+  const kw = q.trim().toLowerCase()
+  const rows = kinds[cur].filter(
+    (r) => !kw || [r.name, r.item, ...r.cycles, ...r.assignees].join(' ').toLowerCase().includes(kw),
+  )
+  const go = (r: OvRow) => onNavigate(`form/${boot.aliases?.[r.no] || r.no}`)
+  const period = (r: OvRow) => (r.event ? r.cycles.join('、') : r.cur.map((c) => periodText(c.label)).join('、'))
+  const state = (r: OvRow) => (
+    <>
+      {r.event ? <span className="st">共 {r.count || 0} 筆</span> : r.cur.map((c) => <St key={c.label} s={c.status} />)}
+      {r.late > 0 && <St s={`逾期 ${r.late} 期`} />}
+    </>
   )
 
-  const t = o.tot
-  const isOn = (k: 'forms' | 'done' | 'late' | 'un') =>
-    k === 'forms' ? !st.fk && !st.late && !st.g : k === 'late' ? st.late : st.fk === k
-
-  const clickKpi = (k: 'forms' | 'done' | 'late' | 'un' | 'review') => {
-    if (k === 'review') {
-      onNavigate('review')
-      return
-    }
-    if (k === 'forms') setSt({ g: '', late: false, fk: '' })
-    else if (k === 'late') setSt({ g: '', late: true, fk: '' })
-    else setSt((p) => ({ g: '', late: false, fk: p.fk === k ? '' : k }))
+  if (!all.length) {
+    return (
+      <>
+        {head}
+        <Empty title="還沒有資料">表單開放填寫後，完成情形會出現在這裡。</Empty>
+      </>
+    )
   }
-
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">總覽</h2>
+    <>
+      {head}
+      <div className="card see">
+        <b>
+          {regular.length} 張定期表單，{done} 張已送審或核可
+        </b>
+        <Meter done={done} total={regular.length} full />
       </div>
-
-      {/* 摘要數字卡：使用 .af-fig-strip.five 確保手機橫滑時 2px 選中邊框完整不裁切 */}
-      <div className="af-fig-strip five">
-        {(
-          [
-            { k: 'forms', n: t.forms, lab: '可填寫表單', warn: false },
-            { k: 'done', n: t.done, lab: '本期已完成', warn: false },
-            { k: 'late', n: t.late, lab: '逾期期數', warn: t.late > 0 },
-            { k: 'un', n: t.unassigned, lab: '未指派', warn: t.unassigned > 0 },
-            { k: 'review', n: t.review, lab: '待審核 ›', warn: false },
-          ] as const
-        ).map((item) => {
-          const active = item.k !== 'review' && isOn(item.k)
-          return (
-            <button
-              key={item.k}
-              type="button"
-              aria-pressed={active}
-              onClick={() => clickKpi(item.k)}
-              className={`af-fig-btn${active ? ' on' : ''}`}
-            >
-              <b
-                className={`block tabular-nums text-[2rem] leading-tight font-bold ${
-                  item.warn ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
-                }`}
-              >
-                {item.n}
-              </b>
-              <span className="text-[0.9375rem] text-[var(--mute)]">{item.lab}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {['', 'A', 'B', 'C', 'D'].map((g) => {
-          const active = st.g === g
-          return (
-            <button
-              key={g || 'all'}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSt((p) => ({ ...p, g }))}
-              className={`inline-flex min-h-[2.75rem] min-w-[2.75rem] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[1rem] transition ${
-                active
-                  ? 'border-transparent bg-[var(--lime)] font-semibold text-[var(--accent)]'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
-              }`}
-            >
-              {active && '✓ '}
-              {g || '全部'}
-            </button>
-          )
-        })}
-        <button
-          type="button"
-          aria-pressed={st.late}
-          onClick={() => setSt((p) => ({ ...p, late: !p.late }))}
-          className={`inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-1 rounded-full border px-4 text-[1rem] transition ${
-            st.late
-              ? 'border-transparent bg-[var(--lime)] font-semibold text-[var(--accent)]'
-              : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--soft)]'
-          }`}
-        >
-          {st.late && '✓ '}只看逾期
-        </button>
-      </div>
-
-      {rows.length ? (
-        <div id="ol" className="overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-          <table className="w-full border-collapse text-left text-[1rem]">
-            <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
-                <th className="px-5 py-3.5">項次</th>
-                <th className="px-5 py-3.5">表單</th>
-                <th className="px-5 py-3.5">週期</th>
-                <th className="px-5 py-3.5">本期</th>
-                <th className="px-5 py-3.5">逾期</th>
-                <th className="px-5 py-3.5">負責</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--line)]">
-              {rows.map((r) => (
-                <tr
-                  key={r.no}
-                  onClick={() => onNavigate(`form/${aliasOf(r.no)}`, true)}
-                  className={`go cursor-pointer transition hover:bg-[var(--soft)]/60 ${
-                    r.late ? 'late shadow-[inset_4px_0_0_var(--coral)]' : ''
-                  }`}
-                >
-                  <td className="px-5 py-4 font-semibold whitespace-nowrap tabular-nums text-[var(--mute)]">
-                    {r.item || '—'}
-                  </td>
-                  <td className="min-w-[9.375rem] px-5 py-4 font-semibold text-[var(--ink)]">{r.name}</td>
-                  <td className="px-5 py-4 whitespace-nowrap text-[var(--mute)]">
-                    {r.cycles.join('、')}
-                  </td>
-                  <td className="px-5 py-4">
-                    {r.event ? (
-                      <span className="text-[0.875rem] text-[var(--mute)]">
-                        事件型，共 {r.count || 0} 筆
-                      </span>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        {r.cur.map((c) => (
-                          <div key={c.label} className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="tabular-nums text-[0.9375rem] text-[var(--mute)]">
-                              {c.label}
-                            </span>
-                            <StatusPill status={c.status} />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    {r.late > 0 ? <StatusPill status={`逾期 ${r.late} 期`} /> : '—'}
-                  </td>
-                  <td className="px-5 py-4">
-                    {r.assignees.length ? (
-                      r.assignees.join('、')
-                    ) : (
-                      <StatusPill status="未指派" />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Pills
+        label="篩選總覽"
+        value={cur}
+        options={Object.keys(kinds).map((v) => ({ v, n: kinds[v].length }))}
+        onChange={setPick}
+      />
+      <Search value={q} label="搜尋表單、項次或負責的人" onChange={setQ} />
+      {!rows.length ? (
+        <Empty title={kw ? `找不到「${q.trim()}」` : '這一類沒有表單'}>點「全部」看其他表單。</Empty>
       ) : (
-        <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-          <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">沒有符合條件的表單</b>
-          調整上方篩選條件即可查看全部表單。
-        </div>
+        <>
+          <ul className="rows card narrow">
+            {rows.map((r) => (
+              <Row
+                key={r.no}
+                title={r.name}
+                onClick={() => go(r)}
+                info={
+                  <>
+                    <span>{period(r)}</span>
+                    {state(r)}
+                    {!r.assignees.length && <St s="未指派" />}
+                  </>
+                }
+              />
+            ))}
+          </ul>
+          <div className="card">
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>項次</th>
+                  <th>表單</th>
+                  <th>這一期</th>
+                  <th>狀態</th>
+                  <th>負責</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.no} onClick={() => go(r)}>
+                    <td className="q nw">{r.item || '—'}</td>
+                    <td>
+                      <button type="button">{r.name}</button>
+                    </td>
+                    <td className="q nw">{period(r)}</td>
+                    <td className="nw">
+                      <span style={{ display: 'grid', justifyItems: 'start' }}>{state(r)}</span>
+                    </td>
+                    <td className="q" title={r.assignees.join('、')}>
+                      {r.assignees.length ? names(r.assignees) : <St s="未指派" />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-    </div>
+    </>
   )
 }

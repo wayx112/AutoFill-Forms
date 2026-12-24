@@ -11,16 +11,39 @@ export const APPEND = ['修改紀錄', '提醒紀錄', '日曆事件'];
 const enc = v => (v instanceof Date ? { $d: v.getTime() } : v === undefined ? '' : v);
 const dec = v => (v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v == null ? '' : v);
 const norm = h => String(h).replace(/\s+/g, '');
+/** D1 的一列 → 陣列。多數格子不用換，直接改原陣列，不另外複製。 */
+const parseRow = s => { const a = JSON.parse(s); for (let i = 0; i < a.length; i++) { const v = a[i]; if (v === null || typeof v === 'object') a[i] = dec(v); } return a; };
+
+/** 讀到這次沒有先載入的資料。index.js 會補讀後重跑一次，所以少載入只影響速度，不影響結果。 */
+export class NeedMore extends Error { constructor() { super('need_more'); } }
+
+// 網址代號（form|、period|）每次呼叫都要算好幾百個，同一個輸入結果永遠相同：記住算過的。登入簽章不記。
+const HMAC_ = new Map();
+function hmac(s, k) {
+  const run = () => createHmac('sha256', k).update(s).digest();
+  if (!/^(form|period)\|/.test(s)) return run();
+  const id = k + '\n' + s;
+  let v = HMAC_.get(id);
+  if (!v) { if (HMAC_.size >= 20000) HMAC_.clear(); HMAC_.set(id, v = run()); }
+  return v;
+}
 
 class Row {
-  constructor(orig, vals) { this.orig = orig; this.vals = vals; this.dirty = false; this.bigDirty = false; }
+  // noBig：D1 裡有內容欄，但這次還沒讀進來；bigSet：還沒讀就先寫了哪幾欄
+  constructor(orig, vals) { this.orig = orig; this.vals = vals; this.dirty = false; this.bigDirty = false; this.noBig = false; this.bigSet = null; }
 }
 
 class Range {
   constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 }); }
   getValues() {
-    const out = [];
-    for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.get(this.r + i, this.c + j)); out.push(row); }
+    const { sh, r, c, nr, nc } = this, out = new Array(nr);
+    sh.need(r + nr - 1);
+    for (let i = 0; i < nr; i++) {
+      const row = sh.rows[r - 1 + i], vals = row ? row.vals : [], o = new Array(nc);
+      if (nr === 1 && row && row.noBig) sh.needBig(row, c, nc);          // 整張表一起讀的是列表，用不到內容，給空的就好
+      for (let j = 0; j < nc; j++) { const v = vals[c - 1 + j]; o[j] = v == null ? '' : v; }
+      out[i] = o;
+    }
     return out;
   }
   getValue() { return this.sh.get(this.r, this.c); }
@@ -35,24 +58,44 @@ class Range {
 }
 
 export class Sheet {
-  constructor(name) { this.name = name; this.rows = []; this.deleted = []; this.extraCols = 0; this.loaded = 0; }
+  // partial：只載入了標題列；miss：缺資料時記下要補什麼（Book.miss）
+  constructor(name) { this.name = name; this.rows = []; this.deleted = []; this.extraCols = 0; this.loaded = 0; this.partial = false; this.miss = null; this.big_ = null; }
   bigIdx() {
     if (this.name !== REC || !this.rows[0]) return [];
-    const h = this.rows[0].vals.map(norm);
-    return BIG.map(b => h.indexOf(b)).filter(i => i >= 0);
+    if (!this.big_) { const h = this.rows[0].vals.map(norm); this.big_ = BIG.map(b => h.indexOf(b)).filter(i => i >= 0); }      // 標題列改了才重算
+    return this.big_;
   }
   getName() { return this.name; }
-  get(r, c) { const row = this.rows[r - 1]; const v = row ? row.vals[c - 1] : ''; return v == null ? '' : v; }
+  /** 要用到第 r 列（不給＝整張表）。只載入標題列時，讀寫其他列要先補讀。 */
+  need(r) { if (this.partial && !(r <= 1)) { this.miss.rec = true; throw new NeedMore(); } }
+  /** 要讀這一列的內容欄，但還沒載入。 */
+  needBig(row, c, nc) { if (this.bigIdx().some(i => i >= c - 1 && i < c - 1 + nc)) { this.miss.big.add(row.orig); throw new NeedMore(); } }
+  get(r, c) {
+    this.need(r);
+    const row = this.rows[r - 1];
+    if (row && row.noBig) this.needBig(row, c, 1);
+    const v = row ? row.vals[c - 1] : '';
+    return v == null ? '' : v;
+  }
   set(r, c, v) {
+    this.need(r);
     while (this.rows.length < r) this.rows.push(new Row(null, []));
     const row = this.rows[r - 1];
     while (row.vals.length < c) row.vals.push('');
     row.vals[c - 1] = typeof v === 'string' && v[0] === "'" ? v.slice(1) : v;
     row.dirty = true;
-    if (this.bigIdx().indexOf(c - 1) >= 0) row.bigDirty = true;
+    if (r === 1) this.big_ = null;
+    if (this.bigIdx().indexOf(c - 1) < 0) return;
+    row.bigDirty = true;
+    if (row.noBig && (row.bigSet = row.bigSet || new Set()).add(c - 1).size === this.bigIdx().length) row.noBig = false;     // 內容欄全部重寫了，不用再讀舊的
   }
-  getLastRow() { for (let i = this.rows.length; i > 0; i--) if (this.rows[i - 1].vals.some(x => x !== '' && x != null)) return i; return 0; }
-  getLastColumn() { return Math.max(0, ...this.rows.map(r => { for (let j = r.vals.length; j > 0; j--) if (r.vals[j - 1] !== '' && r.vals[j - 1] != null) return j; return 0; })); }
+  getLastRow() { this.need(); for (let i = this.rows.length; i > 0; i--) if (this.rows[i - 1].vals.some(x => x !== '' && x != null)) return i; return 0; }
+  getLastColumn() {
+    this.need();
+    let w = 0;
+    for (const r of this.rows) for (let j = r.vals.length; j > w; j--) if (r.vals[j - 1] !== '' && r.vals[j - 1] != null) { w = j; break; }
+    return w;
+  }
   getMaxColumns() { return Math.max(26, this.getLastColumn()) + this.extraCols; }
   getMaxRows() { return Math.max(1000, this.rows.length); }
   insertColumnsAfter(a, n) { this.extraCols += n; }
@@ -60,6 +103,7 @@ export class Sheet {
   getDataRange() { return new Range(this, 1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
   appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); return this; }
   deleteRow(r) {
+    this.need();
     const row = this.rows[r - 1];
     if (!row) return;
     if (row.orig) this.deleted.push({ orig: row.orig, key: String(row.vals[0] == null ? '' : row.vals[0]) });
@@ -71,49 +115,87 @@ export class Sheet {
 
 /** 一次呼叫用到的資料。 */
 export class Book {
-  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); }
-  async load(fullExtra) {
-    const db = this.db, full = FULL.concat([REC], fullExtra || []);
-    const heads = APPEND.filter(n => full.indexOf(n) < 0);
+  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.miss = { rec: false, big: new Set() }; }
+  /** withRec＝false：填寫紀錄只讀標題列（用不到紀錄的功能，不必每次把全部紀錄讀一遍）。 */
+  async load(fullExtra, withRec = true) {
+    const db = this.db, full = FULL.concat(withRec ? [REC] : [], fullExtra || []);
+    const heads = APPEND.concat(REC).filter(n => full.indexOf(n) < 0);
     const q = (a) => a.map(() => '?').join(',');
     const [rs, hs, kv] = await db.batch([
-      db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(full)}) ORDER BY sheet, r`).bind(...full),
+      db.prepare(`SELECT sheet, r, v, big IS NOT NULL AS b FROM rows WHERE sheet IN (${q(full)}) ORDER BY sheet, r`).bind(...full),
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(heads)}) AND r = 1`).bind(...heads),
-      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL OR exp > ?').bind(Date.now())
+      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL')      // 有到期時間的是登入次數，這裡用不到
     ]);
     full.concat(heads).forEach(n => this.sheets.set(n, new Sheet(n)));
+    const rec = this.sheets.get(REC);
+    rec.miss = this.miss;
+    rec.partial = !withRec;
     rs.results.concat(hs.results).forEach(x => {
       const sh = this.sheets.get(x.sheet);
       while (sh.rows.length < x.r - 1) sh.rows.push(new Row(null, []));       // 中間空列
-      sh.rows[x.r - 1] = new Row(x.r, JSON.parse(x.v).map(dec));
+      const row = sh.rows[x.r - 1] = new Row(x.r, parseRow(x.v));
+      row.noBig = !!x.b;
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
     return this;
   }
-  /** 填寫紀錄的內容欄：只讀這些表單的。 */
-  async loadBig(nos) {
-    nos = [...new Set(nos.filter(Boolean).map(String))];
-    if (!nos.length) return;
-    const sh = this.sheets.get(REC), idx = sh.bigIdx();
-    if (!idx.length) return;
-    const res = await this.db.prepare(`SELECT r, big FROM rows WHERE sheet = ? AND k2 IN (${nos.map(() => '?').join(',')})`).bind(REC, ...nos).all();
-    res.results.forEach(x => {
-      const row = sh.rows[x.r - 1];
-      if (!row || row.orig !== x.r || !x.big) return;
-      JSON.parse(x.big).forEach((v, i) => { if (idx[i] != null) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
+  /** 還缺什麼（沒缺回傳 null）。程式可能自己接住 NeedMore，所以跑完一律看這裡，不看有沒有丟錯。 */
+  missing() {
+    const sh = this.sheets.get(REC);
+    sh.rows.forEach(row => { if (row.bigDirty && row.noBig) this.miss.big.add(row.orig); });     // 只改了一部分內容欄：要有原本的才能寫回
+    return this.miss.rec || this.miss.big.size ? this.miss : null;
+  }
+  /** 填寫紀錄的內容欄：只讀這幾列（D1 列號）。 */
+  async loadBig(at) {
+    const sh = this.sheets.get(REC);
+    if (!sh.exists() || sh.partial) return;
+    // 舊版清掉的欄名先補回來（位置和 table_ 補欄位時相同），不然升級後第一次打開舊紀錄會是空白
+    if (!sh.bigIdx().length) { const w = sh.getLastColumn(); BIG.forEach((b, i) => sh.set(1, w + 1 + i, b)); }
+    const idx = sh.bigIdx(), list = [...new Set(at)].filter(r => sh.rows[r - 1] && sh.rows[r - 1].noBig), st = [];
+    for (let i = 0; i < list.length; i += 50) {
+      const part = list.slice(i, i + 50);
+      st.push(this.db.prepare(`SELECT r, json_extract(v, '$[0]') AS id, big FROM rows WHERE sheet = ? AND r IN (${part.map(() => '?').join(',')})`).bind(REC, ...part));
+    }
+    if (!st.length) return;
+    const got = new Map((await this.db.batch(st)).flatMap(x => x.results).map(x => [x.r, x]));
+    list.forEach(r => {
+      const row = sh.rows[r - 1], x = got.get(r);
+      // 兩次讀取之間有人刪了紀錄、列號往前移：這列已經不是同一筆，整個重讀
+      if (!x || String(x.id) !== String(row.vals[0])) { this.miss.rec = true; return; }
+      JSON.parse(x.big || '[]').forEach((v, i) => { if (idx[i] != null) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
+      row.noBig = false;
     });
   }
-  /** 從參數猜這次呼叫跟哪些表單有關（紀錄ID 或表單序號）。 */
-  formNosIn(args) {
-    const rec = this.sheets.get(REC), forms = this.sheets.get('表單清單');
-    const recHead = rec.rows[0] ? rec.rows[0].vals.map(norm) : [], noCol = recHead.indexOf('表單序號');
-    const ids = new Map(rec.rows.slice(1).map(r => [String(r.vals[0]), String(r.vals[noCol])]));
-    const fnos = new Set(forms.rows.slice(1).map(r => String(r.vals[0])));
-    const out = [];
-    const see = v => { if (v == null || typeof v === 'object') return; v = String(v); if (ids.has(v)) out.push(ids.get(v)); else if (fnos.has(v)) out.push(v); };
-    (args || []).forEach(a => { if (a && typeof a === 'object') { see(a.id); see(a.no); } else see(a); });
-    return out;
+  /** 從參數猜這次會用到哪幾列的內容：指定的那一筆（或那一期），加上畫面要帶出來參考的「上一期」。
+   *  參數裡的表單可以是序號或網址代號。猜漏了不會錯，只是要多讀一次（見 NeedMore）。 */
+  guess(args, gas) {
+    const rows = this.sheets.get(REC).rows, forms = this.sheets.get('表單清單');
+    if (rows.length < 2) return [];
+    const head = rows[0].vals.map(norm), at = h => head.indexOf(h);
+    const cId = at('紀錄ID'), cNo = at('表單序號'), cCy = at('週期'), cLb = at('期別'), cSt = at('狀態');
+    if ([cId, cNo, cCy, cLb, cSt].some(i => i < 0)) return [];
+    const val = (row, i) => String(row.vals[i] == null ? '' : row.vals[i]);
+    const ids = new Set(), nos = new Set(), labels = new Set(), out = new Set();
+    let pa = '';
+    const see = v => { if (v != null && typeof v !== 'object') { ids.add(String(v)); nos.add(String(v)); } };
+    (args || []).forEach(a => {
+      if (!a || typeof a !== 'object') return see(a);
+      see(a.id); see(a.no);
+      if (a.label) labels.add(String(a.label));
+      if (a.pa) pa = String(a.pa);
+    });
+    rows.forEach((row, i) => { if (i && ids.has(val(row, cId))) { out.add(row.orig); nos.add(val(row, cNo)); labels.add(val(row, cLb)); } });
+    if (gas.formAlias_) forms.rows.forEach((row, i) => { const no = String(row.vals[0]); if (i && no && !nos.has(no) && nos.has(gas.formAlias_(no))) nos.add(no); });
+    const same = rows.filter((row, i) => i && nos.has(val(row, cNo)));
+    if (pa && gas.pAlias_) same.forEach(row => { if (gas.pAlias_(val(row, cNo), val(row, cCy), val(row, cLb)) === pa) labels.add(val(row, cLb)); });
+    // 上一期：送審過的裡面，比這一期早、離得最近的；不知道是哪一期（或沒有固定週期）就是最新的兩期
+    const done = same.filter(row => /^(送審|待複核|核可)$/.test(val(row, cSt))), all = [...new Set(done.map(row => val(row, cLb)))].sort().reverse();
+    const prev = new Set(all.slice(0, 2));
+    labels.forEach(l => { const p = all.find(x => x < l); if (p) prev.add(p); });
+    done.forEach(row => { if (prev.has(val(row, cLb))) out.add(row.orig); });
+    same.forEach(row => { if (labels.has(val(row, cLb))) out.add(row.orig); });
+    return [...out].filter(Boolean);
   }
 
   // ---------- Google 服務 ----------
@@ -130,13 +212,8 @@ export class Book {
       setProperty: (k, v) => { book.kvSet.set(k, String(v)); return props; },
       deleteProperty: k => { book.kvSet.set(k, null); return props; }
     };
-    // 快取：只有登入失敗次數（lf_）需要跨呼叫保存，存在 kv（有到期時間）；其他快取在這裡不需要（資料已在記憶體）
-    const cache = {
-      get: k => (/^lf_/.test(k) ? props.getProperty('c:' + k) : null),
-      put: (k, v, ttl) => { if (/^lf_/.test(k)) { book.kvSet.set('c:' + k, String(v)); book.kvExp = Object.assign(book.kvExp || {}, { ['c:' + k]: Date.now() + (ttl || 600) * 1000 }); } },
-      remove: k => { if (/^lf_/.test(k)) book.kvSet.set('c:' + k, null); },
-      getAll: () => ({}), putAll: () => {}, removeAll: () => {}
-    };
+    // 快取在這裡不需要：資料已在記憶體，登入錯誤次數由 index.js 的 countTry 記在 D1。off：告訴 Code.gs 現在是在 Cloudflare 上
+    const cache = { off: true, get: () => null, put: () => {}, remove: () => {}, getAll: () => ({}), putAll: () => {}, removeAll: () => {} };
     const pad = n => String(n).padStart(2, '0');
     const bytes = b => (typeof b === 'string' ? Buffer.from(b, 'utf8') : Buffer.from(b.map(x => (x + 256) % 256)));
     const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
@@ -155,7 +232,7 @@ export class Book {
         },
         DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
         computeDigest: (alg, s) => signed(createHash('sha256').update(String(s), 'utf8').digest()),
-        computeHmacSha256Signature: (s, k) => signed(createHmac('sha256', k).update(s).digest()),
+        computeHmacSha256Signature: (s, k) => signed(hmac(s, k)),
         base64Encode: b => bytes(b).toString('base64'),
         base64EncodeWebSafe: b => bytes(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
         base64Decode: s => signed(Buffer.from(s, 'base64')),
@@ -173,7 +250,8 @@ export class Book {
   // ---------- 寫回 D1 ----------
   rowSql(sh, row) {
     const idx = sh.bigIdx(), v = row.vals.map(enc);
-    if (sh.name !== REC || !idx.length) return { v: JSON.stringify(v), big: null, k2: null };
+    // 標題列要原樣存：把它的「內容」欄名也抽掉的話，之後就找不到內容欄，打開會是空白
+    if (sh.name !== REC || !idx.length || row === sh.rows[0]) return { v: JSON.stringify(v), big: null, k2: null };
     const head = sh.rows[0].vals.map(norm), noCol = head.indexOf('表單序號');
     const big = idx.map(i => (v[i] == null ? '' : v[i]));
     idx.forEach(i => { if (i < v.length) v[i] = null; });
@@ -210,10 +288,9 @@ export class Book {
           .bind(sh.name, x.v, x.big, x.k2, sh.name));
       });
     }
-    const exp = this.kvExp || {};
     for (const [k, v] of this.kvSet) {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
-      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind(k, v, exp[k] || null));
+      else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
     }
     if (st.length) await db.batch(st);
     return ch;
@@ -255,7 +332,9 @@ export async function mirrorOps(db, ch) {
     }
     ops.push({ t: 'rows', sheet: REC, head: h, put, del: ch.recDel });
   }
-  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n] }));
+  // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
+  const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
+  Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n].map(r => r.map(text)) }));
   return ops;
 }
 function splitRow(sheet, v, idx, noCol) {

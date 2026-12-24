@@ -1,53 +1,65 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Download, PenLine, Plus } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { BootData, ExportFileItem, OpenFormData } from '@/api/types'
-import { ActionBtn, ModalShell, PageSkeleton, StatusPill } from '@/components/ui/Adaptive'
-import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { BackBar, FilesAsk } from '@/features/record/RecordView'
+import { dayText, names, periodText } from '@/lib/format'
 
 interface FormDetailViewProps {
   boot: BootData
   formNo: string
-  fromOverview: boolean
   onNavigate: (hash: string) => void
+  onBack: (fallback: string) => void
 }
 
-export function FormDetailView({
-  boot,
-  formNo,
-  fromOverview,
-  onNavigate,
-}: FormDetailViewProps) {
+/** 一張表的首頁：各期狀態，或（有需要時填的表）所有紀錄 */
+export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailViewProps) {
   const [month, setMonth] = useState(boot.today.slice(0, 7))
   const [exporting, setExporting] = useState(false)
-  const [exportDone, setExportDone] = useState(0)
-  const [filesModal, setFilesModal] = useState<ExportFileItem[] | null>(null)
-
-  const { data: x, isLoading, error } = useQuery({
+  const [files, setFiles] = useState<ExportFileItem[] | null>(null)
+  const { data: x, error, refetch } = useQuery({
     queryKey: ['openForm', formNo],
     queryFn: () => apiCall<OpenFormData>('openForm', formNo),
   })
+  const back = <BackBar onClick={() => onBack('forms')} />
 
-  if (isLoading) return <PageSkeleton />
-  if (error || !x) {
+  if (error && !x) {
     return (
-      <div className="rounded-2xl bg-[var(--coralbg)] p-5 text-[var(--coral)]">
-        {formatError(error)}
-      </div>
+      <>
+        {back}
+        <Fail error={error} onRetry={() => void refetch()} />
+      </>
     )
   }
+  if (!x) return <>{back}<Loading title /></>
 
   const f = x.form
   const alias = boot.aliases?.[f.no] || f.no
+  const rows = f.event
+    ? x.records.map((r) => ({
+        key: r.id,
+        title: r.summary || periodText(r.label),
+        info: r.summary ? periodText(r.label) : '',
+        state: r.status,
+        by: r.byName,
+        go: `rec/${r.id}`,
+      }))
+    : x.periods.map((p) => ({
+        key: `${p.cycle}-${p.label}`,
+        title: periodText(p.label),
+        info: `${dayText(p.due)}到期`,
+        state: p.late && !p.status ? '逾期' : p.status,
+        by: p.by,
+        go: p.id ? `rec/${p.id}` : `fill/${alias}/${p.pa || `${p.cycle}/${p.label}`}`,
+      }))
+  const cur = x.periods[0]
 
-  async function handleExportMonth() {
+  async function exportMonth() {
     setExporting(true)
     try {
-      const files = await apiCall<ExportFileItem[]>('exportMonth', f.no, month)
-      setExportDone((n) => n + 1)
-      setFilesModal(files)
+      setFiles(await apiCall<ExportFileItem[]>('exportMonth', f.no, month))
     } catch (e) {
       toast.error(formatError(e))
     } finally {
@@ -55,193 +67,99 @@ export function FormDetailView({
     }
   }
 
-  const metaParts = [
-    f.item && `評鑑項次 ${f.item}`,
-    f.cycles.length && `週期 ${f.cycles.join('、')}`,
-    `負責 ${f.assignees.join('、') || `${f.resp}（尚未對應到同仁）`}`,
-    `審核 ${f.reviewers.join('、') || f.sup || '—'}`,
-  ].filter(Boolean)
-
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <ActionBtn
-          variant="clear"
-          size="md"
-          icon={<ArrowLeft className="size-4" />}
-          iconPosition="start"
-          onClick={() => onNavigate(fromOverview ? 'overview' : 'forms')}
-        >
-          {fromOverview ? '返回總覽' : '表單列表'}
-        </ActionBtn>
+    <>
+      {back}
+      <div className="head">
+        <h1 className="t1" tabIndex={-1}>
+          {f.name}
+        </h1>
+        <p className="sub">
+          {[f.cycles.join('、'), f.item && `項次 ${f.item}`].filter(Boolean).join('，')}
+          <br />
+          {names(f.assignees, `${f.resp || '還沒有人'}（還沒對應到同仁）`)}填寫，{names(f.reviewers, f.sup || '主管')}
+          審核
+        </p>
+        {f.note && <p className="note">{f.note}</p>}
+        <div className="acts">
+          {x.canFill && (f.event || cur) && (
+            <button
+              type="button"
+              className="btn go"
+              onClick={() => onNavigate(f.event ? `new/${alias}` : cur.id ? `rec/${cur.id}` : `fill/${alias}/${cur.pa || ''}`)}
+            >
+              <Ic n={f.event ? 'plus' : 'pen'} />
+              {f.event ? '新增一筆' : cur.status ? '打開這一期' : '填寫這一期'}
+            </button>
+          )}
+          {f.monthExport && (
+            <>
+              <input
+                type="month"
+                className="in"
+                style={{ width: 'auto' }}
+                aria-label="要彙整的月份"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              />
+              <button type="button" className="btn" disabled={exporting} onClick={() => void exportMonth()}>
+                <Ic n="down" />
+                {exporting ? '輸出中…' : '輸出月彙整'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      <div>
-        <h2 className="m-0 text-[1.625rem] font-bold text-[var(--ink)]">{f.name}</h2>
-        <p className="mt-1.5 mb-0 text-[0.9375rem] text-[var(--mute)]">{metaParts.join('｜')}</p>
-        {f.note && <p className="mt-1 mb-0 text-[0.875rem] text-[var(--mute)]">備註：{f.note}</p>}
-      </div>
-
-      {!f.event ? (
+      {!rows.length ? (
+        <Empty title="還沒有紀錄">{f.event ? '有發生時按「新增一筆」。' : '開始填寫後會出現在這裡。'}</Empty>
+      ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {x.canFill && (
-              <ActionPill>
-                <ActionPillBtn
-                  variant="primary"
-                  defaultOpen
-                  icon={<PenLine className="size-4" />}
-                  label="填寫本期"
-                  onClick={() => onNavigate(`fill/${alias}/${x.periods[0]?.pa || ''}`)}
-                />
-              </ActionPill>
-            )}
-            {f.monthExport && (
-              <div className="ml-auto flex flex-wrap items-center gap-2.5">
-                <input
-                  type="month"
-                  aria-label="選擇彙整月份"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                  className="af-input w-auto min-w-[10.5rem]"
-                />
-                <ActionPill>
-                  <ActionPillBtn
-                    defaultOpen
-                    loading={exporting}
-                    doneTick={exportDone}
-                    doneLabel="已輸出"
-                    icon={<Download className="size-4" />}
-                    label={exporting ? '輸出中…' : '輸出月彙整'}
-                    onClick={() => void handleExportMonth()}
-                  />
-                </ActionPill>
-              </div>
-            )}
-          </div>
-
-          <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-            <table className="w-full border-collapse text-left text-[1rem]">
+          <ul className="rows card narrow">
+            {rows.map((r) => (
+              <Row
+                key={r.key}
+                title={r.title}
+                onClick={() => onNavigate(r.go)}
+                info={
+                  <>
+                    {r.info && <span>{r.info}</span>}
+                    {r.by && <span>{r.by}</span>}
+                    <St s={r.state} />
+                  </>
+                }
+              />
+            ))}
+          </ul>
+          <div className="card">
+            <table className="dt">
               <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
-                  <th className="px-5 py-3.5">期別</th>
-                  <th className="px-5 py-3.5">應完成日</th>
-                  <th className="px-5 py-3.5">狀態</th>
-                  <th className="px-5 py-3.5">填寫人</th>
+                <tr>
+                  <th>{f.event ? '摘要' : '期別'}</th>
+                  <th>{f.event ? '日期' : '到期'}</th>
+                  <th>狀態</th>
+                  <th>填寫的人</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {x.periods.map((p) => (
-                  <tr
-                    key={`${p.cycle}-${p.label}`}
-                    onClick={() =>
-                      onNavigate(
-                        p.id ? `rec/${p.id}` : `fill/${f.no}/${p.cycle}/${p.label}`,
-                      )
-                    }
-                    className={`go cursor-pointer transition hover:bg-[var(--soft)]/60 ${
-                      p.late ? 'late shadow-[inset_4px_0_0_var(--coral)]' : ''
-                    }`}
-                  >
-                    <td className="st-main px-5 py-4 font-semibold whitespace-nowrap tabular-nums">
-                      {p.label}
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key} onClick={() => onNavigate(r.go)}>
+                    <td>
+                      <button type="button">{r.title}</button>
                     </td>
-                    <td className="px-5 py-4 whitespace-nowrap tabular-nums text-[var(--mute)]">
-                      {p.due} 到期
+                    <td className="q nw">{r.info.replace('到期', '') || '—'}</td>
+                    <td className="nw">
+                      <St s={r.state} />
                     </td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <StatusPill status={p.status} late={p.late} />
-                    </td>
-                    <td className="px-5 py-4 text-[var(--ink)]">{p.by || '—'}</td>
+                    <td className="q">{r.by || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </>
-      ) : (
-        <>
-          {x.canFill && (
-            <div>
-              <ActionPill>
-                <ActionPillBtn
-                  variant="primary"
-                  defaultOpen
-                  icon={<Plus className="size-4" />}
-                  label="新增一筆"
-                  onClick={() => onNavigate(`new/${alias}`)}
-                />
-              </ActionPill>
-            </div>
-          )}
-
-          {x.records.length ? (
-            <div className="stack-tbl overflow-x-auto rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-              <table className="w-full border-collapse text-left text-[1rem]">
-                <thead>
-                  <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] font-semibold text-[var(--mute)]">
-                    <th className="px-5 py-3.5">日期</th>
-                    <th className="px-5 py-3.5">摘要</th>
-                    <th className="px-5 py-3.5">狀態</th>
-                    <th className="px-5 py-3.5">填寫人</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--line)]">
-                  {x.records.map((r) => (
-                    <tr
-                      key={r.id}
-                      onClick={() => onNavigate(`rec/${r.id}`)}
-                      className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
-                    >
-                      <td className="px-5 py-4 whitespace-nowrap tabular-nums text-[var(--mute)]">
-                        {r.label}
-                      </td>
-                      <td className="st-main px-5 py-4 font-semibold text-[var(--ink)]">
-                        {r.summary || r.label}
-                      </td>
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        <StatusPill status={r.status} />
-                      </td>
-                      <td className="px-5 py-4 text-[var(--ink)]">{r.byName || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
-              <b className="mb-1 block text-[1.25rem] text-[var(--ink)]">還沒有紀錄</b>
-              有發生時按「新增一筆」。
-            </div>
-          )}
-        </>
       )}
-
-      {filesModal && (
-        <ModalShell title="已輸出" onClose={() => setFilesModal(null)}>
-          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
-            檔案已存到雲端「例行表單輸出」資料夾。
-          </p>
-          <div className="my-4 flex flex-col gap-2">
-            {filesModal.map((file) => (
-              <a
-                key={file.url}
-                href={file.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
-              >
-                {file.name}
-              </a>
-            ))}
-          </div>
-          <div className="flex justify-end">
-            <ActionBtn variant="primary" size="md" onClick={() => setFilesModal(null)}>
-              關閉
-            </ActionBtn>
-          </div>
-        </ModalShell>
-      )}
-    </div>
+      {files && <FilesAsk files={files} onClose={() => setFiles(null)} />}
+    </>
   )
 }

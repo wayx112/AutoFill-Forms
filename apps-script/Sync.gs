@@ -51,6 +51,7 @@ function syncPost_(q) {
     try { installSyncTriggers_(); } catch (e) {}
     return { ok: true, pushed: r };
   }
+  if (q.fn === '_pass') { FROM_WORKER_ = true; return { res: publicCall_(q.q || {}) }; }   // Cloudflare 還沒有資料時，網頁的呼叫先由這裡處理
   if (q.fn === '_mirror') return withLock_(function () { applyOps_(q.ops || []); return { ok: true }; });
   if (q.fn === '_mail') {
     (q.mails || []).forEach(function (m) { try { MailApp.sendEmail(m); } catch (e) {} });

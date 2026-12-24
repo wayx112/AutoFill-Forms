@@ -10,6 +10,6 @@ const G = ['SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService',
 const body = files.map(f => `// ---- ${f} ----\n` + fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
 const out = `// 由 worker/build.js 產生，請勿手改（改 apps-script/*.gs 後重新產生）\n` +
   `export function makeGas(G) {\n  var LOGO_B64 = '';\n  var { ${G.join(', ')} } = G;\n${body}\n` +
-  `  return { api: api, login: login, firstLogin: firstLogin, session_: session_ };\n}\n`;
+  `  return { api: api, login: login, firstLogin: firstLogin, session_: session_, acctOf_: acctOf_, formAlias_: formAlias_, pAlias_: pAlias_ };\n}\n`;
 fs.writeFileSync(path.join(__dirname, 'src/gas.js'), out);
 console.log('已產生 worker/src/gas.js（' + files.join('、') + '）');

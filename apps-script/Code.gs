@@ -32,18 +32,16 @@ function doGet() {
 }
 
 /**
- * JSON API：GitHub Pages 上的網頁用 fetch POST 呼叫（body 是 JSON 字串，Content-Type text/plain）。
+ * JSON API：body 是 JSON 字串，Content-Type text/plain。
  * {fn:'login', args:[帳號, 密碼]} 或 {fn:<api 名稱>, tok:<登入憑證>, args:[...]}，回傳 {res} 或 {err}。
- * 權限判斷和 google.script.run 走的 api() 完全一樣。
+ * 權限判斷和 google.script.run 走的 api() 完全一樣。接上 Cloudflare 之後這裡只收帶金鑰的內部呼叫（見 closed_）。
  */
 function doPost(e) {
   var out;
   try {
     var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (q.key) return ContentService.createTextOutput(JSON.stringify(syncPost_(q))).setMimeType(ContentService.MimeType.JSON);
-    out = { res: q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2))
-      : q.fn === 'firstLogin' ? firstLogin.apply(null, (q.args || []).slice(0, 3))
-      : api(q.tok, q.fn, q.args) };
+    out = { res: publicCall_(q) };
   } catch (err) {
     out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
   }
@@ -100,13 +98,15 @@ function rows_(t, lazyCols) {
     if (first > 1 && cut.every(function (c) { return c >= first; }) && t.head.slice(first - 1).every(function (h) { return !h || lazyCols.indexOf(h) >= 0; })) {
       w = first - 1; t.lazy = lazyCols;
     }
+    // 在 Cloudflare 上整張表一起讀時本來就沒有內容欄（shim.js 只先讀用得到的那幾列），欄位不在最右邊也一樣要用時再讀
+    if (first > 0 && cache_().off) t.lazy = lazyCols;
     data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, w).getValues();
-    if (w < t.w) data = data.map(function (r) { return r.concat(new Array(t.w - w)); });
     if (CACHE_ON_) cachePutGrid_(t.name, [t.head].concat(data));
   }
+  var H = t.head, m = H.length;
   return data.map(function (r, i) {
     var o = { _row: i + 2 };
-    t.head.forEach(function (h, j) { if (h) o[h] = r[j] instanceof Date ? r[j] : (r[j] == null ? '' : r[j]); });
+    for (var j = 0; j < m; j++) { var h = H[j], v = r[j]; if (h) o[h] = v == null ? '' : v; }
     return o;
   });
 }
@@ -153,7 +153,7 @@ function cacheGrid_(name) {
   } catch (e) { return null; }
 }
 function cachePutGrid_(name, g) {
-  if (!CACHE_ON_ || CACHE_SKIP[name]) return;
+  if (!CACHE_ON_ || CACHE_SKIP[name] || cache_().off) return;     // off：在 Cloudflare 上不用快取，不必把整張表轉成文字
   try {
     var lazy = CACHE_LAZY[name], drop = lazy ? lazy.map(function (h) { return g[0].indexOf(h); }).filter(function (i) { return i >= 0; }) : [];
     var s = JSON.stringify(g.map(function (r, ri) {
@@ -262,6 +262,20 @@ function getLog(n) {
   return t.sh.getRange(from, 1, last - from + 1, 6).getValues().reverse().map(function (r) { return r.map(str_); });
 }
 
+/** 網頁呼叫：登入、首次登入、其他一律走 api()。 */
+function publicCall_(q) {
+  return q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2))
+    : q.fn === 'firstLogin' ? firstLogin.apply(null, (q.args || []).slice(0, 3))
+    : api(q.tok, q.fn, q.args);
+}
+/**
+ * 接上 Cloudflare 之後，網站只走 Cloudflare，這個 Google 網址不再接受登入和讀寫：
+ * 這裡的登入錯誤次數和 Cloudflare 分開算，等於能多試密碼；寫進試算表的資料網站也看不到。
+ * Cloudflare 帶金鑰轉來的（syncPost_）照常；這份程式在 Cloudflare 上跑時沒有 workerUrl，不會擋。
+ */
+var FROM_WORKER_ = false;
+function closed_() { if (!FROM_WORKER_ && workerConf_().url) throw new Error('moved'); }
+
 // ---------- 網頁 API：所有呼叫都經過 api()，先驗證登入身分 ----------
 // 用函式回傳（不是頂層物件）：Apps Script 依檔案順序載入，頂層物件引用其他檔案的函式會找不到
 function apiTable_() { return {
@@ -280,6 +294,7 @@ function apiTable_() { return {
 var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, reviewHistory: 1, overview: 1,
                  listAccounts: 1, listStaffPage: 1, listDuties: 1, getSettings: 1, getLog: 1, listFormConfig: 1 };
 function api(tok, fn, args) {
+  closed_();
   var table = apiTable_();
   if (!Object.prototype.hasOwnProperty.call(table, fn)) throw new Error('bad_fn');
   var read = READ_FNS[fn] === 1;

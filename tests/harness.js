@@ -23,6 +23,7 @@ class Range {
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
   setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, x); return this; }
   setNumberFormat() { return this; }
+  setNumberFormats() { return this; }
   setFontWeight() { return this; }
 }
 class Sheet {
@@ -98,7 +99,7 @@ function load(seed) {
   const dir = path.join(__dirname, '../apps-script');
   fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort().forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
   // 每次呼叫前清掉 MEMO_（Apps Script 每次呼叫都是新的執行環境）
-  const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false;', ctx);
+  const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false; FROM_WORKER_ = false;', ctx);
   return {
     ctx, sheets, props, calls, cache,
     login: (id, pw) => { fresh(); return ctx.login(id, pw); },

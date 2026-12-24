@@ -68,6 +68,8 @@ export const FieldDefSchema = z.object({
   type: z.enum(FIELD_TYPES).optional().default('text'),
   req: z.boolean().optional(),
   wide: z.boolean().optional(),
+  /** 已停用：不顯示於填寫頁、不檢查必填與規則；資料保留，可復原。 */
+  off: z.boolean().optional(),
   hint: z.string().optional(),
   text: z.string().optional(),
   unit: z.string().optional(),
@@ -99,6 +101,8 @@ export const FormSchemaZ = z
     monthExport: z.boolean().optional(),
     summary: z.array(z.string()).optional(),
     periodKey: z.string().optional(),
+    /** 已配發過的最大 f 編號：刪除（或停用後永久刪除）的代號不再重用，避免舊回覆錯配到新欄位。 */
+    keySeq: z.number().int().nonnegative().optional(),
     sections: z.array(SectionDefSchema).min(1, '至少需要一個區段'),
   })
   .superRefine((schema, ctx) => {
@@ -147,11 +151,20 @@ export function isTapCol(c: TableCol): boolean {
   return c.type === 'select' && (!!c.tap || isSymCol(c))
 }
 
-export function isSegCol(c: TableCol): boolean {
-  return c.type === 'select' && !isTapCol(c) && (c.options?.length ?? 0) <= 5
+/** 下一個可用的 f 編號（大於已用過的最大編號與 keySeq，故已刪除的代號不會再出現）。 */
+export function nextFieldNumber(schema: { keySeq?: number; sections: { fields: { k: string }[] }[] }): number {
+  let max = schema.keySeq ?? 0
+  schema.sections.forEach((s) =>
+    s.fields.forEach((f) => {
+      const m = /^f(\d+)$/.exec(f.k)
+      if (m) max = Math.max(max, Number(m[1]))
+    }),
+  )
+  return max + 1
 }
 
 export function isFieldShown(fd: FieldDef, data: RecordData): boolean {
+  if (fd.off) return false
   if (!fd.show) return true
   const v = data[fd.show.k]
   const want = fd.show.in || (fd.show.eq !== undefined ? [fd.show.eq] : [])
@@ -204,98 +217,166 @@ export function fieldRuleMessage(fd: FieldDef, v: unknown, today: string): strin
   return ''
 }
 
-export function tableRuleMessages(fd: FieldDef, data: RecordData, today: string): string[] {
-  const out: string[] = []
-  const v = data[fd.k]
-  if (!v || typeof v !== 'object' || !fd.cols) return out
-  const rows: [string, Record<string, unknown>][] = fd.rows
-    ? fd.rows.map((name, i) => [name, ((v as Record<number, Record<string, unknown>>)[i] || {})])
-    : (Array.isArray(v) ? v : []).map((r, i) => [`第 ${i + 1} 列`, (r || {}) as Record<string, unknown>])
+/** 檢查項目的名稱：同一組只有一項時用組名就夠 */
+export function itemLabel(fd: FieldDef, it: ChecklistItem): string {
+  if (!it.g) return it.label
+  return (fd.items || []).filter((x) => x.g === it.g).length > 1 ? `${it.g}：${it.label}` : it.g
+}
 
-  rows.forEach(([name, row]) => {
-    fd.cols?.forEach((c) => {
-      if (c.req && isEmptyVal(row[c.k])) {
-        out.push(`「${fd.label}・${name}・${c.label}」必填`)
-        return
-      }
-      if (isTapCol(c) || isSegCol(c) || c.type === 'select' || c.type === 'date' || c.type === 'time') return
-      const msg = fieldRuleMessage(
-        {
-          k: c.k,
-          label: `${fd.label}・${name}・${c.label}`,
-          type: c.type === 'number' ? 'number' : 'text',
-          min: c.min,
-          max: c.max,
-          int: c.int,
-          maxLen: c.maxLen,
-          digits: c.digits,
-          pattern: c.pattern,
-          patternMsg: c.patternMsg,
-        },
-        row[c.k],
-        today,
-      )
-      if (msg) out.push(msg)
-    })
-  })
+export type TableRow = Record<string, unknown>
+
+/** 表格的每一列：固定列用列號當代號；可加列的有 _id 就用 _id，沒有才用列號 */
+export function tableRows(fd: FieldDef, v: unknown): { id: string; name: string; row: TableRow }[] {
+  if (fd.rows?.length) {
+    const map = (v && typeof v === 'object' ? v : {}) as Record<number, TableRow>
+    return fd.rows.map((name, i) => ({ id: String(i), name, row: map[i] || {} }))
+  }
+  return (Array.isArray(v) ? (v as TableRow[]) : []).map((r, i) => ({
+    id: r?._id ? String(r._id) : String(i),
+    name: `第 ${i + 1} 筆`,
+    row: r || {},
+  }))
+}
+
+export const isBlankRow = (fd: FieldDef, row: TableRow) => (fd.cols || []).every((c) => isEmptyVal(row[c.k]))
+
+function cellMessage(c: TableCol, v: unknown, today: string): string {
+  if (['select', 'date', 'time'].includes(c.type)) return ''
+  return fieldRuleMessage(
+    { ...c, type: c.type === 'number' ? 'number' : 'text' },
+    v,
+    today,
+  )
+}
+
+/** 送審前整理：整張都空的表格、整列都空的列不送，免得後端當成有填 */
+export function cleanForSubmit(schema: FormSchema, data: RecordData): RecordData {
+  const out = { ...data }
+  schema.sections.forEach((s) =>
+    s.fields.forEach((fd) => {
+      if (fd.type !== 'table') return
+      const rows = tableRows(fd, data[fd.k])
+      if (rows.every((r) => isBlankRow(fd, r.row))) delete out[fd.k]
+      else if (!fd.rows?.length) out[fd.k] = rows.filter((r) => !isBlankRow(fd, r.row)).map((r) => r.row)
+    }),
+  )
   return out
 }
 
-export interface RecordCheckResult {
-  done: number
-  total: number
-  probs: { k: string; row?: string; text: string }[]
-  flags: { label: string; note: string }[]
+/** 欄位、檢查項目或表格的一列在畫面上的代號 */
+export const posId = (k: string, sub?: string | number) => (sub == null ? k : `${k}:${sub}`)
+
+export interface CheckItem {
+  /** 第幾個區段 */
+  si: number
+  pos: string
+  text: string
+  msg: string
+  done: boolean
+  /** 不是必填，但內容不符規定 */
+  extra?: boolean
 }
 
-export function checkRecordData(
+/** 逐項檢查：檢查表每一項、必填表格每一列各算一格，畫面能直接跳過去 */
+export function checkItems(
   schema: FormSchema,
   data: RecordData,
   opts: { today: string; allReq?: boolean },
-): RecordCheckResult {
-  let done = 0
-  let total = 0
-  const probs: { k: string; row?: string; text: string }[] = []
-  const flags: { label: string; note: string }[] = []
+): CheckItem[] {
+  const out: CheckItem[] = []
+  const bare = (label: string, m: string) => m.replace(`「${label}」`, '')
 
-  schema.sections.forEach((sec) => {
+  schema.sections.forEach((sec, si) =>
     sec.fields.forEach((fd) => {
-      if (!isFieldShown(fd, data) || fd.type === 'note') return
+      if (fd.type === 'note' || !isFieldShown(fd, data)) return
+      const req = isFieldRequired(fd, opts.allReq)
+      const v = data[fd.k]
+
       if (fd.type === 'checklist') {
-        const valMap = (data[fd.k] || {}) as Record<string, { v?: string; note?: string }>
-        const bad = badOptionOf(fd)
+        if (!req) return
+        const map = (v || {}) as Record<string, { v?: string; note?: string }>
         ;(fd.items || []).forEach((it) => {
-          const entry = valMap[it.k] || {}
-          if (entry.v === bad) flags.push({ label: it.label, note: entry.note || '' })
-          if (!isFieldRequired(fd, opts.allReq)) return
-          total++
-          if (!entry.v) {
-            probs.push({ k: fd.k, row: `${fd.k}:${it.k}`, text: `「${it.label}」還沒選結果` })
-          } else {
-            done++
-            if (fd.noteOn && entry.v === fd.noteOn && !String(entry.note || '').trim()) {
-              probs.push({ k: fd.k, row: `${fd.k}:${it.k}`, text: `「${it.label}」選了${fd.noteOn}，請寫說明` })
-            }
-          }
+          const x = map[it.k] || {}
+          const noNote = !!fd.noteOn && x.v === fd.noteOn && !String(x.note || '').trim()
+          out.push({
+            si,
+            pos: posId(fd.k, it.k),
+            text: itemLabel(fd, it),
+            msg: x.v ? `請寫${fd.noteOn}的原因` : '還沒選',
+            done: !!x.v && !noNote,
+          })
         })
         return
       }
-      if (fd.type === 'table') {
-        tableRuleMessages(fd, data, opts.today).forEach((m) => probs.push({ k: fd.k, text: m }))
-      }
-      const rm = fieldRuleMessage(fd, data[fd.k], opts.today)
-      if (rm) probs.push({ k: fd.k, text: rm })
-      if (!isFieldRequired(fd, opts.allReq)) return
-      total++
-      if (isEmptyVal(data[fd.k])) {
-        probs.push({ k: fd.k, text: `「${fd.label}」必填` })
-      } else {
-        done++
-      }
-    })
-  })
 
-  return { done, total, probs, flags }
+      if (fd.type === 'table') {
+        const fixed = !!fd.rows?.length
+        const rows = tableRows(fd, v)
+        const used = rows.filter((r) => !isBlankRow(fd, r.row))
+        const must = (fd.cols || []).filter((c) => c.req)
+        const perRow = req && fixed && must.length > 0
+        if (req && !perRow) {
+          out.push({ si, pos: fd.k, text: fd.label, msg: fixed ? '還沒填' : '至少要有一筆', done: used.length > 0 })
+        }
+        // 固定列的表只要填了其中一格，每一列的必填格都要填；可加列的只看有填的列
+        const look = fixed ? (perRow || used.length ? rows : []) : used
+        look.forEach((r) => {
+          const left = must.filter((c) => isEmptyVal(r.row[c.k]))
+          if (perRow || left.length) {
+            out.push({
+              si,
+              pos: posId(fd.k, r.id),
+              text: fixed ? r.name : `${fd.label}${r.name}`,
+              msg: left.length === must.length ? '還沒填' : `還差${left.map((c) => c.label).join('、')}`,
+              done: !left.length,
+              extra: !perRow,
+            })
+          }
+          ;(fd.cols || []).forEach((c) => {
+            const m = cellMessage(c, r.row[c.k], opts.today)
+            if (m) out.push({ si, pos: posId(fd.k, r.id), text: `${r.name}，${c.label}`, msg: bare(c.label, m), done: false, extra: true })
+          })
+        })
+        return
+      }
+
+      const empty = isEmptyVal(v)
+      const rule = fieldRuleMessage(fd, v, opts.today)
+      if (rule) out.push({ si, pos: fd.k, text: fd.label, msg: bare(fd.label, rule), done: false, extra: !req })
+      else if (req) {
+        out.push({
+          si,
+          pos: fd.k,
+          text: fd.label,
+          msg: ['radio', 'checks', 'select', 'staff'].includes(fd.type) ? '還沒選' : fd.type === 'files' ? '還沒加檔案' : '還沒填',
+          done: !empty,
+        })
+      }
+    }),
+  )
+  return out
+}
+
+/** 內容裡的異常，審核的人先看這些 */
+export function badItems(schema: FormSchema, data: RecordData): string[] {
+  return schema.sections.flatMap((s) =>
+    s.fields.flatMap((fd) => {
+      if (!isFieldShown(fd, data)) return []
+      if (fd.type === 'checklist') {
+        const map = (data[fd.k] || {}) as Record<string, { v?: string; note?: string }>
+        return (fd.items || [])
+          .filter((it) => map[it.k]?.v === badOptionOf(fd))
+          .map((it) => `${itemLabel(fd, it)}${map[it.k].note ? `，${map[it.k].note}` : ''}`)
+      }
+      if (fd.type !== 'table') return []
+      const memo = fd.cols?.find((c) => /備[註注]|說明/.test(c.label))
+      return tableRows(fd, data[fd.k]).flatMap((r) =>
+        (fd.cols || [])
+          .filter((c) => isTapCol(c) && /^[×✕✗Xx]$/.test(String(r.row[c.k] ?? '')))
+          .map((c) => `${r.name}，${c.label}${memo && r.row[memo.k] ? `：${r.row[memo.k]}` : ''}`),
+      )
+    }),
+  )
 }
 
 /** 產生 Word／Excel 輸出範本可直接貼上的佔位符清單 */

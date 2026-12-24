@@ -4,20 +4,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#e07b7f" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1817" media="(prefers-color-scheme: dark)" />
     <title>例行表單系統</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="alternate icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./favicon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <script>
+      // 剛更新版本、瀏覽器還拿著舊的首頁時，舊程式檔已經不在了，畫面會空白：換成新的首頁再開一次（只試一次）
+      addEventListener('error', function (e) {
+        if (!e.target || !/^(SCRIPT|LINK)$/.test(e.target.tagName) || !/assets\//.test(e.target.src || e.target.href)) return
+        try {
+          if (Date.now() - sessionStorage.rf_again < 60000) return
+          sessionStorage.rf_again = Date.now()
+        } catch (x) {
+          return
+        }
+        fetch(location.pathname, { cache: 'reload' }).then(function () { location.reload() })
+      }, true)
+    </script>
     <link rel="preconnect" href="https://autofill-forms-api.twilight-wildflower-be69.workers.dev">
-    <script>window.API_URL="https://autofill-forms-api.twilight-wildflower-be69.workers.dev";window.APP_VERSION="3.0.10";</script>
-    <script type="module" crossorigin src="./assets/index-KiUuy-Z-.js"></script>
+    <script>window.API_URL="https://autofill-forms-api.twilight-wildflower-be69.workers.dev";window.APP_VERSION="3.4.5";</script>
+    <script type="module" crossorigin src="./assets/index-CF1y4lsM.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-Dl_DZoUm.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-icons-BVlwXKa1.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-react-B9IKoLMD.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-query-D7pvTPcs.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-C1r0F2qn.css">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-icons-Do8jL5TR.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-0nG68CrI.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-query-CS7YwnFz.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BffCwfKW.css">
   </head>
   <body>
     <div id="root"></div>

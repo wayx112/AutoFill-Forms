@@ -4,8 +4,8 @@
   "description": "雙福寶佛門老人長期照顧機構例行性表單填寫與審核系統",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#faf8f5",
-  "theme_color": "#e07b7f",
+  "background_color": "#ffffff",
+  "theme_color": "#5b524d",
   "lang": "zh-Hant",
   "icons": [
     { "src": "./favicon.png", "sizes": "192x192", "type": "image/png" },

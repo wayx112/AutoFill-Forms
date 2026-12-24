@@ -11,14 +11,16 @@ import {
   RefreshCw,
   Save,
   Search,
-  X,
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
-import { ActionBtn, AdaptiveInput, ModalShell, PageSkeleton, StatusPill } from '@/components/ui/Adaptive'
+import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
+import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
+import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
+import { names } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
 export function AdminDutiesTab() {
@@ -27,124 +29,176 @@ export function AdminDutiesTab() {
   const [onlyEmpty, setOnlyEmpty] = useState(false)
   const [editing, setEditing] = useState<DutyItem | null>(null)
 
-  const { data: pg, isLoading } = useQuery({
+  const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
     queryFn: () => apiCall<DutiesPageData>('listDuties'),
   })
 
-  if (isLoading || !pg) return <PageSkeleton />
+  if (!pg) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
 
   const staffMap = new Map(pg.staff.map((s) => [s.row, s]))
   const kw = q.trim()
-  const noneCount = pg.duties.filter((d) => !d.people.length && d.resp).length
-  const list = pg.duties.filter(
-    (d) =>
-      (!onlyEmpty || d.people.length === 0) &&
-      (!kw ||
-        d.title.includes(kw) ||
-        d.people.some((r) => staffMap.get(r)?.name.includes(kw))),
+  /** 有表單要填、卻沒人負責 */
+  const alone = (d: DutyItem) => !d.people.length && !!d.resp
+  const found = pg.duties.filter(
+    (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
+  const list = onlyEmpty ? found.filter(alone) : found
+  const noneCount = pg.duties.filter(alone).length
+  const about =
+    '表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。'
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
-        表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <AdaptiveInput
-          size="md"
-          className="w-full sm:w-72"
-          start={<Search className="size-4 opacity-60" />}
-          placeholder="搜尋職務或姓名…"
-          value={q}
-          onValueChange={setQ}
-          clearLabel="清除搜尋"
+    <div>
+      {/* 手機、平板：一打開就看到誰負責什麼 */}
+      <div className="m-only">
+        <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+        <Pills
+          label="看哪些職務"
+          value={onlyEmpty ? 'none' : ''}
+          options={[
+            { v: '', t: '全部', n: found.length },
+            { v: 'none', t: '有表單但沒人負責', n: found.filter(alone).length },
+          ]}
+          onChange={(v) => setOnlyEmpty(v === 'none')}
         />
-        <ActionPill sm>
-          <ActionPillBtn
-            defaultOpen
-            pressed={onlyEmpty}
-            variant={onlyEmpty ? 'primary' : 'default'}
-            icon={<Filter className="size-4" />}
-            label={onlyEmpty ? '✓ 只看沒人負責' : '只看沒人負責'}
-            onClick={() => setOnlyEmpty((v) => !v)}
+        {!list.length ? (
+          <Empty title={kw ? `找不到「${kw}」` : '每個職務都有人負責'}>{kw ? '換個關鍵字試試。' : null}</Empty>
+        ) : (
+          <ul className="rows card">
+            {list.map((d) => {
+              const people = d.people.map((r) => staffMap.get(r)?.name).filter((x): x is string => !!x)
+              return (
+                <Row
+                  key={d.title}
+                  title={d.title}
+                  onClick={() => setEditing(d)}
+                  info={
+                    <>
+                      {people.length ? (
+                        <span className="who-does">{names(people)}</span>
+                      ) : alone(d) ? (
+                        <span className="st bad">
+                          <Ic n="warn" />
+                          還沒有人負責
+                        </span>
+                      ) : (
+                        <span>還沒有人</span>
+                      )}
+                      {d.resp > 0 && <span>負責 {d.resp} 張</span>}
+                      {d.sup > 0 && <span>督促 {d.sup} 張</span>}
+                    </>
+                  }
+                />
+              )
+            })}
+          </ul>
+        )}
+        <p className="note" style={{ marginTop: 16 }}>
+          {about}
+        </p>
+      </div>
+
+      <div className="w-only flex flex-col gap-4">
+        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
+          {about}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <AdaptiveInput
+            size="md"
+            className="w-full sm:w-72"
+            start={<Search className="size-4 opacity-60" />}
+            placeholder="搜尋職務或姓名…"
+            value={q}
+            onValueChange={setQ}
+            clearLabel="清除搜尋"
           />
-        </ActionPill>
-      </div>
+          <ActionPill sm>
+            <ActionPillBtn
+              defaultOpen
+              pressed={onlyEmpty}
+              variant={onlyEmpty ? 'primary' : 'default'}
+              icon={<Filter className="size-4" />}
+              label={onlyEmpty ? '✓ 只看沒人負責' : '只看沒人負責'}
+              onClick={() => setOnlyEmpty((v) => !v)}
+            />
+          </ActionPill>
+        </div>
 
-      {/* 2 張 KPI 快篩卡 */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          aria-pressed={!onlyEmpty}
-          onClick={() => setOnlyEmpty(false)}
-          className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
-        >
-          <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
-            {pg.duties.length}
-          </b>
-          <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={onlyEmpty}
-          onClick={() => setOnlyEmpty(true)}
-          className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
-        >
-          <b
-            className={`block tabular-nums text-[1.75rem] leading-tight ${
-              noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
-            }`}
-          >
-            {noneCount}
-          </b>
-          <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        {list.map((d) => (
+        {/* 2 張 KPI 快篩卡 */}
+        <div className="grid grid-cols-2 gap-3">
           <button
-            key={d.title}
             type="button"
-            onClick={() => setEditing(d)}
-            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 text-left shadow-sm transition hover:shadow-md ${
-              !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
-            }`}
+            aria-pressed={!onlyEmpty}
+            onClick={() => setOnlyEmpty(false)}
+            className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
           >
-            <div className="min-w-[12.5rem]">
-              <b className="block text-[1.0625rem] text-[var(--ink)]">{d.title}</b>
-              <span className="text-[0.875rem] text-[var(--mute)]">
-                {[
-                  d.resp
-                    ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
-                    : '',
-                  d.sup ? `督促 ${d.sup} 張` : '',
-                ]
-                  .filter(Boolean)
-                  .join('、') || '總表沒有用到'}
-              </span>
-            </div>
-            <div className="flex flex-1 flex-wrap gap-1.5">
-              {d.people.length ? (
-                d.people
-                  .map((r) => staffMap.get(r))
-                  .filter(Boolean)
-                  .map((a) => (
-                    <span
-                      key={a!.row}
-                      className="rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
-                    >
-                      {a!.name}
-                    </span>
-                  ))
-              ) : (
-                <StatusPill status="還沒有人" late />
-              )}
-            </div>
-            <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
+            <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
+              {pg.duties.length}
+            </b>
+            <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
           </button>
-        ))}
+          <button
+            type="button"
+            aria-pressed={onlyEmpty}
+            onClick={() => setOnlyEmpty(true)}
+            className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
+          >
+            <b
+              className={`block tabular-nums text-[1.75rem] leading-tight ${
+                noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
+              }`}
+            >
+              {noneCount}
+            </b>
+            <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {list.map((d) => (
+            <button
+              key={d.title}
+              type="button"
+              onClick={() => setEditing(d)}
+              className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 text-left transition hover:bg-[var(--hover)] ${
+                !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
+              }`}
+            >
+              <div className="min-w-[12.5rem]">
+                <b className="block text-[1.125rem] text-[var(--ink)]">{d.title}</b>
+                <span className="text-[0.875rem] text-[var(--mute)]">
+                  {[
+                    d.resp
+                      ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
+                      : '',
+                    d.sup ? `督促 ${d.sup} 張` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('、') || '總表沒有用到'}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-wrap gap-1.5">
+                {d.people.length ? (
+                  d.people
+                    .map((r) => staffMap.get(r))
+                    .filter(Boolean)
+                    .map((a) => (
+                      <span
+                        key={a!.row}
+                        className="whitespace-nowrap rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
+                      >
+                        {a!.name}
+                      </span>
+                    ))
+                ) : (
+                  <StatusPill status="還沒有人" late />
+                )}
+              </div>
+              <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {editing && (
@@ -232,7 +286,7 @@ function DutyEditModal({
         <label className="flex flex-col gap-1">
           <span className="text-[0.9375rem] font-semibold">職務名稱</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
-          <span className="text-[0.75rem] text-[var(--mute)]">
+          <span className="text-[0.875rem] text-[var(--mute)]">
             改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
           </span>
         </label>
@@ -248,7 +302,7 @@ function DutyEditModal({
           {groups.length ? (
             groups.map(([g, people]) => (
               <div key={g} className="mb-3 last:mb-0">
-                <h4 className="m-0 mb-1 px-2 text-[0.8125rem] font-bold text-[var(--mute)]">{g}</h4>
+                <h4 className="m-0 mb-1 px-2 text-[0.875rem] font-bold text-[var(--mute)]">{g}</h4>
                 {people.map((a) => (
                   <label
                     key={a.row}
@@ -271,19 +325,14 @@ function DutyEditModal({
           )}
         </div>
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
-        <div className="flex justify-end">
-          <ActionPill>
-            <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
-            <ActionPillBtn
-              variant="primary"
-              defaultOpen
-              disabled={busy}
-              icon={<Save className="size-4" />}
-              label={busy ? '儲存中…' : '儲存'}
-              onClick={() => void handleSave()}
-            />
-          </ActionPill>
-        </div>
+        <Foot>
+          <button type="button" className="btn big" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="btn go big" disabled={busy} onClick={() => void handleSave()}>
+            {busy ? '儲存中…' : '儲存'}
+          </button>
+        </Foot>
       </div>
     </ModalShell>
   )
@@ -340,7 +389,7 @@ const SETTING_KEYS = [
 
 export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void }) {
   const qc = useQueryClient()
-  const { data: s, isLoading } = useQuery({
+  const { data: s, error, refetch } = useQuery({
     queryKey: ['getSettings'],
     queryFn: () => apiCall<SettingsPageData>('getSettings'),
   })
@@ -354,17 +403,22 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
   const [doneTicks, setDoneTicks] = useState<Record<string, number>>({})
   const bumpDone = (k: string) => setDoneTicks((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
-  if (isLoading || !s) return <PageSkeleton />
+  if (!s) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
   const curVals = vals || s.values
 
   async function toggleOpt(k: string, nextVal: string) {
+    // 先換過去，存不了再換回來；下面還沒存的欄位不動
+    const put = (v: string) => setVals((p) => ({ ...(p || s!.values), [k]: v }))
+    const was = curVals[k] || ''
+    put(nextVal)
     try {
       const updated = await apiCall<SettingsPageData>('saveSettings', { [k]: nextVal })
       qc.setQueryData(['getSettings'], updated)
-      setVals(updated.values)
+      put(updated.values[k])
       onOptsChanged()
       toast.success('已儲存')
     } catch (e) {
+      put(was)
       toast.error(formatError(e))
     }
   }
@@ -411,7 +465,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       {BOOL_GROUPS.map((grp) => (
         <section
           key={grp.title}
-          className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+          className="rounded-[1.375rem] bg-[var(--card)] p-5"
         >
           <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">{grp.title}</h3>
           {grp.desc && <p className="m-0 mb-3 text-[0.875rem] text-[var(--mute)]">{grp.desc}</p>}
@@ -424,23 +478,16 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                     <div className="text-[1rem] font-semibold text-[var(--ink)]">{label}</div>
                     <div className="text-[0.875rem] text-[var(--mute)]">{hint}</div>
                   </div>
-                  <div className="inline-flex shrink-0 rounded-full bg-[var(--fill)] p-1">
-                    {['是', '否'].map((o) => {
-                      const active = (on ? '是' : '否') === o
-                      return (
-                        <button
-                          key={o}
-                          type="button"
-                          onClick={() => void toggleOpt(k, o)}
-                          className={`min-h-[2.375rem] min-w-[3.25rem] cursor-pointer rounded-full border-0 text-[0.875rem] font-semibold ${
-                            active ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'bg-transparent text-[var(--mute)]'
-                          }`}
-                        >
-                          {o}
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <Seg
+                    small
+                    label={label}
+                    value={on ? '是' : '否'}
+                    options={[
+                      ['是', '是'],
+                      ['否', '否'],
+                    ]}
+                    onChange={(v) => void toggleOpt(k, v)}
+                  />
                 </div>
               )
             })}
@@ -449,7 +496,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
       ))}
 
       {/* 職位審核層級表 */}
-      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+      <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
         <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">職位審核層級表</h3>
         <p className="m-0 mb-4 text-[0.875rem] text-[var(--mute)]">
           職級越高權限越大；高階主管代審或代修時，系統都會自動記入表單底部的審核與修改紀錄。
@@ -457,7 +504,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
           <table className="w-full border-collapse text-left text-[0.9375rem]">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.8125rem] text-[var(--mute)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
                 <th className="px-4 py-2.5">職級</th>
                 <th className="px-4 py-2.5">系統職位</th>
                 <th className="px-4 py-2.5">審核與操作權限</th>
@@ -480,12 +527,12 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
         </div>
       </section>
 
-      <section className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+      <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
         <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">通知與排程</h3>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[var(--line)] p-3.5 sm:col-span-2">
-              <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">網站網址</span>
+              <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">網站網址</span>
               {s.url ? (
                 <a
                   href={s.url}
@@ -501,7 +548,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
             </div>
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] p-3.5">
               <div>
-                <span className="block text-[0.8125rem] font-semibold text-[var(--mute)]">每日排程</span>
+                <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">每日排程</span>
                 <div className="mt-1">
                   <StatusPill status={s.trigger ? '已安裝' : '尚未安裝'} />
                 </div>
@@ -527,7 +574,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
               </ActionPill>
             </div>
             <div className="flex flex-col justify-center rounded-2xl border border-[var(--line)] p-3.5">
-              <span className="text-[0.8125rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
+              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
               <b className="mt-1 text-[1.25rem] tabular-nums text-[var(--ink)]">
                 {s.quota < 0 ? '—' : `${s.quota} 封`}
               </b>
@@ -637,7 +684,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
 
       <form
         onSubmit={saveAllValues}
-        className="rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+        className="rounded-[1.375rem] bg-[var(--card)] p-5"
       >
         <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">機構與資料夾設定值</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -674,7 +721,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                   className="af-input"
                 />
               )}
-              {s.notes[k] && <span className="text-[0.8125rem] text-[var(--mute)]">{s.notes[k]}</span>}
+              {s.notes[k] && <span className="text-[0.875rem] text-[var(--mute)]">{s.notes[k]}</span>}
             </label>
           ))}
         </div>
@@ -767,12 +814,12 @@ export function AdminLogTab() {
   const [act, setAct] = useState('')
   const [expanded, setExpanded] = useState<number | null>(null)
 
-  const { data: logs, isLoading } = useQuery({
+  const { data: logs, error, refetch } = useQuery({
     queryKey: ['getLog'],
     queryFn: () => apiCall<string[][]>('getLog', 300),
   })
 
-  if (isLoading || !logs) return <PageSkeleton />
+  if (!logs) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
   if (!logs.length) {
     return (
       <div className="rounded-[1.375rem] bg-[var(--soft)] px-6 py-12 text-center text-[var(--mute)]">
@@ -815,7 +862,7 @@ export function AdminLogTab() {
         </select>
       </div>
 
-      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] border border-[var(--line)] bg-[var(--surface)]">
+      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] bg-[var(--card)]">
         {rows.map((r, i) => {
           const open = expanded === i
           const detail = humanLogDetail(r[5] || '')
