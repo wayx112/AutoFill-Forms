@@ -6,12 +6,12 @@ import { Err } from '@/components/ui/kit'
 
 interface LoginViewProps {
   orgName?: string
-  /** 用到一半登入過期：蓋在原本的畫面上，填的內容不會不見 */
-  overlay?: boolean
+  /** 用到一半被強制登出，不是自己按登出 */
+  kicked?: boolean
   onSuccess: (sess: SessionInfo) => void
 }
 
-export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
+export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
   const [first, setFirst] = useState(false)
   const [id, setId] = useState(() => storage.get<string>('rf_lastid') || '')
   const [pw, setPw] = useState('')
@@ -48,7 +48,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
   }
 
   return (
-    <div className={`login ${overlay ? 'over' : ''}`}>
+    <div className="login">
       <div className="brand">
         <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
         <h1 className="t1">例行表單系統</h1>
@@ -68,7 +68,7 @@ export function LoginView({ orgName, overlay, onSuccess }: LoginViewProps) {
               <p className="sub">用管理員給你的 4 位數代碼，設定自己的密碼。</p>
             </div>
           )}
-          {overlay && !first && <p className="sub">登入時間到了，請再登入一次。填到一半的內容還在。</p>}
+          {kicked && !first && <p className="sub">你已被登出，請重新登入。填到一半的表單暫存在這台裝置，重新登入後可以接著填。</p>}
           <div>
             <label className="lab" htmlFor="lid">
               帳號
