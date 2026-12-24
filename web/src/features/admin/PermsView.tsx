@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorCode, formatError } from '@/api/client'
-import { loadPerms, menusOf, savePerms, togglePerm, type Grant, type Perm } from '@/api/perms'
+import { loadPerms, menusOf, rebaseGrant, savePerms, togglePerm, type Grant, type Perm, type PermsPage } from '@/api/perms'
 import type { BootData } from '@/api/types'
 import { Ask, DemoNote, Fail, Ic, Loading } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
@@ -18,9 +18,12 @@ export function PermsView({ boot }: { boot: BootData }) {
   const [picked, setPicked] = useState('主任')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (data) setGrant(data.grant)
-  }, [data])
+  /** 畫面上的勾選是從哪一份開始改的。網路恢復後會自動重讀，還沒存的勾選要留著 */
+  const [from, setFrom] = useState<PermsPage | null>(null)
+  if (data && data !== from) {
+    setGrant(from && grant ? rebaseGrant(from, grant, data) : data.grant)
+    setFrom(data)
+  }
 
   const head = (
     <div className="head">
@@ -81,16 +84,18 @@ export function PermsView({ boot }: { boot: BootData }) {
   async function save() {
     setBusy(true)
     try {
-      qc.setQueryData(['perms', connected], await savePerms(data!, grant!))
+      const u = await savePerms(data!, grant!)
+      setGrant(u.grant)
+      setFrom(u)
+      qc.setQueryData(['perms', connected], u)
       setAsking(false)
       toast.success('職位權限已儲存')
     } catch (e) {
-      toast.error(formatError(e))
-      if (errorCode(e) === 'conflict') {
-        // 別人先改過：換成最新的，請他看過再改一次
-        setAsking(false)
-        await refetch()
-      }
+      if (errorCode(e) !== 'conflict') return toast.error(formatError(e))
+      // 別人先改過：換成最新的，自己勾的留著，看過再存一次
+      setAsking(false)
+      await refetch()
+      toast.error('別人剛剛也改了權限。已換成最新的，你勾的還在，看過再儲存一次')
     } finally {
       setBusy(false)
     }

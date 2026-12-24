@@ -120,6 +120,23 @@ export function togglePerm(items: Perm[], list: string[], key: string, on: boole
   return { next: items.filter((x) => g.has(x.key)).map((x) => x.key), also }
 }
 
+/** 換成後端最新的一份，還沒存的勾選照樣套上去（上下層一起開關的規則也照走） */
+export function rebaseGrant(from: PermsPage, mine: Grant, to: PermsPage): Grant {
+  return Object.fromEntries(
+    to.roles.map(({ name }) => {
+      const was = from.grant[name] || []
+      const now = mine[name] || was
+      const flips = to.items.filter((x) => was.includes(x.key) !== now.includes(x.key))
+      // 先關再開：關上層會連下層一起關，自己另外打開的才不會被關掉
+      const list = [...flips.filter((x) => !now.includes(x.key)), ...flips.filter((x) => now.includes(x.key))].reduce(
+        (l, x) => togglePerm(to.items, l, x.key, now.includes(x.key)).next,
+        to.grant[name] || [],
+      )
+      return [name, list]
+    }),
+  )
+}
+
 /** 管理頁的每個分頁要有哪個權限才看得到 */
 export const ADMIN_PERMS = {
   perm: 'perms.manage',

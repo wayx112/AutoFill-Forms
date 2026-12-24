@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, apiCall, formatError, storage } from '@/api/client'
+import { ApiError, apiCall, errorCode, formatError, storage } from '@/api/client'
 import {
   approveRecord,
   COMMENT_MAX,
@@ -16,6 +16,7 @@ import { ModalShell } from '@/components/ui/Sheet'
 import { Ask, Empty, Err, Fail, Ic, jumpTo, Loading, Meter, St, useFocusPage } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { names, nowHM, periodText, stampText } from '@/lib/format'
+import { merge } from '@/lib/merge'
 import { badItems, checkItems, cleanForSubmit, isFieldShown, type RecordData } from '@/schemas/formSchema'
 import { DynamicFormRenderer, type UploadedFile } from './DynamicFormRenderer'
 import {
@@ -60,6 +61,8 @@ type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' 
 interface Kept {
   data: RecordData
   at: number
+  /** 開始填的時候後端的內容，才知道哪些格子是自己改的 */
+  base?: RecordData
 }
 interface Marks {
   marks: Record<string, string>
@@ -93,6 +96,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const timer = useRef<number | null>(null)
   const latest = useRef<RecordData>({})
   latest.current = data
+  /** 目前這份內容打開（或上次存好）時的樣子 */
+  const opened = useRef<RecordData>({})
 
   const { data: fetched, error, refetch } = useQuery({
     queryKey: ['openRecord', JSON.stringify(target)],
@@ -120,6 +125,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     }
     setRec(fetched)
     setData(next)
+    opened.current = next
     setDirty(false)
     setTried(false)
     setEditing(false)
@@ -132,13 +138,10 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       if (kept) storage.set(keyOf(fetched), kept)
       const mine = kept || storage.get<Kept>(keyOf(fetched))
       const upd = fetched.rec.updated ? new Date(String(fetched.rec.updated).replace(' ', 'T')).getTime() : 0
-      if (
-        mine &&
-        Date.now() - mine.at < DAY_MS &&
-        (kept || !upd || mine.at > upd) &&
-        JSON.stringify(mine.data) !== JSON.stringify(next)
-      ) {
-        setOffer(mine)
+      if (mine && Date.now() - mine.at < DAY_MS && (kept || !upd || mine.at > upd)) {
+        // 只放回自己改過的，別人剛存的留著
+        const back = merge(mine.base || {}, mine.data, next)
+        if (JSON.stringify(back) !== JSON.stringify(next)) setOffer({ data: back, at: mine.at })
       }
     } else if (kept) toast.info('這一份現在不能改了，你剛才填的沒有存進去')
   }
@@ -245,7 +248,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     if (timer.current) window.clearTimeout(timer.current)
     const key = keyOf(rec!)
     timer.current = window.setTimeout(() => {
-      storage.set(key, { data: next, at: Date.now() })
+      storage.set(key, { data: next, at: Date.now(), base: opened.current })
       setSaved(`已暫存在這台裝置 ${nowHM()}`)
     }, 500)
   }
@@ -298,23 +301,42 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     }
   }
 
-  /** 後端沒有收：別人先改過，或已經核可，就請他先看最新的內容 */
+  /** 後端沒有收：別人先改過、已經核可，或整份被刪掉了，就請他先看最新的內容 */
   function refused(e: unknown) {
     if (e instanceof ApiError && ['conflict', 'locked_rec'].includes(e.code)) {
       setClash(e)
-      setDialog('clash')
-    } else toast.error(formatError(e))
+      return setDialog('clash')
+    }
+    if (errorCode(e) === 'no_rec') {
+      refreshLists()
+      if (filling) {
+        setClash(e as ApiError)
+        return setDialog('clash')
+      }
+      toast.error('這一份已經被刪掉了')
+      setDialog(null)
+      return embedded ? onReviewed?.() : onBack(listHash)
+    }
+    toast.error(formatError(e))
   }
 
   /** 重新讀取。填到一半的先留著，看過最新的內容再決定要不要放回來 */
   async function reload() {
-    const kept = filling && dirty ? { data: latest.current, at: Date.now() } : null
+    // 整份被刪掉了：照同一期重新開一份，原本存過的也要一起放回來
+    const gone = clash?.code === 'no_rec'
+    const kept =
+      filling && (dirty || gone) ? { data: latest.current, at: Date.now(), base: gone ? {} : opened.current } : null
+    const old = keyOf(rec!)
     if (timer.current) window.clearTimeout(timer.current)
-    if (kept) storage.set(keyOf(rec!), kept)
+    if (kept) storage.set(old, kept)
     setBusy(true)
     try {
       // 新的一份還沒有 id，照同一期打開，會拿到別人先開的那一份
-      load(await apiCall<OpenRecordData>('openRecord', r.id ? { id: r.id } : target), kept, marking)
+      const again = f.event ? { no: f.no, isNew: true } : { no: f.no, cycle: r.cycle, label: r.label }
+      const now = await apiCall<OpenRecordData>('openRecord', gone ? again : r.id ? { id: r.id } : target)
+      load(now, kept, marking)
+      if (keyOf(now) !== old) storage.set(old, null)
+      setClash(null)
       setDialog(null)
       refreshLists()
     } catch (e) {
@@ -354,11 +376,12 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         // 後端這次沒帶 base 時沿用原本的，存草稿後才比對得出改了哪裡
         setRec({ ...u, base: u.base ?? (action === 'draft' ? base : u.base) })
         setOffer(null)
+        opened.current = u.data || sending
         // 等後端回應時又填了別的：留在畫面上，也先暫存在這台裝置
         if (action === 'draft' && latest.current !== sending) {
           const next = keepTyped(sending, latest.current, u.data || sending)
           setData(next)
-          storage.set(keyOf(u), { data: next, at: Date.now() })
+          storage.set(keyOf(u), { data: next, at: Date.now(), base: opened.current })
           setSaved(`已存 ${nowHM()}，之後填的還沒存`)
           toast.success('已存。剛剛又填的還沒存，請再存一次')
           return
@@ -404,6 +427,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     if (timer.current) window.clearTimeout(timer.current)
     storage.set(keyOf(rec!), null)
     setData(rec!.data)
+    opened.current = rec!.data
     setDirty(false)
     setTried(false)
     setEditing(false)
@@ -913,7 +937,13 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
 
       {dialog === 'clash' && clash && (
         <Ask
-          title={clash.code === 'conflict' ? '這一份剛剛有人改過' : '這一份不能再改了'}
+          title={
+            clash.code === 'no_rec'
+              ? '這一份被別人刪掉了'
+              : clash.code === 'conflict'
+                ? '這一份剛剛有人改過'
+                : '這一份不能再改了'
+          }
           onClose={() => setDialog(null)}
           foot={
             <>
@@ -921,18 +951,24 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
                 先不要
               </button>
               <button type="button" className="btn go" disabled={busy} onClick={() => void reload()}>
-                {busy ? '讀取中…' : '看最新的內容'}
+                {busy ? '讀取中…' : clash.code === 'no_rec' ? '重新開一份' : '看最新的內容'}
               </button>
             </>
           }
         >
           <p className="sub">
-            {clash.detail?.by
+            {clash.code === 'no_rec'
+              ? '所以這次沒有存。你填的還在，可以重新開一份再放回去。'
+              : clash.detail?.by
               ? `${clash.detail.by}在 ${stampText(clash.detail.at)} 改過，所以這次沒有存。`
               : formatError(clash)}
           </p>
-          {filling && dirty && (
-            <p className="sub">你填的會先留在這台裝置。看過最新的內容後，按「接著填」就能放回來。</p>
+          {filling && clash.code === 'no_rec' ? (
+            <p className="sub">重新開好後按「接著填」，再存一次就好。</p>
+          ) : filling && dirty && (
+            <p className="sub">
+              你填的會先留在這台裝置。看過最新的內容後，按「接著填」會放回你改過的地方，對方改的其他地方也會留著。
+            </p>
           )}
         </Ask>
       )}

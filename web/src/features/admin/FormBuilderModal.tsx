@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowDown,
@@ -16,7 +16,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { apiCall, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError } from '@/api/client'
 import type { FormSchemaPayload } from '@/api/types'
 import {
   extractPlaceholders,
@@ -32,7 +32,9 @@ import {
 } from '@/schemas/formSchema'
 import { ActionBtn, PageSkeleton, useBodyScrollLock } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
+import { Ask } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { same } from '@/lib/merge'
 import { DynamicFormRenderer } from '@/features/record/DynamicFormRenderer'
 
 interface FormBuilderModalProps {
@@ -108,26 +110,42 @@ export function FormBuilderModal({
   const [parsing, setParsing] = useState(false)
   const [parseDone, setParseDone] = useState(0)
   const [err, setErr] = useState('')
+  /** 存檔時發現別人也改了欄位：對方最新的那一份 */
+  const [clash, setClash] = useState<FormSchemaPayload | null>(null)
+  const [leaving, setLeaving] = useState(false)
 
+  const readyOf = (p: FormSchemaPayload) => p.ready || !p.hasCustom
+  const edited = !!payload && (!same(schema, payload.schema) || enableReady !== readyOf(payload))
+  const close = () => (edited ? setLeaving(true) : onClose())
+  const esc = useRef(close)
+  useEffect(() => {
+    esc.current = close
+  })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      // 不擋掉的話，同一下 Esc 會把剛打開的提醒也關掉
+      e.preventDefault()
+      esc.current()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
+
+  function show(res: FormSchemaPayload) {
+    setPayload(res)
+    setSchema(res.schema)
+    setEnableReady(readyOf(res))
+    setSelSec(0)
+    setSelField(res.schema.sections[0]?.fields.length ? 0 : null)
+    setJsonDraft(JSON.stringify(res.schema, null, 2))
+  }
 
   useEffect(() => {
     let alive = true
     apiCall<FormSchemaPayload>('getFormSchema', formNo)
       .then((res) => {
-        if (!alive) return
-        setPayload(res)
-        setSchema(res.schema)
-        setEnableReady(res.ready || !res.hasCustom)
-        setSelSec(0)
-        setSelField(res.schema.sections[0]?.fields.length ? 0 : null)
-        setJsonDraft(JSON.stringify(res.schema, null, 2))
+        if (alive) show(res)
       })
       .catch((e) => {
         if (alive) setErr(formatError(e))
@@ -334,7 +352,8 @@ export function FormBuilderModal({
     }
   }
 
-  async function handleSave() {
+  /** over：看過提醒後，決定用自己的蓋過對方的那一份 */
+  async function handleSave(over?: FormSchemaPayload) {
     const parsed = FormSchemaZ.safeParse(schema)
     if (!parsed.success) {
       const msg = schemaErrorText(parsed.error, schema)
@@ -344,13 +363,19 @@ export function FormBuilderModal({
     }
     setSaving(true)
     setErr('')
+    setClash(null)
+    const send = (rev?: string, open = enableReady) =>
+      apiCall('saveFormSchema', { no: formNo, rev, schema: parsed.data, enableReady: open })
     try {
-      await apiCall('saveFormSchema', {
-        no: formNo,
-        rev: payload?.rev,
-        schema: parsed.data,
-        enableReady,
-      })
+      try {
+        await send((over || payload)?.rev)
+      } catch (e) {
+        if (errorCode(e) !== 'conflict') throw e
+        const now = await apiCall<FormSchemaPayload>('getFormSchema', formNo)
+        // 欄位、限制和表單設定共用一個版本：對方改的不是欄位，就接著存
+        if (!same(now.schema, (over || payload)?.schema)) return setClash(now)
+        await send(now.rev, payload && enableReady === readyOf(payload) ? readyOf(now) : enableReady)
+      }
       toast.success(enableReady ? '已儲存欄位設定並開放填寫' : '已儲存欄位設定')
       onSaved()
       onClose()
@@ -371,7 +396,7 @@ export function FormBuilderModal({
     <div
       className="af-fade fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[4px]"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) close()
       }}
     >
       {/* 小螢幕提醒：僅開放電腦端操作 */}
@@ -452,7 +477,7 @@ export function FormBuilderModal({
                   onClick={() => void handleParseTemplate()}
                 />
               )}
-              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={onClose} />
+              <ActionPillBtn icon={<X className="size-4" />} label="取消" onClick={close} />
               <ActionPillBtn
                 variant="primary"
                 defaultOpen
@@ -1682,6 +1707,49 @@ export function FormBuilderModal({
           </div>
         )}
       </div>
+      {clash && (
+        <Ask
+          title="別人剛剛也改了這張表的欄位"
+          onClose={() => setClash(null)}
+          foot={
+            <>
+              <button
+                type="button"
+                className="btn warn"
+                onClick={() => {
+                  show(clash)
+                  setClash(null)
+                }}
+              >
+                放棄我的，看最新的
+              </button>
+              <button type="button" className="btn go" onClick={() => void handleSave(clash)}>
+                用我的蓋過去
+              </button>
+            </>
+          }
+        >
+          <p className="sub">所以這次沒有存，你改的還在畫面上。兩個人的欄位沒辦法自動合在一起，請選一份。</p>
+        </Ask>
+      )}
+      {leaving && (
+        <Ask
+          title="要放棄修改嗎？"
+          onClose={() => setLeaving(false)}
+          foot={
+            <>
+              <button type="button" className="btn warn" onClick={onClose}>
+                放棄修改
+              </button>
+              <button type="button" className="btn go" onClick={() => setLeaving(false)}>
+                繼續編輯
+              </button>
+            </>
+          }
+        >
+          <p>改的欄位還沒儲存，關掉就會不見。</p>
+        </Ask>
+      )}
     </div>,
     document.body,
   )

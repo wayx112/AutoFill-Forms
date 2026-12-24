@@ -49,7 +49,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
   return (
     <>
       <BackBar phone label="管理" onClick={() => onBack('admin')}>
-        {(cur.id === 'staff' || cur.id === 'forms') && (
+        {((cur.id === 'staff' && has('staff.edit')) || cur.id === 'forms') && (
           <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
             <Ic n="plus" />
             {cur.id === 'staff' ? '新增人員' : '新增項次'}
@@ -66,7 +66,13 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
             </h1>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            {cur.id === 'staff' && <AdminStaffTab adding={adding} onAdded={() => setAdding(false)} />}
+            {cur.id === 'staff' && (
+              <AdminStaffTab
+                can={{ edit: has('staff.edit'), pw: has('staff.password'), titles: has('duties.manage') }}
+                adding={adding}
+                onAdded={() => setAdding(false)}
+              />
+            )}
             {cur.id === 'duties' && <AdminDutiesTab />}
             {cur.id === 'forms' && (
               <AdminFormsTab
@@ -77,7 +83,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
                 onAdded={() => setAdding(false)}
               />
             )}
-            {cur.id === 'settings' && <AdminSettingsTab onOptsChanged={onOptsChanged} />}
+            {cur.id === 'settings' && <AdminSettingsTab canLink={has('perms.manage')} onOptsChanged={onOptsChanged} />}
             {cur.id === 'log' && <AdminLogTab />}
           </div>
         </>

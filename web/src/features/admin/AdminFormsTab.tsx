@@ -5,7 +5,7 @@ import {
   Plus,
   Search,
 } from 'lucide-react'
-import { apiCall, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError } from '@/api/client'
 import type {
   DutiesPageData,
   StaffPageData,
@@ -25,6 +25,8 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
+import { merge } from '@/lib/merge'
+import { useRebase } from '@/lib/useRebase'
 import { useWide } from '@/lib/useRoute'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
@@ -394,6 +396,17 @@ export function AdminFormsTab({
   }
   const upCount = scope.filter((f) => f.tpl).length
 
+  /** 這張表的版本變了：開著的表單設定換成最新的，自己改過的欄位會留著 */
+  async function renew(no: string) {
+    const next = await qc.fetchQuery({
+      queryKey: ['listFormConfig'],
+      queryFn: () => apiCall<FormConfigItem[]>('listFormConfig'),
+      staleTime: 0,
+    })
+    const after = next.find((x) => x.no === no)
+    if (after) setEditing((cur) => (cur?.no === no ? after : cur))
+  }
+
   async function handleUploadTemplate(no: string, file: File): Promise<boolean> {
     if (file.size > 10 * 1024 * 1024) {
       toast.error(`${file.name} 超過 10 MB`)
@@ -509,6 +522,7 @@ export function AdminFormsTab({
           staffList={staffList}
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
+          onStale={() => renew(editing.no)}
           onOpenRules={() => {
             const target = editing
             setRulesTarget(target)
@@ -520,8 +534,9 @@ export function AdminFormsTab({
           }}
           onSaved={(next) => {
             qc.setQueryData(['listFormConfig'], next)
-            void qc.invalidateQueries({ queryKey: ['listDuties'] })
-            void qc.invalidateQueries({ queryKey: ['listForms'] })
+            ;['listDuties', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
+              (k) => void qc.invalidateQueries({ queryKey: [k] }),
+            )
             setEditing(null)
           }}
         />
@@ -532,10 +547,10 @@ export function AdminFormsTab({
           formNo={rulesTarget.no}
           formName={rulesTarget.name}
           onClose={() => setRulesTarget(null)}
-          onSaved={(rev) => {
+          onSaved={() => {
             // 底下的表單設定還開著，接著存要用新的版本
-            if (rev) setEditing((cur) => cur && { ...cur, rev })
-            void qc.invalidateQueries({ queryKey: ['listFormConfig'] })
+            void renew(rulesTarget.no).catch(() => {})
+            void qc.invalidateQueries({ queryKey: ['openForm'] })
           }}
         />
       )}
@@ -575,6 +590,9 @@ export function AdminFormsTab({
   )
 }
 
+/** 自訂排程「每 3 月」拆成［全部, 數字, 單位］ */
+const ivOf = (f: FormConfigItem) => String(f.sched?.interval || '').match(/^(\d+)\s*(天|週|月|年)$/)
+
 function EditFormConfigModal({
   form,
   canDelete,
@@ -582,6 +600,7 @@ function EditFormConfigModal({
   staffList,
   onClose,
   onUpload,
+  onStale,
   onOpenRules,
   onOpenBuilder,
   onSaved,
@@ -592,12 +611,14 @@ function EditFormConfigModal({
   staffList: StaffMember[]
   onClose: () => void
   onUpload: (file: File) => Promise<boolean>
+  /** 別人先改過：把 form 換成最新的 */
+  onStale: () => Promise<void>
   onOpenRules: () => void
   onOpenBuilder: () => void
   onSaved: (next: FormConfigItem[]) => void
 }) {
   const sc = form.sched || {}
-  const ivM = String(sc.interval || '').match(/^(\d+)\s*(天|週|月|年)$/)
+  const ivM = ivOf(form)
   const [item, setItem] = useState(form.item || '')
   const [cycle, setCycle] = useState((form.cycles || []).join('、'))
   const [ready, setReady] = useState(form.ready)
@@ -623,6 +644,22 @@ function EditFormConfigModal({
   const [delConfirm, setDelConfirm] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useRebase(form, [
+    [(f) => f.item || '', item, setItem],
+    [(f) => (f.cycles || []).join('、'), cycle, setCycle],
+    [(f) => f.ready, ready, setReady],
+    [(f) => parseUnitList(f.resp || ''), respUnits, setRespUnits],
+    [(f) => splitToks(f.assign?.fill || ''), fillPeople, setFillPeople],
+    [(f) => parseUnitList(f.sup || ''), supUnits, setSupUnits],
+    [(f) => splitToks(f.assign?.review || ''), reviewPeople, setReviewPeople],
+    [(f) => f.sched?.start || '', scStart, setScStart],
+    [(f) => ivOf(f)?.[1] || '', scN, setScN],
+    [(f) => ivOf(f)?.[2] || '月', scU, setScU],
+    [(f) => f.sched?.dom || '', scDom, setScDom],
+    [(f) => f.sched?.md || '', scMd, setScMd],
+    [(f) => f.fmt || 'PDF', fmt, setFmt],
+  ])
 
   const schedPreview = useMemo(() => {
     const parts: string[] = []
@@ -666,7 +703,10 @@ function EditFormConfigModal({
       toast.success('已儲存表單設定')
       onSaved(next)
     } catch (er) {
-      setErr(formatError(er))
+      if (errorCode(er) === 'conflict') {
+        await onStale().catch(() => {})
+        setErr('別人剛剛也改了這張表。你沒動的欄位已換成最新的，你改的還在，看過再按一次儲存。')
+      } else setErr(formatError(er))
     } finally {
       setBusy(false)
     }
@@ -868,6 +908,53 @@ function EditFormConfigModal({
 }
 
 /** 表單「填寫限制」規則彈窗（getFieldRules + saveFieldRules） */
+type RulesDraft = Record<
+  string,
+  {
+    req: boolean
+    min: string
+    max: string
+    int: boolean
+    maxLen: string
+    digits: boolean
+    fmt: string
+    pat: string
+    pm: string
+    mnMode: string
+    mnDate: string
+    mxMode: string
+    mxDate: string
+  }
+>
+
+const draftOf = (res: FieldRulesPayload) => {
+  const init: RulesDraft = {}
+  res.fields.forEach((f) => {
+    const r = f.rules || {}
+    const pre = r.pattern
+      ? Object.keys(RULE_PAT).find((k) => RULE_PAT[k][0] === r.pattern) || 'custom'
+      : ''
+    const minStr = r.min != null ? String(r.min) : ''
+    const maxStr = r.max != null ? String(r.max) : ''
+    init[f.k] = {
+      req: !!r.req,
+      min: minStr,
+      max: maxStr,
+      int: !!r.int,
+      maxLen: r.maxLen != null ? String(r.maxLen) : '',
+      digits: !!r.digits,
+      fmt: pre,
+      pat: pre === 'custom' ? r.pattern || '' : '',
+      pm: pre === 'custom' ? r.patternMsg || '' : '',
+      mnMode: minStr === 'today' ? 'today' : minStr ? 'date' : '',
+      mnDate: minStr && minStr !== 'today' ? minStr : '',
+      mxMode: maxStr === 'today' ? 'today' : maxStr ? 'date' : '',
+      mxDate: maxStr && maxStr !== 'today' ? maxStr : '',
+    }
+  })
+  return init
+}
+
 function FieldRulesModal({
   formNo,
   formName,
@@ -877,30 +964,10 @@ function FieldRulesModal({
   formNo: string
   formName: string
   onClose: () => void
-  /** 存好後的新版本；和表單設定共用同一個 */
-  onSaved: (rev?: string) => void
+  onSaved: () => void
 }) {
   const [data, setData] = useState<FieldRulesPayload | null>(null)
-  const [draft, setDraft] = useState<
-    Record<
-      string,
-      {
-        req: boolean
-        min: string
-        max: string
-        int: boolean
-        maxLen: string
-        digits: boolean
-        fmt: string
-        pat: string
-        pm: string
-        mnMode: string
-        mnDate: string
-        mxMode: string
-        mxDate: string
-      }
-    >
-  >({})
+  const [draft, setDraft] = useState<RulesDraft>({})
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -910,31 +977,7 @@ function FieldRulesModal({
       .then((res) => {
         if (!alive) return
         setData(res)
-        const init: typeof draft = {}
-        res.fields.forEach((f) => {
-          const r = f.rules || {}
-          const pre = r.pattern
-            ? Object.keys(RULE_PAT).find((k) => RULE_PAT[k][0] === r.pattern) || 'custom'
-            : ''
-          const minStr = r.min != null ? String(r.min) : ''
-          const maxStr = r.max != null ? String(r.max) : ''
-          init[f.k] = {
-            req: !!r.req,
-            min: minStr,
-            max: maxStr,
-            int: !!r.int,
-            maxLen: r.maxLen != null ? String(r.maxLen) : '',
-            digits: !!r.digits,
-            fmt: pre,
-            pat: pre === 'custom' ? r.pattern || '' : '',
-            pm: pre === 'custom' ? r.patternMsg || '' : '',
-            mnMode: minStr === 'today' ? 'today' : minStr ? 'date' : '',
-            mnDate: minStr && minStr !== 'today' ? minStr : '',
-            mxMode: maxStr === 'today' ? 'today' : maxStr ? 'date' : '',
-            mxDate: maxStr && maxStr !== 'today' ? maxStr : '',
-          }
-        })
-        setDraft(init)
+        setDraft(draftOf(res))
       })
       .catch((e) => {
         if (alive) setErr(formatError(e))
@@ -981,12 +1024,19 @@ function FieldRulesModal({
       rules[f.k] = r
     })
     try {
-      const u = await apiCall<{ rev?: string } | null>('saveFieldRules', { no: formNo, rev: data.rev, rules })
+      await apiCall('saveFieldRules', { no: formNo, rev: data.rev, rules })
       toast.success('已儲存填寫限制')
-      onSaved(u?.rev)
+      onSaved()
       onClose()
     } catch (er) {
-      setErr(formatError(er))
+      if (errorCode(er) === 'conflict') {
+        const now = await apiCall<FieldRulesPayload>('getFieldRules', formNo).catch(() => null)
+        if (now) {
+          setData(now)
+          setDraft(merge(draftOf(data), draft, draftOf(now)))
+        }
+        setErr('別人剛剛也改了這張表。你沒動的已換成最新的，你改的還在，看過再按一次儲存。')
+      } else setErr(formatError(er))
     } finally {
       setSaving(false)
     }

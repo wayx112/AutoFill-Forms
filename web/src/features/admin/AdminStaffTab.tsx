@@ -1,21 +1,30 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Search } from 'lucide-react'
-import { apiCall, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError } from '@/api/client'
 import type { FirstCodeResult, StaffMember, StaffPageData } from '@/api/types'
 import { ActionBtn, AdaptiveInput } from '@/components/ui/Adaptive'
 import { ModalShell } from '@/components/ui/Sheet'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
+import { useRebase } from '@/lib/useRebase'
 import { Fail, Foot, Loading } from '@/components/ui/kit'
 import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
+const STALE = '別人剛剛也改了這位同仁的資料。你沒動的欄位已換成最新的，你改的還在，看過再按一次儲存。'
+
+/** 這個人能不能新增修改人員、重設別人的密碼、改職務 */
+interface StaffCan {
+  edit: boolean
+  pw: boolean
+  titles: boolean
+}
 
 /** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
-export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: () => void }) {
+export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding: boolean; onAdded: () => void }) {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
@@ -116,13 +125,15 @@ export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: (
       <div className="w-only flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <ActionPill>
-            <ActionPillBtn
-              variant="primary"
-              defaultOpen
-              icon={<Plus className="size-4" />}
-              label="新增人員"
-              onClick={() => setEditing(blank)}
-            />
+            {can.edit && (
+              <ActionPillBtn
+                variant="primary"
+                defaultOpen
+                icon={<Plus className="size-4" />}
+                label="新增人員"
+                onClick={() => setEditing(blank)}
+              />
+            )}
             <ActionPillBtn
               pressed={showOff}
               icon={<Eye className="size-4" />}
@@ -322,11 +333,24 @@ export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: (
       {member && (
         <StaffEditModal
           member={member}
+          can={can}
           campuses={camps}
           deptsAll={deptsAll}
           onClose={closeEdit}
+          onStale={async () => {
+            const next = await qc.fetchQuery({
+              queryKey: ['listStaffPage'],
+              queryFn: () => apiCall<StaffPageData>('listStaffPage'),
+              staleTime: 0,
+            })
+            setEditing((cur) => next.list.find((x) => x.row === cur?.row) || cur)
+          }}
           onSaved={(nextList, fc) => {
             qc.setQueryData(['listStaffPage'], { ...pg, list: nextList })
+            // 職務、在職、姓名改了，職務負責人的名單和誰要填也會變
+            ;['listDuties', 'listFormConfig', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
+              (k) => void qc.invalidateQueries({ queryKey: [k] }),
+            )
             closeEdit()
             if (fc) setCodeModal(fc)
           }}
@@ -377,15 +401,20 @@ export function AdminStaffTab({ adding, onAdded }: { adding: boolean; onAdded: (
 
 function StaffEditModal({
   member,
+  can,
   campuses,
   deptsAll,
   onClose,
+  onStale,
   onSaved,
 }: {
   member: Partial<StaffMember>
+  can: StaffCan
   campuses: string[]
   deptsAll: string[]
   onClose: () => void
+  /** 別人先改過：把 member 換成最新的 */
+  onStale: () => Promise<void>
   onSaved: (nextList: StaffMember[], fc?: { fc: FirstCodeResult; head?: string }) => void
 }) {
   const [name, setName] = useState(member.name || '')
@@ -405,6 +434,17 @@ function StaffEditModal({
   const [showAdminPw, setShowAdminPw] = useState(false)
   const [resetErr, setResetErr] = useState('')
   const [resignConfirm, setResignConfirm] = useState(false)
+  useRebase(member, [
+    [(m) => m.name || '', name, setName],
+    [(m) => m.title || '', title, setTitle],
+    [(m) => m.campus || '', campus, setCampus],
+    [(m) => m.dept || '', dept, setDept],
+    [(m) => m.id || '', id, setId],
+    [(m) => m.role || '', role, setRole],
+    [(m) => m.email || '', email, setEmail],
+    [(m) => m.titles || '', titles, setTitles],
+    [(m) => m.on !== false, on, setOn],
+  ])
 
   async function commitSave(overridePw?: string) {
     setBusy(true)
@@ -423,7 +463,8 @@ function StaffEditModal({
         id,
         pw: pwv,
         role,
-        titles,
+        // 不能管職務的人不送這一欄，後端會保留原本的
+        titles: can.titles ? titles : undefined,
         email,
         on,
       })
@@ -445,8 +486,13 @@ function StaffEditModal({
       }
       onSaved(nextList)
     } catch (er) {
-      setErr(formatError(er))
-      setResetErr(formatError(er))
+      let msg = formatError(er)
+      if (errorCode(er) === 'conflict') {
+        await onStale().catch(() => {})
+        msg = STALE
+      }
+      setErr(msg)
+      setResetErr(msg)
     } finally {
       setBusy(false)
     }
@@ -503,7 +549,7 @@ function StaffEditModal({
 
   return (
     <>
-      <ModalShell title={member.row ? '編輯人員' : '新增人員'} wide onClose={onClose}>
+      <ModalShell title={!can.edit ? '人員資料' : member.row ? '編輯人員' : '新增人員'} wide onClose={onClose}>
         <form onSubmit={handleSave} className="flex flex-col gap-3.5">
           {member.row && member.role && (
             <p className="sub">
@@ -516,6 +562,7 @@ function StaffEditModal({
                   : '還沒設密碼，不能登入'}
             </p>
           )}
+          <fieldset disabled={!can.edit} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">姓名</span>
@@ -556,7 +603,13 @@ function StaffEditModal({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">帳號</span>
-              <input value={id} onChange={(e) => setId(e.target.value)} className="af-input" />
+              {/* 改別人已經在用的帳號，和重設密碼一樣要有權限 */}
+              <input
+                value={id}
+                disabled={!!member.hasPw && !can.pw}
+                onChange={(e) => setId(e.target.value)}
+                className="af-input"
+              />
             </label>
             {!member.hasPw && (
               <label className="flex flex-col gap-1">
@@ -588,10 +641,12 @@ function StaffEditModal({
             </label>
           </div>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-[0.9375rem] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
-            <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
-          </label>
+          {can.titles && (
+            <label className="flex flex-col gap-1">
+              <span className="text-[0.9375rem] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
+              <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
+            </label>
+          )}
 
           <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">
             <input
@@ -602,11 +657,12 @@ function StaffEditModal({
             />
             在職（可以登入）
           </label>
+          </fieldset>
 
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
           <Foot>
-            {member.row && member.id && member.role && member.on && (
+            {member.row && member.id && member.role && member.on && (member.hasPw ? can.pw : can.edit) && (
               <button
                 type="button"
                 className="btn big"
@@ -623,11 +679,13 @@ function StaffEditModal({
               </button>
             )}
             <button type="button" className="btn big" onClick={onClose}>
-              取消
+              {can.edit ? '取消' : '關閉'}
             </button>
-            <button type="submit" className="btn go big" disabled={busy}>
-              {busy ? '儲存中…' : '儲存'}
-            </button>
+            {can.edit && (
+              <button type="submit" className="btn go big" disabled={busy}>
+                {busy ? '儲存中…' : '儲存'}
+              </button>
+            )}
           </Foot>
         </form>
       </ModalShell>

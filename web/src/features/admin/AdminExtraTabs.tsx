@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Calendar,
@@ -12,7 +12,7 @@ import {
   Save,
   Search,
 } from 'lucide-react'
-import { apiCall, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
 import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
@@ -208,7 +208,10 @@ export function AdminDutiesTab() {
           onClose={() => setEditing(null)}
           onSaved={(next) => {
             qc.setQueryData(['listDuties'], next)
-            void qc.invalidateQueries({ queryKey: ['listStaffPage'] })
+            // 改名會連表單的負責單位和人員的職務一起改，換人會影響誰要填
+            ;['listStaffPage', 'listFormConfig', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
+              (k) => void qc.invalidateQueries({ queryKey: [k] }),
+            )
             setEditing(null)
           }}
         />
@@ -258,9 +261,17 @@ function DutyEditModal({
     setBusy(true)
     setErr('')
     try {
+      // 名單可能在別的地方改過：以最新的為準，只套用這次勾選或取消的人
+      const now = (await apiCall<DutiesPageData>('listDuties')).duties.find((d) => d.title === duty.title)
+      const rows = new Set(now?.people || duty.people)
+      new Set([...sel, ...duty.people]).forEach((r) => {
+        if (sel.has(r) === duty.people.includes(r)) return
+        if (sel.has(r)) rows.add(r)
+        else rows.delete(r)
+      })
       let next = await apiCall<DutiesPageData>('saveDuty', {
         title: duty.title,
-        rows: [...sel],
+        rows: [...rows],
       })
       const nm = name.trim()
       if (nm && nm !== duty.title) {
@@ -388,7 +399,14 @@ const SETTING_KEYS = [
   '範本資料夾ID',
 ]
 
-export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void }) {
+export function AdminSettingsTab({
+  canLink,
+  onOptsChanged,
+}: {
+  /** 可不可以改資料庫連線 */
+  canLink: boolean
+  onOptsChanged: () => void
+}) {
   const qc = useQueryClient()
   const { data: s, error, refetch } = useQuery({
     queryKey: ['getSettings'],
@@ -402,25 +420,43 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
   const [calSyncing, setCalSyncing] = useState(false)
   const [calModal, setCalModal] = useState<SyncCalendarResult | null>(null)
   const [doneTicks, setDoneTicks] = useState<Record<string, number>>({})
+  /** 存檔一個一個來：每次都要帶上一次存好的版本，同時送會被當成別人改過 */
+  const line = useRef<Promise<unknown>>(Promise.resolve())
   const bumpDone = (k: string) => setDoneTicks((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
   if (!s) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
   // 只記改過的：存檔被擋下、換成最新內容後，自己改的還在
   const curVals = { ...s.values, ...vals }
 
+  /** 只送這次改的；回來後一定是最新的版本，下一個才接著送 */
+  function put(patch: Record<string, string>): Promise<void> {
+    const job = line.current.then(async () => {
+      const rev = qc.getQueryData<SettingsPageData>(['getSettings'])?.rev
+      try {
+        qc.setQueryData(['getSettings'], await apiCall<SettingsPageData>('saveSettings', { ...patch, rev }))
+      } catch (e) {
+        if (errorCode(e) === 'conflict') await refetch()
+        throw e
+      }
+    })
+    line.current = job.catch(() => {})
+    return job
+  }
+  /** 存好的就不用再記著；存檔途中又改過的留著 */
+  const drop = (patch: Record<string, string>) =>
+    setVals((p) => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => patch[k] !== v)))
+
   async function toggleOpt(k: string, nextVal: string) {
     // 先換過去，存不了再換回來；下面還沒存的欄位不動
-    const drop = () => setVals((p) => Object.fromEntries(Object.entries(p || {}).filter(([x]) => x !== k)))
     setVals((p) => ({ ...p, [k]: nextVal }))
     try {
-      const updated = await apiCall<SettingsPageData>('saveSettings', { rev: s!.rev, [k]: nextVal })
-      qc.setQueryData(['getSettings'], updated)
-      drop()
+      await put({ [k]: nextVal })
       onOptsChanged()
       toast.success('已儲存')
     } catch (e) {
-      drop()
       toast.error(formatError(e))
+    } finally {
+      drop({ [k]: nextVal })
     }
   }
 
@@ -428,9 +464,9 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
     e.preventDefault()
     setBusy(true)
     try {
-      const updated = await apiCall<SettingsPageData>('saveSettings', { ...vals, rev: s!.rev })
-      qc.setQueryData(['getSettings'], updated)
-      setVals(null)
+      const patch = { ...vals }
+      await put(patch)
+      drop(patch)
       bumpDone('saveAll')
       toast.success('設定值已儲存')
     } catch (er) {
@@ -615,7 +651,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
             </ActionPill>
           </div>
 
-          <form
+          {canLink && <form
             onSubmit={async (e) => {
               e.preventDefault()
               try {
@@ -675,7 +711,7 @@ export function AdminSettingsTab({ onOptsChanged }: { onOptsChanged: () => void 
                 />
               </ActionPill>
             </div>
-          </form>
+          </form>}
         </div>
       </section>
 

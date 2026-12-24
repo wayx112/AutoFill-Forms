@@ -140,3 +140,58 @@ test('錯誤訊息：新版後端直接顯示它寫的話，舊版用代碼查',
   assert.strictEqual(formatError(new ApiError({ err: 'missing:日期、時間' })), '還有必填欄位沒填：日期、時間');
   assert.strictEqual(formatError(new ApiError({ err: 'forbidden' })), '沒有權限做這件事。');
 });
+
+test('兩個人改到同一份：我沒動過的用最新的，改過的留著', { skip: !ts }, async () => {
+  const { merge } = await import('../web/src/lib/merge.ts');
+  const base = { a: '一', b: '二', items: { x: { v: '正常' }, y: { v: '正常' } }, tags: ['甲'] };
+  // 不同欄位、同一張檢查表的不同項目都各自保留
+  assert.deepStrictEqual(
+    merge(base, { ...base, a: '我改的', items: { ...base.items, x: { v: '異常', note: '漏水' } } }, { ...base, b: '他改的', items: { ...base.items, y: { v: '異常', note: '故障' } } }),
+    { a: '我改的', b: '他改的', items: { x: { v: '異常', note: '漏水' }, y: { v: '異常', note: '故障' } }, tags: ['甲'] });
+  // 同一格兩邊都改：以我的為準；結果和說明是一組
+  assert.deepStrictEqual(merge({ i: { x: { v: '正常' } } }, { i: { x: { v: '不適用' } } }, { i: { x: { v: '異常', note: '壞了' } } }), { i: { x: { v: '不適用' } } });
+  // 我清空的要清空；對方新填的要留著
+  assert.deepStrictEqual(merge({ a: '一' }, { a: '' }, { a: '一', c: '三' }), { a: '', c: '三' });
+  // 我沒動過，就完全是最新的
+  assert.deepStrictEqual(merge(base, base, { a: '新' }), { a: '新' });
+  // 固定列的表格：不同列各自保留
+  assert.deepStrictEqual(merge({ r: { 0: { m: '' } } }, { r: { 0: { m: '我' } } }, { r: { 0: { m: '' }, 1: { m: '他' } } }), { r: { 0: { m: '我' }, 1: { m: '他' } } });
+});
+
+test('兩個人改到同一張可加列的表格', { skip: !ts }, async () => {
+  const { merge } = await import('../web/src/lib/merge.ts');
+  const m = (b, x, y) => merge({ t: b }, { t: x }, { t: y }).t;
+  const A = { _id: 'a', w: '甲' }, B = { _id: 'b', w: '乙' }, C = { _id: 'c', w: '丙' }, D = { _id: 'd', w: '丁' };
+  assert.deepStrictEqual(m([A, B], [A, B, C], [A, B, D]), [A, B, D, C]);
+  assert.deepStrictEqual(m([A, B], [{ ...A, w: '甲二' }, B], [A, { ...B, w: '乙二' }]), [{ _id: 'a', w: '甲二' }, { _id: 'b', w: '乙二' }]);
+  // 我刪掉的：對方沒改就刪，改過就留著；對方刪掉的也一樣
+  assert.deepStrictEqual(m([A, B], [B], [A, B, C]), [B, C]);
+  assert.deepStrictEqual(m([A, B], [B], [{ ...A, w: '甲二' }, B]), [{ ...A, w: '甲二' }, B]);
+  assert.deepStrictEqual(m([A, B], [A, B, C], [B]), [B, C]);
+  assert.deepStrictEqual(m([A, B], [{ ...A, w: '甲二' }, B], [B]), [B, { ...A, w: '甲二' }]);
+  // 一開始是空的，兩邊各加一列：兩列都要在
+  assert.deepStrictEqual(m(undefined, [{ w: '我' }], [{ _id: 'n1', w: '他' }]), [{ _id: 'n1', w: '他' }, { w: '我' }]);
+  // 舊紀錄沒有代號，兩邊各補各的：照順序對，代號用後端的
+  assert.deepStrictEqual(m([{ w: '甲' }, { w: '乙' }], [{ _id: 'x1', w: '甲二' }, { _id: 'x2', w: '乙' }], [{ _id: 'n1', w: '甲' }, { _id: 'n2', w: '乙二' }]),
+    [{ _id: 'n1', w: '甲二' }, { _id: 'n2', w: '乙二' }].map(({ _id, w }) => ({ w, _id })));
+  // 附件認 id
+  const f = id => ({ id, name: id, url: id });
+  assert.deepStrictEqual(m([f('1')], [f('1'), f('2')], [f('1'), f('3')]), [f('1'), f('3'), f('2')]);
+});
+
+test('職位權限：換成最新的一份時，還沒存的勾選留著，上下層一起動', { skip: skipAll }, async () => {
+  const { samplePerms, rebaseGrant, togglePerm } = await import('../web/src/api/perms.ts');
+  const from = samplePerms(), to = samplePerms(), R = '填寫者';
+  const flip = (p, g, r, k, on) => ({ ...g, [r]: togglePerm(p.items, g[r], k, on).next });
+  const has = (g, r, k) => g[r].includes(k);
+  const mine = flip(from, from.grant, R, 'forms.fillAll', true);
+  to.grant = flip(to, to.grant, '副主任', 'overview.view', true);
+  const out = rebaseGrant(from, mine, to);
+  assert.ok(has(out, R, 'forms.fillAll') && has(out, R, 'forms.viewAll') && has(out, '副主任', 'overview.view'));
+  // 我沒動過就和最新的一樣
+  assert.deepStrictEqual(rebaseGrant(from, from.grant, to), to.grant);
+  // 我關掉上層、對方剛好打開下層：下層也要一起關，後端才收
+  const off = flip(from, from.grant, '副主任', 'review.do', false);
+  const to2 = samplePerms(); to2.grant = flip(to2, to2.grant, '副主任', 'review.check', true);
+  assert.ok(!has(rebaseGrant(from, off, to2), '副主任', 'review.check'));
+});

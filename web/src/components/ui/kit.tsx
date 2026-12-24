@@ -131,8 +131,19 @@ export function Row({
   /** 名稱下面的一行，例如退回的意見 */
   children?: ReactNode
   current?: boolean
-  onClick: () => void
+  /** 沒有給就只是一行資料，不能點 */
+  onClick?: () => void
 }) {
+  if (!onClick)
+    return (
+      <li>
+        <div className="lrow still">
+          <b>{title}</b>
+          <span className="info">{info}</span>
+          {children}
+        </div>
+      </li>
+    )
   return (
     <li>
       <button type="button" className="lrow" aria-current={current || undefined} onClick={onClick}>
