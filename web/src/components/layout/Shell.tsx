@@ -1,10 +1,10 @@
 import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
 import { apiCall, clearDrafts, formatError, getAppVersion, setSession, storage } from '@/api/client'
 import type { BootData } from '@/api/types'
-import { Ask, Err, Ic, Menu, NavIc, Seg, useSlide, type NavName } from '@/components/ui/kit'
+import { Ask, Err, Ic, Menu, NavIc, Seg, useDrag, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { ADMIN_SUBS, adminSub } from '@/features/admin/subs'
-import { usePrefs, type FontScalePref, type ThemePref } from '@/stores/prefs'
+import { usePrefs, type FontScalePref, type SkinPref, type ThemePref } from '@/stores/prefs'
 
 /** 外框只需要身分和看得到哪些選單，後端還沒回覆時也能先畫 */
 type Frame = Pick<BootData, 'who' | 'can'>
@@ -50,9 +50,12 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
     'aria-expanded': dialog instanceof HTMLElement,
     onClick: (e: MouseEvent<HTMLElement>) => setDialog(e.currentTarget),
   }
-  const items = nav
-    .filter((x) => x[2])
-    .map(([k, label]) => (
+  const seen = nav.filter((x) => x[2])
+  /** 手機底部選單可以按著膠囊拖到別的項目 */
+  const drag = useDrag(tabRef, (i) => {
+    if (seen[i][0] !== current) onNavigate(HASH[seen[i][0]])
+  })
+  const items = seen.map(([k, label]) => (
       <button key={k} type="button" aria-current={k === current ? 'page' : undefined} onClick={() => onNavigate(HASH[k])}>
         <NavIc n={k} />
         {label}
@@ -131,7 +134,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
         </button>
       </div>
       <main className="main">{children}</main>
-      <nav ref={tabRef} className="tabbar slide" aria-label="主選單">
+      <nav ref={tabRef} className="tabbar slide" aria-label="主選單" {...drag}>
         {items}
       </nav>
 
@@ -168,7 +171,7 @@ function Me({
   onPw: () => void
   onLogout: () => void
 }) {
-  const { theme, effectiveFs, isMobile, setTheme, setFs } = usePrefs()
+  const { theme, effectiveFs, isMobile, skin, setTheme, setFs, setSkin } = usePrefs()
   const sizes: [FontScalePref, string][] = [
     ...(isMobile ? ([['0.86', '小']] as [FontScalePref, string][]) : []),
     ['1', '標準'],
@@ -188,6 +191,18 @@ function Me({
       <div>
         <span className="lab">外觀</span>
         <Seg label="外觀" value={theme} options={looks} onChange={(v) => setTheme(v as ThemePref)} />
+      </div>
+      <div>
+        <span className="lab">介面風格</span>
+        <Seg
+          label="介面風格"
+          value={skin}
+          options={[
+            ['plain', '一般'],
+            ['glass', 'Liquid Glass'],
+          ]}
+          onChange={(v) => setSkin(v as SkinPref)}
+        />
       </div>
       <div>
         <span className="lab">字體大小</span>
