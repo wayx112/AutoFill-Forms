@@ -458,7 +458,9 @@ div.item { background: none; padding: 0; }
   .split .detail .fillbar:empty { display: none; }
   .split .detail .flow { background: var(--surface); }
   .split .detail .sec { padding: 0; margin: 22px 0 0; }
-  .split .detail .act { background: var(--card); position: sticky; inset: auto 0 0; margin: 22px -24px -24px; padding: 14px 24px; border-radius: 0 0 var(--r) var(--r); }
+  /* 退回／核可：永遠固定在畫面底部，左右和右邊那張卡片一樣寬（600 = 選單 236 + 邊距 40 + 名單 300 + 間隔 24） */
+  .split { padding-bottom: 4rem; }
+  .split .detail .act { inset: auto auto 0 600px; width: calc(min(1440px, 100% - 316px) - 324px); padding-inline: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .pill, .tick, .opt span, .who, .item, .meter i, .tabbar button, .side button, .sum button, .panel button { transition: none !important; }
