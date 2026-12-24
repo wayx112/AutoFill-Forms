@@ -13,8 +13,10 @@
 .wrap { max-width: 1440px; margin: 0 auto; }
 .side { display: none; }
 .tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; background: var(--nav); backdrop-filter: var(--blur); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
-.tabbar button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer;
-  font-size: clamp(0.75rem, .875rem, 4vw); line-height: 1.35; white-space: nowrap; }
+.tabbar button { position: relative; flex: 1; min-width: 0; display: grid; place-items: center; height: clamp(46px, 3.125rem, 58px); padding: 0; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer; }
+/* 手機底部選單只看圖示；名稱留給螢幕報讀 */
+.tabbar .lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tabbar .nic .u-svg { width: clamp(24px, 1.625rem, 32px); height: clamp(24px, 1.625rem, 32px); }
 .tabbar button[aria-current=page], .side nav button[aria-current=page], .side nav button.in { color: var(--ink); font-weight: 700; }
 /* 選中的膠囊底只畫一個，位置由 useSlide 量好放進變數 */
 .slide { position: relative; isolation: isolate; }
@@ -22,14 +24,12 @@
 .slide[data-on]::after { content: ""; position: absolute; z-index: -1; inset: var(--t) var(--r) var(--b) var(--l); border-radius: var(--pill); background: var(--soft); pointer-events: none; }
 /* 可以拖的（每格一樣寬）用 translate 移動，只搬圖層、不重新排版，拖起來才跟手 */
 .tabbar.slide::after, .seg.slide::after { inset: var(--t) auto var(--b) 0; width: var(--w); translate: var(--l); will-change: translate; }
-.tabbar .n { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.tabbar .n { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 1.25rem; padding: 0 .3rem; border-radius: var(--pill); background: var(--accent); color: var(--onaccent); font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 /* 選中的項目：膠囊底加實心圖示，其他維持線條圖示 */
 .nic { display: grid; flex: none; }
 .nic .u-svg { grid-area: 1 / 1; }
 .u-svg.so { opacity: 0; fill: currentColor; stroke-width: 1.4; }
 .u-svg.so .cut { fill: none; stroke: var(--soft); stroke-width: 1.9; }
-/* 首頁的門：平常是開的（看不到），切換過去時才從關著打開 */
-.u-svg.so .door { stroke: none; transform: scaleX(0); }
 [aria-current=page] .u-svg.so, .in .u-svg.so { opacity: 1; }
 [aria-current=page] .u-svg.li, .in .u-svg.li { opacity: 0; }
 /* 拖著膠囊時，亮的是手指下面那一格 */
