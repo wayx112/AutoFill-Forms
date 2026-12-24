@@ -19,14 +19,14 @@ import type {
 import {
   ActionBtn,
   AdaptiveInput,
-  ModalShell,
   PageSkeleton,
   SegmentedTabs,
   StatusPill,
 } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Fail, Foot, Loading } from '@/components/ui/kit'
+import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
+import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
@@ -216,43 +216,37 @@ function AssigneeUnitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-[var(--card)] p-3.5">
+    <div className="mt-3 flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[0.9375rem] font-semibold text-[var(--ink)]">{label}</span>
         <span className="text-[0.875rem] text-[var(--mute)]">{hint}</span>
       </div>
 
       {/* 已選標籤（單位 + 個別同仁） */}
-      <div className="flex min-h-[2.125rem] flex-wrap items-center gap-1.5">
+      <div className="chips">
         {units.map((u) => (
-          <span
-            key={`u-${u}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--lime)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--accent)]"
-          >
+          <span key={`u-${u}`} className="chip">
             單位：{u}
             <button
               type="button"
               aria-label={`移除單位 ${u}`}
               onClick={() => onChangeUnits(units.filter((x) => x !== u))}
-              className="grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-current hover:bg-black/10"
+              data-edit=""
             >
-              ×
+              <Ic n="x" />
             </button>
           </span>
         ))}
         {people.map((p) => (
-          <span
-            key={`p-${p}`}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--okbg)] px-2.5 py-1 text-[0.875rem] font-semibold text-[var(--ok)]"
-          >
+          <span key={`p-${p}`} className="chip ok">
             指定：{staffLabel(p)}
             <button
               type="button"
               aria-label={`移除指定同仁 ${staffLabel(p)}`}
               onClick={() => onChangePeople(people.filter((x) => x !== p))}
-              className="grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-current hover:bg-black/10"
+              data-edit=""
             >
-              ×
+              <Ic n="x" />
             </button>
           </span>
         ))}
@@ -847,7 +841,7 @@ function EditFormConfigModal({
           onChangePeople={setReviewPeople}
         />
 
-        <div className="rounded-2xl border border-dashed border-[var(--line)] p-4">
+        <div className="mt-3">
           <b className="mb-2 block text-[0.9375rem]">自訂排程（留白＝沿用預設週期）</b>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
@@ -906,7 +900,7 @@ function EditFormConfigModal({
           <p className="mt-2.5 mb-0 text-[0.875rem] text-[var(--mute)]">{schedPreview}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] p-3.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <b className="block text-[0.9375rem]">範本</b>
             <span className="text-[0.9375rem] break-all text-[var(--mute)]">
@@ -1116,7 +1110,7 @@ function FieldRulesModal({
             return (
               <div
                 key={f.k}
-                className="flex flex-col gap-2.5 rounded-2xl bg-[var(--card)] p-3.5"
+                className="mt-3 flex flex-col gap-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

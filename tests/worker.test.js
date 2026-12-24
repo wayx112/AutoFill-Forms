@@ -330,7 +330,7 @@ test('Worker：少了某個內容欄名時，其他欄不會錯位；只缺「�
   const put = async () => { await applyOps(env.DB, [{ t: 'grid', sheet: '填寫紀錄', grid: [H, row] }]); };
   const setHead = h => env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(h)).run();
   const read = async () => {
-    const b = await new Book(env.DB).load(); await b.loadBig(['211']);
+    const b = await new Book(env.DB).load(); await b.loadBig([2]);
     const sh = b.sheets.get('填寫紀錄'), o = {};
     sh.rows[0].vals.forEach((h, i) => { if (h) o[h] = sh.rows[1].vals[i]; });
     return o;
@@ -401,4 +401,83 @@ test('Worker：兩人同時存同一份，只有一個成功；用網址代號�
   assert.strictEqual(opened.rec.id, rec.id);
   assert.match(opened.data.time, /^0[89]:01$/);
   await settle();
+});
+
+// ---------- 少讀一點：不夠再補讀 ----------
+/** 一張每日表，每天一筆，共 n 天（最後一筆是今天），內容是 {time, memo}。extra＝內容欄右邊還有別的欄。 */
+async function withDaily(n, extra) {
+  const w = await startWorker(), { applyOps } = await import('../worker/src/shim.js'), sql = [];
+  const day = i => new Date(Date.now() + 8 * 3600e3 - i * 864e5).toISOString().slice(0, 10);
+  const head = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '內容', '內容2', '內容3', '內容4'].concat(extra ? ['新欄'] : []);
+  const rows = Array.from({ length: n }, (_, k) => n - 1 - k).map(i => ['rec' + i, '211', '日常火源自行檢查表', '每日', day(i), day(i), '核可', 'chen', '甲', JSON.stringify({ time: '07:50', memo: '第' + i + '天前' }), '', '', ''].concat(extra ? ['x'] : []));
+  await applyOps(w.env.DB, [{ t: 'grid', sheet: '填寫紀錄', grid: [head, ...rows] }]);
+  const prepare = w.env.DB.prepare;
+  w.env.DB.prepare = q => { const wrap = s => Object.assign(s, { bind: (b => (...a) => { sql.push([q, a]); return b(...a); })(s.bind) }); return wrap(prepare(q)); };
+  const tok = (await w.post('login', ['admin', 'pass1234'])).res.token;
+  const call = async (fn, ...args) => { sql.length = 0; const x = await w.post(fn, args, tok); assert.ok(!x.err, fn + ' ' + x.err); await w.settle(); return x.res; };
+  /** 上一次呼叫讀了幾筆紀錄的內容、有沒有讀全部紀錄。 */
+  const read = () => ({ big: sql.filter(([q]) => /, big FROM rows WHERE sheet = \? AND r IN/.test(q)).reduce((t, [, a]) => t + a.length - 1, 0), all: sql.some(([q, a]) => /ORDER BY sheet, r/.test(q) && a.includes('填寫紀錄')) });
+  return Object.assign(w, { call, read, day });
+}
+for (const extra of [false, true]) {
+  test('Worker：用網址代號打開已存的那一期，看得到內容和上一期' + (extra ? '（內容欄右邊還有別的欄）' : ''), { skip: !DatabaseSync }, async () => {
+    const { call, day } = await withDaily(20, extra), memo = i => '第' + i + '天前';
+    const { form: { alias }, periods } = await call('openForm', '211');
+    for (const i of [0, 3, 15]) {
+      const p = periods.find(x => x.label === day(i)), byCode = await call('openRecord', { no: alias, pa: p.pa });
+      assert.strictEqual(byCode.data.memo, memo(i));
+      assert.strictEqual(byCode.prev.data.memo, memo(i + 1));
+      assert.deepStrictEqual(await call('openRecord', { no: '211', cycle: '每日', label: day(i) }), byCode);
+      assert.deepStrictEqual(await call('openRecord', { id: 'rec' + i }), byCode);
+    }
+    assert.strictEqual((await call('newRecord', alias)).prev.data.memo, memo(1));
+  });
+}
+test('Worker：打開一筆紀錄只讀用得到的內容；用不到紀錄的功能不讀全部紀錄', { skip: !DatabaseSync }, async () => {
+  const { call, read } = await withDaily(200);
+  await call('openRecord', { id: 'rec100' });
+  assert.ok(read().big >= 2 && read().big <= 5, '讀了 ' + read().big + ' 筆內容');
+  await call('openRecord', { no: '211', cycle: '每日' });
+  assert.ok(read().big <= 5);
+  for (const fn of ['listForms', 'listStaffPage', 'listDuties', 'listFormConfig']) { await call(fn); assert.ok(!read().all, fn); }
+  await call('boot', true);
+  assert.ok(read().all, '待辦要看全部紀錄');
+  // 存檔只改到那一筆，其他紀錄的內容不變
+  await call('saveRecord', { id: 'rec100', data: { time: '09:00' }, action: 'draft' });
+  assert.strictEqual((await call('openRecord', { id: 'rec100' })).data.time, '09:00');
+  assert.strictEqual((await call('openRecord', { id: 'rec101' })).data.memo, '第101天前');
+});
+test('Worker：用到沒先載入的資料時會記下來補讀，不會當成空白', { skip: !DatabaseSync }, async () => {
+  const { env } = await withDaily(5), { Book } = await import('../worker/src/shim.js');
+  const rec = b => b.sheets.get('填寫紀錄');
+  // 只載入標題列：碰到其他列就丟錯並記下來，就算程式自己接住了也查得到
+  const a = await new Book(env.DB).load([], false);
+  assert.strictEqual(rec(a).getRange(1, 1, 1, 3).getValues()[0][0], '紀錄ID');
+  assert.strictEqual(a.missing(), null);
+  for (const f of [s => s.getLastRow(), s => s.getLastColumn(), s => s.getRange(2, 1).getValue(), s => s.getRange(1, 1, 3, 2).getValues(), s => s.getRange(2, 1).setValue('x'), s => s.appendRow(['x']), s => s.deleteRow(2)]) {
+    const b = await new Book(env.DB).load([], false);
+    assert.throws(() => f(rec(b)), /need_more/);
+    assert.ok(b.missing().rec);
+  }
+  // 內容欄還沒讀：讀單列會記下是哪一列；補讀後讀得到
+  const c = await new Book(env.DB).load([]);
+  assert.throws(() => rec(c).getRange(3, 1, 1, 13).getValues(), /need_more/);
+  assert.deepStrictEqual([...c.missing().big], [3]);
+  const d = await new Book(env.DB).load([]);
+  await d.loadBig([3]);
+  assert.match(rec(d).getRange(3, 10).getValue(), /第3天前/);
+  // 內容欄只改了一部分：一定要先讀原本的，不然寫回去會把其他部分清掉；四欄都重寫就不用
+  const e = await new Book(env.DB).load([]);
+  rec(e).getRange(4, 11).setValue('x');
+  assert.deepStrictEqual([...e.missing().big], [4]);
+  const f = await new Book(env.DB).load([]);
+  rec(f).getRange(4, 10, 1, 4).setValues([['a', 'b', 'c', 'd']]);
+  assert.strictEqual(f.missing(), null);
+  assert.strictEqual(rec(f).getRange(4, 12).getValue(), 'c');
+  // 兩次讀取之間列號往前移了：不能把別筆的內容放進來
+  const g = await new Book(env.DB).load([]);
+  await env.DB.prepare("DELETE FROM rows WHERE sheet = '填寫紀錄' AND r = 2").bind().run();
+  await env.DB.prepare("UPDATE rows SET r = r - 1 WHERE sheet = '填寫紀錄' AND r > 2").bind().run();
+  await g.loadBig([3]);
+  assert.ok(g.missing().rec);
 });

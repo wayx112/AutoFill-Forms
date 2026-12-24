@@ -12,7 +12,7 @@ import {
   sendBackRecord,
 } from '@/api/flow'
 import type { BootData, ExportFileItem, OpenRecordData } from '@/api/types'
-import { ModalShell } from '@/components/ui/Adaptive'
+import { ModalShell } from '@/components/ui/Sheet'
 import { Ask, Empty, Err, Fail, Ic, jumpTo, Loading, Meter, St, useFocusPage } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { names, nowHM, periodText, stampText } from '@/lib/format'

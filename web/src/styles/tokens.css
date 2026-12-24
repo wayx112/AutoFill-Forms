@@ -51,7 +51,7 @@
   --segsel: #ffffff;
   --segink: #2f2a27;
 
-  /* 版面用的面：之後的 Liquid Glass 主題只覆寫這四個，版面不動 */
+  /* 版面用的面。Liquid Glass 的材質在 glass.css */
   --nav: #ffffff;
   --bar: #ffffff;
   --pop: #ffffff;

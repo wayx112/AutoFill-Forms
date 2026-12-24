@@ -79,8 +79,6 @@ function formOf_(no) {
   if (!f) throw new Error('no_form');
   return f;
 }
-/** 網址代號 → 表單序號；找不到回空字串（Cloudflare 用來決定要先讀哪張表的內容）。 */
-function aliasToNo_(s) { try { return formOf_(s).no; } catch (e) { return ''; } }
 function fixedCycles_(f) { return f.cycles.filter(isFixedCycle_); }
 function isEventForm_(f) { return !fixedCycles_(f).length; }
 
@@ -161,14 +159,17 @@ function recRows_() {
   var t = recTable_(), rows = rows_(t, REC_BIG), lazy = !!t.lazy;
   var join = function (r, cols) { return lazy ? null : cols.map(function (c) { return String(r[c] == null ? '' : r[c]); }).join(''); };
   MEMO_.recs = rows.filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
-    var hist = [];
-    try { var hp = JSON.parse(str_(r['歷程']) || '[]'); if (hp instanceof Array) hist = hp; } catch (e) {}
+    var hist = null;
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
              label: str_(r['期別']).replace(/^'/, ''), due: str_(r['應完成日']).slice(0, 10), status: str_(r['狀態']),
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
              submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewerId: str_(r['審核人帳號']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
              checker: str_(r['複核人']), checked: str_(r['複核時間']),
-             files: str_(r['輸出檔']), summary: str_(r['摘要']), history: hist,
+             files: str_(r['輸出檔']), summary: str_(r['摘要']),
+             get history() {      // 用到才解析：待辦、總覽要看全部紀錄，但用不到歷程
+               if (!hist) { hist = []; try { var hp = JSON.parse(str_(r['歷程']) || '[]'); if (hp instanceof Array) hist = hp; } catch (e) {} }
+               return hist;
+             },
              _json: join(r, REC_DATA), _base: join(r, REC_BASE) };
   });
   return MEMO_.recs;
@@ -372,7 +373,7 @@ function myTodo() {
       var daily = CYCLE_DEF[c].kind === 'day', late = [];
       periodStatus_(f, c, from, today, 60).forEach(function (p) {
         if (p.status === ST.sub || p.status === ST.chk || p.status === ST.ok || p.status === ST.back) return;   // 被退回的在下面另外列
-        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: pAlias_(f.no, c, p.label), due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
+        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: p.pa, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
         if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
         else if (p.due < today) out.overdue.push(card);
         else if (p.due === today) out.today.push(card);
@@ -402,7 +403,7 @@ function myTodo() {
   });
   var byDue = function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; };
   ['overdue', 'today', 'soon', 'later'].forEach(function (k) { out[k].sort(byDue); });
-  if (can_('review.do')) out.reviews = reviewQueue().length;
+  if (can_('review.do')) out.reviews = reviewList_().length;
   return out;
 }
 
@@ -765,14 +766,17 @@ function listRecords(no) {
   return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
 }
 /** 待我審核。 */
-function reviewQueue() {
+function reviewQueue() { return reviewList_().map(recMeta_); }
+function reviewList_() {
   if (!can_('review.do') || reviewOff_()) return [];
+  var byNo = {};
+  forms_().forEach(function (x) { if (!byNo[x.no]) byNo[x.no] = x; });
   return recRows_().filter(function (r) {
     if (r.status === ST.chk) return canCheck_(r);
     if (r.status !== ST.sub) return false;
-    var f = forms_().filter(function (x) { return x.no === r.no; })[0];
+    var f = byNo[r.no];
     return f && canReview_(f, r);
-  }).map(recMeta_);
+  });
 }
 
 /** 已核准／已退回的紀錄：有「查看全部審核紀錄」的看全部，其他審核人只看自己審過的；最近 200 筆。 */
@@ -786,7 +790,8 @@ function reviewHistory() {
 
 /** 總覽：每張可填寫的表本期狀態、逾期數、負責人。 */
 function overview() {
-  var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 };
+  var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 }, count = {};
+  recRows_().forEach(function (r) { count[r.no] = (count[r.no] || 0) + 1; });
   forms_().forEach(function (f) {
     if (!f.sys) return;
     var who = assignees_(f).map(function (p) { return p.name; });
@@ -801,7 +806,7 @@ function overview() {
         if (ps[0]) o.cur.push({ cycle: c, label: ps[0].label, due: ps[0].due, status: ps[0].status });
         o.late += ps.filter(function (p) { return p.due < today && !isDone_({ status: p.status }); }).length;
       });
-      o.count = recRows_().filter(function (r) { return r.no === f.no; }).length;
+      o.count = count[f.no] || 0;
       if (o.cur.length && o.cur.every(function (c) { return isDone_({ status: c.status }); })) tot.done++;
       tot.late += o.late;
     }

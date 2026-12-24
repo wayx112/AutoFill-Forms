@@ -8,6 +8,9 @@ import { Book, applyOps, applyFromGas, mirrorOps, STALE } from './shim.js';
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
+// 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
+const NO_REC = new Set(['login', 'firstLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
+  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', ...GAS_FNS]);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -101,12 +104,29 @@ const clearTry = (db, id) => db.prepare('DELETE FROM kv WHERE k = ?').bind('try:
 
 /** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
 async function runOnce(q, fn, env, ctx, h, use, ip) {
-  const book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : []);
+  let book, gas, args = [];
+  const open = async (withRec, big) => {
+    book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec);
+    gas = makeGas(book.globals(env));
+    use.fail = gas.fail;
+    if (BIG_FNS.has(fn)) await book.loadBig(book.guess(gas.argsOf(fn, q), gas).concat(big));
+  };
+  // 執行後端程式。用到沒先載入的資料就補讀、從頭再跑一次：這時還沒有寫進資料庫，不會重複存檔。
+  const run = async work => {
+    const big = [];
+    for (let i = 0; i < 6; i++) {
+      let res, fail = null;
+      try { res = work(); } catch (e) { fail = e; }
+      const miss = book.missing();
+      if (!miss) { if (fail) throw fail; return res; }
+      big.push(...miss.big);
+      await open(true, big);
+    }
+    throw new Error('busy');
+  };
+  await open(!NO_REC.has(fn), []);
   if (!book.sheets.get('員工').exists()) return passThrough(env, ctx, q, h);
-  const gas = makeGas(book.globals(env));
-  use.fail = gas.fail;
-  const args = gas.argsOf(fn, q);
-  if (BIG_FNS.has(fn)) await book.loadBig(book.formNosIn(args, gas.aliasToNo));
+  args = gas.argsOf(fn, q);
   let res, err = null, viaGas = false;
   if (gas.isPublic(fn)) {
     args[0] = cleanId(args[0]);
@@ -118,16 +138,16 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
       if (code && !await countTry(env.DB, 'code:' + code.split('|')[0], CODE_MAX, CODE_MS)) throw new Error('expired_code');
     }
     // 登入失敗也要往下寫回：代碼錯誤次數、作廢、修改紀錄都在這裡面
-    try { res = gas.callPublic(fn, args); } catch (e) { err = e; }
+    try { res = await run(() => gas.callPublic(fn, args)); } catch (e) { err = e; }
   } else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
     viaGas = true;
-    const s = gas.authorize(q.tok, fn);
+    const s = await run(() => gas.authorize(q.tok, fn));
     // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
     if (book.kv.get('pend')) await afterCommit(env, env.DB, NO_CHANGE(), []);
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
     if (x.ops && x.ops.length) await applyFromGas(env.DB, x.ops, args[0]);
     res = x.res;
-  } else res = gas.api(q.tok, fn, args);
+  } else res = await run(() => gas.api(q.tok, fn, args));
 
   let ch = NO_CHANGE();
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。

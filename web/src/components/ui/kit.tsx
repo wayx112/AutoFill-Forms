@@ -1,4 +1,15 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { formatError } from '@/api/client'
 import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
@@ -28,14 +39,33 @@ const P = {
 } as const
 export type IcName = keyof typeof P
 
-/** 選中時的實心圖示：[實心的部分, 挖空的線] */
+/** 選中時的實心圖示，拆成一塊一塊：[路徑, class]。cut 是挖空的線；class 決定切換時怎麼動（motion.css） */
 const SOLID = {
-  home: ['M12 3.2 3.2 10.3v9.2A1.3 1.3 0 0 0 4.5 20.8h4.7v-6h5.6v6h4.7a1.3 1.3 0 0 0 1.3-1.3v-9.2Z', ''],
-  forms: ['M7 3.2h7.2L19.2 8.2v11.1a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4.7A1.5 1.5 0 0 1 7 3.2Z', 'M9 12.7h6.7M9 16.4h4.5'],
-  review: ['M9 3h6a1 1 0 0 1 1 1v.8h1.5A1.5 1.5 0 0 1 19 6.3v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.3v-13a1.5 1.5 0 0 1 1.5-1.5H8V4a1 1 0 0 1 1-1Z', 'M8.7 13.2l2.4 2.4 4.3-4.7'],
-  overview: ['M4.2 12.5h2.6a.7.7 0 0 1 .7.7v6.6a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7v-6.6a.7.7 0 0 1 .7-.7ZM10.7 4h2.6a.7.7 0 0 1 .7.7v15.1a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V4.7a.7.7 0 0 1 .7-.7ZM17.2 8.8h2.6a.7.7 0 0 1 .7.7v10.3a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V9.5a.7.7 0 0 1 .7-.7Z', ''],
-  admin: ['M4 7h9M17.5 7H20M4 17h2.5M11 17h9M15.25 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM8.75 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', ''],
-} as const
+  home: [
+    ['M12 3.2 3.2 10.3v9.2A1.3 1.3 0 0 0 4.5 20.8h4.7v-6h5.6v6h4.7a1.3 1.3 0 0 0 1.3-1.3v-9.2Z', 'house'],
+  ],
+  forms: [
+    ['M7 3.2h7.2L19.2 8.2v11.1a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4.7A1.5 1.5 0 0 1 7 3.2Z'],
+    ['M9 12.7h6.7', 'cut ink'],
+    ['M9 16.4h4.5', 'cut ink'],
+  ],
+  review: [
+    [
+      'M9 3h6a1 1 0 0 1 1 1v.8h1.5A1.5 1.5 0 0 1 19 6.3v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.3v-13a1.5 1.5 0 0 1 1.5-1.5H8V4a1 1 0 0 1 1-1Z',
+    ],
+    ['M8.7 13.2l2.4 2.4 4.3-4.7', 'cut ink'],
+  ],
+  overview: [
+    ['M4.2 12.5h2.6a.7.7 0 0 1 .7.7v6.6a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7v-6.6a.7.7 0 0 1 .7-.7Z', 'bar'],
+    ['M10.7 4h2.6a.7.7 0 0 1 .7.7v15.1a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V4.7a.7.7 0 0 1 .7-.7Z', 'bar'],
+    ['M17.2 8.8h2.6a.7.7 0 0 1 .7.7v10.3a.7.7 0 0 1-.7.7h-2.6a.7.7 0 0 1-.7-.7V9.5a.7.7 0 0 1 .7-.7Z', 'bar'],
+  ],
+  admin: [
+    ['M4 7h16M4 17h16'],
+    ['M15.25 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', 'knob'],
+    ['M8.75 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z', 'knob back'],
+  ],
+} as const satisfies Record<string, readonly (readonly [d: string, cls?: string])[]>
 export type NavName = keyof typeof SOLID
 
 export function Ic({ n }: { n: IcName }) {
@@ -48,15 +78,15 @@ export function Ic({ n }: { n: IcName }) {
 
 /** 主選單圖示：線條版和實心版都畫，由 aria-current 決定顯示哪一個 */
 export function NavIc({ n }: { n: NavName }) {
-  const [solid, cut] = SOLID[n]
   return (
     <span className="nic">
       <svg className="u-svg li" viewBox="0 0 24 24" aria-hidden="true">
         <path d={P[n]} />
       </svg>
       <svg className="u-svg so" viewBox="0 0 24 24" aria-hidden="true">
-        <path d={solid} />
-        {cut && <path className="cut" d={cut} />}
+        {SOLID[n].map(([d, cls]) => (
+          <path key={d} d={d} className={cls} pathLength={cls?.startsWith('cut') ? 1 : undefined} />
+        ))}
       </svg>
     </span>
   )
@@ -152,6 +182,7 @@ export function useSlide<T extends HTMLElement>() {
     if (!move && performance.now() - went.current > 500) box.dataset.go = ''
     box.style.setProperty('--l', `${l}px`)
     box.style.setProperty('--t', `${t}px`)
+    box.style.setProperty('--w', `${on.offsetWidth}px`)
     box.style.setProperty('--r', `${box.clientWidth - l - on.offsetWidth}px`)
     box.style.setProperty('--b', `${box.clientHeight - t - on.offsetHeight}px`)
   }, [])
@@ -162,6 +193,104 @@ export function useSlide<T extends HTMLElement>() {
     return () => ro.disconnect()
   }, [put])
   return ref
+}
+
+/**
+ * 按著膠囊左右拖：膠囊緊跟著手指，放開時選那一格。搭配 useSlide，每個子元素是一格、每格一樣寬。
+ * 拖的時候每一格畫面直接寫位置，不靠 CSS 的 transition，才不會慢半拍。
+ */
+export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: number) => void) {
+  /** x＝手指、off＝膠囊中心離手指還有多遠（剛按下時會很快歸零）、v＝手指的速度（px/ms） */
+  const grab = useRef<{ id: number; x: number; t: number; v: number; off: number; to: number; raf: number } | null>(null)
+  const dragged = useRef(false)
+
+  const centers = (box: HTMLElement) => ([...box.children] as HTMLElement[]).map((c) => c.offsetLeft + c.offsetWidth / 2)
+  const nearest = (all: number[], x: number) =>
+    all.reduce((best, c, i) => (Math.abs(c - x) < Math.abs(all[best] - x) ? i : best), 0)
+
+  function draw(box: HTMLElement) {
+    const g = grab.current!
+    const all = centers(box)
+    const mid = Math.min(Math.max(g.x - box.getBoundingClientRect().left + g.off, all[0]), all[all.length - 1])
+    box.style.setProperty('--l', `${mid - (box.children[0] as HTMLElement).offsetWidth / 2}px`)
+    const to = nearest(all, mid)
+    if (to === g.to) return
+    g.to = to
+    ;[...box.children].forEach((c, i) => c.toggleAttribute('data-near', i === to))
+  }
+
+  function follow(e: ReactPointerEvent) {
+    const g = grab.current
+    const box = ref.current
+    if (!g || !box || e.pointerId !== g.id) return
+    if (g.to < 0) {
+      if (Math.abs(e.clientX - g.x) < 4) return
+      box.setPointerCapture(g.id)
+      box.dataset.drag = ''
+      const l = parseFloat(box.style.getPropertyValue('--l')) + (box.children[0] as HTMLElement).offsetWidth / 2
+      g.off = l - (e.clientX - box.getBoundingClientRect().left)
+      let then = performance.now()
+      const close = (now: number) => {
+        g.off *= Math.exp(-(now - then) / 40)
+        then = now
+        if (Math.abs(g.off) < 0.5) g.off = 0
+        draw(box)
+        if (g.off) g.raf = requestAnimationFrame(close)
+      }
+      g.raf = requestAnimationFrame(close)
+    }
+    if (e.timeStamp > g.t) g.v = (e.clientX - g.x) / (e.timeStamp - g.t)
+    g.x = e.clientX
+    g.t = e.timeStamp
+    draw(box)
+  }
+
+  function drop(e: ReactPointerEvent, done: boolean) {
+    const g = grab.current
+    const box = ref.current
+    if (!g || e.pointerId !== g.id) return
+    grab.current = null
+    cancelAnimationFrame(g.raf)
+    if (g.to < 0 || !box) return
+    const cells = [...box.children] as HTMLElement[]
+    const was = cells.findIndex((c) => c.matches('[aria-current=page], [aria-pressed=true]'))
+    // 放開前還在滑的話，往那個方向多算一點，最多不到半格
+    const half = cells[0].offsetWidth * 0.45
+    const flick = e.timeStamp - g.t < 60 ? Math.min(Math.max(g.v * 70, -half), half) : 0
+    const to = done ? nearest(centers(box), g.x - box.getBoundingClientRect().left + flick) : was
+    delete box.dataset.drag
+    // 不是空的，放開後才會滑進那一格（剛開頁時是空的，直接對齊）
+    box.dataset.go = 'next'
+    const calm = () => cells.forEach((c) => c.removeAttribute('data-near'))
+    // 放開後瀏覽器還會補一次點擊，不要算
+    dragged.current = true
+    setTimeout(() => (dragged.current = false), 60)
+    if (cells[to]) box.style.setProperty('--l', `${cells[to].offsetLeft}px`)
+    // 膠囊先動起來，下一格畫面才換頁；新頁排版要花時間，不能讓膠囊等它
+    // data-near 留到換完頁才拿掉，圖示的動畫才不會因為中間斷掉又跑一次
+    cells.forEach((c, i) => c.toggleAttribute('data-near', i === to))
+    if (to === was) calm()
+    else
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          onPick(to)
+          setTimeout(calm)
+        }),
+      )
+  }
+
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.button === 0 && e.isPrimary)
+        grab.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, v: 0, off: 0, to: -1, raf: 0 }
+    },
+    onPointerMove: follow,
+    onPointerUp: (e: ReactPointerEvent) => drop(e, true),
+    onPointerCancel: (e: ReactPointerEvent) => drop(e, false),
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (dragged.current) e.stopPropagation()
+    },
+  }
 }
 
 /** 篩選或切換用的一整條膠囊 */
@@ -195,65 +324,27 @@ export function Seg({
   value,
   options,
   onChange,
+  small,
 }: {
   label: string
   value: string
   options: [value: string, text: string][]
   onChange: (v: string) => void
+  /** 放在一行文字旁邊的小顆版本 */
+  small?: boolean
 }) {
   const ref = useSlide<HTMLDivElement>()
-  const grab = useRef<{ id: number; x: number; to: number } | null>(null)
-  const dragged = useRef(false)
-  const [, redraw] = useReducer((n: number) => n + 1, 0)
-
-  function follow(e: PointerEvent) {
-    const g = grab.current
-    const box = ref.current
-    if (!g || !box || e.pointerId !== g.id) return
-    if (g.to < 0) {
-      if (Math.abs(e.clientX - g.x) < 6) return
-      box.setPointerCapture(g.id)
-      box.dataset.drag = ''
-    }
-    const x = e.clientX - box.getBoundingClientRect().left
-    const cells = [...box.children] as HTMLElement[]
-    const past = cells.findIndex((c) => x < c.offsetLeft + c.offsetWidth)
-    g.to = past < 0 ? cells.length - 1 : past
-    const w = cells[g.to].offsetWidth
-    const l = Math.min(Math.max(x - w / 2, 3), box.clientWidth - 3 - w)
-    box.style.setProperty('--l', `${l}px`)
-    box.style.setProperty('--r', `${box.clientWidth - l - w}px`)
-    cells.forEach((c, i) => c.toggleAttribute('data-near', i === g.to))
-  }
-
-  function drop(done: boolean) {
-    const g = grab.current
-    const box = ref.current
-    grab.current = null
-    if (!g || g.to < 0 || !box) return
-    delete box.dataset.drag
-    for (const c of box.children) c.removeAttribute('data-near')
-    // 放開後瀏覽器還會補一次點擊，不要算
-    dragged.current = true
-    setTimeout(() => (dragged.current = false), 60)
-    const v = options[g.to][0]
-    if (done && v !== value) onChange(v)
-    else redraw()
-  }
+  const drag = useDrag(ref, (i) => {
+    if (options[i][0] !== value) onChange(options[i][0])
+  })
 
   return (
     <div
       ref={ref}
-      className="pills slide seg"
+      className={`pills slide seg${small ? ' sm' : ''}`}
       role="group"
       aria-label={label}
-      onPointerDown={(e) => {
-        if (e.button === 0 && e.isPrimary) grab.current = { id: e.pointerId, x: e.clientX, to: -1 }
-      }}
-      onPointerMove={(e) => follow(e.nativeEvent)}
-      onPointerUp={() => drop(true)}
-      onPointerCancel={() => drop(false)}
-      onClickCapture={(e) => dragged.current && e.stopPropagation()}
+      {...drag}
     >
       {options.map(([v, t]) => (
         <button key={v} type="button" className="pill" aria-pressed={v === value} onClick={() => onChange(v)}>

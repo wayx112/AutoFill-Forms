@@ -18,7 +18,7 @@
   ::view-transition-old(tabbar):only-child { display: block; animation: m-down .32s var(--ios) both; }
   ::view-transition-new(tabbar):only-child { animation: m-up .42s var(--ios) both; }
   /* 換主選單：頁首和選單不動，只有內容淡入 */
-  [data-nav=tab] .af-enter { animation: af-fade .28s var(--ease) backwards; }
+  [data-nav=tab] .af-enter { animation: af-fade .2s var(--ease) backwards; }
   /* 打開一張、返回：手機整頁滑動，舊的那頁慢一點跟著走 */
   html[data-nav=in]::view-transition-old(root) { animation: m-under .46s var(--ios) both; }
   html[data-nav=in]::view-transition-new(root) { animation: m-side-in .46s var(--ios) both; }
@@ -37,8 +37,24 @@
   .slide[data-go=prev]::after { transition-duration: .34s, .52s, .34s, .52s; }
   .slide[data-go=""]::after { transition: none; }
   /* 用手指拖的時候緊跟著手指 */
-  .slide.seg[data-drag]::after { transition-duration: .14s; }
-  .nic .u-svg { transition: opacity .25s var(--ease); }
+  .slide:is(.tabbar, .seg)::after { transition: translate .28s var(--ios), scale .2s var(--ios); }
+  .slide:is(.tabbar, .seg)[data-go=""]::after { transition: none; }
+  .slide:is(.tabbar, .seg)[data-drag]::after { transition: translate 0s, scale .2s var(--ios); }
+  .nic .u-svg { transition: opacity .16s var(--ease); }
+
+  /* ---------- 手機底部選單的圖示：切換過去時只做一個短動作，只跑一次 ----------
+     剛打開網站、從填寫頁回來時 data-go 是空的，不會跑 */
+  .nic .so path { transform-box: fill-box; transform-origin: 50% 100%; }
+  .tabbar[data-go]:not([data-go=""]) :is([aria-current=page], [data-near]) {
+    & .u-svg { transition-duration: .08s; }
+    /* 首頁的房子、總覽的長條：長高 */
+    & :is(.house, .bar) { animation: i-grow .26s var(--ios) backwards; }
+    /* 表單中心的字、審核的勾：畫出來 */
+    & .ink { animation: i-draw .28s var(--ease) backwards; }
+    /* 管理的旋鈕：滑到位 */
+    & .back { --dx: 6px; }
+    & .knob { animation: i-knob .26s var(--ios) backwards; }
+  }
 
   /* ---------- 左邊選單的「管理」：往下展開 ---------- */
   .subs { transition: grid-template-rows .42s var(--ios); }
@@ -67,6 +83,9 @@
   .err, .sum { animation: af-fade .25s var(--ease) backwards; }
 
   /* ---------- 對話框、提示 ---------- */
+  /* 手機的編輯視窗：拉的時候緊跟手指（Sheet.tsx 會關掉這兩行），放開才滑回去或滑出去 */
+  .af-modal-sheet { transition: translate .28s var(--ios); }
+  .af-modal-back { transition: background-color .28s var(--ease); }
   .ask[open] { animation: m-ask .42s var(--ios) backwards; }
   .ask[open]::backdrop { animation: af-fade .3s var(--ease) backwards; }
   .ghost { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(47 42 39 / .4); pointer-events: none; animation: m-out .2s var(--ease) forwards; }
@@ -91,7 +110,7 @@
 @keyframes m-under { to { transform: translateX(-26%); filter: brightness(.95); } }
 @keyframes m-side-in { from { transform: translateX(100%); } }
 @keyframes m-under-in { from { transform: translateX(-26%); filter: brightness(.95); } }
-@keyframes m-near { from { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes m-near { from { opacity: 0; transform: translateX(var(--dx, -6px)); } }
 @keyframes m-down { to { transform: translateY(100%); } }
 @keyframes m-up { from { transform: translateY(100%); } }
 @keyframes m-out { to { opacity: 0; } }
@@ -103,3 +122,7 @@
 @keyframes m-menu-out { to { transform: scale(.94); } }
 @keyframes m-shrink { to { transform: scale(.97); } }
 @keyframes m-toast { from { opacity: 0; transform: translate(-50%, 14px); } }
+/* 線的長度在圖示裡都設成 1（pathLength） */
+@keyframes i-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes i-grow { from { transform: scaleY(.45); } }
+@keyframes i-knob { from { transform: translateX(var(--dx, -6px)); } }
