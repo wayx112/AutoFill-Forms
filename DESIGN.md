@@ -1,6 +1,6 @@
 # 介面設計規範（參考 Apple 網站與人機介面指南）
 
-> 版本 1.0 · 2026-12-14
+> 版本 1.1 · 2026-12-24（顏色改為網站 3.1.0 版起的深暖灰）
 > 適用：雙福寶例行性表單網站（AutoFill-Forms），也可整份貼到其他網站專案使用。
 > 這份文件整理的是 **設計原則** 與 **我們自己的設計代號（tokens）**。不使用 Apple 的標誌、產品圖片、商標或專屬字型（SF Pro 等），字型一律用系統字型堆疊。
 
@@ -85,53 +85,60 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 ### 3.1 用色原則
 
-- **中性色是主體，品牌色是點綴**：畫面 90% 是白、米白、灰；品牌玫瑰色只用在主要按鈕、選取狀態、連結與重點標記。
-- **語意色固定意思**：綠 = 完成／符合、紅 = 錯誤／不符合／刪除、橘 = 待處理／提醒、藍灰 = 資訊。
+- **中性色是主體，品牌色是點綴**：畫面 90% 是白與淺暖灰；主色深暖灰只用在主要按鈕、選取狀態、連結與重點標記。
+- **整頁同一個底色**：頁面、頁首、選單用同一個底色，只有內容方塊（`--c-card`）有顏色。
+- **不用大面積紅色**：紅色只出現在文字、圖示、外框與淡底。
+- **語意色固定意思**：綠 = 完成／符合、紅 = 錯誤／不符合／刪除、褐黃 = 待處理／提醒、藍灰 = 資訊。
 - **不只靠顏色傳達**：狀態一定同時有文字或圖示（✓ 符合、✕ 不符合、！ 逾期）。
 - **對比**：一般文字 ≥ 4.5:1；18px 粗體以上或 24px 以上 ≥ 3:1；圖示與輸入框邊框 ≥ 3:1。
 
-### 3.2 品牌色（雙福寶）
+### 3.2 主色（雙福寶）
 
-取自標誌與色彩識別系統（標誌實測 `#E2787B` 玫瑰、`#E89D55` 暖橘），已經在專案 `apps-script/Index.html` 使用：
+主色是深暖灰 `#5b524d`（2026-12-22 選定）。標誌的玫瑰 `#E2787B` 與暖橘 `#E89D55` 只留在標誌圖檔裡，不拿來當介面顏色。
 
-| 代號 | 淺色模式 | 深色模式 | 用途 | 對比（實測） |
+| 代號 | 淺色模式 | 深色模式 | 用途 | 對比（計算值，淺色 / 深色） |
 | --- | --- | --- | --- | --- |
-| `--c-brand` | `#e07b7f` | `#e07b7f` | 品牌玫瑰：標誌、裝飾、徽章底 | 深字 `#1a1716` 於其上 6.2:1 |
-| `--c-brand-strong` | `#a8464c` | `#f2a7aa` | 主要按鈕底、連結、選取文字 | 白字於 `#a8464c` 5.76:1；`#f2a7aa` 於深底 9.24:1 |
-| `--c-brand-soft` | `#fbe4e5` | `#4a2c2e` | 選取列、標記底色 | `#a8464c` 字於其上 4.75:1 |
-| `--c-sun` | `#f5a65b` | `#f5b971` | 次品牌暖橘：提醒、進度 | 深字於其上 6.31:1 |
-
-> 原本的 `--accent: #c25a5f` 白字對比只有 4.27:1（不到 4.5），小字連結與按鈕改用 `#a8464c`；`#c25a5f` 可保留給 21px 以上粗體標題。
+| `--c-brand` | `#5b524d` | `#dcd1c9` | 目前分頁底線、裝飾 | 於頁面底色 7.61:1 / 11.77:1 |
+| `--c-brand-strong` | `#5b524d` | `#dcd1c9` | 主要按鈕底、選中的選項、連結 | 按鈕字（`#ffffff` / `#211d1b`）於其上 7.61:1 / 11.15:1 |
+| `--c-brand-soft` | `#e9e5e1` | `#3d3632` | 選取列、標記底色 | `--c-brand-strong` 字於其上 6.07:1 / 7.90:1 |
+| `--c-sun` | `#918780` | `#91867f` | 進度、輔助圖形（不用在小字） | 於頁面底色 3.51:1 / 4.98:1 |
 
 ### 3.3 中性色與背景層級
 
-學 Apple 的「系統背景 / 次背景 / 分組背景」三層，用 **底色深淺** 而不是框線分層：
+用 **底色深淺** 而不是框線分層：頁面一個底色，內容方塊浮出來，方塊裡的輸入框再回到頁面的亮度：
 
 | 代號 | 淺色 | 深色 | 用途 |
 | --- | --- | --- | --- |
-| `--c-bg` | `#faf8f5` | `#1a1716` | 頁面底色（暖米白，不用純白，減少眩光） |
-| `--c-surface` | `#ffffff` | `#221d1c` | 卡片、輸入框、對話框 |
-| `--c-surface-2` | `#f4ece7` | `#2a2422` | 分組底、區塊交替底、表頭 |
-| `--c-fill` | `rgba(120,100,90,.12)` | `rgba(239,233,229,.12)` | 次要按鈕、分段控制底 |
-| `--c-text` | `#333333` | `#efe9e5` | 主要文字 |
-| `--c-text-2` | `#6e6460` | `#b3a9a4` | 次要文字（5.42:1 / 7.24:1） |
-| `--c-separator` | `#e8ddd6` | `#3d3532` | 分隔線（純裝飾，不承載資訊） |
-| `--c-border` | `#8a8079` | `#8a8079` | 輸入框邊框（需 3:1） |
+| `--c-bg` | `#ffffff` | `#1b1817` | 頁面、頁首、選單的共同底色 |
+| `--c-card` | `#f5f4f2` | `#292523` | 內容方塊：卡片、清單、表格 |
+| `--c-surface` | `#ffffff` | `#1f1b1a` | 方塊裡的輸入框和小格 |
+| `--c-surface-2` | `#ece8e4` | `#37312d` | 表頭、滑過與選中的列 |
+| `--c-pop` | `#ffffff` | `#292523` | 對話框、下拉選單 |
+| `--c-seg` | `#ffffff` | `#554c46` | 分段控制的選中項 |
+| `--c-fill` | `rgba(91,82,77,.11)` | `rgba(241,236,232,.11)` | 次要按鈕、未選的選項、分段控制底 |
+| `--c-text` | `#2f2a27` | `#f1ece8` | 主要文字（內容方塊上 12.90:1 / 12.94:1） |
+| `--c-text-2` | `#675e58` | `#b8aea7` | 次要文字（內容方塊上 5.76:1 / 6.98:1） |
+| `--c-separator` | `#e3dfda` | `#3b3531` | 分隔線（純裝飾，不承載資訊） |
+| `--c-border` | `#918780` | `#91867f` | 輸入框邊框（內容方塊上 3.19:1 / 4.28:1） |
+
+> 淺色的 `--c-border` 在 `--c-surface-2` 和 `--c-brand-soft` 上不到 3:1（2.88、2.80），輸入框不要放在這兩種底色上。
 
 ### 3.4 語意色
 
 | 代號 | 淺色字 / 底 | 深色字 / 底 | 意思 |
 | --- | --- | --- | --- |
-| `--c-ok` / `--c-ok-bg` | `#2e6b3a` / `#e6f2e8` | `#8fd19e` / `#1f3324` | 完成、符合、已核可 |
-| `--c-danger` / `--c-danger-bg` | `#b3261e` / `#fde7e4` | `#ff8a80` / `#3d1f1c` | 錯誤、不符合、刪除 |
-| `--c-warn` / `--c-warn-bg` | `#9c5a14` / `#fff3e6` | `#f5b971` / `#3a2a17` | 待處理、即將到期 |
-| `--c-info` / `--c-info-bg` | `#2f5d7c` / `#e7f0f6` | `#9cc7e6` / `#1b2a35` | 說明、提示 |
+| `--c-ok` / `--c-ok-bg` | `#3d6a4b` / `#eaf0eb` | `#a0cdab` / `#26322a` | 完成、符合、已核可 |
+| `--c-danger` / `--c-danger-bg` | `#a23a2e` / `#f4ece9` | `#f0a193` / `#38292a` | 錯誤、不符合、刪除 |
+| `--c-warn` / `--c-warn-bg` | `#80560f` / `#f4efe4` | `#e6c080` / `#362e20` | 待處理、即將到期 |
+| `--c-info` / `--c-info-bg` | `#4b5a63` / `#ebeeef` | `#b4c6d0` / `#272d31` | 說明、提示 |
+
+四組的字在自己的淡底上，淺色至少 5.4:1，深色至少 6.7:1。
 
 ### 3.5 深色模式
 
 - 跟隨系統（`prefers-color-scheme`），並允許使用者手動切換（`data-theme="light|dark"`）。
-- 深色模式 **越上層越亮**：頁面 `#1a1716` → 卡片 `#221d1c` → 浮層 `#2a2422`，不要用陰影表現高度。
-- 品牌色在深色模式改用較淺的 `#f2a7aa`，避免暗紅在黑底看不清。
+- 深色模式 **內容方塊比頁面亮**：頁面 `#1b1817` → 內容方塊與浮層 `#292523` → 選中的列 `#37312d`；方塊裡的輸入框用較暗的 `#1f1b1a`。不要用陰影表現高度。
+- 主色在深色模式改用淺暖灰 `#dcd1c9`，按鈕上的字改用深色 `#211d1b`。
 - 圖片、Logo 在深色模式下不要反相；必要時準備深色版。
 - 兩種模式都要各自檢查對比。
 
@@ -216,7 +223,7 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 - 高度 56px（Apple 官網 44–48px，我們為年長者放大）；黏在頂部，毛玻璃底。
 - 左：Logo + 系統名稱（點了回首頁）。中／右：3–5 個主要分頁。最右：使用者名稱與選單。
-- 目前所在分頁：文字用 `--c-text` 粗體 + 下方 3px 品牌色底線；其他分頁 `--c-text-2`。
+- 目前所在分頁：文字用 `--c-text` 粗體 + 下方 3px 主色底線；其他分頁 `--c-text-2`。
 - 手機：分頁改成 **底部分頁列（Tab Bar）**，最多 5 個，圖示 + 文字（文字不可省略）。
 
 ### 6.2 頁面子導覽（Local Nav）
@@ -227,7 +234,7 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 ### 6.3 分頁與分段控制（Tabs / Segmented Control）
 
-- 同一頁切換 2–5 個「視圖」用 **分段控制**：膠囊外框、`--c-fill` 底、選中項為白色（深色模式為 `--c-surface-2`）浮起小片。
+- 同一頁切換 2–5 個「視圖」用 **分段控制**：膠囊外框、`--c-fill` 底、選中項用 `--c-seg` 底浮起小片。
 - 切換「篩選條件」用 **篩選膠囊（Chips）**，可多選，選中為 `--c-brand-soft` 底 + `--c-brand-strong` 字 + ✓。
 - 分頁超過 5 個時改用下拉選單或側邊清單，不要橫向捲動藏起來。
 
@@ -235,11 +242,11 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 | 類型 | 外觀 | 用在哪 |
 | --- | --- | --- |
-| **主要（Filled）** | `--c-brand-strong` 底、白字、膠囊形 | 每頁只有一顆：送出、儲存、登入 |
+| **主要（Filled）** | `--c-brand-strong` 底、`--c-on-brand` 字、膠囊形 | 每頁只有一顆：送出、儲存、登入 |
 | **次要（Tinted）** | `--c-brand-soft` 底、`--c-brand-strong` 字 | 暫存、匯出、新增 |
 | **一般（Gray）** | `--c-fill` 底、`--c-text` 字 | 取消、篩選、返回 |
 | **文字（Plain）** | 無底、`--c-brand-strong` 字，可加「›」 | 「了解更多 ›」「查看全部 ›」 |
-| **危險（Destructive）** | `--c-danger` 字（一般）或 `--c-danger` 底白字（確認框內） | 刪除、退回 |
+| **危險（Destructive）** | `--c-danger` 字（一般）或 `--c-danger-bg` 底 `--c-danger` 字（確認框內） | 刪除、退回 |
 
 尺寸：
 - 標準高 48px、左右內距 22px、字 17px 600。
@@ -251,7 +258,7 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 ### 6.5 卡片（Cards / Tiles）
 
-- `--c-surface` 底、`--r-md` 圓角、內距 `--sp-4`（手機）／`--sp-5`（桌機）、淺色模式加 `--shadow-1`。
+- `--c-card` 底、`--r-md` 圓角、內距 `--sp-4`（手機）／`--sp-5`（桌機），不加陰影。
 - 結構：標題（`title-3`）→ 一行說明（`footnote`、次要色）→ 狀態徽章 → 動作。
 - 整張卡片可點時，整張都是點擊區，hover 時輕微浮起（`--shadow-2`），不要只有標題能點。
 - 卡片內不再放卡片；需要分組就用分隔線或 `--c-surface-2` 小區塊。
@@ -260,23 +267,23 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 
 最適合「待辦表單」「人員清單」「設定」：
 
-- 外層 `--c-surface-2` 底；每組一個 `--c-surface` 白色圓角塊（`--r-md`）。
+- 直接放在頁面底色上；每組一個 `--c-card` 圓角塊（`--r-md`）。
 - 每列高 ≥ 56px：左圖示（可選）→ 主文字 + 次文字 → 右側值或徽章 → `›`。
 - 列與列之間是從文字起點開始的細分隔線（不貫穿整列）。
-- 組標題在白塊上方，`footnote` 字、次要色；組說明在白塊下方。
+- 組標題在圓角塊上方，`footnote` 字、次要色；組說明在圓角塊下方。
 
 ### 6.7 表單
 
 - **標籤在上、輸入框在下**，不要把標籤放進 placeholder（輸入後就看不到了）。
-- 輸入框高 48px、字 18px、**圓膠囊**（`--r-pill`，2026-12-16 使用者指定，同 Claude 對話輸入列）、1px 淡框 `--line`、白底、淡陰影；多行文字用 `--r-lg` 大圓角。
-- 按鈕與選項一律用全站膠囊按鈕（同「重新載入」）：無框，未選灰底，選中品牌淡底，正常綠、異常紅。
-- 聚焦：邊框改 `--c-brand-strong` + 外圈 3px 半透明品牌色光暈。
+- 輸入框高 48px、字 18px、**圓膠囊**（`--r-pill`，2026-12-16 使用者指定，同 Claude 對話輸入列）、1px 框 `--c-border`、`--c-surface` 底；多行文字用 `--r-lg` 大圓角。
+- 按鈕與選項一律用全站膠囊按鈕（同「重新載入」）：無框，未選 `--c-fill` 灰底，選中用主色實心底；檢查表的「正常」選中也用主色，「異常」選中用 `--c-surface` 底加紅字與紅框。
+- 聚焦：邊框改 `--c-brand-strong` + 外圈 3px 半透明主色光暈。
 - 必填：標籤後加紅色「*」與文字「必填」給螢幕閱讀器；選填欄位標「（選填）」比標必填更清楚時就標選填。
 - 提示文字放在輸入框 **下方**，`footnote` 次要色。
 - 錯誤：邊框與訊息變 `--c-danger`，訊息以「！」開頭並說明怎麼修正（「請填寫 35–42 之間的體溫」）。在使用者離開欄位後才驗證，不要邊打邊罵。
 - 送出前若有問題，在頂部列出所有問題清單，點了跳到對應欄位。
 - 選項 ≤ 5 個用 **大按鈕／單選卡片**，> 5 個才用下拉選單。
-- 檢查表結果（符合／不符合／不適用）用三顆並排大按鈕，選中時有色底 + 圖示。
+- 檢查表結果（符合／不符合／不適用）用三顆並排大按鈕，選中時依上面的按鈕樣式變色 + 圖示。
 - 日期、時間用原生 `<input type="date|time">`，手機會跳出系統選擇器。
 - 數字欄位用 `inputmode="decimal"`，並在右側標單位（℃、mmHg、次）。
 - 長表單分段，每段一個標題；頂部或底部黏著進度（「必填 12 / 18」）。
@@ -381,14 +388,14 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 ```css
 :root {
   /* 品牌色：換到其他網站時，只要改這 8 行 */
-  --brand:           #e07b7f; /* 品牌主色（裝飾、徽章） */
-  --brand-strong:    #a8464c; /* 主要按鈕底、連結；白字對比需 ≥ 4.5:1 */
-  --brand-soft:      #fbe4e5; /* 選取底色 */
-  --brand-2:         #f5a65b; /* 次品牌色 */
-  --brand-strong-dk: #f2a7aa; /* 深色模式下的 brand-strong */
-  --brand-soft-dk:   #4a2c2e; /* 深色模式下的 brand-soft */
-  --brand-2-dk:      #f5b971;
-  --on-brand-strong-dk: #1a1716; /* 深色模式主要按鈕上的字色 */
+  --brand:           #5b524d; /* 品牌主色（裝飾、目前分頁底線） */
+  --brand-strong:    #5b524d; /* 主要按鈕底、選中的選項、連結；白字對比需 ≥ 4.5:1 */
+  --brand-soft:      #e9e5e1; /* 選取底色 */
+  --brand-2:         #918780; /* 輔助圖形、進度 */
+  --brand-strong-dk: #dcd1c9; /* 深色模式下的 brand-strong */
+  --brand-soft-dk:   #3d3632; /* 深色模式下的 brand-soft */
+  --brand-2-dk:      #91867f;
+  --on-brand-strong-dk: #211d1b; /* 深色模式主要按鈕上的字色 */
 }
 ```
 
@@ -434,22 +441,25 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
   --c-on-brand:       #ffffff;
   --c-sun:            var(--brand-2);
 
-  --c-bg:        #faf8f5;
+  --c-bg:        #ffffff;
+  --c-card:      #f5f4f2;
   --c-surface:   #ffffff;
-  --c-surface-2: #f4ece7;
-  --c-fill:      rgba(120, 100, 90, .12);
-  --c-fill-2:    rgba(120, 100, 90, .2);
-  --c-text:      #333333;
-  --c-text-2:    #6e6460;
-  --c-separator: #e8ddd6;
-  --c-border:    #8a8079;
+  --c-surface-2: #ece8e4;
+  --c-pop:       #ffffff;
+  --c-seg:       #ffffff;
+  --c-fill:      rgba(91, 82, 77, .11);
+  --c-fill-2:    rgba(91, 82, 77, .18);
+  --c-text:      #2f2a27;
+  --c-text-2:    #675e58;
+  --c-separator: #e3dfda;
+  --c-border:    #918780;
   --c-overlay:   rgba(0, 0, 0, .4);
-  --c-material:  rgba(250, 248, 245, .72);
+  --c-material:  rgba(255, 255, 255, .72);
 
-  --c-ok:        #2e6b3a;  --c-ok-bg:     #e6f2e8;
-  --c-danger:    #b3261e;  --c-danger-bg: #fde7e4;
-  --c-warn:      #9c5a14;  --c-warn-bg:   #fff3e6;
-  --c-info:      #2f5d7c;  --c-info-bg:   #e7f0f6;
+  --c-ok:        #3d6a4b;  --c-ok-bg:     #eaf0eb;
+  --c-danger:    #a23a2e;  --c-danger-bg: #f4ece9;
+  --c-warn:      #80560f;  --c-warn-bg:   #f4efe4;
+  --c-info:      #4b5a63;  --c-info-bg:   #ebeeef;
 
   --c-focus: color-mix(in srgb, var(--c-brand-strong) 45%, transparent);
 
@@ -493,37 +503,41 @@ Apple iOS 預設內文 17pt、最小 11pt。我們的使用者多為年長同仁
 /* 深色模式：跟隨系統，可用 data-theme 手動覆寫 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --c-brand:        var(--brand-strong-dk);
     --c-brand-strong: var(--brand-strong-dk);
     --c-brand-soft:   var(--brand-soft-dk);
     --c-on-brand:     var(--on-brand-strong-dk);
     --c-sun:          var(--brand-2-dk);
-    --c-bg: #1a1716; --c-surface: #221d1c; --c-surface-2: #2a2422;
-    --c-fill: rgba(239, 233, 229, .12); --c-fill-2: rgba(239, 233, 229, .2);
-    --c-text: #efe9e5; --c-text-2: #b3a9a4;
-    --c-separator: #3d3532; --c-border: #8a8079;
-    --c-overlay: rgba(0, 0, 0, .6); --c-material: rgba(26, 23, 22, .72);
-    --c-ok: #8fd19e;     --c-ok-bg: #1f3324;
-    --c-danger: #ff8a80; --c-danger-bg: #3d1f1c;
-    --c-warn: #f5b971;   --c-warn-bg: #3a2a17;
-    --c-info: #9cc7e6;   --c-info-bg: #1b2a35;
+    --c-bg: #1b1817; --c-card: #292523; --c-surface: #1f1b1a; --c-surface-2: #37312d;
+    --c-pop: #292523; --c-seg: #554c46;
+    --c-fill: rgba(241, 236, 232, .11); --c-fill-2: rgba(241, 236, 232, .19);
+    --c-text: #f1ece8; --c-text-2: #b8aea7;
+    --c-separator: #3b3531; --c-border: #91867f;
+    --c-overlay: rgba(0, 0, 0, .6); --c-material: rgba(27, 24, 23, .72);
+    --c-ok: #a0cdab;     --c-ok-bg: #26322a;
+    --c-danger: #f0a193; --c-danger-bg: #38292a;
+    --c-warn: #e6c080;   --c-warn-bg: #362e20;
+    --c-info: #b4c6d0;   --c-info-bg: #272d31;
     --shadow-1: none; --shadow-2: none;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --c-brand:        var(--brand-strong-dk);
   --c-brand-strong: var(--brand-strong-dk);
   --c-brand-soft:   var(--brand-soft-dk);
   --c-on-brand:     var(--on-brand-strong-dk);
   --c-sun:          var(--brand-2-dk);
-  --c-bg: #1a1716; --c-surface: #221d1c; --c-surface-2: #2a2422;
-  --c-fill: rgba(239, 233, 229, .12); --c-fill-2: rgba(239, 233, 229, .2);
-  --c-text: #efe9e5; --c-text-2: #b3a9a4;
-  --c-separator: #3d3532; --c-border: #8a8079;
-  --c-overlay: rgba(0, 0, 0, .6); --c-material: rgba(26, 23, 22, .72);
-  --c-ok: #8fd19e;     --c-ok-bg: #1f3324;
-  --c-danger: #ff8a80; --c-danger-bg: #3d1f1c;
-  --c-warn: #f5b971;   --c-warn-bg: #3a2a17;
-  --c-info: #9cc7e6;   --c-info-bg: #1b2a35;
+  --c-bg: #1b1817; --c-card: #292523; --c-surface: #1f1b1a; --c-surface-2: #37312d;
+  --c-pop: #292523; --c-seg: #554c46;
+  --c-fill: rgba(241, 236, 232, .11); --c-fill-2: rgba(241, 236, 232, .19);
+  --c-text: #f1ece8; --c-text-2: #b8aea7;
+  --c-separator: #3b3531; --c-border: #91867f;
+  --c-overlay: rgba(0, 0, 0, .6); --c-material: rgba(27, 24, 23, .72);
+  --c-ok: #a0cdab;     --c-ok-bg: #26322a;
+  --c-danger: #f0a193; --c-danger-bg: #38292a;
+  --c-warn: #e6c080;   --c-warn-bg: #362e20;
+  --c-info: #b4c6d0;   --c-info-bg: #272d31;
   --shadow-1: none; --shadow-2: none;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -593,7 +607,7 @@ a:hover { text-decoration: underline; text-underline-offset: .2em; }
   border-bottom: 1px solid var(--c-separator);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .nav { background: var(--c-surface); }
+  .nav { background: var(--c-bg); }
 }
 .nav__brand { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-bold); color: var(--c-text); }
 .nav__link {
@@ -623,7 +637,7 @@ a:hover { text-decoration: underline; text-underline-offset: .2em; }
 .btn--gray:hover { background: var(--c-fill-2); }
 .btn--plain   { background: transparent; color: var(--c-brand-strong); padding-inline: var(--sp-2); }
 .btn--plain:hover { text-decoration: underline; text-underline-offset: .2em; }
-.btn--danger  { background: var(--c-danger); color: #fff; }
+.btn--danger  { background: var(--c-danger-bg); color: var(--c-danger); }
 .btn--danger-text { background: transparent; color: var(--c-danger); }
 .btn--lg      { min-height: 56px; font-size: var(--fs-body); }
 .btn--block   { width: 100%; }
@@ -642,7 +656,7 @@ a:hover { text-decoration: underline; text-underline-offset: .2em; }
   transition: background-color var(--dur-2) var(--ease-standard);
 }
 .segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] {
-  background: var(--c-surface); color: var(--c-text); box-shadow: var(--shadow-1);
+  background: var(--c-seg); color: var(--c-text); box-shadow: var(--shadow-1);
 }
 
 /* ---------- 篩選膠囊 ---------- */
@@ -657,23 +671,22 @@ a:hover { text-decoration: underline; text-underline-offset: .2em; }
 
 /* ---------- 卡片 ---------- */
 .card {
-  background: var(--c-surface);
+  background: var(--c-card);
   border-radius: var(--r-md);
   padding: var(--sp-4);
-  box-shadow: var(--shadow-1);
   display: grid; gap: var(--sp-2);
 }
 @media (min-width: 600px) { .card { padding: var(--sp-5); } }
 a.card, .card--link { color: inherit; text-decoration: none; transition: box-shadow var(--dur-2) var(--ease-standard), transform var(--dur-2) var(--ease-standard); }
 a.card:hover, .card--link:hover { box-shadow: var(--shadow-2); transform: translateY(-2px); }
-.tile { border-radius: var(--r-xl); padding: var(--sp-6); background: var(--c-surface); }
+.tile { border-radius: var(--r-xl); padding: var(--sp-6); background: var(--c-card); }
 .grid { display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
 @media (min-width: 600px)  { .grid { grid-template-columns: repeat(2, 1fr); gap: var(--sp-5); } }
 @media (min-width: 1024px) { .grid--3 { grid-template-columns: repeat(3, 1fr); } }
 
 /* ---------- 分組清單 ---------- */
 .list-group-title { margin: var(--sp-5) var(--sp-4) var(--sp-2); font-size: var(--fs-footnote); color: var(--c-text-2); }
-.list { background: var(--c-surface); border-radius: var(--r-md); overflow: hidden; margin: 0; padding: 0; list-style: none; }
+.list { background: var(--c-card); border-radius: var(--r-md); overflow: hidden; margin: 0; padding: 0; list-style: none; }
 .list__row {
   display: flex; align-items: center; gap: var(--sp-3);
   min-height: 56px; padding: var(--sp-3) var(--sp-4);
@@ -720,19 +733,18 @@ a.list__row:hover { background: var(--c-surface-2); }
 .choice label {
   flex: 1 1 0; min-width: 5em; min-height: var(--tap);
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
-  border: 1px solid var(--c-border); border-radius: var(--r-sm);
-  background: var(--c-surface); cursor: pointer; font-weight: var(--fw-semibold);
+  border: 1px solid transparent; border-radius: var(--r-pill);
+  background: var(--c-fill); cursor: pointer; font-weight: var(--fw-semibold);
 }
 .choice input { position: absolute; opacity: 0; }
 .choice input:focus-visible + label { outline: 3px solid var(--c-focus); outline-offset: 2px; }
-.choice input:checked + label            { background: var(--c-brand-soft); border-color: var(--c-brand-strong); color: var(--c-brand-strong); }
-.choice input.is-ok:checked + label      { background: var(--c-ok-bg);     border-color: var(--c-ok);     color: var(--c-ok); }
-.choice input.is-bad:checked + label     { background: var(--c-danger-bg); border-color: var(--c-danger); color: var(--c-danger); }
+.choice input:checked + label        { background: var(--c-brand-strong); color: var(--c-on-brand); }
+.choice input.is-bad:checked + label { background: var(--c-surface); border-color: var(--c-danger); color: var(--c-danger); }
 .choice input.is-ok:checked + label::before  { content: "✓"; }
 .choice input.is-bad:checked + label::before { content: "✕"; }
 
 /* ---------- 表格 ---------- */
-.table-wrap { background: var(--c-surface); border-radius: var(--r-md); overflow: auto; box-shadow: var(--shadow-1); }
+.table-wrap { background: var(--c-card); border-radius: var(--r-md); overflow: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-subhead); }
 .table th {
   position: sticky; top: 0; background: var(--c-surface-2);
@@ -781,7 +793,7 @@ a.list__row:hover { background: var(--c-surface-2); }
 /* ---------- 對話框 / 底部抽屜 ---------- */
 dialog.sheet {
   border: 0; padding: 0; width: min(560px, calc(100% - var(--gutter) * 2));
-  border-radius: var(--r-lg); background: var(--c-surface); color: var(--c-text);
+  border-radius: var(--r-lg); background: var(--c-pop); color: var(--c-text);
   box-shadow: var(--shadow-2);
 }
 dialog.sheet::backdrop { background: var(--c-overlay); }
@@ -870,26 +882,27 @@ dialog.sheet[open] { animation: sheet-in var(--dur-3) var(--ease-out); }
 
 ## 12. 與本專案現有樣式的對照
 
-`apps-script/Index.html` 目前的變數可逐步對應到本規範（不必一次改完）：
+網站實際的變數在 `web/src/styles/tokens.css`（`apps-script/Index.html` 從 3.0.0 版起只負責轉址）。顏色以該檔為準，改色時兩邊一起改：
 
-| 現有變數 | 新 token | 備註 |
+| 網站變數 | 本規範代號 | 備註 |
 | --- | --- | --- |
-| `--bg` | `--c-bg` | 相同色值 |
+| `--bg`（`--nav`、`--bar` 同色） | `--c-bg` | 相同色值 |
+| `--card` | `--c-card` | 相同 |
 | `--surface` | `--c-surface` | 相同 |
 | `--soft` | `--c-surface-2` | 相同 |
+| `--pop` | `--c-pop` | 相同 |
+| `--segsel` | `--c-seg` | 相同 |
+| `--fill` / `--fill2` | `--c-fill` / `--c-fill-2` | 相同 |
 | `--ink` | `--c-text` | 相同 |
 | `--mute` | `--c-text-2` | 相同 |
-| `--line` | `--c-separator` | 相同；輸入框邊框改用 `--c-border` |
-| `--accent` `#c25a5f` | `--c-brand-strong` `#a8464c` | 提高對比到 4.5:1 以上 |
-| `--rose` | `--c-brand` | 相同 |
-| `--sun` | `--c-sun` | 相同 |
+| `--line` / `--border` | `--c-separator` / `--c-border` | 相同 |
+| `--accent`（`--rose` 同色） | `--c-brand-strong`、`--c-brand` | 相同 |
+| `--onaccent` | `--c-on-brand` | 相同 |
 | `--lime` | `--c-brand-soft` | 相同 |
+| `--sun` | `--c-sun` | 相同 |
 | `--coral` / `--coralbg` | `--c-danger` / `--c-danger-bg` | 相同 |
-| `--ok` / `--okbg` | `--c-ok` / `--c-ok-bg` | 相同 |
-| `--r1` 6px / `--r2` 10px | `--r-xs` / `--r-sm` | 卡片建議改 `--r-md` 14px |
-| `--tap` 44px | `--tap-min`；主要操作用 `--tap` 48px | |
-| `--font`（含 Lato） | `--font-sans` | 移除 Lato，改系統字優先 |
-| `font: calc(18px * var(--fs,1))` | `--fs` 倍率 | 保留 A-/A/A+ 機制 |
+| `--ok`、`--warn`、`--info`（與各自的 `bg`） | `--c-ok`、`--c-warn`、`--c-info`（與各自的 `-bg`） | 相同 |
+| `--focus` | `--c-focus` | 主色 45%；網站深色模式為 50% |
 
 ---
 
@@ -897,6 +910,6 @@ dialog.sheet[open] { animation: sheet-in var(--dur-3) var(--ease-out); }
 
 - Apple Human Interface Guidelines：[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)、[Typography](https://developer.apple.com/design/human-interface-guidelines/typography)、[Color](https://developer.apple.com/design/human-interface-guidelines/color)、[Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode)、[Layout](https://developer.apple.com/design/human-interface-guidelines/layout)、[Materials](https://developer.apple.com/design/human-interface-guidelines/materials)、[Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
 - [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 對比與操作目標規範
-- 本專案品牌色：`apps-script/Index.html`、雙福寶長照社團法人色彩識別系統計劃
+- 本專案顏色：`web/src/styles/tokens.css`、雙福寶長照社團法人色彩識別系統計劃
 
 > 本文件為設計原則的整理與自行訂定的設計代號，與 Apple Inc. 無關；Apple、SF Pro、SF Symbols 為 Apple Inc. 之商標。
