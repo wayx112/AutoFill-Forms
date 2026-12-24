@@ -202,3 +202,14 @@ test('我的紀錄：只有自己填的', () => {
   assert.ok(mine[0].name && mine[0].label && mine[0].updated && !('_json' in mine[0]) && !('_base' in mine[0]));
   assert.deepStrictEqual(s.ok('chen', 'myRecords', {}), []);
 });
+
+test('關掉「審核時代為修改」後，審核的人不能改別人已送審的內容；負責填寫的人照舊', () => {
+  const s = setup(), id = s.send(FULL).rec.id;
+  const edit = who => { const o = s.ok(who, 'openRecord', { id }); return [o.can.edit, s.call(who, 'saveRecord', { id, rev: o.rec.rev, data: o.data, action: 'draft' }).code || 'ok']; };
+  assert.deepStrictEqual(edit('chen'), [true, 'ok'], '預設：主任可以改');
+  const p = s.ok('admin', 'getPerms', {}), grant = { ...p.grant }; delete grant['系統管理員'];
+  Object.keys(grant).forEach(k => { grant[k] = grant[k].filter(x => x !== 'review.coedit'); });
+  s.ok('admin', 'savePerms', { rev: p.rev, grant });
+  assert.deepStrictEqual(edit('chen'), [false, 'forbidden']);
+  assert.deepStrictEqual(edit('wang'), [true, 'ok']);
+});

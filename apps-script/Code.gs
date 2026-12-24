@@ -65,6 +65,8 @@ function table_(name, head) {
 }
 /** 新工作表只有 26 欄，寫到更右邊之前要先加欄。 */
 function widen_(sh, w) { var max = sh.getMaxColumns(); if (w > max) sh.insertColumnsAfter(max, w - max); }
+/** 列數不夠就先加：試算表用完空白列時，直接寫會失敗。 */
+function tall_(sh, n) { var max = sh.getMaxRows(); if (n > max) sh.insertRowsAfter(max, n - max + 200); }
 function tableObj_(name, sh, H, grid) {
   var col = {};
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
@@ -241,6 +243,7 @@ function log_(action, target, detail) {
   } catch (e) {}
 }
 function getLog(n) {
+  guard_('getLog');
   var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
   var last = t.sh.getLastRow();
   n = Math.min(Number(n) || 200, 1000);

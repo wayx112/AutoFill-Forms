@@ -176,7 +176,7 @@ test('職務負責人：人員清單以拿到鎖之後的為準；rows 不是陣
   const during = fn => {                                          // 名單讀好之後、拿到鎖之前，別人先存了「會計」
     sh.set(row, col, '');
     s.h.ctx.other = () => sh.set(row, col, '會計、舊名');
-    s.h.run('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false; staff_(); other(); ' + fn);
+    s.h.run('MEMO_ = {}; CACHE_ON_ = false; SESSION_ = sessionOf_(acctOf_("admin")); staff_(); other(); ' + fn);
     return String(sh.d[row - 1][col - 1]);
   };
   assert.strictEqual(during(`saveDuty({ title: '社工', rows: [${row}] })`), '會計、舊名、社工');

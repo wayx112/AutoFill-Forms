@@ -16,6 +16,7 @@ const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
 class Range {
   constructor(sh, r, c, nr, nc) {
     Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 });
+    if (r + this.nr - 1 > sh.getMaxRows()) throw new Error('範圍的座標超出工作表的大小');
     if (c + this.nc - 1 > sh.getMaxColumns()) throw new Error('範圍的座標超出工作表的大小');      // 真的試算表也會：要先 insertColumnsAfter
   }
   getValues() {
@@ -36,11 +37,13 @@ class Sheet {
   set(r, c, v) { while (this.d.length < r) this.d.push([]); const row = this.d[r - 1]; while (row.length < c) row.push(''); row[c - 1] = typeof v === 'string' && /^'/.test(v) ? v.slice(1) : v; }
   getLastRow() { for (let i = this.d.length; i > 0; i--) if (this.d[i - 1].some(x => x !== '' && x != null)) return i; return 0; }
   getLastColumn() { return Math.max(0, ...this.d.map(r => { for (let j = r.length; j > 0; j--) if (r[j - 1] !== '' && r[j - 1] != null) return j; return 0; })); }
+  getMaxRows() { return Math.max(this.maxRows || 1000, this.d.length); }
+  insertRowsAfter(a, n) { this.maxRows = this.getMaxRows() + n; }
   getMaxColumns() { return Math.max(this.maxCols, this.getLastColumn()); }
   insertColumnsAfter(a, n) { this.maxCols += n; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
   getDataRange() { return this.getRange(1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
-  appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
+  appendRow(v) { if (this.getLastRow() + 1 > this.getMaxRows()) this.insertRowsAfter(0, 1); this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
   deleteRow(r) { this.d.splice(r - 1, 1); }
   setFrozenRows() {}
 }

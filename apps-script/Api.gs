@@ -107,6 +107,11 @@ function authorize_(tok, fn) {
 function gate_(spec) {
   if (spec.perm && ![].concat(spec.perm).some(can_)) throw new Error('forbidden');
 }
+/** 上面登記的每個函式，第一行都要呼叫這個。Apps Script 的網頁可以直接叫任何名稱結尾沒有 _ 的函式，不會經過 api()。 */
+function guard_(fn) {
+  if (!SESSION_) throw new Error('need_login');
+  gate_(apiTable_()[fn]);
+}
 function api(tok, fn, args) {
   var spec = own_(apiTable_(), fn);
   closed_();
@@ -218,6 +223,7 @@ function fail_(e) {
 // ---------- 開站 ----------
 /** 登入後第一次載入：身分、權限、設定摘要。withTodo＝順便帶回首頁待辦（開網頁少一趟來回）。 */
 function boot(withTodo) {
+  guard_('boot');
   var s = SESSION_, perms = myPerms_();
   var admin = PERMS_.some(function (p) { return p.group === '管理' && perms[p.key]; });
   var out = {

@@ -144,6 +144,11 @@ function canCoedit_(f, rec) {
   return can_('records.editAny') || (can_('review.coedit') && (canReview_(f, rec) || canCheck_(rec)));
 }
 /** 已核可、待複核的紀錄只有 records.editAny 能改。 */
+/** 能不能直接改這筆的內容。別人已送審的：負責填寫的人可以，其他人要有「審核時代為修改」。 */
+function canEdit_(f, r) {
+  if (!canFill_(f)) return false;
+  return !r || r.status !== ST.sub || !r.by || r.by === SESSION_.id || reviewOff_() || has_(assignees_(f), SESSION_.id) || canCoedit_(f, r);
+}
 function isLocked_(status) { return (status === ST.ok || status === ST.chk) && !can_('records.editAny'); }
 function canDelete_(rec) { return rec.status !== ST.ok && (rec.by === SESSION_.id || can_('records.deleteAny')); }
 /** 紀錄的版本代號：存檔、送審、核可、退回都會變；留言和輸出不會。空字串＝還沒有紀錄。 */
@@ -363,6 +368,7 @@ function periodStatus_(f, cycle, from, today, max) {
   });
 }
 function myTodo() {
+  guard_('myTodo');
   var today = today_(), start = startDate_(), me = SESSION_.id, out = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] };
   forms_().forEach(function (f) {
     if (!has_(assignees_(f), me) || !canFill_(f)) return;
@@ -430,6 +436,7 @@ function backInfo_(r) {
 }
 /** 我填過的紀錄（包含草稿），最近更新的在前，最多 200 筆。 */
 function myRecords() {
+  guard_('myRecords');
   var see = {};
   forms_().forEach(function (f) { see[f.no] = canSee_(f); });
   return recRows_().filter(function (r) { return r.by === SESSION_.id && see[r.no]; })
@@ -446,6 +453,7 @@ function fillOpts_() {
   return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
 }
 function listForms() {
+  guard_('listForms');
   var opts = fillOpts_();
   return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, event: isEventForm_(f),
@@ -459,6 +467,7 @@ function formMeta_(f) {
 }
 /** 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。 */
 function openForm(no) {
+  guard_('openForm');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   var out = { form: formMeta_(f), canFill: canFill_(f), periods: [], records: [] };
@@ -476,6 +485,7 @@ function openForm(no) {
  * 回傳表單設定、資料、上一期資料（參考用）與可以做的動作。
  */
 function openRecord(q) {
+  guard_('openRecord');
   q = q || {};
   var r = q.id ? recOf_(q.id) : null;
   var f = formOf_(r ? r.no : q.no);
@@ -506,7 +516,7 @@ function openRecord(q) {
     form: formMeta_(f), schema: f.schema, staff: staffNames_(),
     rec: Object.assign(r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' }, { rev: recRev_(r) }),
     data: r ? dataOf_(r) : {}, base: r ? baseOf_(r) : null, prev: prev, me: SESSION_.name,
-    can: { edit: canFill_(f) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
+    can: { edit: canEdit_(f, r) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
            coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && canCoedit_(f, r),
            comment: !!r && canComment_(f, r),
            del: !!r && canDelete_(r),
@@ -521,7 +531,7 @@ function periodByLabel_(cycle, label) {
   return p;
 }
 function staffNames_() { return pickable_().map(function (a) { return { name: a.name, title: a.title }; }); }
-function newRecord(no) { return openRecord({ no: no, isNew: true }); }
+function newRecord(no) { guard_('newRecord'); return openRecord({ no: no, isNew: true }); }
 
 /** 比對代修前後的欄位變更摘要（給審核時間軸顯示）。 */
 function fmtVal_(v) {
@@ -615,6 +625,7 @@ function pushHistory_(r, entry) {
 /** 存檔：action = 'draft'（存草稿）、'submit'（送審）或 'coedit'（審核者／管理者代修）。
  *  o.rev＝打開時拿到的 rec.rev（新的一份是空字串）；和現在的不同就丟 conflict，不會蓋掉別人的修改。 */
 function saveRecord(o) {
+  guard_('saveRecord');
   o = o || {};
   return withLock_(function () {
     MEMO_.recs = null;
@@ -627,7 +638,7 @@ function saveRecord(o) {
       if (!canCoedit_(f, r)) throw new Error('forbidden');
       if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
     } else {
-      if (!canFill_(f)) throw new Error('forbidden');
+      if (!canEdit_(f, r)) throw new Error('forbidden');
       if (r && isLocked_(r.status)) throw new Error('locked_rec');
     }
     var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
@@ -693,6 +704,7 @@ function saveRecord(o) {
  * rev＝打開時的 rec.rev：打開後內容被改過就丟 conflict，避免核可沒看過的內容（留言不檢查）。
  */
 function reviewRecord(id, ok, comment, marks, rev) {
+  guard_('reviewRecord');
   if (ok !== true && ok !== false && ok !== 'comment') throw new Error('bad_request');
   return withLock_(function () {
     MEMO_.recs = null;
@@ -749,6 +761,7 @@ function reviewRecord(id, ok, comment, marks, rev) {
   });
 }
 function deleteRecord(id, rev) {
+  guard_('deleteRecord');
   return withLock_(function () {
     MEMO_.recs = null;
     var r = recOf_(id);
@@ -762,12 +775,13 @@ function deleteRecord(id, rev) {
   });
 }
 function listRecords(no) {
+  guard_('listRecords');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
 }
 /** 待我審核。 */
-function reviewQueue() { return reviewList_().map(recMeta_); }
+function reviewQueue() { guard_('reviewQueue'); return reviewList_().map(recMeta_); }
 function reviewList_() {
   if (!can_('review.do') || reviewOff_()) return [];
   var byNo = {};
@@ -782,6 +796,7 @@ function reviewList_() {
 
 /** 已核准／已退回的紀錄：有「查看全部審核紀錄」的看全部，其他審核人只看自己審過的；最近 200 筆。 */
 function reviewHistory() {
+  guard_('reviewHistory');
   if (!can_('review.do')) return [];
   var rows = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
   if (!can_('review.historyAll')) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
@@ -791,6 +806,7 @@ function reviewHistory() {
 
 /** 總覽：每張可填寫的表本期狀態、逾期數、負責人。 */
 function overview() {
+  guard_('overview');
   var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 }, count = {};
   recRows_().forEach(function (r) { count[r.no] = (count[r.no] || 0) + 1; });
   forms_().forEach(function (f) {
@@ -824,6 +840,7 @@ function formRev_(f) {
   return revOf_([f.no, f.full, f.item, f.cycles, f.resp, f.sup, f.ready, f.tpl, f.fmt, f.sched, f.schema, str_(a['填寫人']), str_(a['審核人'])]);
 }
 function listFormConfig() {
+  guard_('listFormConfig');
   return forms_().map(function (f) {
     return { no: f.no, rev: formRev_(f), name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
@@ -834,6 +851,7 @@ function listFormConfig() {
 }
 /** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
 function saveFormConfig(o) {
+  guard_('saveFormConfig');
   o = o || {};
   return withLock_(function () {
     var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
@@ -884,6 +902,7 @@ function saveFormConfig(o) {
 
 /** 系統管理員新增一個項次（一張表單）：序號自動編號，預設可在本系統填寫、尚未建立填寫頁。 */
 function addFormItem(o) {
+  guard_('addFormItem');
   o = o || {};
   var name = String(o.name || '').trim(), item = String(o.item || '').trim().toUpperCase();
   var cycle = String(o.cycle || '').trim(), resp = String(o.resp || '').trim(), sup = String(o.sup || '').trim();
@@ -914,6 +933,7 @@ function addFormItem(o) {
 }
 /** 系統管理員刪除一個項次。已有填寫紀錄的表單不能刪（改用「停用」）；指派的人也一起移除。 */
 function deleteFormItem(o) {
+  guard_('deleteFormItem');
   o = o || {};
   var f = formOf_(o.no);
   if (recRows_().some(function (r) { return r.no === f.no; })) throw new Error('has_records');
@@ -944,6 +964,7 @@ function ruleFieldsOf_(schema) {
 }
 /** 管理者看到的填寫限制：每個可設定的欄位與目前的規則。 */
 function getFieldRules(no) {
+  guard_('getFieldRules');
   var f = formOf_(no);
   if (!f.schema) throw new Error('no_schema');
   return { no: f.no, rev: formRev_(f), name: f.name, fields: ruleFieldsOf_(f.schema) };
@@ -980,6 +1001,7 @@ function cleanRule_(fd, r) {
 }
 /** 存一張表的填寫限制：把規則寫進「欄位設定」（完整的欄位設定 JSON），其他欄位不動。 */
 function saveFieldRules(o) {
+  guard_('saveFieldRules');
   o = o || {};
   return withLock_(function () {
     var f = formOf_(o.no);
@@ -1058,6 +1080,7 @@ function validateSchema_(s) {
 
 /** 讀取一張表的完整欄位設定（視覺化表單欄位建構器用）：含既有設定或空白範本、是否有歷史紀錄、內建表單範本清單。 */
 function getFormSchema(no) {
+  guard_('getFormSchema');
   var f = formOf_(no);
   var hasRecords = recRows_().some(function (r) { return r.no === f.no; });
   var t = table_(FORMS_SHEET, FORM_EXTRA);
@@ -1088,6 +1111,7 @@ function getFormSchema(no) {
 
 /** 儲存一張表的完整欄位設定 JSON 到表單清單「欄位設定」；enableReady 為 true 時同步開放填寫。 */
 function saveFormSchema(o) {
+  guard_('saveFormSchema');
   o = o || {};
   return withLock_(function () {
     var f = formOf_(o.no);
@@ -1733,6 +1757,7 @@ function parseTemplateSchema_(fileId, mime, formName) {
 }
 /** 從已上傳的 Word／Excel／PDF 範本解析出建議欄位設定（供建構器預覽確認，不直接覆寫原設定）。 */
 function parseTemplateSchema(no) {
+  guard_('parseTemplateSchema');
   var f = formOf_(no);
   if (!f.tpl) throw new Error('no_tpl');
   var mime = f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : f.tplType === 'PDF' ? 'application/pdf' : f.tplType === '圖片' ? 'image/png' : MimeType.GOOGLE_DOCS;
@@ -1767,6 +1792,7 @@ var TPL_TYPES = {
 };
 /** 表單設定：上傳範本檔（Word 會轉成 Google 文件，匯出時可自動填入；Excel 轉試算表；PDF、圖片原樣保存）。尚未建立填寫頁時會自動解析範本欄位並建立填寫格式。 */
 function uploadTemplate(o) {
+  guard_('uploadTemplate');
   o = o || {};
   var f = formOf_(o.no);
   var type = String(o.type || ''), name = String(o.name || '範本').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
@@ -1803,6 +1829,8 @@ function uploadTemplate(o) {
     } catch (e) { parsed = null; }
   }
   return withLock_(function () {
+    MEMO_ = {};
+    f = formOf_(f.no);                                             // 轉檔要好幾秒：中間有人刪了別的表單，列號會變
     var t = table_(FORMS_SHEET, FORM_EXTRA);
     setTpl_(t, f.row, id, name, typeOfMime_(mime));
     if (parsed && parsedCount > 0) {

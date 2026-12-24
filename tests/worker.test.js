@@ -638,3 +638,49 @@ test('抄到試算表：晚到的刪除和整張表也會略過；快取壞掉�
   gas.ctx.applyOps_([{ t: 'rows', sheet: S, ver: 300, head, put: [['a', '核可']], del: [] }]);
   assert.deepStrictEqual(now(), ['a核可']);
 });
+
+test('Google 端網址：沒登入的人直接叫任何功能都會被擋', () => {
+  const dir = path.join(__dirname, '../apps-script');
+  const names = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^function (\w+)\(/gm)].map(m => m[1])).filter(n => !n.endsWith('_'));
+  // Google 自己叫的（排程、觸發、開網頁）和登入前就要能用的
+  const open = ['doGet', 'doPost', 'include', 'onEdit', 'onSheetEdit', 'onSheetChange', 'dailyJob', 'setup', 'login', 'firstLogin', 'api'];
+  const h = load({}), left = names.filter(n => !open.includes(n));
+  assert.ok(left.length > 40, left.join());
+  for (const n of left) {
+    h.run('MEMO_ = {}; SESSION_ = null;');
+    assert.throws(() => h.ctx[n]({ no: '211', url: 'https://x.example', id: 'admin' }), /need_login/, n + ' 沒有先檢查登入');
+  }
+});
+
+test('抄到試算表：Google 自己建立的日曆ID不會被空白蓋掉；空白列用完會自己加', () => {
+  const gas = load({}), S = gas.sheets['設定'] || gas.ctx.sheetFor_('設定') && gas.sheets['設定'];
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 1, grid: [['項目', '值'], ['日曆ID', 'CAL_1'], ['機構名稱', '甲']] }]);
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 2, grid: [['項目', '值'], ['日曆ID', ''], ['機構名稱', '']] }]);
+  const get = k => (gas.sheets['設定'].d.find(r => r[0] === k) || [])[1];
+  assert.deepStrictEqual([get('日曆ID'), get('機構名稱')], ['CAL_1', ''], '只保留 Google 自己填的');
+  const sh = gas.ctx.sheetFor_('填寫紀錄'); gas.sheets['填寫紀錄'].maxRows = 2;
+  gas.sheets['填寫紀錄'].d.length = Math.min(gas.sheets['填寫紀錄'].d.length, 1);
+  gas.ctx.applyOps_([{ t: 'rows', sheet: '填寫紀錄', ver: 3, head: ['紀錄ID', '狀態'], put: [['a', '送審'], ['b', '送審'], ['c', '送審']], del: [] }]);
+  assert.deepStrictEqual(gas.sheets['填寫紀錄'].d.slice(1).map(r => r[0]).filter(Boolean), ['a', 'b', 'c']);
+  assert.ok(S && sh);
+});
+
+test('Worker：上傳範本的那幾秒別人改了其他表單，不會被蓋回去', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), H = old[0].map(x => String(x || '')), unit = H.findIndex(x => /負責單位|督促單位/.test(x)), tpl = 1;
+  const b = await new Book(env.DB).load(), sh = b.sheets.get('表單清單'), r197 = old.findIndex(r => String(r[0]) === '197');
+  sh.getRange(r197 + 1, unit + 1).setValue('新單位'); await b.commit();
+  const sent = old.map(r => r.slice()); sent.find(r => String(r[0]) === '211')[tpl] = '新範本';
+  const again = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent }], { no: '211' }), now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(now.find(r => String(r[0]) === '197')[unit], '新單位');
+  assert.strictEqual(now.find(r => String(r[0]) === '211')[tpl], '新範本');
+  assert.deepStrictEqual(again.grid, ['表單清單']);
+});
+
+test('Worker：試算表整張送來時，還沒抄過去的職位權限不會變回預設', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, keepPerms, applyOps } = await import('../worker/src/shim.js'), { env } = await startWorker(), old = await gridOf(env.DB, '設定');
+  const b = await new Book(env.DB).load(); b.sheets.get('設定').appendRow(['職位權限', '{"新":1}']); await b.commit();
+  const ops = [{ t: 'grid', sheet: '設定', grid: old }];
+  assert.strictEqual(await keepPerms(env.DB, ops), true); await applyOps(env.DB, ops);
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '職位權限')[1], '{"新":1}');
+});

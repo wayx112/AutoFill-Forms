@@ -3,7 +3,7 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, applyFromGas, mirrorOps, pendOf, STALE } from './shim.js';
+import { Book, applyOps, applyFromGas, keepPerms, mirrorOps, pendOf, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
@@ -202,7 +202,11 @@ async function handleSync(req, env, h) {
   try { q = JSON.parse(await req.text()); } catch (e) { return json({ err: 'bad_request' }, h, 400); }
   if (!keyOk(env, q.key)) return json({ err: 'bad_key' }, h, 403);
   try {
-    if (q.ops) await applyOps(env.DB, q.ops);
+    if (q.ops) {
+      const kept = await keepPerms(env.DB, q.ops);
+      await applyOps(env.DB, q.ops);
+      if (kept) await env.DB.prepare('INSERT INTO kv (k, v) VALUES (?, ?)').bind('pend:' + crypto.randomUUID(), JSON.stringify({ at: 0, grid: ['設定'], rec: [], del: [] })).run();
+    }
     const c = await env.DB.prepare('SELECT sheet, COUNT(*) AS n FROM rows GROUP BY sheet').all();
     return json({ ok: true, rows: Object.fromEntries(c.results.map(x => [x.sheet, x.n])) }, h);
   } catch (e) { return json({ err: errMsg(e) }, h, 500); }

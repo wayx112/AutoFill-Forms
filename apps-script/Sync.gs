@@ -139,6 +139,7 @@ function writeGrid_(sh, grid) {
   if (!w) return;
   grid = grid.map(function (r) { var x = r.map(dec_); while (x.length < w) x.push(''); return x; });
   widen_(sh, w);
+  tall_(sh, grid.length);
   var last = Math.max(sh.getLastRow(), 1), lastC = Math.max(sh.getLastColumn(), 1);
   if (last > grid.length) sh.getRange(grid.length + 1, 1, last - grid.length, lastC).clearContent();
   if (lastC > w) sh.getRange(1, w + 1, grid.length, lastC - w).clearContent();
@@ -168,6 +169,16 @@ function saveVer_(ids, ver) {
     }
   } catch (e) {}
 }
+/** 日曆ID、資料夾ID、網址是 Google 端自己建立後填的，網站可能還不知道：送來的是空白時保留試算表上的，不然會再建一個新日曆。 */
+function keepOwn_(sh, grid) {
+  if (!sh.getLastRow() || !grid) return;
+  sh.getRange(1, 1, sh.getLastRow(), 2).getValues().forEach(function (r) {
+    if (!/(ID|^網址)$/.test(String(r[0])) || r[1] === '') return;
+    var mine = grid.filter(function (g) { return String(g[0]) === String(r[0]); })[0];
+    if (!mine) grid.push([r[0], r[1]]);
+    else if (mine[1] === '' || mine[1] == null) mine[1] = r[1];
+  });
+}
 function applyOps_(ops) {
   var p = props_();
   ops.forEach(function (op) {
@@ -175,6 +186,7 @@ function applyOps_(ops) {
     if (op.t === 'grid') {
       var vk = 'mv:' + op.sheet, last = Math.max(Number(p.getProperty(vk) || 0), seenVer_([op.sheet])[op.sheet] || 0);
       if (op.ver && op.ver < last) return;                       // 比較舊的同步晚到：略過
+      if (op.sheet === SETTINGS_SHEET) keepOwn_(sh, op.grid);
       writeGrid_(sh, op.grid || []);
       if (op.ver) p.setProperty(vk, String(op.ver));
     } else if (op.t === 'rows') {
@@ -194,6 +206,7 @@ function applyOps_(ops) {
         var at = keys.indexOf(String(row[0]));
         var r = at >= 0 ? at + 2 : sh.getLastRow() + 1;
         if (at < 0) keys.push(String(row[0]));
+        tall_(sh, r);
         var rg = sh.getRange(r, 1, 1, H.length);
         rg.setNumberFormats([vals.map(fmtOf_)]);
         rg.setValues([vals]);
@@ -254,6 +267,7 @@ function pushAll_(withLogs) {
 // ---------- 系統設定頁：連接 Cloudflare ----------
 /** 系統管理員：設定 Cloudflare 網址與同步金鑰，送出整份資料，並安裝同步用的觸發。 */
 function connectWorker(o) {
+  guard_('connectWorker');
   o = o || {};
   var url = String(o.url || '').trim().replace(/\/+$/, ''), key = String(o.key || '').trim() || workerConf_().key;
   if (!/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(url)) throw new Error('bad_setting');

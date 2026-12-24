@@ -112,6 +112,7 @@ function checkRev_(given, now, detail) { if (given != null && String(given) !== 
 // ---------- 職位權限頁 ----------
 function permsRev_() { return revOf_(permOverrides_()); }
 function getPerms() {
+  guard_('getPerms');
   var g = grants_(), grant = {}, defaults = {}, count = {};
   staff_().forEach(function (a) { if (a.on && a.id) a.roles.forEach(function (r) { count[r] = (count[r] || 0) + 1; }); });
   var roles = Object.keys(LV);
@@ -128,6 +129,7 @@ function getPerms() {
 }
 /** 儲存：o.grant＝{職位: [權限代號…]}，每個職位送完整清單；沒送的職位不變。o.rev 必填。 */
 function savePerms(o) {
+  guard_('savePerms');
   o = o || {};
   return withLock_(function () {
     MEMO_.settings = null; MEMO_.grants = null;

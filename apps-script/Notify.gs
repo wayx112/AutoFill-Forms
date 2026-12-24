@@ -151,6 +151,7 @@ function syncCalendar_() {
 }
 /** 網頁：系統管理員按「同步日曆」。 */
 function syncCalendar() {
+  guard_('syncCalendar');
   var r = withLock_(syncCalendar_);
   log_('同步日曆', '', JSON.stringify(r));
   return r;
@@ -198,6 +199,7 @@ function syncReviewSheet_() {
   sh.clear();
   sh.getRange(1, 1, 1, REVIEW_HEAD.length).setValues([REVIEW_HEAD]).setFontWeight('bold');
   sh.setFrozenRows(1);
+  tall_(sh, vals.length + 1);
   if (vals.length) sh.getRange(2, 1, vals.length, REVIEW_HEAD.length).setNumberFormat('@').setValues(vals);
   return vals.length;
 }
@@ -253,6 +255,10 @@ function dailyJob() {
 
 /** 安裝（或重裝）每日排程。 */
 function installTriggers() {
+  guard_('installTriggers');
+  return installTriggers_();
+}
+function installTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyJob') ScriptApp.deleteTrigger(t); });
   var h = Math.min(23, Math.max(0, Number(setting_('每日提醒時間')) || 7));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(h).inTimezone('Asia/Taipei').create();
@@ -266,6 +272,8 @@ function installTriggers() {
 
 // ---------- 設定頁 ----------
 function getSettings() {
+  guard_('getSettings');
+  if (CAPTURE_) CAPTURE_.grid[SETTINGS_SHEET] = 1;               // 順便讓網站的設定和 Google 端一致（上次存檔的回應可能沒送到）
   var trig = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dailyJob'; }).length > 0;
   var quota = -1;
   try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
@@ -281,6 +289,7 @@ function settingsRev_() {
 }
 var SETTING_EDITABLE = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
 function saveSettings(o) {
+  guard_('saveSettings');
   o = Object.assign({}, o);
   var rev = o.rev;
   delete o.rev;
@@ -298,7 +307,7 @@ function saveSettings(o) {
     });
   });
   log_('設定', '', JSON.stringify(o));
-  if (o['每日提醒時間'] != null) installTriggers();
+  if (o['每日提醒時間'] != null) installTriggers_();
   return getSettings();
 }
 
@@ -316,6 +325,6 @@ function setup() {
   recTable_();
   table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
   hashPlain_();
-  installTriggers();
+  installTriggers_();
   Logger.log('完成：工作表已建立，每日排程已安裝。');
 }

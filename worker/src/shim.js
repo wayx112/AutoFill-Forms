@@ -407,6 +407,30 @@ function splitRow(sheet, v, idx, noCol) {
   idx.forEach(i => { if (i >= 0 && i < w.length) w[i] = null; });
   return { v: JSON.stringify(w), big: JSON.stringify(big), k2: noCol >= 0 ? String(v[noCol] == null ? '' : v[noCol]) : null };
 }
+/** 「職位權限」只在網站上改，以 D1 的為準：試算表送來的可能是還沒抄過去的舊的。有換掉就回傳 true（試算表要再抄一次）。 */
+export async function keepPerms(db, ops) {
+  let kept = false;
+  for (const op of ops || []) {
+    if (op.sheet !== '設定' || op.t !== 'grid') continue;
+    const is = r => norm((r || [])[0]) === '職位權限', mine = (await gridOf(db, '設定')).find(is), at = op.grid.findIndex(is);
+    if (!mine || at >= 0 && String(op.grid[at][1]) === String(mine[1])) continue;
+    op.grid.splice(at < 0 ? op.grid.length : at, at < 0 ? 0 : 1, mine);
+    kept = true;
+  }
+  return kept;
+}
+/** 上傳範本後 Google 送回整張表單清單，只收那一張表單的那一列：這幾秒別人改的其他表單不能被蓋回去。 */
+async function onlyForm(db, ops, no) {
+  const op = ops.find(x => x.sheet === '表單清單' && x.t === 'grid');
+  if (!op || !no) return false;
+  const cur = await gridOf(db, '表單清單'), H = (cur[0] || []).map(norm), G = (op.grid[0] || []).map(norm), is = r => String((r || [])[0]) === String(no);
+  const row = op.grid.find(is), at = cur.findIndex(is), txt = x => JSON.stringify(x == null ? '' : x);
+  if (!row || at < 1 || G.some(n => n && !H.includes(n))) return false;
+  const diff = cur.length !== op.grid.length || cur.some((r, i) => i && i !== at && G.some((n, j) => n && txt((op.grid[i] || [])[j]) !== txt(r[H.indexOf(n)])));
+  cur[at] = H.map((n, i) => (n && G.includes(n) ? row[G.indexOf(n)] : cur[at][i]));
+  op.grid = cur;
+  return diff;
+}
 /**
  * Google 端做完輸出、上傳後帶回來的變更。它送回整列，但這段時間 D1 可能已經有人存了更新的內容，
  * 所以填寫紀錄只收 Google 端會寫的「輸出檔」，而且只改輸出的那一筆（id）的那一格。
@@ -414,14 +438,8 @@ function splitRow(sheet, v, idx, noCol) {
  */
 export async function applyFromGas(db, ops, id) {
   const again = { rec: [], grid: [] };
-  // 「職位權限」只在網站上改，以 D1 的為準：Google 端存系統設定的那幾秒有人改了權限，不能被蓋回去
-  for (const op of ops) {
-    if (op.sheet !== '設定' || op.t !== 'grid') continue;
-    const is = r => norm((r || [])[0]) === '職位權限', mine = (await gridOf(db, '設定')).find(is), at = op.grid.findIndex(is);
-    if (!mine || at >= 0 && String(op.grid[at][1]) === String(mine[1])) continue;
-    op.grid.splice(at < 0 ? op.grid.length : at, at < 0 ? 0 : 1, mine);
-    again.grid.push('設定');
-  }
+  if (await keepPerms(db, ops)) again.grid.push('設定');
+  if (await onlyForm(db, ops, id && typeof id === 'object' ? id.no : '')) again.grid.push('表單清單');
   await applyOps(db, ops.filter(op => op.sheet !== REC));
   for (const op of ops) {
     if (op.sheet !== REC) continue;
