@@ -711,7 +711,7 @@ function reviewRecord(id, ok, comment, marks, rev) {
       return openRecord({ id: id });
     }
     var checking = r.status === ST.chk;
-    if (canSee_(f) && isReviewer_(f)) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
+    if (canSee_(f) && (isReviewer_(f) || can_('review.check'))) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
     if (checking ? !(canSee_(f) && canCheck_(r)) : !canReview_(f, r)) throw new Error('forbidden');
     checkRecRev_(rev, r);
     if (!checking && r.status !== ST.sub) throw new Error('forbidden');

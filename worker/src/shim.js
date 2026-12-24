@@ -124,7 +124,7 @@ export const pendOf = ch => JSON.stringify({ at: Date.now(), grid: [...ch.grid],
 
 /** 一次呼叫用到的資料。 */
 export class Book {
-  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.again = null; this.miss = { rec: false, big: new Set() }; }
+  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.again = { rec: [], grid: [] }; this.miss = { rec: false, big: new Set() }; }
   /** withRec＝false：填寫紀錄只讀標題列（用不到紀錄的功能，不必每次把全部紀錄讀一遍）。 */
   async load(fullExtra, withRec = true) {
     const db = this.db, full = FULL.concat(withRec ? [REC] : [], fullExtra || []);
@@ -133,7 +133,7 @@ export class Book {
     const [rs, hs, kv] = await db.batch([
       db.prepare(`SELECT sheet, r, v, big IS NOT NULL AS b FROM rows WHERE sheet IN (${q(full)}) ORDER BY sheet, r`).bind(...full),
       db.prepare(`SELECT sheet, r, v FROM rows WHERE sheet IN (${q(heads)}) AND r = 1`).bind(...heads),
-      db.prepare('SELECT k, v FROM kv WHERE exp IS NULL')      // 有到期時間的是登入次數，這裡用不到
+      db.prepare("SELECT k, v FROM kv WHERE exp IS NULL AND k NOT LIKE 'pend%'")      // 登入次數（有到期時間）和待抄清單這裡用不到
     ]);
     full.concat(heads).forEach(n => this.sheets.set(n, new Sheet(n)));
     const rec = this.sheets.get(REC);
@@ -181,14 +181,15 @@ export class Book {
       row.noBig = false;
     });
   }
-  /** 這張表這次除了 col 這一欄，還有沒有改到別的。 */
+  /** 這次除了 name 這張表的 col 欄，還有沒有改到別的。 */
   changedBeyond(name, col) {
-    const sh = this.sheets.get(name);
-    return sh.rows.some(row => {
+    const txt = v => JSON.stringify(v == null ? '' : v);
+    return this.kvSet.size > 0 || [...this.sheets.values()].some(sh => sh.deleted.length > 0 || sh.rows.some((row, r) => {
       if (!row.dirty) return false;
-      const old = row.raw ? JSON.parse(row.raw) : [], txt = v => JSON.stringify(v == null ? '' : v);
-      return row.vals.some((v, i) => txt(enc(v)) !== txt(old[i]) && !sh.rows.some(h => norm(h.vals[i]) === col));
-    });
+      const old = row.raw ? JSON.parse(row.raw) : [], n = Math.max(row.vals.length, old.length);
+      for (let i = 0; i < n; i++) if (txt(enc(row.vals[i])) !== txt(old[i]) && !(r && sh.name === name && norm(sh.rows[0].vals[i]) === col)) return true;
+      return false;
+    }));
   }
   /** 從參數猜這次會用到哪幾列的內容：指定的那一筆（或那一期），加上畫面要帶出來參考的「上一期」。
    *  參數裡的表單可以是序號或網址代號。猜漏了不會錯，只是要多讀一次（見 NeedMore）。 */
@@ -305,17 +306,18 @@ export class Book {
   }
   /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
   async commit() {
-    const db = this.db, st = [], ch = { grid: new Set(), recKeys: new Set(this.again ? [this.again] : []), recDel: [], append: {}, pend: null };
+    const db = this.db, st = [], ch = { grid: new Set(this.again.grid), recKeys: new Set(this.again.rec), recDel: [], append: {}, pend: null };
     for (const sh of this.sheets.values()) {
       const isRec = sh.name === REC, isApp = APPEND.indexOf(sh.name) >= 0;
       sh.rows.forEach(row => {
         if (!row.dirty || !row.vals.some(x => x !== '' && x != null)) return;
+        if (row.vals.some(v => typeof v === 'string' && v.length > 50000)) throw new Error('too_big');      // 試算表一格的上限：存了也抄不過去
         const x = this.rowSql(sh, row);
         if (row.orig) {
           if (isRec && row.orig > 1) {
             if (row.bigDirty) st.push(db.prepare('UPDATE rows SET v = ?, big = ?, k2 = ? WHERE sheet = ? AND r = ?').bind(x.v, x.big, x.k2, sh.name, row.orig));
             else st.push(db.prepare('UPDATE rows SET v = ?, k2 = ? WHERE sheet = ? AND r = ?').bind(x.v, x.k2, sh.name, row.orig));
-          } else st.push(db.prepare('UPDATE rows SET v = ? WHERE sheet = ? AND r = ?').bind(x.v, sh.name, row.orig));
+          } else st.push(db.prepare('UPDATE rows SET v = ?, big = NULL WHERE sheet = ? AND r = ?').bind(x.v, sh.name, row.orig));
         }
         if (isRec && row !== sh.rows[0] && row.vals[0]) ch.recKeys.add(String(row.vals[0]));
         else if (isApp && row !== sh.rows[0]) { if (!row.orig) (ch.append[sh.name] = ch.append[sh.name] || []).push(row.vals.map(enc)); }
@@ -360,15 +362,21 @@ export async function gridOf(db, sheet) {
   res.results.forEach(x => {
     const v = JSON.parse(x.v);
     if (x.r === 1 && sheet === REC) idx = bigAt(v.map(norm));
-    if (x.big) JSON.parse(x.big).forEach((b, i) => { if (idx[i] >= 0) { while (v.length <= idx[i]) v.push(''); v[idx[i]] = b; } });
+    if (x.big && x.r > 1) JSON.parse(x.big).forEach((b, i) => { if (idx[i] >= 0) { while (v.length <= idx[i]) v.push(''); v[idx[i]] = b; } });
     while (grid.length < x.r - 1) grid.push([]);
     grid[x.r - 1] = v.map(y => (y == null ? '' : y));
   });
   return grid;
 }
 /** 網站上的修改 → 要抄回試算表的 ops。 */
+/** 每抄一次就加一的版本（大約是現在的毫秒數）。由 D1 統一發，不同機器的時鐘差一點也不會排錯。 */
+async function nextVer(db) {
+  const r = await db.prepare(`INSERT INTO kv (k, v) VALUES ('mver', CAST(?1 AS INTEGER)) ON CONFLICT (k) DO UPDATE SET
+    v = MAX(CAST(?1 AS INTEGER), CAST(v AS INTEGER) + 1) RETURNING v`).bind(Date.now()).first();
+  return Number(r.v);
+}
 export async function mirrorOps(db, ch) {
-  const ops = [], ver = Date.now();
+  const ops = [], ver = ch.grid.size || ch.recKeys.size || ch.recDel.length ? await nextVer(db) : 0;      // 要在讀資料之前拿
   for (const n of ch.grid) ops.push({ t: 'grid', sheet: n, ver, grid: await gridOf(db, n) });
   if (ch.recKeys.size || ch.recDel.length) {
     const head = await db.prepare('SELECT v FROM rows WHERE sheet = ? AND r = 1').bind(REC).first();
@@ -385,7 +393,7 @@ export async function mirrorOps(db, ch) {
         put.push(v.map(y => (y == null ? '' : y)));
       });
     }
-    ops.push({ t: 'rows', sheet: REC, ver, head: h, put, del: ch.recDel });
+    ops.push({ t: 'rows', sheet: REC, ver, head: h, put, del: ch.recDel.filter(k => !put.some(r => String(r[0]) === k)) });
   }
   // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
   const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
@@ -405,7 +413,15 @@ function splitRow(sheet, v, idx, noCol) {
  * 回傳 true＝那一筆在輸出途中被存過：試算表上的「輸出檔」可能已被那次存檔的抄寫蓋成空白，要再抄一次。
  */
 export async function applyFromGas(db, ops, id) {
-  let changed = false;
+  const again = { rec: [], grid: [] };
+  // 「職位權限」只在網站上改，以 D1 的為準：Google 端存系統設定的那幾秒有人改了權限，不能被蓋回去
+  for (const op of ops) {
+    if (op.sheet !== '設定' || op.t !== 'grid') continue;
+    const is = r => norm((r || [])[0]) === '職位權限', mine = (await gridOf(db, '設定')).find(is), at = op.grid.findIndex(is);
+    if (!mine || at >= 0 && String(op.grid[at][1]) === String(mine[1])) continue;
+    op.grid.splice(at < 0 ? op.grid.length : at, at < 0 ? 0 : 1, mine);
+    again.grid.push('設定');
+  }
   await applyOps(db, ops.filter(op => op.sheet !== REC));
   for (const op of ops) {
     if (op.sheet !== REC) continue;
@@ -422,9 +438,9 @@ export async function applyFromGas(db, ops, id) {
       db.prepare("SELECT v FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind(REC, String(id))]);
     const mine = now.results[0] && JSON.parse(now.results[0].v), txt = x => JSON.stringify(x == null ? '' : x);
     // 內容欄另外存在 big，不比；多抄一次沒有壞處
-    if (mine) changed = names.map(norm).some((n, i) => i !== from && BIG.indexOf(n) < 0 && cols.includes(n) && txt(row[i]) !== txt(mine[cols.indexOf(n)]));
+    if (mine && names.map(norm).some((n, i) => i !== from && BIG.indexOf(n) < 0 && cols.includes(n) && txt(row[i]) !== txt(mine[cols.indexOf(n)]))) again.rec.push(String(id));
   }
-  return changed;
+  return again;
 }
 /** 試算表上的修改（或 Google 端執行的功能改到的內容）→ 寫進 D1。 */
 export async function applyOps(db, ops) {

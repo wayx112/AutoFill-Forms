@@ -39,27 +39,43 @@ async function callGas(env, body) {
   const t = await r.text();
   let x;
   try { x = JSON.parse(t); } catch (e) { throw new Error('gas_bad_reply:' + r.status); }
-  if (x.err) throw Object.assign(new Error(x.err), { detail: x.detail || null });
+  if (x.err) throw Object.assign(new Error(x.err), { detail: x.detail || null, fromGas: true });
   return x;
 }
-/** 背景把網站上的修改抄回 Google 試算表、寄信。失敗不影響網頁（下次修改或整份同步時會補上）。 */
-async function afterCommit(env, db, ch, mails, all) {
-  // 上次沒抄成功的一起補上。別人剛寫、正在抄的（30 秒內）不用搶著抄；all＝全部都要抄完，抄不成就丟錯
-  const list = (await db.prepare("SELECT k, v FROM kv WHERE k = 'pend' OR k LIKE 'pend:%'").all()).results.map(x => ({ k: x.k, p: JSON.parse(x.v) }))
-    .filter(x => all || x.k === ch.pend || !(Date.now() - x.p.at < 30000));
-  list.forEach(({ p }) => { (p.grid || []).forEach(n => ch.grid.add(n)); (p.rec || []).forEach(k => ch.recKeys.add(k)); ch.recDel = [...new Set(ch.recDel.concat(p.del || []))]; });
-  try {
-    const ops = await mirrorOps(db, ch);
-    if (ops.length) await callGas(env, { fn: '_mirror', ops });
-    if (list.length) await db.prepare('DELETE FROM kv WHERE k IN (SELECT value FROM json_each(?))').bind(JSON.stringify(list.map(x => x.k))).run();
-  } catch (e) {
-    console.log('mirror failed', errMsg(e));
-    // at 歸零＝已經失敗，不是還在路上：下一次存檔就一起補
-    if (list.length) await db.prepare("UPDATE kv SET v = json_set(v, '$.at', 0) WHERE k IN (SELECT value FROM json_each(?))").bind(JSON.stringify(list.map(x => x.k))).run();
-    if (all) throw e;
-    // 有記在 D1 的還在，下次（或每 10 分鐘的排程）再試。只有紀錄文字（例如登入失敗）沒抄成功時不用記
-    if (!ch.pend && !list.length && (ch.grid.size || ch.recKeys.size || ch.recDel.length)) await db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('pend:' + crypto.randomUUID(), pendOf(ch)).run();
+/** 背景把網站上的修改抄回 Google 試算表、寄信。失敗不影響網頁：沒抄成功的記在 D1，下次（或每 10 分鐘的排程）再抄。
+ *  need＝Google 端動工前一定要先抄好的是哪些；那些沒抄好就丟錯，不相干的抄不過去不影響。 */
+async function afterCommit(env, db, ch, mails, need) {
+  // 沒有跟著資料一起記下來的，先記再抄
+  if (!ch.pend && (ch.grid.size || ch.recKeys.size || ch.recDel.length)) {
+    ch.pend = 'pend:' + crypto.randomUUID();
+    await db.prepare('INSERT INTO kv (k, v) VALUES (?, ?)').bind(ch.pend, pendOf(ch)).run();
   }
+  const mark = (l, at) => db.prepare("UPDATE kv SET v = json_set(v, '$.at', CAST(? AS INTEGER)) WHERE k IN (SELECT value FROM json_each(?))").bind(at, JSON.stringify(l.map(x => x.k))).run();
+  // 別人剛寫、正在抄的（30 秒內）不用搶著抄；沒抄成功的時間會歸零，下一次就一起補
+  const list = (await db.prepare("SELECT k, v FROM kv WHERE (k = 'pend' OR k LIKE 'pend:%') AND json_valid(v)").all()).results
+    .map(x => ({ k: x.k, p: Object.assign({ at: 0, grid: [], rec: [], del: [] }, JSON.parse(x.v)) })).filter(x => need || x.k === ch.pend || Date.now() - x.p.at >= 30000);
+  if (list.some(x => x.k !== ch.pend)) await mark(list, Date.now());
+  const bad = [];
+  let down = false;
+  const send = async (l, append) => {
+    if (down) return void bad.push(...l);
+    const all = k => l.flatMap(x => x.p[k]);
+    try {
+      const ops = await mirrorOps(db, { grid: new Set(all('grid')), recKeys: new Set(all('rec')), recDel: [...new Set(all('del'))], append });
+      if (ops.length) await callGas(env, { fn: '_mirror', ops });
+      if (l.length) await db.prepare('DELETE FROM kv WHERE k IN (SELECT value FROM json_each(?))').bind(JSON.stringify(l.map(x => x.k))).run();
+    } catch (e) {
+      console.log('mirror failed', errMsg(e));
+      down = !e.fromGas || /lock/i.test(errMsg(e));                // Google 連不上或正在忙：不用再試別的
+      if (down || l.length < 2) return void bad.push(...l);
+      const m = l.length >> 1;                                      // 其中有抄不過去的：對半分開再抄，不能拖累其他的
+      await send(l.slice(0, m), {});
+      await send(l.slice(m), append);
+    }
+  };
+  await send(list, ch.append);
+  if (bad.length) await mark(bad, 0);
+  if (need && (down || bad.some(x => need(x.p)))) throw new Error('gas_bad_reply');
   if (mails.length) { try { await callGas(env, { fn: '_mail', mails }); } catch (e) { console.log('mail failed', errMsg(e)); } }
 }
 
@@ -126,7 +142,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   await open(!NO_REC.has(fn), []);
   if (!book.sheets.get('員工').exists()) return passThrough(env, ctx, q, h);
   args = gas.argsOf(fn, q);
-  let res, err = null, viaGas = false, again = false;
+  let res, err = null, viaGas = false;
   if (gas.isPublic(fn)) {
     args[0] = cleanId(args[0]);
     if (!use.counted) {                                           // 因 STALE 重做時不重複計次
@@ -142,10 +158,11 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     viaGas = true;
     const s = await run(() => gas.authorize(q.tok, fn));
     // 呼叫 GAS 前先把還沒抄回試算表的 D1 變更抄完（例如剛存的內容），不然會輸出舊的，或把剛改的設定蓋回去
-    await afterCommit(env, env.DB, NO_CHANGE(), [], true);
+    const id = String(args[0]), form = p => p.grid.includes('表單清單');
+    await afterCommit(env, env.DB, NO_CHANGE(), [], { exportRecord: p => form(p) || p.rec.includes(id), exportMonth: p => form(p) || p.rec.length || p.del.length,
+      connectWorker: () => true }[fn] || (p => p.grid.length));       // connectWorker 會用試算表整份蓋掉 D1：一筆都不能漏
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
-    if (x.ops && x.ops.length) again = await applyFromGas(env.DB, x.ops, args[0]);
-    if (again) book.again = String(args[0]);
+    if (x.ops && x.ops.length) book.again = await applyFromGas(env.DB, x.ops, args[0]);
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
 
@@ -153,7 +170,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
   // 登入成功只差「最後登入」時間：同一個帳號同時登入時不用重做，也不能因此登不進去
   try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || (fn === 'login' && !err && !book.changedBeyond('員工', '最後登入'))))) throw e; }
-  if (again) ch.recKeys.add(String(args[0]));                      // 上面沒寫成時也要再抄
+  if (!ch.pend) { book.again.rec.forEach(k => ch.recKeys.add(k)); book.again.grid.forEach(n => ch.grid.add(n)); }      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
   if (use.counted) await clearTry(env.DB, args[0]);

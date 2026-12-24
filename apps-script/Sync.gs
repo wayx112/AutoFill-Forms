@@ -146,12 +146,34 @@ function writeGrid_(sh, grid) {
   rg.setNumberFormats(grid.map(function (r) { return r.map(fmtOf_); }));
   rg.setValues(grid);
 }
+/** 最近抄過的版本（每一筆紀錄、每一張表）：比較舊的晚到就略過。快取用不了時照樣抄，不能因此卡住。 */
+function seenVer_(ids) {
+  var out = {};
+  try {
+    var c = CacheService.getScriptCache();
+    for (var i = 0; i < ids.length; i += 100) {
+      var got = c.getAll(ids.slice(i, i + 100).map(function (k) { return 'mr_' + k; }));
+      Object.keys(got).forEach(function (k) { out[k.slice(3)] = Number(got[k]) || 0; });
+    }
+  } catch (e) {}
+  return out;
+}
+function saveVer_(ids, ver) {
+  try {
+    var c = CacheService.getScriptCache();
+    for (var i = 0; i < ids.length; i += 100) {
+      var o = {};
+      ids.slice(i, i + 100).forEach(function (k) { o['mr_' + k] = String(ver); });
+      c.putAll(o, 3600);
+    }
+  } catch (e) {}
+}
 function applyOps_(ops) {
   var p = props_();
   ops.forEach(function (op) {
     var sh = sheetFor_(op.sheet);
     if (op.t === 'grid') {
-      var vk = 'mv:' + op.sheet, last = Number(p.getProperty(vk) || 0);
+      var vk = 'mv:' + op.sheet, last = Math.max(Number(p.getProperty(vk) || 0), seenVer_([op.sheet])[op.sheet] || 0);
       if (op.ver && op.ver < last) return;                       // 比較舊的同步晚到：略過
       writeGrid_(sh, op.grid || []);
       if (op.ver) p.setProperty(vk, String(op.ver));
@@ -163,12 +185,11 @@ function applyOps_(ops) {
       if (!H.filter(String).length) { H = head.slice(); widen_(sh, H.length); sh.getRange(1, 1, 1, H.length).setValues([H]); }
       else if (add.length) { widen_(sh, H.length + add.length); sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
       var n = sh.getLastRow(), keys = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
-      // 每一筆記住抄過的最新版本：比較舊的晚到就略過，剛存的不會變回舊的，刪掉的也不會再出現
-      var cache = CacheService.getScriptCache(), mk = function (id) { return 'mr_' + id; }, all = (op.put || []).map(function (r) { return String(r[0]); }).concat((op.del || []).map(String));
-      var seen = op.ver && all.length ? cache.getAll(all.map(mk)) : {}, now = {};
-      if (op.ver) all.forEach(function (id) { if (!(op.ver < Number(seen[mk(id)] || 0))) now[mk(id)] = String(op.ver); });
+      // 剛存的不會變回舊的，刪掉的也不會再出現
+      var all = (op.put || []).map(function (r) { return String(r[0]); }).concat((op.del || []).map(String), op.sheet), seen = op.ver ? seenVer_(all) : {};
+      var late = function (id) { return op.ver < (seen[id] || 0); };
       (op.put || []).forEach(function (row) {
-        if (op.ver && !now[mk(String(row[0]))]) return;
+        if (late(String(row[0]))) return;
         var vals = H.map(function (h) { var i = head.indexOf(h); return i < 0 ? '' : dec_(row[i]); });
         var at = keys.indexOf(String(row[0]));
         var r = at >= 0 ? at + 2 : sh.getLastRow() + 1;
@@ -177,9 +198,9 @@ function applyOps_(ops) {
         rg.setNumberFormats([vals.map(fmtOf_)]);
         rg.setValues([vals]);
       });
-      (op.del || []).map(function (k) { return keys.indexOf(String(k)); }).filter(function (i) { return i >= 0; })
+      (op.del || []).filter(function (k) { return !late(String(k)); }).map(function (k) { return keys.indexOf(String(k)); }).filter(function (i) { return i >= 0; })
         .sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); keys.splice(i, 1); });
-      if (Object.keys(now).length) cache.putAll(now, 3600);
+      if (op.ver) saveVer_(all.filter(function (id) { return !late(id); }), op.ver);              // 只會往上加，晚到的不能把版本拉回去
     } else if (op.t === 'append') {
       (op.rows || []).forEach(function (r) { sh.appendRow(r.map(dec_)); });
     }
