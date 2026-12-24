@@ -176,9 +176,10 @@ for (const [name, head] of [['還沒有填寫紀錄表', null], ['標題的「�
 test('Worker：輸出時剛好有人存檔或刪除，剛存的內容和狀態不會變回舊的，刪掉的不會回來', { skip: !DatabaseSync }, async t => {
   const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
   Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
-  let during = null, stale = null;
+  let during = null, stale = null, sent = [];
   t.mock.method(globalThis, 'fetch', async (url, o) => {
-    if (JSON.parse(o.body).fn !== '_call') return new Response('{"ok":true}');
+    const q = JSON.parse(o.body);
+    if (q.fn !== '_call') { sent.push(...(q.ops || [])); return new Response('{"ok":true}'); }
     await during();                                // Google 還在產生檔案時，別人的動作先完成
     return new Response(JSON.stringify({ res: { files: [] }, ops: [stale.op(), { t: 'append', sheet: '修改紀錄', rows: [['t', '輸出']] }] }));
   });
@@ -192,8 +193,11 @@ test('Worker：輸出時剛好有人存檔或刪除，剛存的內容和狀態�
   const link = async () => JSON.parse((await recs())[1].v)[head.indexOf('輸出檔')];
   stale = { op: () => ({ t: 'rows', sheet: '填寫紀錄', head, put: [row], del: [] }) };
   const v2 = Object.assign({}, data, { time: '08:10', date: label, result: '全部正常' });
-  during = () => call('saveRecord', { id, data: v2, action: 'submit' });
+  during = async () => { await call('saveRecord', { id, data: v2, action: 'submit' }); await settle(); sent = []; };
   await call('exportRecord', id, 'pdf');
+  await settle();
+  const again = sent.filter(x => x.sheet === '填寫紀錄' && x.t === 'rows').pop();      // 途中那次存檔抄過去時還沒有輸出檔，要再抄一次
+  assert.strictEqual(again.put[0][again.head.indexOf('輸出檔')], 'https://file');
   const now = await call('openRecord', { id });
   assert.strictEqual(now.data.time, '08:10');
   assert.strictEqual(now.rec.status, '送審');

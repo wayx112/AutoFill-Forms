@@ -127,7 +127,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   await open(!NO_REC.has(fn), []);
   if (!book.sheets.get('員工').exists()) return passThrough(env, ctx, q, h);
   args = gas.argsOf(fn, q);
-  let res, err = null, viaGas = false;
+  let res, err = null, viaGas = false, again = false;
   if (gas.isPublic(fn)) {
     args[0] = cleanId(args[0]);
     if (!use.counted) {                                           // 因 STALE 重做時不重複計次
@@ -145,7 +145,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
     if (book.kv.get('pend')) await afterCommit(env, env.DB, NO_CHANGE(), []);
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
-    if (x.ops && x.ops.length) await applyFromGas(env.DB, x.ops, args[0]);
+    if (x.ops && x.ops.length) again = await applyFromGas(env.DB, x.ops, args[0]);
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
 
@@ -153,6 +153,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
   // 登入成功只差「最後登入」時間：同一個帳號同時登入時不用重做，也不能因此登不進去
   try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || (fn === 'login' && !err)))) throw e; }
+  if (again) ch.recKeys.add(String(args[0]));
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
   if (use.counted) await clearTry(env.DB, args[0]);

@@ -386,8 +386,10 @@ function splitRow(sheet, v, idx, noCol) {
 /**
  * Google 端做完輸出、上傳後帶回來的變更。它送回整列，但這段時間 D1 可能已經有人存了更新的內容，
  * 所以填寫紀錄只收 Google 端會寫的「輸出檔」，而且只改輸出的那一筆（id）的那一格。
+ * 回傳 true＝那一筆在輸出途中被存過：試算表上的「輸出檔」可能已被那次存檔的抄寫蓋成空白，要再抄一次。
  */
 export async function applyFromGas(db, ops, id) {
+  let changed = false;
   await applyOps(db, ops.filter(op => op.sheet !== REC));
   for (const op of ops) {
     if (op.sheet !== REC) continue;
@@ -396,12 +398,17 @@ export async function applyFromGas(db, ops, id) {
     const from = (names || []).map(norm).indexOf('輸出檔');
     if (from < 0) continue;
     const head = await db.prepare('SELECT v FROM rows WHERE sheet = ? AND r = 1').bind(REC).first();
-    const to = head ? JSON.parse(head.v).map(norm).indexOf('輸出檔') : -1;
-    if (to < 0) continue;
-    const st = (put || []).filter(row => row[from] && String(row[0]) === String(id)).map(row => db.prepare("UPDATE rows SET v = json_set(v, ?, ?) WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?")
-      .bind('$[' + to + ']', String(row[from]), REC, String(row[0])));
-    if (st.length) await db.batch(st);
+    const cols = head ? JSON.parse(head.v).map(norm) : [], to = cols.indexOf('輸出檔');
+    const row = (put || []).find(x => x[from] && String(x[0]) === String(id));
+    if (to < 0 || !row) continue;
+    const [, now] = await db.batch([
+      db.prepare("UPDATE rows SET v = json_set(v, ?, ?) WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind('$[' + to + ']', String(row[from]), REC, String(id)),
+      db.prepare("SELECT v FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind(REC, String(id))]);
+    const mine = now.results[0] && JSON.parse(now.results[0].v), txt = x => JSON.stringify(x == null ? '' : x);
+    // 內容欄另外存在 big，不比；多抄一次沒有壞處
+    if (mine) changed = names.map(norm).some((n, i) => i !== from && BIG.indexOf(n) < 0 && cols.includes(n) && txt(row[i]) !== txt(mine[cols.indexOf(n)]));
   }
+  return changed;
 }
 /** 試算表上的修改（或 Google 端執行的功能改到的內容）→ 寫進 D1。 */
 export async function applyOps(db, ops) {
