@@ -711,7 +711,8 @@ function reviewRecord(id, ok, comment, marks, rev) {
       return openRecord({ id: id });
     }
     var checking = r.status === ST.chk;
-    if (checking ? !canCheck_(r) : !canReview_(f, r)) throw new Error('forbidden');
+    if (canSee_(f) && isReviewer_(f)) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
+    if (checking ? !(canSee_(f) && canCheck_(r)) : !canReview_(f, r)) throw new Error('forbidden');
     checkRecRev_(rev, r);
     if (!checking && r.status !== ST.sub) throw new Error('forbidden');
     if (!ok) { loadBig_(r); try { JSON.parse(r._json || '{}'); } catch (e) { throw new Error('broken_rec'); } }   // 退回會重寫內容，不能把讀不出來的蓋成空的
@@ -772,7 +773,7 @@ function reviewList_() {
   var byNo = {};
   forms_().forEach(function (x) { if (!byNo[x.no]) byNo[x.no] = x; });
   return recRows_().filter(function (r) {
-    if (r.status === ST.chk) return canCheck_(r);
+    if (r.status === ST.chk) return canCheck_(r) && !!byNo[r.no] && canSee_(byNo[r.no]);     // 看不到的表單不列，點了也打不開
     if (r.status !== ST.sub) return false;
     var f = byNo[r.no];
     return f && canReview_(f, r);

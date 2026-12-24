@@ -58,7 +58,7 @@ function syncPost_(q) {
     return { ok: true };
   }
   if (q.fn === '_call') {
-    if (!GAS_ONLY[q.name]) throw new Error('bad_fn');
+    if (!own_(GAS_ONLY, q.name)) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));
     if (!a || !a.on || !a.level) throw new Error('need_login');
     SESSION_ = sessionOf_(a);
@@ -163,7 +163,12 @@ function applyOps_(ops) {
       if (!H.filter(String).length) { H = head.slice(); widen_(sh, H.length); sh.getRange(1, 1, 1, H.length).setValues([H]); }
       else if (add.length) { widen_(sh, H.length + add.length); sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
       var n = sh.getLastRow(), keys = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+      // 每一筆記住抄過的最新版本：比較舊的晚到就略過，剛存的不會變回舊的，刪掉的也不會再出現
+      var cache = CacheService.getScriptCache(), mk = function (id) { return 'mr_' + id; }, all = (op.put || []).map(function (r) { return String(r[0]); }).concat((op.del || []).map(String));
+      var seen = op.ver && all.length ? cache.getAll(all.map(mk)) : {}, now = {};
+      if (op.ver) all.forEach(function (id) { if (!(op.ver < Number(seen[mk(id)] || 0))) now[mk(id)] = String(op.ver); });
       (op.put || []).forEach(function (row) {
+        if (op.ver && !now[mk(String(row[0]))]) return;
         var vals = H.map(function (h) { var i = head.indexOf(h); return i < 0 ? '' : dec_(row[i]); });
         var at = keys.indexOf(String(row[0]));
         var r = at >= 0 ? at + 2 : sh.getLastRow() + 1;
@@ -174,6 +179,7 @@ function applyOps_(ops) {
       });
       (op.del || []).map(function (k) { return keys.indexOf(String(k)); }).filter(function (i) { return i >= 0; })
         .sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); keys.splice(i, 1); });
+      if (Object.keys(now).length) cache.putAll(now, 3600);
     } else if (op.t === 'append') {
       (op.rows || []).forEach(function (r) { sh.appendRow(r.map(dec_)); });
     }

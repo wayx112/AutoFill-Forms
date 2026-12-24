@@ -119,10 +119,10 @@ test('Worker：抄到試算表失敗時，登入失敗不會把待補清單蓋�
   const { post, env, settle } = await startWorker();
   await post('login', ['admin', 'nope']);                    // 第一次會補標題欄，那些要記
   await settle();
-  await env.DB.prepare("DELETE FROM kv WHERE k = 'pend'").run();
+  await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'pend%'").run();
   await post('login', ['admin', 'nope']);
   await settle();
-  assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k = 'pend'").first(), null);
+  assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'pend%'").first(), null);
 });
 
 /** 把 Worker 接到模擬的 Google 端（tests/harness.js）；回傳 Google 端與記下的呼叫。 */
@@ -342,7 +342,7 @@ test('Worker：少了某個內容欄名時，其他欄不會錯位；只缺「�
   await put();
   await setHead(H.map(h => (h === '內容4' ? '' : h)));                    // 有人在試算表刪掉一個用不到的欄名
   let o = await read();
-  assert.deepStrictEqual([o['內容3'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a3', undefined, 'b1', 'b4']);
+  assert.deepStrictEqual([o['內容3'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a3', 'a4', 'b1', 'b4'], '欄名補回來，內容也讀得到');
   assert.deepStrictEqual((await gridOf(env.DB, '填寫紀錄'))[1].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
   const ops = await mirrorOps(env.DB, { grid: new Set(), recKeys: new Set(['x1']), recDel: [], append: {} });
   assert.deepStrictEqual(ops[0].put[0].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
@@ -484,4 +484,59 @@ test('Worker：用到沒先載入的資料時會記下來補讀，不會當成�
   await env.DB.prepare("UPDATE rows SET r = r - 1 WHERE sheet = '填寫紀錄' AND r > 2").bind().run();
   await g.loadBig([3]);
   assert.ok(g.missing().rec);
+});
+
+test('Worker：只有一筆紀錄、內容欄右邊還有別的欄時，首頁和總覽照樣打得開', { skip: !DatabaseSync }, async () => {
+  const { call } = await withDaily(1, true);
+  for (const [fn, ...a] of [['boot'], ['myTodo'], ['overview'], ['openForm', '211'], ['reviewQueue']]) await call(fn, ...a);
+});
+
+test('Worker：剛存完就輸出，會先等內容抄到 Google；抄不過去就不輸出舊的', { skip: !DatabaseSync }, async t => {
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  const seen = []; let slow = null, down = false;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body); seen.push(q);
+    if (down) throw new Error('down');
+    if (q.fn === '_mirror' && slow) { const w = slow; slow = null; await w; }
+    return new Response(q.fn === '_call' ? '{"res":[],"ops":[]}' : '{"ok":true}');
+  });
+  const pend = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k LIKE 'pend%'").first()).n;
+  const { res: { rec: { label } } } = await post('openRecord', { no: '211', cycle: '每日' }, tok);
+  await settle(); seen.length = 0;
+  let free; slow = new Promise(r => { free = r; });                       // 第一次抄寫卡在路上
+  const { res: { rec: { id } } } = await post('saveRecord', { no: '211', cycle: '每日', label, data: FIRE, action: 'draft' }, tok);
+  assert.ok(!(await post('exportRecord', { id, fmt: 'PDF' }, tok)).err);
+  const at = seen.findIndex(q => q.fn === '_call'), before = seen.slice(0, at).filter(q => q.fn === '_mirror').pop();
+  assert.ok(before.ops.some(x => x.sheet === '填寫紀錄' && x.ver && x.put.some(r => r[0] === id)), '輸出前先抄過去');
+  free(); await settle();
+  assert.strictEqual(await pend(), 0);
+  down = true;
+  await post('saveRecord', { id, data: FIRE, action: 'draft' }, tok); await settle();
+  assert.strictEqual(await pend(), 1, '沒抄成功的還記著'); seen.length = 0;
+  assert.ok((await post('exportRecord', { id, fmt: 'PDF' }, tok)).err);
+  assert.ok(!seen.some(q => q.fn === '_call'));
+  down = false;
+  assert.ok(!(await post('exportRecord', { id, fmt: 'PDF' }, tok)).err); await settle();
+  assert.strictEqual(await pend(), 0);
+});
+
+test('抄到試算表：比較舊的晚到會略過，刪掉的紀錄不會再出現', () => {
+  const gas = load({}), head = ['紀錄ID', '狀態'], send = (ver, put, del) => gas.ctx.applyOps_([{ t: 'rows', sheet: '填寫紀錄', ver, head, put, del: del || [] }]);
+  const now = () => gas.sheets['填寫紀錄'].d.slice(1).map(r => r[0] + r[gas.sheets['填寫紀錄'].d[0].indexOf('狀態')]);
+  send(200, [['a', '送審'], ['b', '草稿']]);
+  send(100, [['a', '草稿']]);
+  assert.deepStrictEqual(now(), ['a送審', 'b草稿']);
+  send(300, [], ['b']); send(250, [['b', '草稿'], ['c', '草稿']]);
+  assert.deepStrictEqual(now(), ['a送審', 'c草稿']);
+  send(undefined, [['a', '核可']]);                                         // 舊版 Worker 沒有送版本
+  assert.deepStrictEqual(now(), ['a核可', 'c草稿']);
+});
+
+test('Worker：密碼還是明碼的帳號同時登入，每一張登入憑證都能用', { skip: !DatabaseSync }, async () => {
+  const { post, settle } = await startWorker();
+  const r = await Promise.all([1, 2, 3].map(() => post('login', ['admin', 'pass1234'])));
+  await settle();
+  for (const x of r) assert.ok(!x.err && !(await post('boot', [], x.res.token)).err, JSON.stringify(x).slice(0, 80));
 });

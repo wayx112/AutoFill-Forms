@@ -3,7 +3,7 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, applyFromGas, mirrorOps, STALE } from './shim.js';
+import { Book, applyOps, applyFromGas, mirrorOps, pendOf, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
@@ -43,24 +43,22 @@ async function callGas(env, body) {
   return x;
 }
 /** 背景把網站上的修改抄回 Google 試算表、寄信。失敗不影響網頁（下次修改或整份同步時會補上）。 */
-async function afterCommit(env, db, ch, mails) {
-  // 上次沒抄成功的一起補上；這次也失敗就記下來，下次（或每 10 分鐘的排程）再試
-  let pend = null;
-  try { const p = await db.prepare("SELECT v FROM kv WHERE k = 'pend'").first(); pend = p ? JSON.parse(p.v) : null; } catch (e) {}
-  if (pend) {
-    (pend.grid || []).forEach(n => ch.grid.add(n));
-    (pend.rec || []).forEach(k => ch.recKeys.add(k));
-    ch.recDel = ch.recDel.concat(pend.del || []);
-  }
+async function afterCommit(env, db, ch, mails, all) {
+  // 上次沒抄成功的一起補上。別人剛寫、正在抄的（30 秒內）不用搶著抄；all＝全部都要抄完，抄不成就丟錯
+  const list = (await db.prepare("SELECT k, v FROM kv WHERE k = 'pend' OR k LIKE 'pend:%'").all()).results.map(x => ({ k: x.k, p: JSON.parse(x.v) }))
+    .filter(x => all || x.k === ch.pend || !(Date.now() - x.p.at < 30000));
+  list.forEach(({ p }) => { (p.grid || []).forEach(n => ch.grid.add(n)); (p.rec || []).forEach(k => ch.recKeys.add(k)); ch.recDel = [...new Set(ch.recDel.concat(p.del || []))]; });
   try {
     const ops = await mirrorOps(db, ch);
     if (ops.length) await callGas(env, { fn: '_mirror', ops });
-    if (pend) await db.prepare("DELETE FROM kv WHERE k = 'pend'").run();
+    if (list.length) await db.prepare('DELETE FROM kv WHERE k IN (SELECT value FROM json_each(?))').bind(JSON.stringify(list.map(x => x.k))).run();
   } catch (e) {
     console.log('mirror failed', errMsg(e));
-    const p = { grid: [...ch.grid], rec: [...ch.recKeys], del: ch.recDel };
-    // 只有紀錄文字（例如登入失敗）沒抄成功時不用記，也不能把別人剛記下的蓋成空的
-    if (p.grid.length || p.rec.length || p.del.length) await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('pend', ?)").bind(JSON.stringify(p)).run();
+    // at 歸零＝已經失敗，不是還在路上：下一次存檔就一起補
+    if (list.length) await db.prepare("UPDATE kv SET v = json_set(v, '$.at', 0) WHERE k IN (SELECT value FROM json_each(?))").bind(JSON.stringify(list.map(x => x.k))).run();
+    if (all) throw e;
+    // 有記在 D1 的還在，下次（或每 10 分鐘的排程）再試。只有紀錄文字（例如登入失敗）沒抄成功時不用記
+    if (!ch.pend && !list.length && (ch.grid.size || ch.recKeys.size || ch.recDel.length)) await db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('pend:' + crypto.randomUUID(), pendOf(ch)).run();
   }
   if (mails.length) { try { await callGas(env, { fn: '_mail', mails }); } catch (e) { console.log('mail failed', errMsg(e)); } }
 }
@@ -109,7 +107,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec);
     gas = makeGas(book.globals(env));
     use.fail = gas.fail;
-    if (BIG_FNS.has(fn)) await book.loadBig(book.guess(gas.argsOf(fn, q), gas).concat(big));
+    const want = (BIG_FNS.has(fn) ? book.guess(gas.argsOf(fn, q), gas) : []).concat(big);
+    if (want.length) await book.loadBig(want);
   };
   // 執行後端程式。用到沒先載入的資料就補讀、從頭再跑一次：這時還沒有寫進資料庫，不會重複存檔。
   const run = async work => {
@@ -142,18 +141,19 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   } else if (GAS_FNS.has(fn) || (fn === 'saveFormConfig' && args[0] && args[0].tpl)) {
     viaGas = true;
     const s = await run(() => gas.authorize(q.tok, fn));
-    // 呼叫 GAS 前先補送尚未抄回試算表的 D1 變更（例如剛新增的表單項次），避免 GAS 讀不到最新資料
-    if (book.kv.get('pend')) await afterCommit(env, env.DB, NO_CHANGE(), []);
+    // 呼叫 GAS 前先把還沒抄回試算表的 D1 變更抄完（例如剛存的內容），不然會輸出舊的，或把剛改的設定蓋回去
+    await afterCommit(env, env.DB, NO_CHANGE(), [], true);
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
     if (x.ops && x.ops.length) again = await applyFromGas(env.DB, x.ops, args[0]);
+    if (again) book.again = String(args[0]);
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
 
   let ch = NO_CHANGE();
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
   // 登入成功只差「最後登入」時間：同一個帳號同時登入時不用重做，也不能因此登不進去
-  try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || (fn === 'login' && !err)))) throw e; }
-  if (again) ch.recKeys.add(String(args[0]));
+  try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || (fn === 'login' && !err && !book.changedBeyond('員工', '最後登入'))))) throw e; }
+  if (again) ch.recKeys.add(String(args[0]));                      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
   if (use.counted) await clearTry(env.DB, args[0]);

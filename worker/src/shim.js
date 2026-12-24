@@ -91,7 +91,7 @@ export class Sheet {
     while (row.vals.length < c) row.vals.push('');
     row.vals[c - 1] = typeof v === 'string' && v[0] === "'" ? v.slice(1) : v;
     row.dirty = true;
-    if (r === 1) this.big_ = null;
+    if (r === 1) { this.big_ = null; return; }                           // 標題列的「內容」只是欄名，不是內容
     if (this.bigIdx().indexOf(c - 1) < 0) return;
     row.bigDirty = true;
     if (row.noBig && (row.bigSet = row.bigSet || new Set()).add(c - 1).size === this.bigIdx().filter(i => i >= 0).length) row.noBig = false;     // 內容欄全部重寫了，不用再讀舊的
@@ -113,16 +113,18 @@ export class Sheet {
     this.need();
     const row = this.rows[r - 1];
     if (!row) return;
-    if (row.orig) this.deleted.push({ orig: row.orig, raw: row.raw, key: String(row.vals[0] == null ? '' : row.vals[0]) });
+    if (row.orig) this.deleted.push({ orig: row.orig, raw: row.raw, rawBig: row.rawBig, key: String(row.vals[0] == null ? '' : row.vals[0]) });
     this.rows.splice(r - 1, 1);
   }
   setFrozenRows() {}
   exists() { return this.rows.length > 0; }
 }
 
+export const pendOf = ch => JSON.stringify({ at: Date.now(), grid: [...ch.grid], rec: [...ch.recKeys], del: ch.recDel });
+
 /** 一次呼叫用到的資料。 */
 export class Book {
-  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.miss = { rec: false, big: new Set() }; }
+  constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.again = null; this.miss = { rec: false, big: new Set() }; }
   /** withRec＝false：填寫紀錄只讀標題列（用不到紀錄的功能，不必每次把全部紀錄讀一遍）。 */
   async load(fullExtra, withRec = true) {
     const db = this.db, full = FULL.concat(withRec ? [REC] : [], fullExtra || []);
@@ -141,12 +143,12 @@ export class Book {
       const sh = this.sheets.get(x.sheet);
       while (sh.rows.length < x.r - 1) sh.rows.push(new Row(null, []));       // 中間空列
       const row = sh.rows[x.r - 1] = new Row(x.r, parseRow(x.v), x.v);
-      row.noBig = !!x.b;
+      row.noBig = !!x.b && x.r > 1;
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
     // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
-    if (withRec && rec.rows[0] && !rec.bigIdx().slice(0, 4).some(i => i >= 0)) {
+    if (withRec && rec.rows[0] && [0, 1, 2, 3].some(i => !(rec.bigIdx()[i] >= 0))) {
       rec.repaired = true;
       const at = rec.bigIdx();
       BIG.forEach((b, i) => { if (!(at[i] >= 0)) rec.set(1, rec.getLastColumn() + 1, b); });
@@ -177,6 +179,15 @@ export class Book {
       row.rawBig = x.big;
       JSON.parse(x.big || '[]').forEach((v, i) => { if (idx[i] >= 0) { while (row.vals.length <= idx[i]) row.vals.push(''); row.vals[idx[i]] = dec(v); } });
       row.noBig = false;
+    });
+  }
+  /** 這張表這次除了 col 這一欄，還有沒有改到別的。 */
+  changedBeyond(name, col) {
+    const sh = this.sheets.get(name);
+    return sh.rows.some(row => {
+      if (!row.dirty) return false;
+      const old = row.raw ? JSON.parse(row.raw) : [], txt = v => JSON.stringify(v == null ? '' : v);
+      return row.vals.some((v, i) => txt(enc(v)) !== txt(old[i]) && !sh.rows.some(h => norm(h.vals[i]) === col));
     });
   }
   /** 從參數猜這次會用到哪幾列的內容：指定的那一筆（或那一期），加上畫面要帶出來參考的「上一期」。
@@ -278,7 +289,7 @@ export class Book {
     const db = this.db, old = [], max = [];
     for (const sh of this.sheets.values()) {
       if (APPEND.indexOf(sh.name) >= 0) continue;                 // 只附加的紀錄表：同時寫也不會互蓋
-      sh.deleted.forEach(d => old.push([sh.name, d.orig, d.raw]));
+      sh.deleted.forEach(d => old.push([sh.name, d.orig, d.raw, d.rawBig || null]));
       let added = false;
       sh.rows.forEach(row => {
         if (!row.dirty) return;
@@ -294,7 +305,7 @@ export class Book {
   }
   /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
   async commit() {
-    const db = this.db, st = [], ch = { grid: new Set(), recKeys: new Set(), recDel: [], append: {} };
+    const db = this.db, st = [], ch = { grid: new Set(), recKeys: new Set(this.again ? [this.again] : []), recDel: [], append: {}, pend: null };
     for (const sh of this.sheets.values()) {
       const isRec = sh.name === REC, isApp = APPEND.indexOf(sh.name) >= 0;
       sh.rows.forEach(row => {
@@ -327,6 +338,11 @@ export class Book {
     for (const [k, v] of this.kvSet) {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
       else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
+    }
+    // 還沒抄到試算表的先記著（抄成功才刪）：Google 端動工前會先補抄，不會用到舊的
+    if (ch.grid.size || ch.recKeys.size || ch.recDel.length) {
+      ch.pend = 'pend:' + randomUUID();
+      st.push(db.prepare('INSERT INTO kv (k, v) VALUES (?, ?)').bind(ch.pend, pendOf(ch)));
     }
     if (st.length) {
       try { await db.batch(this.guards().concat(st)); }
@@ -369,7 +385,7 @@ export async function mirrorOps(db, ch) {
         put.push(v.map(y => (y == null ? '' : y)));
       });
     }
-    ops.push({ t: 'rows', sheet: REC, head: h, put, del: ch.recDel });
+    ops.push({ t: 'rows', sheet: REC, ver, head: h, put, del: ch.recDel });
   }
   // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
   const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
