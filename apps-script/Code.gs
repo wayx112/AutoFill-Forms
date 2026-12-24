@@ -98,13 +98,15 @@ function rows_(t, lazyCols) {
     if (first > 1 && cut.every(function (c) { return c >= first; }) && t.head.slice(first - 1).every(function (h) { return !h || lazyCols.indexOf(h) >= 0; })) {
       w = first - 1; t.lazy = lazyCols;
     }
+    // 在 Cloudflare 上整張表一起讀時本來就沒有內容欄（shim.js 只先讀用得到的那幾列），欄位不在最右邊也一樣要用時再讀
+    if (first > 0 && cache_().off) t.lazy = lazyCols;
     data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, w).getValues();
-    if (w < t.w) data = data.map(function (r) { return r.concat(new Array(t.w - w)); });
     if (CACHE_ON_) cachePutGrid_(t.name, [t.head].concat(data));
   }
+  var H = t.head, m = H.length;
   return data.map(function (r, i) {
     var o = { _row: i + 2 };
-    t.head.forEach(function (h, j) { if (h) o[h] = r[j] instanceof Date ? r[j] : (r[j] == null ? '' : r[j]); });
+    for (var j = 0; j < m; j++) { var h = H[j], v = r[j]; if (h) o[h] = v == null ? '' : v; }
     return o;
   });
 }
@@ -151,7 +153,7 @@ function cacheGrid_(name) {
   } catch (e) { return null; }
 }
 function cachePutGrid_(name, g) {
-  if (!CACHE_ON_ || CACHE_SKIP[name]) return;
+  if (!CACHE_ON_ || CACHE_SKIP[name] || cache_().off) return;     // off：在 Cloudflare 上不用快取，不必把整張表轉成文字
   try {
     var lazy = CACHE_LAZY[name], drop = lazy ? lazy.map(function (h) { return g[0].indexOf(h); }).filter(function (i) { return i >= 0; }) : [];
     var s = JSON.stringify(g.map(function (r, ri) {
