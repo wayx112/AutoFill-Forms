@@ -44,13 +44,18 @@
 [data-skin=glass][data-theme=dark] :is(.menu, .ask, .dd-menu) { -webkit-backdrop-filter: blur(14px) saturate(1.6) brightness(.6); backdrop-filter: blur(14px) saturate(1.6) brightness(.6); }
 
 /* 手機底部選單：離開螢幕邊緣，變成一顆浮著的膠囊 */
-[data-skin=glass] .tabbar { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 5px; border-radius: var(--pill); }
+/* Apple 沒有寫死數字，只說手機上靠近螢幕邊的東西用膠囊、多留一點邊（WWDC25 356）。
+   iOS 26 自己的選單量起來左右、下面都是 21pt，照這個做；很窄的手機留少一點，字才放得下。
+   iPhone 底部那條橫線就在這個留白裡，所以比安全區低；Android 三顆鍵的導覽列比較高，會跟著往上讓。 */
+[data-skin=glass] { --edge: clamp(12px, 17vw - 43px, 21px); --edge-b: max(var(--edge), env(safe-area-inset-bottom, 0px) - 13px); }
+[data-skin=glass] .af-toast { bottom: calc(var(--edge-b) + max(4.5rem, 62px)); }
+[data-skin=glass] .tabbar { inset: auto var(--edge) var(--edge-b); padding: 5px; border-radius: var(--pill); }
 [data-skin=glass] :is(.tabbar, .act)::before { content: none; }
 [data-skin=glass] .tabbar.slide::after, [data-skin=glass] .side .slide::after { background: var(--glass-on); box-shadow: var(--rim-btn); }
 /* 拖的時候膠囊浮起來一點，像一顆水滴 */
 [data-skin=glass] .tabbar.slide[data-drag]::after { scale: 1.05 1.1; box-shadow: var(--rim-btn), 0 3px 12px rgb(47 42 39 / .22); }
 /* 底部動作列（存草稿、送審）：同一種浮著的玻璃 */
-[data-skin=glass] .act:not(.split .act) { inset: auto 12px max(12px, env(safe-area-inset-bottom)); padding: 9px 10px 9px 16px; border-radius: 30px; }
+[data-skin=glass] .act:not(.split .act) { inset: auto var(--edge) var(--edge-b); padding: 9px 10px 9px 16px; border-radius: 30px; }
 
 /* ---------- 膠囊按鍵：只有上緣一道光，不做模糊 ---------- */
 [data-skin=glass] :is(.btn, .who, .pills, .opt span, .tick) { box-shadow: var(--rim-btn); }
