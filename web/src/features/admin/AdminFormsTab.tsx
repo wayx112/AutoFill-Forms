@@ -2,10 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Eye,
-  LayoutGrid,
   Plus,
   Search,
-  SlidersHorizontal,
 } from 'lucide-react'
 import { apiCall, formatError } from '@/api/client'
 import type {
@@ -21,17 +19,17 @@ import {
   AdaptiveInput,
   PageSkeleton,
   SegmentedTabs,
-  StatusPill,
 } from '@/components/ui/Adaptive'
-import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
+import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
+import { useWide } from '@/lib/useRoute'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
+import { FormsTable, TPL_ACCEPT } from './FormsTable'
 
-const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 const CYCLE_OPTS = ['每日', '每週', '每月', '每季', '每半年', '每年', '發生時', '新入住', '退住時', '有需求時']
 
 const RULE_FMT = [
@@ -331,6 +329,7 @@ export function AdminFormsTab({
   onAdded: () => void
 }) {
   const qc = useQueryClient()
+  const wide = useWide()
   const [cov, setCov] = useState(false)
   const [q, setQ] = useState('')
   const [tplFilter, setTplFilter] = useState('')
@@ -489,105 +488,9 @@ export function AdminFormsTab({
           </span>
         </div>
 
-        <div id="fcl" className="rounded-[1.375rem] bg-[var(--card)]">
-          <table className="w-full border-collapse text-left text-[0.9375rem]">
-            <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-                <th className="px-4 py-3">表單</th>
-                <th className="px-4 py-3">週期</th>
-                <th className="px-4 py-3">填寫頁</th>
-                <th className="px-4 py-3">填寫人</th>
-                <th className="px-4 py-3">審核人</th>
-                <th className="px-4 py-3 text-right">範本</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--line)]">
-              {rows.map((f) => (
-                <tr
-                  key={f.no}
-                  onClick={() => setEditing(f)}
-                  className="go cursor-pointer transition hover:bg-[var(--soft)]/60"
-                >
-                  <td>
-                    <div className="fc-title">
-                      <span className="fc-code">
-                        {f.item ? `${f.item}・${f.no}` : f.no}
-                      </span>
-                      <span className="fc-name" title={f.name}>
-                        {f.name}
-                        {!f.sys && <span className="ml-1 text-[0.875rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
-                      </span>
-                    </div>
-                  </td>
-                  <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
-                    <div>{f.cycles.join('、') || '—'}</div>
-                    {f.schedText && <div className="note text-[0.875rem] text-[var(--mute)]">{f.schedText}</div>}
-                  </td>
-                  <td>
-                    <StatusPill
-                      status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
-                    />
-                  </td>
-                  <td>
-                    {f.assignees.length ? (
-                      <div className="names" title={f.assignees.join('、')}>
-                        {f.assignees.map((n) => (
-                          <span key={n} className="nm">
-                            {n}
-                          </span>
-                        ))}
-                        {f.assign?.fill && (
-                          <span className="ml-1 text-[0.875rem] text-[var(--mute)]">（指定）</span>
-                        )}
-                      </div>
-                    ) : (
-                      <StatusPill status="未對應" />
-                    )}
-                  </td>
-                  <td>
-                    {f.reviewers.length ? (
-                      <div className="names" title={f.reviewers.join('、')}>
-                        {f.reviewers.map((n) => (
-                          <span key={n} className="nm">
-                            {n}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td
-                    className="tplc text-right"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="tpl-wrap inline-flex items-center justify-end gap-2">
-                      <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
-                      <ActionPill sm autoFold>
-                        <TplUploadBtn
-                          hasTpl={!!f.tpl}
-                          tplHint={f.tpl ? `重新上傳範本（${f.tplName || '已上傳'}）` : '上傳範本'}
-                          formName={f.name}
-                          accept={TPL_ACCEPT}
-                          onUpload={(file) => handleUploadTemplate(f.no, file)}
-                        />
-                        <ActionPillBtn
-                          className="hidden lg:inline-flex"
-                          icon={<LayoutGrid className="size-4" />}
-                          label={f.hasSchema ? '編輯欄位' : '建立填寫頁'}
-                          onClick={() => setBuilderTarget(f)}
-                        />
-                        <ActionPillBtn
-                          icon={<SlidersHorizontal className="size-4" />}
-                          label="設定"
-                          onClick={() => setEditing(f)}
-                        />
-                      </ActionPill>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {wide && (
+          <FormsTable rows={rows} onOpen={setEditing} onBuild={setBuilderTarget} onUpload={handleUploadTemplate} />
+        )}
       </div>
 
       {editing && (

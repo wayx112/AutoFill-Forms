@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormConfigItem } from '@/api/types'
 import { Empty, Ic, Pills, Row } from '@/components/ui/kit'
 import { names } from '@/lib/format'
+import { useWide } from '@/lib/useRoute'
+import { useBeforePrint } from './FormsTable'
 import { PhoneFind, Pick } from './PhoneFind'
 
 /** 最常要處理的三種缺漏 */
@@ -33,6 +35,10 @@ export function FormsPhone({
 }) {
   const [lack, setLack] = useState('')
   const [cycle, setCycle] = useState('')
+  // 電腦版看不到這份清單，不用畫（篩選留著，平板轉回直的還在）；列印時紙張比較窄，用的是這一份
+  const [paper, setPaper] = useState(false)
+  useBeforePrint(() => setPaper(true))
+  if (useWide() && !paper) return null
   const scope = list.filter((f) => f.sys !== cov)
   const base = scope.filter((f) => found(f) && (!cycle || f.cycles.includes(cycle)))
   const rows = base.filter((f) => LACK.find((x) => x[0] === lack)?.[2](f) ?? true)
