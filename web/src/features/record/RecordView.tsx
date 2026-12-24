@@ -749,7 +749,11 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       )}
       {reviewing && !marking && (
         <div className="act">
-          <span className="grow" />
+          <span className="grow">
+            <span className="w-only block truncate text-[var(--mute)]">
+              {r.byName}，{f.name}
+            </span>
+          </span>
           <button
             type="button"
             className="btn"
