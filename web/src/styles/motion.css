@@ -83,6 +83,9 @@
   .err, .sum { animation: af-fade .25s var(--ease) backwards; }
 
   /* ---------- 對話框、提示 ---------- */
+  /* 手機的編輯視窗：拉的時候緊跟手指（Sheet.tsx 會關掉這兩行），放開才滑回去或滑出去 */
+  .af-modal-sheet { transition: translate .28s var(--ios); }
+  .af-modal-back { transition: background-color .28s var(--ease); }
   .ask[open] { animation: m-ask .42s var(--ios) backwards; }
   .ask[open]::backdrop { animation: af-fade .3s var(--ease) backwards; }
   .ghost { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(47 42 39 / .4); pointer-events: none; animation: m-out .2s var(--ease) forwards; }

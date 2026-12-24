@@ -324,11 +324,14 @@ export function Seg({
   value,
   options,
   onChange,
+  small,
 }: {
   label: string
   value: string
   options: [value: string, text: string][]
   onChange: (v: string) => void
+  /** 放在一行文字旁邊的小顆版本 */
+  small?: boolean
 }) {
   const ref = useSlide<HTMLDivElement>()
   const drag = useDrag(ref, (i) => {
@@ -338,7 +341,7 @@ export function Seg({
   return (
     <div
       ref={ref}
-      className="pills slide seg"
+      className={`pills slide seg${small ? ' sm' : ''}`}
       role="group"
       aria-label={label}
       {...drag}

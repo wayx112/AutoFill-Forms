@@ -244,6 +244,8 @@ export interface StaffMember {
   hasPw: boolean
   hasCode?: boolean
   last?: string
+  /** 有沒有審核權；只有新版後端的 listDuties 會給 */
+  canReview?: boolean
 }
 
 export interface StaffPageData {

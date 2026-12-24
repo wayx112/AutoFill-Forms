@@ -91,6 +91,10 @@ button.who { cursor: pointer; }
 .seg { touch-action: pan-y; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .seg .pill { flex: 1 1 0; }
 .seg[data-drag] .pill { font-weight: 500; }
+/* 放在一行文字旁邊（系統設定的是／否）：看起來小，可以點的高度一樣 44px */
+.seg.sm { flex: none; margin: 0; overflow: visible; }
+.seg.sm .pill { flex: none; width: 3rem; min-height: 1.75rem; font-size: .9375rem; }
+.seg.sm .pill::after { inset: min(0px, (1.75rem - 44px) / 2) 0; }
 .seg[data-drag] .pill[data-near] { font-weight: 700; }
 .pill i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--mute); font-weight: 500; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -280,6 +284,23 @@ div.item { background: none; padding: 0; }
 .sum .sub { margin-top: 8px; }
 .sum button { padding: .375rem 1rem; min-height: max(2.75rem, 44px); border: 0; border-radius: 1.375rem; background: var(--fill); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; line-height: 1.4; text-align: left; cursor: pointer; }
 .offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 16px; margin-bottom: 14px; }
+
+/* 選好的單位、同仁：小標籤，× 的點擊範圍往外補到 44px */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: max(8px, 44px - 2.125rem) 8px; min-height: 2.125rem; }
+.chip { display: inline-flex; align-items: center; min-height: 2.125rem; padding-left: .875rem; border-radius: var(--pill); background: var(--soft); color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.35; }
+.chip.ok { background: var(--okbg); color: var(--ok); }
+.chip button { position: relative; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.chip button::after { content: ""; position: absolute; inset: min(0px, (2.125rem - 44px) / 2) -4px min(0px, (2.125rem - 44px) / 2) min(0px, 2.125rem - 40px); }
+.chip .u-svg { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
+
+/* 編輯視窗。手機從底部出來：標題那一條黏在上面、可以拉著往下關；不要有回彈 */
+.af-modal-back { background: rgb(0 0 0 / calc(.45 * var(--dim, 1))); }
+.af-modal-sheet { overscroll-behavior: none; }
+.af-modal-head { margin-bottom: 16px; }
+@media (max-width: 639.98px) {
+  .af-modal-sheet { padding-bottom: max(24px, env(safe-area-inset-bottom) + 8px); }
+  .af-modal-head { position: sticky; top: 0; z-index: 2; margin: 0 -1rem 8px; padding: 8px 1rem 6px; background: var(--pop); touch-action: none; }
+}
 
 /* ---------- 職位權限、總覽 ---------- */
 .mx { display: none; }
