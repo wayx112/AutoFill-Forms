@@ -58,7 +58,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
   const items = seen.map(([k, label]) => (
       <button key={k} type="button" aria-current={k === current ? 'page' : undefined} onClick={() => onNavigate(HASH[k])}>
         <NavIc n={k} />
-        {label}
+        <span className="lb">{label}</span>
         {k === 'review' && reviewCount > 0 && (
           <span key={reviewCount} className="n" aria-label={`${reviewCount} 份待審核`}>
             {reviewCount}
