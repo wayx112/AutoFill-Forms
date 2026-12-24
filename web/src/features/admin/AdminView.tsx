@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { BootData } from '@/api/types'
 import { Ic, Row } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
+import { useWide } from '@/lib/useRoute'
 import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
 import { AdminStaffTab } from './AdminStaffTab'
@@ -13,13 +14,22 @@ interface AdminViewProps {
   sub?: string
   onNavigate: (hash: string) => void
   onBack: (fallback: string) => void
+  onReplace: (hash: string) => void
   onOptsChanged: () => void
 }
 
-export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: AdminViewProps) {
+export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
   const [adding, setAdding] = useState(false)
   const has = (key: string) => !boot.perms || !!boot.perms[key]
+  const subs = adminSubs(boot.perms)
   const cur = adminSub(sub, boot.perms)
+  // 電腦版的左邊選單已經列出每個項目，不需要總頁；舊網址直接換到人員，看不到人員的職位就換到第一個看得到的項目
+  const first = (subs.find((s) => s.id === 'staff') || subs[0])?.id
+  const skip = useWide() && !cur && !!first
+  useLayoutEffect(() => {
+    if (skip) onReplace(`admin/${first}`)
+  }, [skip, first, onReplace])
+  if (skip) return null
   if (!cur) {
     return (
       <>
@@ -29,7 +39,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
           </h1>
         </div>
         <ul className="rows card">
-          {adminSubs(boot.perms).map((s) => (
+          {subs.map((s) => (
             <Row key={s.id} title={s.label} info={s.desc} onClick={() => onNavigate(`admin/${s.id}`)} />
           ))}
         </ul>
@@ -38,7 +48,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onOptsChanged }: Admi
   }
   return (
     <>
-      <BackBar label="管理" onClick={() => onBack('admin')}>
+      <BackBar phone label="管理" onClick={() => onBack('admin')}>
         {(cur.id === 'staff' || cur.id === 'forms') && (
           <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
             <Ic n="plus" />

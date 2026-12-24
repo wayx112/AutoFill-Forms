@@ -1024,15 +1024,18 @@ function stillThere(m: Marks, o: OpenRecordData): Marks {
 export function BackBar({
   onClick,
   label = '返回',
+  phone,
   children,
 }: {
   onClick: () => void
   label?: string
+  /** 只有手機才有 */
+  phone?: boolean
   /** 右邊的按鍵 */
   children?: ReactNode
 }) {
   return (
-    <div className="fillbar">
+    <div className={phone ? 'fillbar m-only' : 'fillbar'}>
       <button type="button" className="btn quiet" onClick={onClick}>
         <Ic n="back" />
         {label}

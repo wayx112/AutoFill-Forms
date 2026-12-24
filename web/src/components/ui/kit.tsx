@@ -343,9 +343,20 @@ export function Loading({ title, onRetry }: { title?: boolean | 'home'; onRetry?
           )}
         </p>
       )}
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="sk" />
-      ))}
+      <div className={title === 'home' ? 'two' : undefined}>
+        <div>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="sk" />
+          ))}
+        </div>
+        {/* 首頁右邊那一欄（快速入口）；窄螢幕那一欄在最下面，先不畫 */}
+        {title === 'home' && (
+          <aside className="w-only">
+            <div className="sk" />
+            <div className="sk" />
+          </aside>
+        )}
+      </div>
     </div>
   )
 }
