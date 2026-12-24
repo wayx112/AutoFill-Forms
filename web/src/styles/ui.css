@@ -386,7 +386,8 @@ div.item { background: none; padding: 0; }
   .act { left: 236px; padding-inline: 40px; }
   .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 24px 14px 14px; overflow: auto; background: var(--nav); backdrop-filter: var(--blur); }
   .side > * { flex: none; }
-  .side .logo { width: 150px; margin: 0 8px 22px; }
+  /* 標誌左右和下面的圖示、數字對齊；圖檔下方有約兩成空白，所以下邊距比較小 */
+  .side .logo { width: calc(100% - 28px); margin: 0 14px 6px; }
   .side nav { display: grid; gap: 4px; }
   .side nav button, .side .me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: max(2.875rem, 44px); padding: 0 14px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); font: inherit; font-size: 1.0625rem; text-align: left; cursor: pointer; }
   .side nav button:not([aria-current]):hover, .side .me:hover { background: var(--hover); }
