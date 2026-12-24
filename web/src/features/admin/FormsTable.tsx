@@ -13,24 +13,27 @@ interface Acts {
   onUpload: (no: string, file: File) => Promise<boolean>
 }
 
-/** 列印前先把還沒畫的補上，紙上才會是完整的 */
-export function useBeforePrint(fill: () => void) {
-  const now = useRef(fill)
-  useLayoutEffect(() => {
-    now.current = fill
-  })
+/** 正在列印：紙張的寬度和視窗不同，看不到的、還沒畫的都要先補上，印完再收掉 */
+export function usePrinting(): boolean {
+  const [on, setOn] = useState(false)
   useEffect(() => {
-    const run = () => flushSync(() => now.current())
-    window.addEventListener('beforeprint', run)
-    return () => window.removeEventListener('beforeprint', run)
+    const start = () => flushSync(() => setOn(true))
+    const end = () => setOn(false)
+    window.addEventListener('beforeprint', start)
+    window.addEventListener('afterprint', end)
+    return () => {
+      window.removeEventListener('beforeprint', start)
+      window.removeEventListener('afterprint', end)
+    }
   }, [])
+  return on
 }
 
 /**
  * 一列的按鍵佔了整列三分之二的元素，一百多列一起畫會停頓。
  * 文字每一列都先畫好（瀏覽器的頁內搜尋找得到），按鍵等那一列快捲到畫面時才畫。
  */
-const wake = new Map<Element, () => void>()
+const wake = new WeakMap<Element, () => void>()
 const seen =
   typeof IntersectionObserver === 'undefined'
     ? null
@@ -50,10 +53,7 @@ function PillHold({ onNear }: { onNear: () => void }) {
     if (!seen) return onNear()
     wake.set(el, onNear)
     seen.observe(el)
-    return () => {
-      wake.delete(el)
-      seen.unobserve(el)
-    }
+    return () => seen.unobserve(el)
   }, [onNear])
   return (
     <div ref={ref} className="apill sm auto-fold" aria-hidden="true">
@@ -75,11 +75,14 @@ function Names({ list }: { list: string[] }) {
 const FormRow = memo(function FormRow({
   f,
   first,
+  all,
   acts,
 }: {
   f: FormConfigItem
   /** 一打開就看得到的列，按鍵直接畫 */
   first: boolean
+  /** 列印時每一列的按鍵都要畫 */
+  all: boolean
   acts: RefObject<Acts>
 }) {
   const [near, setNear] = useState(first)
@@ -135,7 +138,7 @@ const FormRow = memo(function FormRow({
       >
         <div className="tpl-wrap inline-flex items-center justify-end gap-2">
           <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
-          {near ? (
+          {near || all ? (
             <ActionPill sm autoFold>
               <TplUploadBtn
                 hasTpl={!!f.tpl}
@@ -166,25 +169,25 @@ const FormRow = memo(function FormRow({
 })
 
 /** 電腦版的表單設定清單。先畫第一屏，其餘的分批接上；打字搜尋、打開設定時，沒變的列不重畫 */
-export function FormsTable({ rows, ...now }: { rows: FormConfigItem[] } & Acts) {
+export function FormsTable({ rows, all, ...now }: { rows: FormConfigItem[]; all: boolean } & Acts) {
   const acts = useRef<Acts>(now)
   useLayoutEffect(() => {
     acts.current = now
   })
-
-  useBeforePrint(() => wake.forEach((draw) => draw()))
 
   /** 一次最多新畫幾列：剛好蓋滿第一屏 */
   const [room] = useState(() => Math.ceil(window.innerHeight / 68) + 4)
   /** 已經畫好的列；清掉搜尋時多出來的列也一樣分批 */
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set())
   let left = room
-  const end = rows.findIndex((f) => !done.has(f.no) && left-- <= 0)
+  const end = all ? -1 : rows.findIndex((f) => !done.has(f.no) && left-- <= 0)
   const show = end < 0 ? rows : rows.slice(0, end)
-  const settled = left === room && show.length === done.size
+  // 用序號比，不能比列數：試算表有兩列序號相同時，列數永遠比較多，會停不下來
+  const shown = new Set(show.map((f) => f.no))
+  const settled = shown.size === done.size && [...shown].every((no) => done.has(no))
   useEffect(() => {
     if (settled) return
-    const t = setTimeout(() => setDone(new Set(show.map((f) => f.no))))
+    const t = setTimeout(() => setDone(shown))
     return () => clearTimeout(t)
   })
 
@@ -203,7 +206,7 @@ export function FormsTable({ rows, ...now }: { rows: FormConfigItem[] } & Acts) 
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
           {show.map((f, i) => (
-            <FormRow key={f.no} f={f} first={i < room} acts={acts} />
+            <FormRow key={f.no} f={f} first={i < room} all={all} acts={acts} />
           ))}
         </tbody>
       </table>

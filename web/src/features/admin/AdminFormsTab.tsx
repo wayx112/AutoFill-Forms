@@ -28,7 +28,7 @@ import { toast } from '@/components/ui/toast'
 import { useWide } from '@/lib/useRoute'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
-import { FormsTable, TPL_ACCEPT } from './FormsTable'
+import { FormsTable, TPL_ACCEPT, usePrinting } from './FormsTable'
 
 const CYCLE_OPTS = ['每日', '每週', '每月', '每季', '每半年', '每年', '發生時', '新入住', '退住時', '有需求時']
 
@@ -330,6 +330,7 @@ export function AdminFormsTab({
 }) {
   const qc = useQueryClient()
   const wide = useWide()
+  const printing = usePrinting()
   const [cov, setCov] = useState(false)
   const [q, setQ] = useState('')
   const [tplFilter, setTplFilter] = useState('')
@@ -432,7 +433,16 @@ export function AdminFormsTab({
   return (
     <div>
       <div className="m-only">
-        <FormsPhone list={list} found={found} q={q} onQ={setQ} cov={cov} onCov={setCov} onOpen={setEditing} />
+        <FormsPhone
+          hidden={wide && !printing}
+          list={list}
+          found={found}
+          q={q}
+          onQ={setQ}
+          cov={cov}
+          onCov={setCov}
+          onOpen={setEditing}
+        />
         <p className="note" style={{ marginTop: 16 }}>
           點一張表可以改負責人、排程、範本和填寫限制。要改填寫頁的欄位，請用電腦。
         </p>
@@ -488,8 +498,14 @@ export function AdminFormsTab({
           </span>
         </div>
 
-        {wide && (
-          <FormsTable rows={rows} onOpen={setEditing} onBuild={setBuilderTarget} onUpload={handleUploadTemplate} />
+        {(wide || printing) && (
+          <FormsTable
+            rows={rows}
+            all={printing}
+            onOpen={setEditing}
+            onBuild={setBuilderTarget}
+            onUpload={handleUploadTemplate}
+          />
         )}
       </div>
 

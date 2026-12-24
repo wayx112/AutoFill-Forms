@@ -2,8 +2,6 @@ import { useState } from 'react'
 import type { FormConfigItem } from '@/api/types'
 import { Empty, Ic, Pills, Row } from '@/components/ui/kit'
 import { names } from '@/lib/format'
-import { useWide } from '@/lib/useRoute'
-import { useBeforePrint } from './FormsTable'
 import { PhoneFind, Pick } from './PhoneFind'
 
 /** 最常要處理的三種缺漏 */
@@ -15,6 +13,7 @@ const LACK: [string, string, (f: FormConfigItem) => boolean][] = [
 
 /** 手機、平板的表單設定清單：一張表一列，缺什麼直接寫出來 */
 export function FormsPhone({
+  hidden,
   list,
   found,
   q,
@@ -23,6 +22,8 @@ export function FormsPhone({
   onCov,
   onOpen,
 }: {
+  /** 電腦版看不到這份清單，不用畫 */
+  hidden: boolean
   list: FormConfigItem[]
   /** 有沒有符合搜尋 */
   found: (f: FormConfigItem) => boolean
@@ -35,10 +36,8 @@ export function FormsPhone({
 }) {
   const [lack, setLack] = useState('')
   const [cycle, setCycle] = useState('')
-  // 電腦版看不到這份清單，不用畫（篩選留著，平板轉回直的還在）；列印時紙張比較窄，用的是這一份
-  const [paper, setPaper] = useState(false)
-  useBeforePrint(() => setPaper(true))
-  if (useWide() && !paper) return null
+  // 放在 useState 後面：不畫的時候篩選還留著，平板轉回直的還在
+  if (hidden) return null
   const scope = list.filter((f) => f.sys !== cov)
   const base = scope.filter((f) => found(f) && (!cycle || f.cycles.includes(cycle)))
   const rows = base.filter((f) => LACK.find((x) => x[0] === lack)?.[2](f) ?? true)
