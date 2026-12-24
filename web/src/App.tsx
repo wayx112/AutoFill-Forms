@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, getFrame, getSession, registerErrorHandler, registerReloginHandler, saveFrame } from '@/api/client'
+import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
 import { Shell } from '@/components/layout/Shell'
 import { Fail, Loading, useFocusPage, type NavName } from '@/components/ui/kit'
@@ -29,7 +29,8 @@ const NAV_OF: Record<string, NavName> = {
 export default function App() {
   const qc = useQueryClient()
   const [session, setSessionState] = useState<SessionInfo | null>(() => getSession())
-  const [reloginResolver, setReloginResolver] = useState<((s: SessionInfo) => void) | null>(null)
+  /** 被強制登出的人和當時的頁面；同一個人重新登入就回到那一頁 */
+  const [kicked, setKicked] = useState<{ id?: string; route: string } | null>(null)
   const { route, navigate, goBack, replace } = useRoute()
   const [reviewCount, setReviewCount] = useState(0)
   const [offline, setOffline] = useState(() => !navigator.onLine)
@@ -37,12 +38,16 @@ export default function App() {
   const from = useRef<NavName>('home')
 
   useEffect(() => {
-    registerReloginHandler(
-      () =>
-        new Promise<SessionInfo>((resolve) => {
-          setReloginResolver(() => resolve)
-        }),
-    )
+    registerForcedLogout(() => {
+      if (!session) return
+      setKicked({ id: session.id, route })
+      setSessionState(null)
+      qc.clear()
+      replace('todo')
+    })
+  }, [session, route, qc, replace])
+
+  useEffect(() => {
     registerErrorHandler((code) => {
       // 權限剛被改過：選單換成現在的
       if (code === 'forbidden') void qc.invalidateQueries({ queryKey: ['boot'] })
@@ -68,7 +73,7 @@ export default function App() {
     queryKey: ['boot', session?.token],
     queryFn: () => apiCall<BootData>('boot', true),
     enabled: !!session,
-    // 登入過期、同一個人重新登入時，畫面留在原地，填到一半的內容才不會不見
+    // 被登出後同一個人重新登入，先用上次的資料把畫面排好，不用等
     placeholderData: (prev) => (prev && prev.who.id === session?.id ? prev : undefined),
   })
   const boot = bootQuery.data
@@ -86,8 +91,11 @@ export default function App() {
     return (
       <>
         <LoginView
+          kicked={!!kicked}
           onSuccess={(s) => {
             qc.clear()
+            if (kicked && kicked.id === s.id) replace(kicked.route)
+            setKicked(null)
             setSessionState(s)
           }}
         />
@@ -168,18 +176,6 @@ export default function App() {
           )}
         </div>
       </Shell>
-
-      {reloginResolver && (
-        <LoginView
-          overlay
-          orgName={boot?.org}
-          onSuccess={(s) => {
-            setSessionState(s)
-            reloginResolver(s)
-            setReloginResolver(null)
-          }}
-        />
-      )}
 
       <Toaster />
     </>

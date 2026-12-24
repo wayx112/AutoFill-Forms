@@ -10,6 +10,7 @@ declare global {
 export const ERR_MESSAGES: Record<string, string> = {
   timeout: '伺服器 90 秒沒有回應，請重新整理再試一次。',
   network: '連不到伺服器，請確認網路後重新整理。',
+  need_login: '你已被登出，請重新登入。',
   forbidden: '沒有權限做這件事。',
   bad_login:
     '帳號或密碼不正確。第一次登入請按「首次登入」，輸入管理員提供的 4 位數代碼自行設定密碼；忘記密碼請洽系統管理員。',
@@ -144,11 +145,11 @@ export function clearDrafts() {
   }
 }
 
-let onNeedLoginHandler: (() => Promise<SessionInfo>) | null = null
-let pendingRelogin: Promise<SessionInfo> | null = null
+let onForcedLogout: (() => void) | null = null
 
-export function registerReloginHandler(fn: () => Promise<SessionInfo>) {
-  onNeedLoginHandler = fn
+/** 登入過期、密碼被重設或帳號停用時要做的事：回登入頁 */
+export function registerForcedLogout(fn: () => void) {
+  onForcedLogout = fn
 }
 
 let onApiError: ((code: string) => void) | null = null
@@ -212,15 +213,12 @@ export async function apiCall<T = unknown>(fn: string, ...args: unknown[]): Prom
   try {
     return await postRpc<T>({ fn, tok, args })
   } catch (e) {
-    if (!/\bneed_login\b/.test(errorCode(e))) throw e
-    setSession(null)
-    if (!onNeedLoginHandler) throw e
-    if (!pendingRelogin) {
-      pendingRelogin = onNeedLoginHandler().finally(() => {
-        pendingRelogin = null
-      })
+    // 只認現在這個登入：重新登入後才回來的舊請求，不能把新的登入也登出
+    if (/\bneed_login\b/.test(errorCode(e)) && (getSession()?.token || '') === tok) {
+      setSession(null)
+      onForcedLogout?.()
     }
-    const freshSess = await pendingRelogin
-    return await postRpc<T>({ fn, tok: freshSess.token, args })
+    // 不在重新登入後自動重送：下一個登入的可能是別人
+    throw e
   }
 }
