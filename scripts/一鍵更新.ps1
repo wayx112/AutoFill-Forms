@@ -10,13 +10,16 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'clasp push 失敗' }
   $DepFile = Join-Path $Root 'scripts\.deployment-id'
   $Desc = "例行表單系統 $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
-  if ((Test-Path $DepFile) -and (Get-Content $DepFile -Raw).Trim()) {
-    clasp update-deployment (Get-Content $DepFile -Raw).Trim() -d $Desc
+  $Id = if (Test-Path $DepFile) { "$(Get-Content $DepFile -Raw)".Trim() }
+  if ($Id) {
+    clasp update-deployment $Id -d $Desc
     if ($LASTEXITCODE -ne 0) { throw '程式推上去了，但是網頁部署沒有更新，網址還在用舊的程式' }
   } else {
     $out = clasp create-deployment -d $Desc | Out-String
     Write-Host $out
-    if ($out -match '(AKfy[\w-]+)') { Set-Content $DepFile $Matches[1] }
+    if ($LASTEXITCODE -ne 0 -or $out -notmatch '(AKfy[\w-]+)') { throw '程式推上去了，但是沒有建立網頁部署' }
+    $Id = $Matches[1]
+    Set-Content $DepFile $Id
   }
-  Write-Host "`n完成。網址：https://script.google.com/macros/s/$((Get-Content $DepFile -Raw).Trim())/exec" -ForegroundColor Green
+  Write-Host "`n完成。網址：https://script.google.com/macros/s/$Id/exec" -ForegroundColor Green
 } finally { Pop-Location }
