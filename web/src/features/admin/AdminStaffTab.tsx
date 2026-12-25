@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Search } from 'lucide-react'
+import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { apiCall, errorCode, formatError } from '@/api/client'
 import type { FirstCodeResult, StaffMember, StaffPageData } from '@/api/types'
 import { ActionBtn, AdaptiveInput } from '@/components/ui/Adaptive'
@@ -9,7 +9,7 @@ import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
 import { useRebase } from '@/lib/useRebase'
-import { Fail, Foot, Loading } from '@/components/ui/kit'
+import { Empty, Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
@@ -63,8 +63,6 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
       (!kw || [a.name, a.title, a.id, a.titles, a.dept, a.email].join(' ').toLowerCase().includes(kw)),
   )
 
-  const onList = baseRows.filter((a) => a.on && a.dept !== '管理員')
-  const loginList = onList.filter((a) => a.role)
   const figOk = (a: StaffMember, fig = figFilter) =>
     fig === 'login'
       ? !!a.role
@@ -123,112 +121,55 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
       </div>
 
       <div className="w-only flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ActionPill>
-            {can.edit && (
-              <ActionPillBtn
-                variant="primary"
-                defaultOpen
-                icon={<Plus className="size-4" />}
-                label="新增人員"
-                onClick={() => setEditing(blank)}
-              />
+        <div>
+          <div className="bar">
+            <Find value={q} label="搜尋姓名、職稱、帳號" onChange={setQ} />
+            {allC.length > 1 && (
+              <select className="in" aria-label="篩選院區" value={campFilter} onChange={(e) => setCampFilter(e.target.value)}>
+                <option value="">全部院區</option>
+                {allC.map((c) => (
+                  <option key={c} value={c}>
+                    {c}（{shownNow.filter((a) => campOf(a) === c).length} 人）
+                  </option>
+                ))}
+              </select>
             )}
-            <ActionPillBtn
-              pressed={showOff}
-              icon={<Eye className="size-4" />}
-              label={showOff ? '隱藏離職' : '顯示離職'}
-              onClick={() => setShowOff((v) => !v)}
-            />
-          </ActionPill>
-
-          <AdaptiveInput
-            size="md"
-            className="w-64"
-            start={<Search className="size-4 opacity-60" />}
-            placeholder="搜尋姓名、職稱、帳號…"
-            value={q}
-            onValueChange={setQ}
-            clearLabel="清除搜尋"
-          />
-
-          <select
-            aria-label="篩選系統職位"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="af-select min-w-[8.75rem]"
-            style={{ width: 'auto' }}
-          >
-            <option value="">所有職位</option>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-            <option value="none">不能登入</option>
-          </select>
-        </div>
-
-        {/* 院區篩選 */}
-        <div className="flex flex-wrap gap-2">
-          {['', ...allC].map((c) => {
-            const cnt = list.filter((a) => a.on && (!c || campOf(a) === c)).length
-            const active = campFilter === c
-            return (
-              <button
-                key={c || 'all'}
-                type="button"
-                onClick={() => setCampFilter(c)}
-                className={`min-h-[2.5rem] cursor-pointer rounded-full border px-3.5 text-[0.875rem] font-semibold ${
-                  active
-                    ? 'border-transparent bg-[var(--accent)] text-[var(--onaccent)]'
-                    : 'border-transparent bg-[var(--fill)] text-[var(--ink)]'
-                }`}
-              >
-                {c || '全部院區'} <span className="opacity-70">{cnt}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* 統計快篩 */}
-        <div className="af-fig-strip">
-          {[
-            { k: '' as const, n: onList.length, l: '在職人員', warn: false },
-            { k: 'login' as const, n: loginList.length, l: '可以登入', warn: false },
-            {
-              k: 'nopw' as const,
-              n: loginList.filter((a) => !a.hasPw).length,
-              l: '還沒設密碼',
-              warn: loginList.some((a) => !a.hasPw),
-            },
-            {
-              k: 'noemail' as const,
-              n: loginList.filter((a) => !a.email).length,
-              l: '沒有 Email',
-              warn: loginList.some((a) => !a.email),
-            },
-          ].map((f) => (
-            <button
-              key={f.l}
-              type="button"
-              aria-pressed={figFilter === f.k}
-              onClick={() => setFigFilter(f.k)}
-              className={`af-fig-btn${figFilter === f.k ? ' on' : ''}`}
-            >
-              <b className={`block tabular-nums text-[1.75rem] leading-tight ${f.warn ? 'text-[var(--coral)]' : ''}`}>
-                {f.n}
-              </b>
-              <span className="text-[0.875rem] text-[var(--mute)]">{f.l}</span>
+            <select className="in" aria-label="篩選系統職位" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <option value="">所有職位</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+              <option value="none">不能登入</option>
+            </select>
+            <button type="button" className="btn big" aria-pressed={showOff} onClick={() => setShowOff((v) => !v)}>
+              {showOff ? '隱藏離職' : '顯示離職'}
             </button>
-          ))}
+            {can.edit && (
+              <button type="button" className="btn go big" onClick={() => setEditing(blank)}>
+                <Ic n="plus" />
+                新增人員
+              </button>
+            )}
+          </div>
+          <Pills
+            label="看哪些人"
+            value={figFilter}
+            options={(
+              [
+                ['', '全部'],
+                ['login', '可以登入'],
+                ['nopw', '還沒設密碼'],
+                ['noemail', '沒有 Email'],
+              ] as const
+            ).map(([v, t]) => ({ v, t, n: baseRows.filter((a) => figOk(a, v)).length }))}
+            onChange={(v) => setFigFilter(v as StaffFig)}
+          />
+          {!baseRows.some((a) => figOk(a)) && (
+            <Empty title={kw ? `找不到「${q.trim()}」` : '沒有符合的人員'}>換個關鍵字，或清除篩選。</Empty>
+          )}
         </div>
-
-        {emptyCampuses.length > 0 && !kw && !roleFilter && (
-          <p className="m-0 text-[0.875rem] text-[var(--mute)]">
-            尚無人員的院區：{emptyCampuses.join('、')}。新增人員時選擇院區即可加入。
-          </p>
-        )}
 
         {/* 依院區與部門分組 */}
         {shownCampuses
@@ -327,6 +268,11 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
       </div>
 
       <p className="m-0 mt-4 text-[0.875rem] text-[var(--mute)]">
+        {emptyCampuses.length > 0 && !kw && !roleFilter && (
+          <span className="w-only">
+            尚無人員的院區：{emptyCampuses.join('、')}，新增人員時選擇院區即可加入。
+          </span>
+        )}
         院區清單在「系統設定」修改。帳號與密碼也可以直接在試算表「員工」工作表填寫，密碼會自動加密。
       </p>
 

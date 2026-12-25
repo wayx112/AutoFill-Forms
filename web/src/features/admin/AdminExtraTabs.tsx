@@ -1,13 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Calendar,
   Clock,
   Cloud,
   ExternalLink,
   Eye,
   EyeOff,
-  Filter,
   RefreshCw,
   Save,
   Search,
@@ -20,7 +18,7 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
-import { names } from '@/lib/format'
+import { names, periodText, stampText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
 export function AdminDutiesTab() {
@@ -44,162 +42,87 @@ export function AdminDutiesTab() {
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
   const list = onlyEmpty ? found.filter(alone) : found
-  const noneCount = pg.duties.filter(alone).length
+  /** 誰負責；手機只列前幾位 */
+  const who = (d: DutyItem, short = false) => {
+    const people = d.people.map((r) => staffMap.get(r)?.name).filter((x): x is string => !!x)
+    if (people.length) return <span className="who-does">{short ? names(people) : people.join('、')}</span>
+    if (!alone(d)) return <span>還沒有人</span>
+    return (
+      <span className="st bad">
+        <Ic n="warn" />
+        還沒有人負責
+      </span>
+    )
+  }
   const about =
     '表單清單的「負責單位」寫的是職稱（例如：防火管理人、護理師）。在這裡指定每個職稱由誰負責，對應的表就會出現在該同仁的待辦裡。'
 
   return (
     <div>
-      {/* 手機、平板：一打開就看到誰負責什麼 */}
-      <div className="m-only">
-        <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
-        <Pills
-          label="看哪些職務"
-          value={onlyEmpty ? 'none' : ''}
-          options={[
-            { v: '', t: '全部', n: found.length },
-            { v: 'none', t: '有表單但沒人負責', n: found.filter(alone).length },
-          ]}
-          onChange={(v) => setOnlyEmpty(v === 'none')}
-        />
-        {!list.length ? (
-          <Empty title={kw ? `找不到「${kw}」` : '每個職務都有人負責'}>{kw ? '換個關鍵字試試。' : null}</Empty>
-        ) : (
-          <ul className="rows card">
-            {list.map((d) => {
-              const people = d.people.map((r) => staffMap.get(r)?.name).filter((x): x is string => !!x)
-              return (
-                <Row
-                  key={d.title}
-                  title={d.title}
-                  onClick={() => setEditing(d)}
-                  info={
-                    <>
-                      {people.length ? (
-                        <span className="who-does">{names(people)}</span>
-                      ) : alone(d) ? (
-                        <span className="st bad">
-                          <Ic n="warn" />
-                          還沒有人負責
-                        </span>
-                      ) : (
-                        <span>還沒有人</span>
-                      )}
-                      {d.resp > 0 && <span>負責 {d.resp} 張</span>}
-                      {d.sup > 0 && <span>督促 {d.sup} 張</span>}
-                    </>
-                  }
-                />
-              )
-            })}
+      <p className="note w-only" style={{ marginBottom: 16 }}>
+        {about}
+      </p>
+      <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+      <Pills
+        label="看哪些職務"
+        value={onlyEmpty ? 'none' : ''}
+        options={[
+          { v: '', t: '全部', n: found.length },
+          { v: 'none', t: '有表單但沒人負責', n: found.filter(alone).length },
+        ]}
+        onChange={(v) => setOnlyEmpty(v === 'none')}
+      />
+      {!list.length ? (
+        <Empty title={kw ? `找不到「${kw}」` : '每個職務都有人負責'}>{kw ? '換個關鍵字試試。' : null}</Empty>
+      ) : (
+        <>
+          <ul className="rows card narrow">
+            {list.map((d) => (
+              <Row
+                key={d.title}
+                title={d.title}
+                onClick={() => setEditing(d)}
+                info={
+                  <>
+                    {who(d, true)}
+                    {d.resp > 0 && <span>負責 {d.resp} 張</span>}
+                    {d.sup > 0 && <span>督促 {d.sup} 張</span>}
+                  </>
+                }
+              />
+            ))}
           </ul>
-        )}
-        <p className="note" style={{ marginTop: 16 }}>
-          {about}
-        </p>
-      </div>
-
-      <div className="w-only flex flex-col gap-4">
-        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
-          {about}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <AdaptiveInput
-            size="md"
-            className="w-full sm:w-72"
-            start={<Search className="size-4 opacity-60" />}
-            placeholder="搜尋職務或姓名…"
-            value={q}
-            onValueChange={setQ}
-            clearLabel="清除搜尋"
-          />
-          <ActionPill sm>
-            <ActionPillBtn
-              defaultOpen
-              pressed={onlyEmpty}
-              variant={onlyEmpty ? 'primary' : 'default'}
-              icon={<Filter className="size-4" />}
-              label={onlyEmpty ? '✓ 只看沒人負責' : '只看沒人負責'}
-              onClick={() => setOnlyEmpty((v) => !v)}
-            />
-          </ActionPill>
-        </div>
-
-        {/* 2 張 KPI 快篩卡 */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            aria-pressed={!onlyEmpty}
-            onClick={() => setOnlyEmpty(false)}
-            className={`af-fig-btn${!onlyEmpty ? ' on' : ''}`}
-          >
-            <b className="block tabular-nums text-[1.75rem] leading-tight text-[var(--ink)]">
-              {pg.duties.length}
-            </b>
-            <span className="text-[0.875rem] text-[var(--mute)]">職務</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={onlyEmpty}
-            onClick={() => setOnlyEmpty(true)}
-            className={`af-fig-btn${onlyEmpty ? ' on' : ''}`}
-          >
-            <b
-              className={`block tabular-nums text-[1.75rem] leading-tight ${
-                noneCount > 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]'
-              }`}
-            >
-              {noneCount}
-            </b>
-            <span className="text-[0.875rem] text-[var(--mute)]">有表單但沒人負責</span>
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          {list.map((d) => (
-            <button
-              key={d.title}
-              type="button"
-              onClick={() => setEditing(d)}
-              className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 text-left transition hover:bg-[var(--hover)] ${
-                !d.people.length && d.resp ? 'border-l-4 border-l-[var(--coral)]' : ''
-              }`}
-            >
-              <div className="min-w-[12.5rem]">
-                <b className="block text-[1.125rem] text-[var(--ink)]">{d.title}</b>
-                <span className="text-[0.875rem] text-[var(--mute)]">
-                  {[
-                    d.resp
-                      ? `負責 ${d.resp} 張表${d.respSys ? `（${d.respSys} 張在系統）` : ''}`
-                      : '',
-                    d.sup ? `督促 ${d.sup} 張` : '',
-                  ]
-                    .filter(Boolean)
-                    .join('、') || '總表沒有用到'}
-                </span>
-              </div>
-              <div className="flex flex-1 flex-wrap gap-1.5">
-                {d.people.length ? (
-                  d.people
-                    .map((r) => staffMap.get(r))
-                    .filter(Boolean)
-                    .map((a) => (
-                      <span
-                        key={a!.row}
-                        className="whitespace-nowrap rounded-full bg-[var(--lime)] px-3 py-0.5 text-[0.875rem] font-semibold text-[var(--ink)]"
-                      >
-                        {a!.name}
-                      </span>
-                    ))
-                ) : (
-                  <StatusPill status="還沒有人" late />
-                )}
-              </div>
-              <span className="text-[0.9375rem] font-bold text-[var(--accent)]">變更 ›</span>
-            </button>
-          ))}
-        </div>
-      </div>
+          <div className="card">
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>職務</th>
+                  <th>由誰負責</th>
+                  <th>負責的表</th>
+                  <th>督促的表</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((d) => (
+                  <tr key={d.title} onClick={() => setEditing(d)}>
+                    <td className="nw">
+                      <button type="button">{d.title}</button>
+                    </td>
+                    <td>{who(d)}</td>
+                    <td className="q nw">
+                      {d.resp ? `${d.resp} 張${d.respSys ? `（${d.respSys} 張在系統）` : ''}` : '—'}
+                    </td>
+                    <td className="q nw">{d.sup ? `${d.sup} 張` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      <p className="note m-only" style={{ marginTop: 16 }}>
+        {about}
+      </p>
 
       {editing && (
         <DutyEditModal
@@ -546,98 +469,77 @@ export function AdminSettingsTab({
         <p className="m-0 mb-4 text-[0.875rem] text-[var(--mute)]">
           職級越高權限越大；高階主管代審或代修時，系統都會自動記入表單底部的審核與修改紀錄。
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
-          <table className="w-full border-collapse text-left text-[0.9375rem]">
-            <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-                <th className="px-4 py-2.5">職級</th>
-                <th className="px-4 py-2.5">系統職位</th>
-                <th className="px-4 py-2.5">審核與操作權限</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--line)]">
-              {LEVEL_ROWS.map(([lv, role, desc]) => (
-                <tr key={lv}>
-                  <td className="px-4 py-3 font-bold whitespace-nowrap tabular-nums text-[var(--accent)]">
-                    {lv}
-                  </td>
-                  <td className="px-4 py-3 font-semibold whitespace-nowrap text-[var(--ink)]">
-                    {role}
-                  </td>
-                  <td className="px-4 py-3 text-[var(--mute)]">{desc}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <dl className="levels">
+          {LEVEL_ROWS.map(([lv, role, desc]) => (
+            <div key={lv}>
+              <dt>
+                <span className="tabular-nums">{lv}</span>
+                {role}
+              </dt>
+              <dd>{desc}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
-        <h3 className="m-0 mb-4 text-[1.1875rem] font-bold">通知與排程</h3>
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[var(--line)] p-3.5 sm:col-span-2">
-              <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">網站網址</span>
-              {s.url ? (
-                <a
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 block break-all text-[0.875rem] font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
-                >
-                  {s.url}
-                </a>
-              ) : (
-                <span className="text-[0.875rem] text-[var(--mute)]">部署後才會有</span>
-              )}
+        <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">通知與排程</h3>
+        {/* 每一項都是左邊名稱和說明、右邊按鍵，跟上面的開關同一種排法 */}
+        <div className="mt-2 divide-y divide-[var(--line)]">
+          <div className="py-3">
+            <div className="text-[1rem] font-semibold">網站網址</div>
+            {s.url ? (
+              <a
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block break-all text-[0.875rem] text-[var(--mute)] underline underline-offset-4"
+              >
+                {s.url}
+              </a>
+            ) : (
+              <div className="text-[0.875rem] text-[var(--mute)]">部署後才會有</div>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div className="text-[1rem] font-semibold">今日 Email 剩餘額度</div>
+            <span className="whitespace-nowrap text-[1rem] font-semibold tabular-nums">
+              {s.quota < 0 ? '—' : `${s.quota} 封`}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[1rem] font-semibold">每日排程</span>
+              <StatusPill status={s.trigger ? '已安裝' : '尚未安裝'} />
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] p-3.5">
-              <div>
-                <span className="block text-[0.875rem] font-semibold text-[var(--mute)]">每日排程</span>
-                <div className="mt-1">
-                  <StatusPill status={s.trigger ? '已安裝' : '尚未安裝'} />
-                </div>
-              </div>
-              <ActionPill sm>
-                <ActionPillBtn
-                  defaultOpen
-                  doneTick={doneTicks.trigger}
-                  doneLabel="已安裝"
-                  icon={<Clock className="size-4" />}
-                  label={s.trigger ? '重新安裝' : '安裝每日排程'}
-                  onClick={async () => {
-                    try {
-                      const x = await apiCall<{ hour: number }>('installTriggers')
-                      bumpDone('trigger')
-                      toast.success(`已安裝：每天 ${x.hour} 點檢查`)
-                      void qc.invalidateQueries({ queryKey: ['getSettings'] })
-                    } catch (e) {
-                      toast.error(formatError(e))
-                    }
-                  }}
-                />
-              </ActionPill>
-            </div>
-            <div className="flex flex-col justify-center rounded-2xl border border-[var(--line)] p-3.5">
-              <span className="text-[0.875rem] font-semibold text-[var(--mute)]">今日 Email 剩餘額度</span>
-              <b className="mt-1 text-[1.25rem] tabular-nums text-[var(--ink)]">
-                {s.quota < 0 ? '—' : `${s.quota} 封`}
-              </b>
-            </div>
+            <ActionPill sm>
+              <ActionPillBtn
+                defaultOpen
+                doneTick={doneTicks.trigger}
+                doneLabel="已安裝"
+                icon={<Clock className="size-4" />}
+                label={s.trigger ? '重新安裝' : '安裝每日排程'}
+                onClick={async () => {
+                  try {
+                    const x = await apiCall<{ hour: number }>('installTriggers')
+                    bumpDone('trigger')
+                    toast.success(`已安裝：每天 ${x.hour} 點檢查`)
+                    void qc.invalidateQueries({ queryKey: ['getSettings'] })
+                  } catch (e) {
+                    toast.error(formatError(e))
+                  }
+                }}
+              />
+            </ActionPill>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--soft)] p-4">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--coralbg)] text-[var(--accent)]">
-                <Calendar className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <b className="block text-[1rem]">日曆提醒</b>
-                <span className="text-[0.875rem] text-[var(--mute)]">
-                  {s.calendar
-                    ? '已建立「例行表單提醒」日曆，各表的期限會自動加入。'
-                    : '尚未建立。按「同步日曆」第一次建立。'}
-                </span>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+            <div className="min-w-0 flex-[1_1_14rem]">
+              <div className="text-[1rem] font-semibold">日曆提醒</div>
+              <div className="text-[0.875rem] text-[var(--mute)]">
+                {s.calendar
+                  ? '已建立「例行表單提醒」日曆，各表的期限會自動加入。'
+                  : '尚未建立。按「同步日曆」第一次建立。'}
               </div>
             </div>
             <ActionPill sm>
@@ -678,10 +580,10 @@ export function AdminSettingsTab({
                 toast.error(formatError(er))
               }
             }}
-            className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--line)] p-4 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-2"
           >
             <div className="sm:col-span-2">
-              <b className="text-[1rem]">Cloudflare 快速後端</b>
+              <div className="text-[1rem] font-semibold">Cloudflare 快速後端</div>
               <p className="m-0 text-[0.875rem] text-[var(--mute)]">
                 {s.worker
                   ? `已連接：${s.worker}。按「重新同步」會把試算表整份重送一次。`
@@ -838,7 +740,7 @@ export function AdminSettingsTab({
   )
 }
 
-/* ==================== 修改紀錄 ==================== */
+/* ==================== 操作紀錄 ==================== */
 function humanLogDetail(raw: string): string {
   try {
     const o = JSON.parse(raw)
@@ -851,7 +753,14 @@ function humanLogDetail(raw: string): string {
   } catch {
     /* keep raw string */
   }
-  return String(raw || '')
+  // 紀錄的內部編號對看的人沒有意義，不顯示（搜尋還是找得到）
+  return String(raw || '').replace(/紀錄 [0-9a-f]{32}/g, '').trim()
+}
+
+/** 「表單名稱 2026-12」→［表單名稱, 12 月份］ */
+function logTarget(raw: string): [string, string] {
+  const m = /^(.+) (\d{4}(?:-\S+)?)$/.exec(raw || '')
+  return m ? [m[1], periodText(m[2])] : [raw || '', '']
 }
 
 export function AdminLogTab() {
@@ -880,24 +789,17 @@ export function AdminLogTab() {
     (r) => (!act || r[3] === act) && (!kw || r.join(' ').toLowerCase().includes(kw)),
   )
 
+  const lines = rows.map((r, i) => {
+    const [target, period] = logTarget(r[4])
+    return { i, at: stampText(r[0]), who: r[2] || r[1], act: r[3], target, period, detail: humanLogDetail(r[5] || '') }
+  })
+  const toggle = (i: number) => setExpanded(expanded === i ? null : i)
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-3">
-        <AdaptiveInput
-          size="md"
-          className="w-full sm:w-80"
-          start={<Search className="size-4 opacity-60" />}
-          placeholder="搜尋人員、動作或內容"
-          value={q}
-          onValueChange={setQ}
-          clearLabel="清除搜尋"
-        />
-        <select
-          aria-label="動作類型"
-          value={act}
-          onChange={(e) => setAct(e.target.value)}
-          className="af-select w-auto min-w-[10rem]"
-        >
+    <div>
+      <div className="bar">
+        <Find value={q} label="搜尋紀錄" onChange={setQ} />
+        <select className="in" aria-label="動作類型" value={act} onChange={(e) => setAct(e.target.value)}>
           <option value="">所有動作</option>
           {acts.map((a) => (
             <option key={a} value={a}>
@@ -906,29 +808,76 @@ export function AdminLogTab() {
           ))}
         </select>
       </div>
+      {!lines.length ? (
+        <Empty title={kw ? `找不到「${q.trim()}」` : '沒有這類紀錄'}>換個關鍵字，或看所有動作。</Empty>
+      ) : (
+        <>
+          <ul className="rows card narrow">
+            {lines.map((x) => (
+              <Row
+                key={x.i}
+                title={
+                  <>
+                    {x.who}
+                    <span className="job">{x.act}</span>
+                  </>
+                }
+                info={
+                  <>
+                    {x.target && <span>{x.target}</span>}
+                    {x.period && <span>{x.period}</span>}
+                  </>
+                }
+              >
+                <span className="when">{x.at}</span>
+                {x.detail && <LogDetail text={x.detail} open={expanded === x.i} onToggle={() => toggle(x.i)} />}
+              </Row>
+            ))}
+          </ul>
+          <div className="card">
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>時間</th>
+                  <th>人員</th>
+                  <th>動作</th>
+                  <th>內容</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((x) => (
+                  <tr key={x.i} className="still">
+                    <td className="q nw tabular-nums">{x.at}</td>
+                    <td className="nw">
+                      <b>{x.who}</b>
+                    </td>
+                    <td className="nw">{x.act}</td>
+                    <td>
+                      {x.target}
+                      {x.period && <span className="text-[var(--mute)]">{`　${x.period}`}</span>}
+                      {x.detail && <LogDetail text={x.detail} open={expanded === x.i} onToggle={() => toggle(x.i)} />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
-      <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[1.375rem] bg-[var(--card)]">
-        {rows.map((r, i) => {
-          const open = expanded === i
-          const detail = humanLogDetail(r[5] || '')
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setExpanded(open ? null : i)}
-              className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 border-0 bg-transparent px-4 py-3 text-left text-[0.9375rem] hover:bg-[var(--soft)]/60"
-            >
-              <span className="shrink-0 tabular-nums text-[var(--mute)]">{r[0]}</span>
-              <span className="shrink-0 font-semibold text-[var(--ink)]">{r[2] || r[1]}</span>
-              <span className="shrink-0 font-semibold text-[var(--accent)]">{r[3]}</span>
-              <span className="shrink-0 text-[var(--mute)]">{r[4]}</span>
-              <span className={open ? 'w-full break-all text-[var(--ink)]' : 'min-w-0 flex-1 truncate text-[var(--mute)]'}>
-                {detail}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+/** 改了什麼：先看兩行，太長的可以展開 */
+function LogDetail({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="logd">
+      <p className={open ? '' : 'line-clamp-2'}>{text}</p>
+      {text.length > 60 && (
+        <button type="button" className="btn quiet" aria-expanded={open} onClick={onToggle}>
+          {open ? '收起來' : '看全部'}
+        </button>
+      )}
     </div>
   )
 }
