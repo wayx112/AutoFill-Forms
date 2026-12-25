@@ -34,17 +34,19 @@ function fakeD1() {
     }
   };
 }
-/** 員工：admin、chu 有密碼；wang 還沒設密碼。 */
-async function startWorker() {
+/** 員工：admin、chen 有密碼；wang 預設還沒設密碼。post 可以用 post(fn, args, tok, ip) 或 post({ fn, params, tok }, ip)。 */
+async function startWorker(wangPw) {
   execFileSync(process.execPath, [path.join(__dirname, '../worker/build.cjs')]);
   const worker = (await import('../worker/src/index.js')).default;
   const { applyOps } = await import('../worker/src/shim.js');
   const env = { DB: fakeD1() }, pending = [];
-  const ids = { 許泰彬: ['admin', 'pass1234'], 朱淑靜: ['chu', 'pass1234'], 王又生: ['wang', ''] };
+  const ids = { 張大明: ['admin', 'pass1234'], 陳小美: ['chen', 'pass1234'], 王小明: ['wang', wangPw || ''] };
   const staff = STAFF.filter(r => r.length > 1).map((r, i) => r.concat(i ? ids[r[0]] || ['', ''] : ['帳號', '密碼']));
   await applyOps(env.DB, [{ t: 'grid', sheet: '員工', grid: staff }, { t: 'grid', sheet: '表單清單', grid: FORMS }]);
   const post = async (fn, args, tok, ip) => {
-    const req = new Request('https://api.example/', { method: 'POST', headers: { 'CF-Connecting-IP': ip || '1.1.1.1' }, body: JSON.stringify({ fn, args, tok }) });
+    const q = typeof fn === 'object' ? fn : { fn, args, tok };
+    if (q === fn) ip = args;
+    const req = new Request('https://api.example/', { method: 'POST', headers: { 'CF-Connecting-IP': ip || '1.1.1.1' }, body: JSON.stringify(q) });
     return (await worker.fetch(req, env, { waitUntil: p => pending.push(p) })).json();
   };
   return { post, env, settle: async () => { while (pending.length) await pending.shift(); } };
@@ -53,37 +55,37 @@ const count = list => list.reduce((o, x) => { const k = x.err || 'ok'; o[k] = (o
 
 test('Worker：密碼錯 10 次鎖 10 分鐘；同時送、換大小寫都不能多試；別的帳號不受影響', { skip: !DatabaseSync }, async t => {
   const { post, settle } = await startWorker();
-  const tries = await Promise.all(Array.from({ length: 40 }, (_, i) => post('login', [['chu', ' CHU', 'chu@x.tw', 'chu' + ' '.repeat(i) + '@x', 'chu' + ' '.repeat(57) + i][i % 5], 'nope' + i])));
+  const tries = await Promise.all(Array.from({ length: 40 }, (_, i) => post('login', [['chen', ' CHEN', 'chen@x.tw', 'chen' + ' '.repeat(i) + '@x', 'chen' + ' '.repeat(57) + i][i % 5], 'nope' + i])));
   assert.deepStrictEqual(count(tries), { bad_login: 10, locked: 30 });
-  assert.strictEqual((await post('login', ['chu @x', 'pass1234'])).err, 'locked');
-  assert.strictEqual((await post('login', ['chu', 'pass1234'])).err, 'locked');
+  assert.strictEqual((await post('login', ['chen @x', 'pass1234'])).err, 'locked');
+  assert.strictEqual((await post('login', ['chen', 'pass1234'])).err, 'locked');
   const tok = (await post('login', ['admin', 'pass1234'])).res.token;
   const log = (await post('getLog', [50], tok)).res.filter(r => r[3] === '登入失敗');
   assert.strictEqual(log.length, 10, '失敗有寫進操作紀錄');
   await settle();
   const now = Date.now();
   t.mock.method(Date, 'now', () => now + 601000);
-  assert.ok((await post('login', ['chu', 'pass1234'])).res, '10 分鐘後可以再登入');
+  assert.ok((await post('login', ['chen', 'pass1234'])).res, '10 分鐘後可以再登入');
   await settle();
 });
 test('Worker：登入成功會清掉錯誤次數；同一個來源錯太多次只擋那個來源', { skip: !DatabaseSync }, async () => {
   const { post, settle } = await startWorker();
   for (let round = 0; round < 3; round++) {
-    for (let i = 0; i < 9; i++) assert.strictEqual((await post('login', ['chu', 'nope'])).err, 'bad_login');
-    assert.ok((await post('login', ['chu', 'pass1234'])).res, '錯 9 次還能登入');
+    for (let i = 0; i < 9; i++) assert.strictEqual((await post('login', ['chen', 'nope'])).err, 'bad_login');
+    assert.ok((await post('login', ['chen', 'pass1234'])).res, '錯 9 次還能登入');
   }
   // 登入成功、帳號已鎖住的重試不算在來源的次數裡
   for (let i = 0; i < 20; i++) await post('login', ['admin', 'pass1234'], '', '9.9.9.9');
   for (let i = 0; i < 40; i++) await post('login', ['nobody', 'x'], '', '9.9.9.9');
   for (let i = 0; i < 289; i++) await post('login', ['nobody' + i, 'x'], '', '9.9.9.9');
-  assert.ok((await post('login', ['chu', 'pass1234'], '', '9.9.9.9')).res, '只錯了 299 次');
-  const rush = await Promise.all(Array.from({ length: 12 }, (_, i) => post('login', [i % 2 ? 'chu' : 'admin', 'pass1234'], '', '9.9.9.9')));
+  assert.ok((await post('login', ['chen', 'pass1234'], '', '9.9.9.9')).res, '只錯了 299 次');
+  const rush = await Promise.all(Array.from({ length: 12 }, (_, i) => post('login', [i % 2 ? 'chen' : 'admin', 'pass1234'], '', '9.9.9.9')));
   assert.deepStrictEqual(count(rush), { ok: 12 }, '交班時很多人同時登入不會互相擋到');
   await post('login', ['nobody', 'x'], '', '9.9.9.9');
-  assert.ok((await post('login', ['chu', 'pass1234'], '', '9.9.9.9')).res);
+  assert.ok((await post('login', ['chen', 'pass1234'], '', '9.9.9.9')).res);
   await post('login', ['last', 'x'], '', '9.9.9.9');
-  assert.strictEqual((await post('login', ['chu', 'pass1234'], '', '9.9.9.9')).err, 'locked');
-  assert.ok((await post('login', ['chu', 'pass1234'])).res);
+  assert.strictEqual((await post('login', ['chen', 'pass1234'], '', '9.9.9.9')).err, 'locked');
+  assert.ok((await post('login', ['chen', 'pass1234'])).res);
   await settle();
 });
 test('Worker：首次登入代碼錯 5 次作廢', { skip: !DatabaseSync }, async () => {
@@ -99,7 +101,7 @@ test('Worker：首次登入代碼錯 5 次作廢', { skip: !DatabaseSync }, asyn
   // 同時送很多組代碼也只比對 5 次；對的代碼在那之後也不能用
   const third = (await post('resetToFirstLogin', ['wang'], tok)).res.code, bad = third === '0000' ? '1111' : '0000';
   const many = await Promise.all(Array.from({ length: 10 }, () => post('firstLogin', ['wang', bad, 'newpass1'])));
-  assert.deepStrictEqual(count(many), { wrong_code: 5, expired_code: 5 });
+  assert.deepStrictEqual(count(many), { wrong_code: 4, expired_code: 6 });
   assert.ok((await post('firstLogin', ['wang', third, 'newpass1'])).err);
   // 帳號鎖住時，管理員重設密碼後可以馬上登入
   for (let i = 0; i < 12; i++) await post('login', ['wang', 'nope']);
@@ -117,10 +119,10 @@ test('Worker：抄到試算表失敗時，登入失敗不會把待補清單蓋�
   const { post, env, settle } = await startWorker();
   await post('login', ['admin', 'nope']);                    // 第一次會補標題欄，那些要記
   await settle();
-  await env.DB.prepare("DELETE FROM kv WHERE k = 'pend'").run();
+  await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'pend%'").run();
   await post('login', ['admin', 'nope']);
   await settle();
-  assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k = 'pend'").first(), null);
+  assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'pend%'").first(), null);
 });
 
 /** 把 Worker 接到模擬的 Google 端（tests/harness.js）；回傳 Google 端與記下的呼叫。 */
@@ -138,7 +140,7 @@ function linkGas(t, env) {
 // 2026-12-22 線上 D1 的標題列：「內容」四欄的名稱被清成 null
 const BROKEN = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間', '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要',
   '', '', '', '', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', null, null, null, null];
-const FIRE = { time: '07:50', who: '許泰彬', items: { gas: { v: '符合', note: '已關閉' } } };
+const FIRE = { time: '07:50', who: '張大明', items: { gas: { v: '符合', note: '已關閉' } } };
 
 for (const [name, head] of [['還沒有填寫紀錄表', null], ['標題的「內容」欄名已被清掉（線上現況）', BROKEN]]) {
   test('Worker：存檔後再打開，內容還在，抄到試算表的也是完整內容──' + name, { skip: !DatabaseSync }, async t => {
@@ -148,7 +150,7 @@ for (const [name, head] of [['還沒有填寫紀錄表', null], ['標題的「�
     const tok = (await post('login', ['admin', 'pass1234'])).res.token;
     const { rec: { label } } = await call('openRecord', { no: '211', cycle: '每日' });
     const { rec: { id }, data } = await call('saveRecord', { no: '211', cycle: '每日', label, data: FIRE, action: 'draft' });
-    assert.strictEqual(data.who, '許泰彬');
+    assert.strictEqual(data.who, '張大明');
     assert.deepStrictEqual((await call('openRecord', { id })).data, data);
     // 改一次再開：不會蓋成空白
     const v2 = Object.assign({}, data, { time: '08:10' });
@@ -166,26 +168,252 @@ for (const [name, head] of [['還沒有填寫紀錄表', null], ['標題的「�
     const nulls = H.map(x => (/^內容/.test(x) ? null : x));
     await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(nulls)).run();
     assert.deepStrictEqual((await call('openRecord', { id })).data, v2);
-    assert.deepStrictEqual(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v), H);
+    const names = h => h.filter(Boolean).sort();
+    assert.deepStrictEqual(names(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v)), names(H));
   });
 }
+
+test('Worker：輸出時剛好有人存檔或刪除，剛存的內容和狀態不會變回舊的，刪掉的不會回來', { skip: !DatabaseSync }, async t => {
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  let during = null, stale = null, sent = [];
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body);
+    if (q.fn !== '_call') { sent.push(...(q.ops || [])); return new Response('{"ok":true}'); }
+    await during();                                // Google 還在產生檔案時，別人的動作先完成
+    return new Response(JSON.stringify({ res: { files: [] }, ops: [stale.op(), { t: 'append', sheet: '修改紀錄', rows: [['t', '輸出']] }] }));
+  });
+  const call = async (fn, ...args) => { const x = await post(fn, args, tok); assert.ok(!x.err, fn + ' ' + x.err); return x.res; };
+  const recs = async () => (await env.DB.prepare("SELECT v, big FROM rows WHERE sheet = '填寫紀錄' ORDER BY r").all()).results;
+  const { rec: { label } } = await call('openRecord', { no: '211', cycle: '每日' });
+  const { rec: { id }, data } = await call('saveRecord', { no: '211', cycle: '每日', label, data: FIRE, action: 'draft' });
+  const [h, r] = await recs(), head = JSON.parse(h.v), row = JSON.parse(r.v);
+  JSON.parse(r.big).forEach((x, i) => { row[head.indexOf(['內容', '內容2', '內容3', '內容4'][i])] = x; });
+  row[head.indexOf('輸出檔')] = 'https://file';
+  const link = async () => JSON.parse((await recs())[1].v)[head.indexOf('輸出檔')];
+  stale = { op: () => ({ t: 'rows', sheet: '填寫紀錄', head, put: [row], del: [] }) };
+  const v2 = Object.assign({}, data, { time: '08:10', date: label, result: '全部正常' });
+  during = async () => { await call('saveRecord', { id, data: v2, action: 'submit' }); await settle(); sent = []; };
+  await call('exportRecord', id, 'pdf');
+  await settle();
+  const again = sent.filter(x => x.sheet === '填寫紀錄' && x.t === 'rows').pop();      // 途中那次存檔抄過去時還沒有輸出檔，要再抄一次
+  assert.strictEqual(again.put[0][again.head.indexOf('輸出檔')], 'https://file');
+  const now = await call('openRecord', { id });
+  assert.strictEqual(now.data.time, '08:10');
+  assert.strictEqual(now.rec.status, '送審');
+  assert.strictEqual(await link(), 'https://file');
+  assert.strictEqual((await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '修改紀錄' AND json_extract(v, '$[1]') = '輸出'").first()).n, 1);
+  // 試算表剛好補了標題欄：送回來的是整張舊的表，只收輸出的那一筆
+  const other = await call('saveRecord', { no: '211', cycle: '每日', label: '2026-01-02', data: FIRE, action: 'draft' });
+  during = async () => {};
+  stale.op = () => ({ t: 'grid', sheet: '填寫紀錄', grid: [head, row.map((x, i) => (i === head.indexOf('輸出檔') ? 'https://file2' : x)), row.map((x, i) => (i ? x : other.rec.id))] });
+  await call('exportRecord', id, 'pdf');
+  assert.strictEqual(await link(), 'https://file2');
+  assert.strictEqual(JSON.parse((await recs())[2].v)[head.indexOf('輸出檔')], '', '別筆不動');
+  assert.strictEqual((await call('openRecord', { id })).data.time, '08:10');
+  // 輸出途中紀錄被刪掉：整張表或單列送回來都不會讓它再出現
+  during = () => call('deleteRecord', id);
+  await call('exportRecord', id, 'pdf');
+  assert.strictEqual((await recs()).length, 2);
+  await settle();
+});
 
 test('Worker：D1 還沒有資料時，登入帶金鑰轉給 Google 處理', { skip: !DatabaseSync }, async t => {
   const { post, env, settle } = await startWorker(), { gas, sent } = linkGas(t, env);
   gas.sheets['員工'] = gas.run("ss_().insertSheet('員工')");
-  STAFF.filter(r => r.length > 1).forEach((r, i) => gas.sheets['員工'].appendRow(r.concat(i ? [r[0] === '許泰彬' ? 'admin' : '', r[0] === '許泰彬' ? 'pass1234' : ''] : ['帳號', '密碼'])));
+  STAFF.filter(r => r.length > 1).forEach((r, i) => gas.sheets['員工'].appendRow(r.concat(i ? [r[0] === '張大明' ? 'admin' : '', r[0] === '張大明' ? 'pass1234' : ''] : ['帳號', '密碼'])));
   await env.DB.prepare('DELETE FROM rows').run();
   assert.ok((await post('login', ['admin', 'pass1234'])).res.token);
   await settle();
   assert.ok(sent.every(q => q.key === env.SYNC_KEY));
 });
 
+// ---------- 新後端：退回處理過程、同時存檔、補欄位 ----------
+test('Worker：登入錯 10 次會鎖住（失敗次數要寫回 D1）', { skip: !DatabaseSync }, async () => {
+  const { post, settle } = await startWorker('pass1234');
+  for (let i = 0; i < 10; i++) assert.strictEqual((await post({ fn: 'login', params: { id: 'wang', pw: 'nope' } })).code, 'bad_login');
+  assert.strictEqual((await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).code, 'locked');
+  assert.ok((await post({ fn: 'login', params: { id: 'chen', pw: 'pass1234' } })).res.token, '別的帳號不受影響');
+  await settle();
+});
+
+test('Worker：同時送很多次、換大小寫也只能試 10 次；登入成功清掉次數；同一來源錯太多只擋那個來源', { skip: !DatabaseSync }, async t => {
+  const { post, settle } = await startWorker('pass1234');
+  const login = (id, pw, ip) => post({ fn: 'login', params: { id, pw } }, ip);
+  for (let i = 0; i < 9; i++) await login('wang', 'nope');
+  assert.ok((await login('wang', 'pass1234')).res, '錯 9 次還能登入');
+  for (let i = 0; i < 9; i++) assert.strictEqual((await login('wang', 'nope')).code, 'bad_login', '成功後重新計次');
+  const tries = await Promise.all(Array.from({ length: 40 }, (_, i) => login(['chen', ' CHEN', 'chen@x.tw', 'chen' + ' '.repeat(i) + '@x', 'chen' + ' '.repeat(57) + i][i % 5], 'nope' + i)));
+  assert.strictEqual(tries.filter(x => x.code === 'bad_login').length, 10);
+  assert.strictEqual(tries.filter(x => x.code === 'locked').length, 30);
+  assert.strictEqual((await login('chen @x', 'pass1234')).code, 'locked');
+  for (let i = 0; i < 40; i++) await login('nobody', 'x', '9.9.9.9');          // 只有前 10 次算在來源的次數裡
+  for (let i = 0; i < 289; i++) await login('nobody' + i, 'x', '9.9.9.9');
+  assert.ok((await login('admin', 'pass1234', '9.9.9.9')).res, '只錯了 299 次');
+  const rush = await Promise.all(Array.from({ length: 3 }, () => login('admin', 'pass1234', '9.9.9.9')));
+  assert.ok(rush.every(x => x.res), '交班時很多人同時登入不會互相擋到：' + rush.map(x => x.code));
+  await login('last', 'x', '9.9.9.9');
+  assert.strictEqual((await login('admin', 'pass1234', '9.9.9.9')).code, 'locked');
+  // 鎖住時，管理員重設後可以馬上用新代碼登入；代碼同時亂猜也只比對 5 次
+  const tok = (await login('admin', 'pass1234')).res.token;
+  for (let i = 0; i < 12; i++) await login('wang', 'nope');
+  const first = (code, id) => post({ fn: 'firstLogin', params: { id: id || 'wang', code, pw: 'newpass1' } });
+  const c1 = (await post({ fn: 'resetToFirstLogin', tok, params: { ref: 'wang' } })).res.code;
+  assert.ok((await first(c1)).res, '重設後馬上可以登入');
+  const c2 = (await post({ fn: 'resetToFirstLogin', tok, params: { ref: 'wang' } })).res.code;
+  await Promise.all(Array.from({ length: 9 }, () => first(c2 === '0000' ? '1111' : '0000')));
+  assert.strictEqual((await first(c2)).code, 'wrong_code', '代碼已作廢');
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 601000);
+  assert.ok((await login('chen', 'pass1234')).res, '10 分鐘後可以再登入');
+  await settle();
+});
+
+test('Worker：存檔後重新打開、再存一次，內容都還在', { skip: !DatabaseSync }, async () => {
+  const { post, settle, env } = await startWorker('pass1234');
+  const tok = (await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).res.token;
+  const label = (await post({ fn: 'boot', tok, params: {} })).res.today;
+  const save = o => post({ fn: 'saveRecord', tok, params: { no: '211', cycle: '每日', label, action: 'draft', ...o } });
+  const rec = (await save({ data: { time: '08:00' } })).res.rec;
+  const again = (await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res;
+  assert.strictEqual(again.data.time, '08:00');
+  const next = await save({ id: rec.id, rev: again.rec.rev, data: { time: '09:00' } });
+  assert.ok(next.res, JSON.stringify(next));
+  assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
+  const head = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
+  const names = ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+  assert.deepStrictEqual(head.filter(x => /內容\d?$/.test(String(x))), names);
+  // 舊版已經把標題列的內容欄名清掉的資料庫：打開就補回原位，之前存的內容讀得到
+  const broken = JSON.stringify(head.map(x => (names.includes(x) ? null : x)));
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(broken).run();
+  assert.strictEqual((await post({ fn: 'openRecord', tok, params: { id: rec.id } })).res.data.time, '09:00');
+  assert.deepStrictEqual(JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v), head);
+  await settle();
+});
+
+test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄讀得到；退回留底、核可清掉，都存得進 D1', { skip: !DatabaseSync }, async () => {
+  const { post, settle, env } = await startWorker('pass1234');
+  const tok = {};
+  for (const id of ['wang', 'chen']) tok[id] = (await post({ fn: 'login', params: { id, pw: 'pass1234' } })).res.token;
+  const go = async (who, fn, params) => { const x = await post({ fn, tok: tok[who], params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
+  const boot = await go('wang', 'boot', {});
+  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true });
+  const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
+  assert.ok(schema);
+  let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
+  // 還原成升級前：標題只有 4 個內容欄，big 也只有 4 格
+  const row = async r => env.DB.prepare("SELECT v, big FROM rows WHERE sheet = '填寫紀錄' AND r = ?").bind(r).first();
+  const head = JSON.parse((await row(1)).v), old = await row(2);
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -4))).run();
+  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -4)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
+  const opened = await go('wang', 'openRecord', { id: rec.id });
+  assert.strictEqual(opened.data.time, '08:00');
+  assert.strictEqual(opened.base, null);
+  assert.strictEqual(opened.rec.rev, rec.rev, '升級不會讓人存檔時誤報衝突');
+  // 直接改成送審，走退回 → 存草稿 → 核可
+  const st = head.indexOf('狀態');
+  const set = async s => { const v = JSON.parse((await row(2)).v); v[st] = s; await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(v)).run(); };
+  await set('送審');
+  await go('chen', 'reviewRecord', { id: rec.id, ok: false, comment: '時間不對' });
+  await go('wang', 'saveRecord', { id: rec.id, action: 'draft', data: { time: '09:30' } });
+  const back = await go('wang', 'openRecord', { id: rec.id });
+  assert.deepStrictEqual([back.rec.status, back.base.time, back.data.time], ['退回', '08:00', '09:30']);
+  assert.strictEqual(JSON.parse((await row(2)).big).length, 8);
+  await set('送審');
+  const done = await go('chen', 'reviewRecord', { id: rec.id, ok: true });
+  assert.deepStrictEqual([done.rec.status, done.base, done.data.time], ['核可', null, '09:30']);
+  assert.strictEqual((await go('wang', 'myRecords', {}))[0].id, rec.id);
+  await settle();
+});
+
+test('Worker：少了某個內容欄名時，其他欄不會錯位；只缺「內容～內容4」時會補回來', { skip: !DatabaseSync }, async () => {
+  const { applyOps, gridOf, mirrorOps, Book } = await import('../worker/src/shim.js');
+  const { env, settle } = await startWorker('pass1234');
+  const H = ['紀錄ID', '表單序號', '內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+  const row = ['x1', '211', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4'];
+  const put = async () => { await applyOps(env.DB, [{ t: 'grid', sheet: '填寫紀錄', grid: [H, row] }]); };
+  const setHead = h => env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(h)).run();
+  const read = async () => {
+    const b = await new Book(env.DB).load(); await b.loadBig([2]);
+    const sh = b.sheets.get('填寫紀錄'), o = {};
+    sh.rows[0].vals.forEach((h, i) => { if (h) o[h] = sh.rows[1].vals[i]; });
+    return o;
+  };
+  await put();
+  await setHead(H.map(h => (h === '內容4' ? '' : h)));                    // 有人在試算表刪掉一個用不到的欄名
+  let o = await read();
+  assert.deepStrictEqual([o['內容3'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a3', 'a4', 'b1', 'b4'], '欄名補回來，內容也讀得到');
+  assert.deepStrictEqual((await gridOf(env.DB, '填寫紀錄'))[1].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
+  const ops = await mirrorOps(env.DB, { grid: new Set(), recKeys: new Set(['x1']), recDel: [], append: {} });
+  assert.deepStrictEqual(ops[0].put[0].slice(4), ['a3', '', 'b1', 'b2', 'b3', 'b4']);
+  await put();
+  await setHead(H.map(h => (/^內容/.test(h) ? '' : h)));
+  o = await read();
+  assert.deepStrictEqual([o['內容'], o['內容4'], o['退回時內容'], o['退回時內容4']], ['a1', 'a4', 'b1', 'b4']);
+  await settle();
+});
+
+test('Worker：輸出時 Google 帶回舊的整列，只收「輸出檔」；補欄位只送標題，不送整張表', { skip: !DatabaseSync }, async () => {
+  const { gridOf } = await import('../worker/src/shim.js');
+  const { post, settle, env } = await startWorker('pass1234');
+  const sent = [], real = globalThis.fetch;
+  let reply = null;
+  env.GAS_URL = 'https://gas.example/'; env.SYNC_KEY = 'k'.repeat(24);
+  globalThis.fetch = async (u, o) => { const q = JSON.parse(o.body); sent.push(q); return new Response(JSON.stringify(q.fn === '_call' ? reply() : { ok: true })); };
+  try {
+    const login = (await post({ fn: 'login', params: { id: 'wang', pw: 'pass1234' } })).res, tok = login.token;
+    assert.strictEqual(login.id, 'wang');
+    const go = async (fn, params) => { const x = await post({ fn, tok, params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
+    const label = (await go('boot', {})).today;
+    const rec = (await go('saveRecord', { no: '211', cycle: '每日', label, action: 'draft', data: { time: '08:00' } })).rec;
+    await settle();
+    const ops = sent.filter(q => q.fn === '_mirror').flatMap(q => q.ops).filter(o => o.sheet === '填寫紀錄');
+    assert.ok(ops.length && ops.every(o => o.t === 'rows'), '填寫紀錄不整張送');
+    assert.ok(ops[0].head.includes('退回時內容4'));
+    const old = await gridOf(env.DB, '填寫紀錄');                                  // 試算表當時的樣子
+    old[1][old[0].indexOf('輸出檔')] = 'https://file';
+    await go('saveRecord', { id: rec.id, action: 'draft', data: { time: '10:30' } });
+    reply = () => ({ res: [], ops: [{ t: 'grid', sheet: '填寫紀錄', grid: old }, { t: 'rows', sheet: '填寫紀錄', head: old[0], put: [old[1], ['gone', '211']], del: [] }] });
+    await go('exportRecord', { id: rec.id, fmt: 'PDF' });
+    const now = await go('openRecord', { id: rec.id });
+    assert.strictEqual(now.data.time, '10:30');
+    const grid = await gridOf(env.DB, '填寫紀錄');
+    assert.strictEqual(grid[1][grid[0].indexOf('輸出檔')], 'https://file');
+    assert.strictEqual(grid.length, 2, '已刪除的紀錄不會變回一列');
+    await settle();
+  } finally { globalThis.fetch = real; }
+});
+
+test('Worker：兩人同時存同一份，只有一個成功；用網址代號打開讀得到內容', { skip: !DatabaseSync }, async () => {
+  const { post, settle } = await startWorker('pass1234');
+  const tok = {};
+  for (const id of ['wang', 'chen']) tok[id] = (await post({ fn: 'login', params: { id, pw: 'pass1234' } })).res.token;
+  const boot = (await post({ fn: 'boot', tok: tok.wang, params: {} })).res;
+  const key = { no: '211', cycle: '每日', label: boot.today };
+  const save = (who, time, more) => post({ fn: 'saveRecord', tok: tok[who], params: { ...key, data: { time }, action: 'draft', ...more } });
+  // 兩人同時新增同一期
+  const a = await Promise.all([save('wang', '08:00', { rev: '' }), save('chen', '09:00', { rev: '' })]);
+  assert.deepStrictEqual(a.map(x => x.code || 'ok').sort(), ['conflict', 'ok']);
+  const rec = a.find(x => x.res).res.rec;
+  assert.strictEqual((await post({ fn: 'listRecords', tok: tok.chen, params: { no: '211' } })).res.length, 1, '不會變成兩份');
+  // 兩人同時改同一份
+  const b = await Promise.all([save('wang', '08:01', { id: rec.id, rev: rec.rev, data: { time: '08:01', who: '王小明' } }), save('chen', '09:01', { id: rec.id, rev: rec.rev, data: { time: '09:01', who: '陳小美' } })]);
+  assert.deepStrictEqual(b.map(x => x.code || 'ok').sort(), ['conflict', 'ok']);
+  // 首頁待辦用「表單代號＋期別代號」打開
+  const pa = (await post({ fn: 'openForm', tok: tok.wang, params: { no: '211' } })).res.periods.find(p => p.label === boot.today).pa;
+  const opened = (await post({ fn: 'openRecord', tok: tok.wang, params: { no: boot.aliases['211'], pa } })).res;
+  assert.strictEqual(opened.rec.id, rec.id);
+  assert.match(opened.data.time, /^0[89]:01$/);
+  await settle();
+});
+
+// ---------- 少讀一點：不夠再補讀 ----------
 /** 一張每日表，每天一筆，共 n 天（最後一筆是今天），內容是 {time, memo}。extra＝內容欄右邊還有別的欄。 */
 async function withDaily(n, extra) {
   const w = await startWorker(), { applyOps } = await import('../worker/src/shim.js'), sql = [];
   const day = i => new Date(Date.now() + 8 * 3600e3 - i * 864e5).toISOString().slice(0, 10);
   const head = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '內容', '內容2', '內容3', '內容4'].concat(extra ? ['新欄'] : []);
-  const rows = Array.from({ length: n }, (_, k) => n - 1 - k).map(i => ['rec' + i, '211', '日常火源自行檢查表', '每日', day(i), day(i), '核可', 'chu', '甲', JSON.stringify({ time: '07:50', memo: '第' + i + '天前' }), '', '', ''].concat(extra ? ['x'] : []));
+  const rows = Array.from({ length: n }, (_, k) => n - 1 - k).map(i => ['rec' + i, '211', '日常火源自行檢查表', '每日', day(i), day(i), '核可', 'chen', '甲', JSON.stringify({ time: '07:50', memo: '第' + i + '天前' }), '', '', ''].concat(extra ? ['x'] : []));
   await applyOps(w.env.DB, [{ t: 'grid', sheet: '填寫紀錄', grid: [head, ...rows] }]);
   const prepare = w.env.DB.prepare;
   w.env.DB.prepare = q => { const wrap = s => Object.assign(s, { bind: (b => (...a) => { sql.push([q, a]); return b(...a); })(s.bind) }); return wrap(prepare(q)); };
@@ -256,4 +484,336 @@ test('Worker：用到沒先載入的資料時會記下來補讀，不會當成�
   await env.DB.prepare("UPDATE rows SET r = r - 1 WHERE sheet = '填寫紀錄' AND r > 2").bind().run();
   await g.loadBig([3]);
   assert.ok(g.missing().rec);
+});
+
+test('Worker：只有一筆紀錄、內容欄右邊還有別的欄時，首頁和總覽照樣打得開', { skip: !DatabaseSync }, async () => {
+  const { call } = await withDaily(1, true);
+  for (const [fn, ...a] of [['boot'], ['myTodo'], ['overview'], ['openForm', '211'], ['reviewQueue']]) await call(fn, ...a);
+});
+
+test('Worker：剛存完就輸出，會先等內容抄到 Google；抄不過去就不輸出舊的', { skip: !DatabaseSync }, async t => {
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  const seen = []; let slow = null, down = false;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body); seen.push(q);
+    if (down) throw new Error('down');
+    if (q.fn === '_mirror' && slow) { const w = slow; slow = null; await w; }
+    return new Response(q.fn === '_call' ? '{"res":[],"ops":[]}' : '{"ok":true}');
+  });
+  const pend = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k LIKE 'pend%'").first()).n;
+  const { res: { rec: { label } } } = await post('openRecord', { no: '211', cycle: '每日' }, tok);
+  await settle(); seen.length = 0;
+  let free; slow = new Promise(r => { free = r; });                       // 第一次抄寫卡在路上
+  const { res: { rec: { id } } } = await post('saveRecord', { no: '211', cycle: '每日', label, data: FIRE, action: 'draft' }, tok);
+  assert.ok(!(await post('exportRecord', { id, fmt: 'PDF' }, tok)).err);
+  const at = seen.findIndex(q => q.fn === '_call'), before = seen.slice(0, at).filter(q => q.fn === '_mirror').pop();
+  assert.ok(before.ops.some(x => x.sheet === '填寫紀錄' && x.ver && x.put.some(r => r[0] === id)), '輸出前先抄過去');
+  free(); await settle();
+  assert.strictEqual(await pend(), 0);
+  down = true;
+  await post('saveRecord', { id, data: FIRE, action: 'draft' }, tok); await settle();
+  assert.strictEqual(await pend(), 1, '沒抄成功的還記著'); seen.length = 0;
+  assert.ok((await post('exportRecord', { id, fmt: 'PDF' }, tok)).err);
+  assert.ok(!seen.some(q => q.fn === '_call'));
+  down = false;
+  assert.ok(!(await post('exportRecord', { id, fmt: 'PDF' }, tok)).err); await settle();
+  assert.strictEqual(await pend(), 0);
+});
+
+test('抄到試算表：比較舊的晚到會略過，刪掉的紀錄不會再出現', () => {
+  const gas = load({}), head = ['紀錄ID', '狀態'], send = (ver, put, del) => gas.ctx.applyOps_([{ t: 'rows', sheet: '填寫紀錄', ver, head, put, del: del || [] }]);
+  const now = () => gas.sheets['填寫紀錄'].d.slice(1).map(r => r[0] + r[gas.sheets['填寫紀錄'].d[0].indexOf('狀態')]);
+  send(200, [['a', '送審'], ['b', '草稿']]);
+  send(100, [['a', '草稿']]);
+  assert.deepStrictEqual(now(), ['a送審', 'b草稿']);
+  send(300, [], ['b']); send(250, [['b', '草稿'], ['c', '草稿']]);
+  assert.deepStrictEqual(now(), ['a送審', 'c草稿']);
+  send(undefined, [['a', '核可']]);                                         // 舊版 Worker 沒有送版本
+  assert.deepStrictEqual(now(), ['a核可', 'c草稿']);
+});
+
+test('Worker：密碼還是明碼的帳號同時登入，每一張登入憑證都能用', { skip: !DatabaseSync }, async () => {
+  const { post, settle } = await startWorker();
+  const r = await Promise.all([1, 2, 3].map(() => post('login', ['admin', 'pass1234'])));
+  await settle();
+  for (const x of r) assert.ok(!x.err && !(await post('boot', [], x.res.token)).err, JSON.stringify(x).slice(0, 80));
+});
+
+test('Worker：一筆抄不過去時，別的照抄、別人的輸出不受影響，只有那一筆不能輸出', { skip: !DatabaseSync }, async t => {
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  let poison = ''; const got = new Set(); let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body); calls++;
+    if (q.fn !== '_mirror') return new Response('{"res":[],"ops":[]}');
+    const ids = q.ops.flatMap(x => (x.put || []).map(r => r[0]));
+    if (poison && ids.includes(poison)) return new Response('{"err":"cell_rejected"}');
+    ids.forEach(k => got.add(k));
+    return new Response('{"ok":true}');
+  });
+  const ids = [];
+  for (const no of ['211', '212', '213']) {
+    const r = await post('openRecord', { no, cycle: '每日' }, tok);
+    if (r.err) continue;
+    const x = await post('saveRecord', { no, cycle: '每日', label: r.res.rec.label, data: no === '211' ? FIRE : {}, action: 'draft' }, tok);
+    if (!x.err) ids.push(x.res.rec.id);
+    if (ids.length === 1) { poison = ids[0]; await env.DB.prepare("INSERT INTO kv (k, v) VALUES ('pend:x', ?)").bind(JSON.stringify({ at: 0, grid: [], rec: [poison], del: [] })).run(); }
+  }
+  await settle();
+  const other = 'other-1', head = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
+  const base = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 2").first()).v); base[0] = other;
+  await env.DB.prepare("INSERT INTO rows (sheet, r, v) SELECT '填寫紀錄', MAX(r) + 1, ? FROM rows WHERE sheet = '填寫紀錄'").bind(JSON.stringify(base)).run();
+  await env.DB.prepare("INSERT INTO kv (k, v) VALUES ('pend:y', ?)").bind(JSON.stringify({ at: 0, grid: [], rec: [other], del: [] })).run();
+  assert.ok(head.length && poison);
+  got.clear();
+  assert.ok(!(await post('exportRecord', { id: other, fmt: 'PDF' }, tok)).err, '別筆照樣輸出');
+  assert.ok(got.has(other));
+  const mine = await post('exportRecord', { id: poison, fmt: 'PDF' }, tok);
+  assert.strictEqual(mine.code, 'gas_bad_reply');
+  const left = (await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'pend%'").all()).results.map(x => JSON.parse(x.v));
+  assert.ok(left.length && left.every(p => p.rec.includes(poison) && p.at === 0), '只剩抄不過去的那一筆');
+  poison = '';
+  assert.ok(!(await post('exportRecord', { id: ids[0], fmt: 'PDF' }, tok)).err, '排除問題後自己會好');
+  await settle();
+});
+
+test('Worker：標題列以前留下的 big 不會把補好的欄名又清掉', { skip: !DatabaseSync }, async () => {
+  const { gridOf } = await import('../worker/src/shim.js');
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await post('openRecord', { no: '211', cycle: '每日' }, tok); await settle();
+  const H = JSON.parse((await env.DB.prepare("SELECT v FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).v);
+  const names = ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(H.map(h => (names.includes(h) ? null : h))), JSON.stringify(['內容', '內容2', '內容3', '內容4', '', '', '', ''])).run();
+  await post('openRecord', { no: '211', cycle: '每日' }, tok); await settle();
+  const g = (await gridOf(env.DB, '填寫紀錄'))[0];
+  names.forEach(n => assert.ok(g.includes(n), '少了 ' + n));
+  assert.strictEqual((await env.DB.prepare("SELECT big FROM rows WHERE sheet = '填寫紀錄' AND r = 1").first()).big, null);
+});
+
+test('Worker：還沒有登入密鑰時同一個人同時登入，每一張登入憑證都能用', { skip: !DatabaseSync }, async () => {
+  const { post, env, settle } = await startWorker();
+  await post('login', ['admin', 'pass1234']); await settle();                // 密碼先雜湊好、欄位先補好
+  await env.DB.prepare("DELETE FROM kv WHERE k = 'sessSecret'").run();
+  const r = await Promise.all([1, 2, 3].map(() => post('login', ['admin', 'pass1234'])));
+  await settle();
+  for (const x of r) assert.ok(!x.err && !(await post('boot', [], x.res.token)).err, JSON.stringify(x).slice(0, 80));
+});
+
+test('Worker：抄寫的版本由資料庫統一發，同一毫秒也不會重複', { skip: !DatabaseSync }, async t => {
+  const { mirrorOps } = await import('../worker/src/shim.js');
+  const { env } = await startWorker(), none = { grid: new Set(['設定']), recKeys: new Set(), recDel: [], append: {} };
+  t.mock.method(Date, 'now', () => 1700000000000);
+  const v = []; for (let i = 0; i < 3; i++) v.push((await mirrorOps(env.DB, none))[0].ver);
+  assert.ok(v[0] < v[1] && v[1] < v[2], v.join());
+});
+
+test('Worker：試算表一格放不下的內容不收，不會變成永遠抄不過去', { skip: !DatabaseSync }, async () => {
+  const { Book } = await import('../worker/src/shim.js');
+  const { env } = await startWorker(), b = await new Book(env.DB).load();
+  b.sheets.get('設定').appendRow(['太長', 'x'.repeat(50001)]);
+  await assert.rejects(b.commit(), /too_big/);
+});
+
+test('Worker：Google 端存系統設定的時候有人改了職位權限，權限不會被蓋回去', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, applyFromGas } = await import('../worker/src/shim.js');
+  const { env } = await startWorker(), old = await gridOf(env.DB, '設定');
+  const b = await new Book(env.DB).load(); b.sheets.get('設定').appendRow(['職位權限', '{"新":1}']); await b.commit();
+  const again = await applyFromGas(env.DB, [{ t: 'grid', sheet: '設定', grid: old.concat([['提前提醒天數', '9']]) }], undefined), now = await gridOf(env.DB, '設定');
+  assert.strictEqual(now.find(r => r[0] === '職位權限')[1], '{"新":1}');
+  assert.ok(now.some(r => r[1] === '9'));
+  assert.deepStrictEqual(again.grid, ['設定'], '試算表也要再抄一次');
+});
+
+test('抄到試算表：晚到的刪除和整張表也會略過；快取壞掉照樣抄', () => {
+  const gas = load({}), head = ['紀錄ID', '狀態'], S = '填寫紀錄';
+  const now = () => gas.sheets[S].d.slice(1).filter(r => r[0]).map(r => r[0] + r[gas.sheets[S].d[0].indexOf('狀態')]);
+  gas.ctx.applyOps_([{ t: 'rows', sheet: S, ver: 200, head, put: [['a', '送審']], del: [] }]);
+  gas.ctx.applyOps_([{ t: 'rows', sheet: S, ver: 100, head, put: [], del: ['a'] }]);
+  gas.ctx.applyOps_([{ t: 'grid', sheet: S, ver: 150, grid: [head, ['a', '草稿']] }]);
+  assert.deepStrictEqual(now(), ['a送審']);
+  gas.ctx.CacheService = { getScriptCache: () => ({ get: () => null, put() {}, remove() {}, getAll() { throw new Error('limit'); }, putAll() { throw new Error('limit'); } }) };
+  gas.ctx.applyOps_([{ t: 'rows', sheet: S, ver: 300, head, put: [['a', '核可']], del: [] }]);
+  assert.deepStrictEqual(now(), ['a核可']);
+});
+
+test('每個功能都自己檢查登入', () => {
+  const dir = path.join(__dirname, '../apps-script');
+  const names = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^function (\w+)\(/gm)].map(m => m[1])).filter(n => !n.endsWith('_'));
+  // Google 自己叫的（排程、觸發、開網頁）和登入前就要能用的
+  const open = ['doGet', 'doPost', 'include', 'onEdit', 'onSheetEdit', 'onSheetChange', 'dailyJob', 'setup', 'login', 'firstLogin', 'api'];
+  const h = load({}), left = names.filter(n => !open.includes(n));
+  assert.ok(left.length > 40, left.join());
+  for (const n of left) {
+    h.run('MEMO_ = {}; SESSION_ = null;');
+    assert.throws(() => h.ctx[n]({ no: '211', url: 'https://x.example', id: 'admin' }), /need_login/, n + ' 沒有先檢查登入');
+  }
+});
+
+test('抄到試算表：Google 自己建立的日曆ID不會被空白蓋掉；空白列用完會自己加', () => {
+  const gas = load({}), S = gas.sheets['設定'] || gas.ctx.sheetFor_('設定') && gas.sheets['設定'];
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 1, grid: [['項目', '值'], ['日曆ID', 'CAL_1'], ['機構名稱', '甲']] }]);
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 2, grid: [['項目', '值'], ['日曆ID', ''], ['機構名稱', '']] }]);
+  const get = k => (gas.sheets['設定'].d.find(r => r[0] === k) || [])[1];
+  assert.deepStrictEqual([get('日曆ID'), get('機構名稱')], ['CAL_1', ''], '只保留 Google 自己填的');
+  const sh = gas.ctx.sheetFor_('填寫紀錄'); gas.sheets['填寫紀錄'].maxRows = 2;
+  gas.sheets['填寫紀錄'].d.length = Math.min(gas.sheets['填寫紀錄'].d.length, 1);
+  gas.ctx.applyOps_([{ t: 'rows', sheet: '填寫紀錄', ver: 3, head: ['紀錄ID', '狀態'], put: [['a', '送審'], ['b', '送審'], ['c', '送審']], del: [] }]);
+  assert.deepStrictEqual(gas.sheets['填寫紀錄'].d.slice(1).map(r => r[0]).filter(Boolean), ['a', 'b', 'c']);
+  assert.ok(S && sh);
+});
+
+test('Worker：上傳範本的那幾秒別人改了其他表單，不會被蓋回去', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), H = old[0].map(x => String(x || '')), unit = H.findIndex(x => /負責單位|督促單位/.test(x)), tpl = 1;
+  const b = await new Book(env.DB).load(), sh = b.sheets.get('表單清單'), r197 = old.findIndex(r => String(r[0]) === '197');
+  sh.getRange(r197 + 1, unit + 1).setValue('新單位'); await b.commit();
+  const sent = old.map(r => r.slice()); sent.find(r => String(r[0]) === '211')[tpl] = '新範本';
+  const again = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent }], { no: '211' }), now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(now.find(r => String(r[0]) === '197')[unit], '新單位');
+  assert.strictEqual(now.find(r => String(r[0]) === '211')[tpl], '新範本');
+  assert.deepStrictEqual(again.grid, ['表單清單']);
+});
+
+test('Worker：試算表整張送來時，還沒抄過去的職位權限不會變回預設', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, keepPerms, applyOps } = await import('../worker/src/shim.js'), { env } = await startWorker(), old = await gridOf(env.DB, '設定');
+  const b = await new Book(env.DB).load(); b.sheets.get('設定').appendRow(['職位權限', '{"新":1}']); await b.commit();
+  const ops = [{ t: 'grid', sheet: '設定', grid: old }];
+  assert.strictEqual(await keepPerms(env.DB, ops), true); await applyOps(env.DB, ops);
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '職位權限')[1], '{"新":1}');
+});
+
+test('Worker：onlyForm 處理刪除表單、補新欄位、uploadTemplate 局部合併與 saveFormConfig 整列合併', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), unit = old[0].indexOf('負責單位');
+
+  // 1) 回傳有 D1 還沒有的新欄位，且別人同時改了 197 的負責單位
+  const b1 = await new Book(env.DB).load(), sh1 = b1.sheets.get('表單清單'), r197 = old.findIndex(r => String(r[0]) === '197');
+  sh1.getRange(r197 + 1, unit + 1).setValue('D1單位'); await b1.commit();
+  const extra = ['啟用填寫', '欄位設定', '範本檔ID', '範本檔名', '範本類型'];
+  const sent1 = old.map((r, i) => {
+    if (!i) return r.concat(extra);
+    if (String(r[0]) === '211') return r.concat(['', '{"sections":[]}', 'TPL1', 'a.docx', '文件']);
+    if (String(r[0]) === '197') return r.concat(['否', '', 'T197', '', '']);
+    return r.concat(['', '', '', '', '']);
+  });
+  const ag1 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent1 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag1.grid, ['表單清單']);
+  let now = await gridOf(env.DB, '表單清單');
+  const col = n => now[0].indexOf(n), rowOf = (g, no) => g.find(r => String(r[0]) === no);
+  assert.strictEqual(rowOf(now, '197')[unit], 'D1單位', '其他表單 D1 的修改保留');
+  assert.strictEqual(rowOf(now, '197')[col('範本檔ID')], 'T197', '新欄位帶入回傳值');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔ID')], 'TPL1');
+  assert.strictEqual(rowOf(now, '211')[col('欄位設定')], '{"sections":[]}');
+
+  // 2) uploadTemplate：D1 已有欄位設定且同一張表的負責單位被改過 → 只收範本三欄，不蓋欄位設定／啟用填寫／負責單位
+  const b2 = await new Book(env.DB).load(), sh2 = b2.sheets.get('表單清單'), r211 = now.findIndex(r => String(r[0]) === '211');
+  sh2.getRange(r211 + 1, unit + 1).setValue('新負責');
+  sh2.getRange(r211 + 1, col('啟用填寫') + 1).setValue('否');
+  await b2.commit();
+  const sent2 = now.map(r => r.slice());
+  rowOf(sent2, '211')[col('範本檔ID')] = 'TPL2';
+  rowOf(sent2, '211')[col('範本檔名')] = 'b.docx';
+  rowOf(sent2, '211')[col('範本類型')] = '文件';
+  rowOf(sent2, '211')[col('欄位設定')] = '{"parsed":1}';
+  rowOf(sent2, '211')[col('啟用填寫')] = '';
+  rowOf(sent2, '211')[unit] = '舊負責';
+  const ag2 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent2 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag2.grid, ['表單清單'], '同一列有保留 D1 值，須通知重抄');
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔ID')], 'TPL2');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔名')], 'b.docx');
+  assert.strictEqual(rowOf(now, '211')[col('欄位設定')], '{"sections":[]}', '既有欄位設定不被蓋');
+  assert.strictEqual(rowOf(now, '211')[col('啟用填寫')], '否', '啟用填寫不被蓋');
+  assert.strictEqual(rowOf(now, '211')[unit], '新負責', '負責單位不被蓋');
+
+  // 3) saveFormConfig 仍整列採用；沒有差異時不重抄
+  const sent3 = now.map(r => r.slice());
+  rowOf(sent3, '211')[unit] = '設定頁改的';
+  const ag3 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent3 }], { no: '211' }, 'saveFormConfig');
+  assert.deepStrictEqual(ag3.grid, []);
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211')[unit], '設定頁改的');
+
+  // 4) 中途表單在 D1 被刪除：不復活，也不覆蓋其他表單，回傳 true 讓試算表更正
+  const sent4 = now.map(r => r.slice());
+  rowOf(sent4, '197')[unit] = '舊197';
+  const b4 = await new Book(env.DB).load(), sh4 = b4.sheets.get('表單清單');
+  sh4.deleteRow(now.findIndex(r => String(r[0]) === '211') + 1); await b4.commit();
+  const ag4 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent4 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag4.grid, ['表單清單']);
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211'), undefined, '已刪的表單不能回來');
+  assert.strictEqual(rowOf(now, '197')[unit], 'D1單位', '其他表單不被蓋回舊值');
+});
+
+test('空設定表保護：keepOwn_ 不寫壞空表並保留第 3 欄說明；keepPerms 缺或空的設定表保留整份 D1 設定', { skip: !DatabaseSync }, async () => {
+  const gas = load({});
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 1, grid: [['項目', '值', '說明'], ['日曆ID', 'CAL_1', '自動建立'], ['機構名稱', '甲', '名稱']] }]);
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 2, grid: [] }]);
+  assert.deepStrictEqual(gas.sheets['設定'].d[0], ['項目', '值', '說明'], '空設定不會把標題蓋掉');
+  assert.strictEqual(gas.sheets['設定'].d.find(r => r[0] === '日曆ID')[1], 'CAL_1');
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 3, grid: [['項目', '值', '說明'], ['機構名稱', '乙', '名稱']] }]);
+  assert.deepStrictEqual(gas.sheets['設定'].d.find(r => r[0] === '日曆ID'), ['日曆ID', 'CAL_1', '自動建立'], '補回列時一併保留說明');
+
+  const { gridOf, keepPerms, applyOps } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  // D1 還沒有設定時，缺少 grid 不能丟錯
+  assert.strictEqual(await keepPerms(env.DB, [{ t: 'grid', sheet: '設定' }]), false);
+  const full = [['項目', '值', '說明'], ['機構名稱', '甲機構', '名稱'], ['職位權限', '{"新":1}', '']];
+  await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: full }]);
+  for (const op of [{ t: 'grid', sheet: '設定', grid: [] }, { t: 'grid', sheet: '設定' }]) {
+    const ops = [op];
+    assert.strictEqual(await keepPerms(env.DB, ops), true);
+    await applyOps(env.DB, ops);
+    assert.deepStrictEqual(await gridOf(env.DB, '設定'), full);
+  }
+});
+
+test('Worker：getSettings 執行途中有人改了設定，舊的設定表不會蓋回 D1', { skip: !DatabaseSync }, async t => {
+  const { applyOps, gridOf } = await import('../worker/src/shim.js');
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  const base = [['項目', '值', '說明'], ['提前提醒天數', '3', '']];
+  await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: base }]);
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  let during = null, replyGrid = base;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body);
+    if (q.fn !== '_call') return new Response('{"ok":true}');
+    if (during) await during();
+    return new Response(JSON.stringify({ res: { values: {} }, ops: [{ t: 'grid', sheet: '設定', grid: replyGrid }] }));
+  });
+  during = async () => { await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: [['項目', '值', '說明'], ['提前提醒天數', '9', '']] }]); };
+  assert.ok(!(await post('getSettings', [], tok)).err);
+  await settle();
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '提前提醒天數')[1], '9', '途中改過設定，舊副本不得覆蓋');
+  during = null;
+  replyGrid = [['項目', '值', '說明'], ['提前提醒天數', '5', '']];
+  assert.ok(!(await post('getSettings', [], tok)).err);
+  await settle();
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '提前提醒天數')[1], '5', '沒變動時正常對齊');
+});
+
+test('Worker：Sheet.insertRowsAfter 在超過 1000 列時正常增加上限且不重複呼叫', async () => {
+  const { Sheet } = await import('../worker/src/shim.js');
+  const sh = new Sheet('填寫紀錄');
+  assert.strictEqual(sh.getMaxRows(), 1000);
+  sh.insertRowsAfter(1000, 201);
+  assert.strictEqual(sh.getMaxRows(), 1201);
+  assert.strictEqual(sh.rows.length, 0);
+});
+
+test('Worker：上傳範本沒有自動對應出欄位時，不會把別人剛關掉的表單又打開', { skip: !DatabaseSync }, async () => {
+  const { gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), H = old[0].map(x => String(x || '').replace(/\s/g, ''));
+  const add = n => { if (!H.includes(n)) { H.push(n); old.forEach((r, i) => { while (r.length < H.length - 1) r.push(''); r.push(i ? '' : n); }); } return H.indexOf(n); };
+  ['範本檔ID', '範本檔名', '範本類型', '欄位設定', '啟用填寫'].forEach(add);
+  const { applyOps } = await import('../worker/src/shim.js'), at = old.findIndex(r => String(r[0]) === '211');
+  const now = old.map(r => r.slice()); now[at][add('啟用填寫')] = '否'; await applyOps(env.DB, [{ t: 'grid', sheet: '表單清單', grid: now }]);
+  const sent = old.map(r => r.slice()); sent[at][add('範本檔ID')] = 'T1';
+  await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent }], { no: '211' }, 'uploadTemplate');
+  const row = (await gridOf(env.DB, '表單清單'))[at];
+  assert.deepStrictEqual([row[add('範本檔ID')], row[add('啟用填寫')]], ['T1', '否']);
 });

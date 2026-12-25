@@ -3,11 +3,11 @@ import { apiCall, clearDrafts, formatError, getAppVersion, setSession, storage }
 import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useDrag, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
-import { ADMIN_SUBS, adminSub } from '@/features/admin/subs'
+import { adminSub, adminSubs } from '@/features/admin/subs'
 import { usePrefs, type FontScalePref, type SkinPref, type ThemePref } from '@/stores/prefs'
 
 /** 外框只需要身分和看得到哪些選單，後端還沒回覆時也能先畫 */
-type Frame = Pick<BootData, 'who' | 'can'>
+type Frame = Pick<BootData, 'who' | 'can' | 'perms'>
 
 interface ShellProps {
   boot: Frame
@@ -66,7 +66,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
         )}
       </button>
     ))
-  const at = current === 'admin' ? adminSub(sub)?.id : undefined
+  const at = current === 'admin' ? adminSub(sub, boot.perms)?.id : undefined
   /** 電腦版：「管理」點了往下展開，直接列出每個項目 */
   const adminMenu = (
     <Fragment key="admin">
@@ -86,7 +86,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
       </button>
       <div id="admin-subs" className="subs" data-open={open || undefined} inert={!open}>
         <div>
-          {ADMIN_SUBS.map((s) => (
+          {adminSubs(boot.perms).map((s) => (
             <button
               key={s.id}
               type="button"

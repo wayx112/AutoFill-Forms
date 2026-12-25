@@ -58,13 +58,15 @@ function syncPost_(q) {
     return { ok: true };
   }
   if (q.fn === '_call') {
-    if (!GAS_ONLY[q.name]) throw new Error('bad_fn');
+    if (!own_(GAS_ONLY, q.name)) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));
     if (!a || !a.on || !a.level) throw new Error('need_login');
-    SESSION_ = { id: a.id, name: a.name, role: a.role, level: a.level, titles: a.titles, email: a.email };
+    SESSION_ = sessionOf_(a);
+    var spec = apiTable_()[q.name];
+    gate_(spec);                                // Cloudflare 已經驗過，這裡用試算表的資料再驗一次
     CAPTURE_ = { grid: {}, rows: {}, del: [], append: [] };
     var res;
-    try { res = apiTable_()[q.name].apply(null, q.args || []); }
+    try { res = spec.run.apply(null, q.args || []); }
     finally { var ops = captureOps_(); CAPTURE_ = null; }
     return { res: res, ops: ops };
   }
@@ -136,7 +138,8 @@ function writeGrid_(sh, grid) {
   var w = grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
   if (!w) return;
   grid = grid.map(function (r) { var x = r.map(dec_); while (x.length < w) x.push(''); return x; });
-  if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  widen_(sh, w);
+  tall_(sh, grid.length);
   var last = Math.max(sh.getLastRow(), 1), lastC = Math.max(sh.getLastColumn(), 1);
   if (last > grid.length) sh.getRange(grid.length + 1, 1, last - grid.length, lastC).clearContent();
   if (lastC > w) sh.getRange(1, w + 1, grid.length, lastC - w).clearContent();
@@ -144,13 +147,46 @@ function writeGrid_(sh, grid) {
   rg.setNumberFormats(grid.map(function (r) { return r.map(fmtOf_); }));
   rg.setValues(grid);
 }
+/** 最近抄過的版本（每一筆紀錄、每一張表）：比較舊的晚到就略過。快取用不了時照樣抄，不能因此卡住。 */
+function seenVer_(ids) {
+  var out = {};
+  try {
+    var c = CacheService.getScriptCache();
+    for (var i = 0; i < ids.length; i += 100) {
+      var got = c.getAll(ids.slice(i, i + 100).map(function (k) { return 'mr_' + k; }));
+      Object.keys(got).forEach(function (k) { out[k.slice(3)] = Number(got[k]) || 0; });
+    }
+  } catch (e) {}
+  return out;
+}
+function saveVer_(ids, ver) {
+  try {
+    var c = CacheService.getScriptCache();
+    for (var i = 0; i < ids.length; i += 100) {
+      var o = {};
+      ids.slice(i, i + 100).forEach(function (k) { o['mr_' + k] = String(ver); });
+      c.putAll(o, 3600);
+    }
+  } catch (e) {}
+}
+/** 日曆ID、資料夾ID、網址是 Google 端自己建立後填的，網站可能還不知道：送來的是空白時保留試算表上的，不然會再建一個新日曆。 */
+function keepOwn_(sh, grid) {
+  if (!sh.getLastRow() || !grid || !grid.length) return;
+  sh.getRange(1, 1, sh.getLastRow(), 3).getValues().forEach(function (r) {
+    if (!/(ID|^網址)$/.test(String(r[0])) || r[1] === '') return;
+    var mine = grid.filter(function (g) { return String(g[0]) === String(r[0]); })[0];
+    if (!mine) grid.push([r[0], r[1], r[2] == null ? '' : r[2]]);
+    else if (mine[1] === '' || mine[1] == null) mine[1] = r[1];
+  });
+}
 function applyOps_(ops) {
   var p = props_();
   ops.forEach(function (op) {
     var sh = sheetFor_(op.sheet);
     if (op.t === 'grid') {
-      var vk = 'mv:' + op.sheet, last = Number(p.getProperty(vk) || 0);
+      var vk = 'mv:' + op.sheet, last = Math.max(Number(p.getProperty(vk) || 0), seenVer_([op.sheet])[op.sheet] || 0);
       if (op.ver && op.ver < last) return;                       // 比較舊的同步晚到：略過
+      if (op.sheet === SETTINGS_SHEET) keepOwn_(sh, op.grid);
       writeGrid_(sh, op.grid || []);
       if (op.ver) p.setProperty(vk, String(op.ver));
     } else if (op.t === 'rows') {
@@ -158,20 +194,26 @@ function applyOps_(ops) {
       var w = Math.max(sh.getLastColumn(), 1);
       var H = sh.getLastRow() ? sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); }) : [];
       var add = head.filter(function (h) { return h && H.indexOf(h) < 0; });
-      if (!H.filter(String).length) { H = head.slice(); sh.getRange(1, 1, 1, H.length).setValues([H]); }
-      else if (add.length) { sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
+      if (!H.filter(String).length) { H = head.slice(); widen_(sh, H.length); sh.getRange(1, 1, 1, H.length).setValues([H]); }
+      else if (add.length) { widen_(sh, H.length + add.length); sh.getRange(1, H.length + 1, 1, add.length).setValues([add]); H = H.concat(add); }
       var n = sh.getLastRow(), keys = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+      // 剛存的不會變回舊的，刪掉的也不會再出現
+      var all = (op.put || []).map(function (r) { return String(r[0]); }).concat((op.del || []).map(String), op.sheet), seen = op.ver ? seenVer_(all) : {};
+      var late = function (id) { return op.ver < (seen[id] || 0); };
       (op.put || []).forEach(function (row) {
+        if (late(String(row[0]))) return;
         var vals = H.map(function (h) { var i = head.indexOf(h); return i < 0 ? '' : dec_(row[i]); });
         var at = keys.indexOf(String(row[0]));
         var r = at >= 0 ? at + 2 : sh.getLastRow() + 1;
         if (at < 0) keys.push(String(row[0]));
+        tall_(sh, r);
         var rg = sh.getRange(r, 1, 1, H.length);
         rg.setNumberFormats([vals.map(fmtOf_)]);
         rg.setValues([vals]);
       });
-      (op.del || []).map(function (k) { return keys.indexOf(String(k)); }).filter(function (i) { return i >= 0; })
+      (op.del || []).filter(function (k) { return !late(String(k)); }).map(function (k) { return keys.indexOf(String(k)); }).filter(function (i) { return i >= 0; })
         .sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); keys.splice(i, 1); });
+      if (op.ver) saveVer_(all.filter(function (id) { return !late(id); }), op.ver);              // 只會往上加，晚到的不能把版本拉回去
     } else if (op.t === 'append') {
       (op.rows || []).forEach(function (r) { sh.appendRow(r.map(dec_)); });
     }
@@ -207,10 +249,11 @@ function onSheetEdit(e) {
 }
 /** 可安裝觸發：插入／刪除列、改工作表名稱等結構變動，整份重送。 */
 function onSheetChange(e) {
+  if (!(e && e.source && typeof e.source.getId === 'function')) return;
   bumpCache_();
   var c = workerConf_();
   if (!c.url) return;
-  var type = e && e.changeType;
+  var type = e.changeType;
   if (type === 'EDIT' || type === 'FORMAT') return;                 // 一般編輯由 onSheetEdit 處理
   // 只重送設定類的表；填寫紀錄以網站為主，不在這裡整份覆蓋（要重送請到系統設定按「重新同步」）
   pushOps_(SYNC_GRID.map(function (n) { return { t: 'grid', sheet: n, grid: gridOf_(n) }; }));
@@ -225,7 +268,7 @@ function pushAll_(withLogs) {
 // ---------- 系統設定頁：連接 Cloudflare ----------
 /** 系統管理員：設定 Cloudflare 網址與同步金鑰，送出整份資料，並安裝同步用的觸發。 */
 function connectWorker(o) {
-  need_(LV.系統管理員);
+  guard_('connectWorker');
   o = o || {};
   var url = String(o.url || '').trim().replace(/\/+$/, ''), key = String(o.key || '').trim() || workerConf_().key;
   if (!/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(url)) throw new Error('bad_setting');

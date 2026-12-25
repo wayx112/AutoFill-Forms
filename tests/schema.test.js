@@ -9,7 +9,7 @@ function boot() {
   const sh = h.sheets['員工'], head = sh.d[0];
   h.run('staffTable_()');
   const row = n => sh.d.findIndex(r => r[0] === n) + 1, col = n => head.indexOf(n) + 1;
-  [['許泰彬', 'admin'], ['王又生', 'wang']].forEach(([n, id]) => {
+  [['張大明', 'admin'], ['王小明', 'wang']].forEach(([n, id]) => {
     sh.set(row(n), col('帳號'), id);
     sh.set(row(n), col('密碼'), 'pass1234');
   });
@@ -81,7 +81,7 @@ test('新增表單並透過 saveFormSchema 建立填寫頁、開放填寫與偵�
   assert.strictEqual(rec.schema.sections.length, 2);
   h.api(admin, 'saveRecord', {
     no: created.no, cycle: '每月', label,
-    data: { date: h.run('today_()'), who: '許泰彬', result: '正常', chk: { i1: { v: '符合' }, i2: { v: '符合' } } },
+    data: { date: h.run('today_()'), who: '張大明', result: '正常', chk: { i1: { v: '符合' }, i2: { v: '符合' } } },
     submit: false
   });
 
@@ -246,8 +246,8 @@ test('uploadTemplate 寫入 D1 同步 ops（即使 setNumberFormat 回傳新代�
   const list2 = h.api(admin, 'addFormItem', { item: 'T2', name: '指派測試表', cycle: '每月', fill: 'wang', review: 'admin' });
   const created2 = list2.find(x => x.name === '指派測試表');
   assert.ok(created2);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王又生']);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['許泰彬']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.assignees)), ['王小明']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(created2.reviewers)), ['張大明']);
 });
 
 test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳自動建立填寫頁）', () => {
@@ -274,7 +274,7 @@ test('全題型綜合測試表單（8 大區塊、13 種題型＋PDF OCR 上傳�
         ['意識狀態評估 * radio 4選1', '○ 清醒 ○ 混亂 ○ 嗜睡 ○ 昏迷'],
         ['整體滿意度 radio 5選1', '○ 非常滿意 ○ 滿意 ○ 普通 ○ 不滿意 ○ 非常不滿意'],
         ['評估理由／導因 * checks複選', '☐ 預防跌倒 ☐ 預防自拔管路 ☐ 認知障礙 ☐ 生命徵象不穩 ☐ 虛弱無力 ☐ 其他（請說明： ）'],
-        ['參與工作人員 staff多選', '☐ 蘇怡如 ☐ 陳庭珍 ☐ 李婕瑀 ☐ 洪家貽']
+        ['參與工作人員 staff多選', '☐ 周小雲 ☐ 陳小珍 ☐ 李小華 ☐ 洪小安']
       ]
     },
     { t: 'p', text: '三、多行文字與唯讀說明區塊' },
@@ -469,4 +469,32 @@ test('Google Drive PDF 轉檔把章節橫幅與說明框包進表格列時，仍
   assert.strictEqual(t7.rows, undefined);
   assert.deepStrictEqual(t7.cols.map(c => c.type), ['date', 'time', 'text', 'select', 'select', 'select', 'text']);
   assert.strictEqual(s.sections[6].fields[0].type, 'files');
+});
+
+test('uploadTemplate 轉檔途中若已有人建立欄位設定，不覆蓋既有設定且紀錄不寫自動對應', () => {
+  const { h, admin } = boot();
+  const list = h.api(admin, 'addFormItem', { item: 'T8', name: '併發範本測試', cycle: '發生時' });
+  const target = list.find(x => x.name === '併發範本測試');
+  const custom = { sections: [{ title: '手動建立', fields: [{ k: 'memo', label: '備註', type: 'text' }] }] };
+  const sh = h.sheets['表單清單'], col = n => sh.d[0].indexOf(n) + 1;
+  const row = sh.d.findIndex(r => String(r[0]) === String(target.no)) + 1;
+  const kids = [{ getType: () => 'PARAGRAPH', asText: () => ({ getText: () => '日期：____    填寫人：____' }) }];
+  h.ctx.DocumentApp = {
+    ElementType: { PARAGRAPH: 'PARAGRAPH', LIST_ITEM: 'LIST_ITEM', TABLE: 'TABLE' },
+    openById: () => {
+      // 模擬轉檔解析途中，另一位管理員已先寫入欄位設定
+      sh.set(row, col('欄位設定'), JSON.stringify(custom));
+      sh.set(row, col('啟用填寫'), '否');
+      return { getBody: () => ({ getNumChildren: () => kids.length, getChild: i => kids[i] }) };
+    }
+  };
+  const after = h.api(admin, 'uploadTemplate', { no: target.no, name: '併發範本.docx', type: '', b64: Buffer.from('docx').toString('base64') });
+  const got = after.find(x => x.no === target.no);
+  assert.strictEqual(got.tpl, 'DOC1');
+  assert.strictEqual(got.tplName, '併發範本.docx');
+  assert.deepStrictEqual(JSON.parse(sh.get(row, col('欄位設定'))), custom);
+  assert.strictEqual(sh.get(row, col('啟用填寫')), '否');
+  const log = h.api(admin, 'getLog', 20).find(r => r[3] === '上傳範本' && r[4] === '併發範本測試');
+  assert.ok(log);
+  assert.strictEqual(log[5], '併發範本.docx');
 });

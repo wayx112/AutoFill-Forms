@@ -37,6 +37,8 @@ export interface BootData {
   todo?: TodoData
   /** 新版後端才有的功能；沒給就當作還沒接上，畫面走原本的做法 */
   features?: Features
+  /** 每一項權限有沒有（新版後端提供）；沒給就照 can 判斷 */
+  perms?: Record<string, boolean>
 }
 
 export interface Features {
@@ -54,6 +56,8 @@ export interface Mark {
   item?: string
   row?: number | string
   text: string
+  /** 退回當時的名稱，後端組好的；那一格後來不在了就顯示這個 */
+  label?: string
 }
 
 export interface TodoCardItem {
@@ -73,7 +77,7 @@ export interface TodoCardItem {
   reviewer?: string
   comment?: string
   markCount?: number
-  firstMark?: { label: string; text: string }
+  firstMark?: { label: string; text: string } | null
 }
 
 export interface TodoData {
@@ -148,6 +152,8 @@ export interface OpenRecordData {
   }
   rec: {
     id?: string
+    /** 打開時的版本，存檔、審核、刪除要送回去，後端才知道中間有沒有別人改過 */
+    rev?: string
     cycle?: string
     label?: string
     due?: string
@@ -231,6 +237,8 @@ export interface OverviewData {
 }
 
 export interface StaffMember {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev?: string
   row: number
   name: string
   title: string
@@ -276,6 +284,8 @@ export interface DutiesPageData {
 }
 
 export interface FormConfigItem {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev?: string
   no: string
   item: string
   name: string
@@ -302,6 +312,8 @@ export interface FormConfigItem {
 }
 
 export interface FormSchemaPayload {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev?: string
   no: string
   name: string
   hasRecords: boolean
@@ -312,6 +324,8 @@ export interface FormSchemaPayload {
 }
 
 export interface SettingsPageData {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev?: string
   values: Record<string, string>
   notes: Record<string, string>
   url?: string
@@ -344,6 +358,8 @@ export interface FieldRuleItem {
 }
 
 export interface FieldRulesPayload {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev?: string
   name: string
   fields: FieldRuleItem[]
 }

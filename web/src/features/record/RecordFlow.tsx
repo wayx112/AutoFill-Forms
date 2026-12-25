@@ -3,7 +3,7 @@ import type { RecordHistoryItem } from '@/api/types'
 import { Ask, Err, Ic } from '@/components/ui/kit'
 import { stampText } from '@/lib/format'
 import type { FormSchema, RecordData } from '@/schemas/formSchema'
-import { isResend, labelAt, lastSend, parseDiff, pendingBack, posOf, whatOf, type Diff } from './flow'
+import { diffCount, isGone, isResend, lastSend, markLabel, parseDiff, pendingBack, posOf, whatOf, type Diff } from './flow'
 
 function DiffItem({ d, onJump }: { d: Diff | string; onJump?: (pos: string) => void }) {
   if (typeof d === 'string') return <div className="item">{d}</div>
@@ -38,7 +38,7 @@ export function DiffList({ list, onJump }: { list: (Diff | string)[]; onJump?: (
       {list.length > 3 && (
         <li>
           <details>
-            <summary className="btn">再看 {list.length - 3} 處</summary>
+            <summary className="btn">再看 {diffCount(list) - 3} 處</summary>
             <ul className="its">{list.slice(3).map(li)}</ul>
           </details>
         </li>
@@ -91,21 +91,31 @@ export function RecordFlow({ title, schema, data, hist, wait, sentDiffs, markSta
             {h.marks.map((m) => {
               const pos = posOf(m)
               const s = h === back ? markState?.(pos) : null
+              const inner = (
+                <>
+                  <b>{markLabel(schema, m, data)}</b>
+                  <span>{m.text}</span>
+                  {s && (
+                    <span className={`st ${s.done ? 'ok' : ''}`}>
+                      {s.done && <Ic n="ok" />}
+                      {s.text}
+                    </span>
+                  )}
+                </>
+              )
               return (
                 <li key={pos}>
-                  <button type="button" className="item" onClick={() => onJump(pos)}>
-                    <b>{labelAt(schema, pos, data)}</b>
-                    <span>{m.text}</span>
-                    {s && (
-                      <span className={`st ${s.done ? 'ok' : ''}`}>
-                        {s.done && <Ic n="ok" />}
-                        {s.text}
+                  {/* 那一格已經不在畫面上，就沒有地方可以跳 */}
+                  {isGone(schema, pos, data) ? (
+                    <div className="item">{inner}</div>
+                  ) : (
+                    <button type="button" className="item" onClick={() => onJump(pos)}>
+                      {inner}
+                      <span className="chev">
+                        <Ic n="go" />
                       </span>
-                    )}
-                    <span className="chev">
-                      <Ic n="go" />
-                    </span>
-                  </button>
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -114,7 +124,7 @@ export function RecordFlow({ title, schema, data, hist, wait, sentDiffs, markSta
         {diffs.length > 0 && (
           <>
             <p className="note" style={{ marginTop: 6 }}>
-              改了 {diffs.length} 處
+              改了 {diffCount(diffs)} 處
             </p>
             <DiffList list={diffs} onJump={onJump} />
           </>

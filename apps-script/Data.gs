@@ -7,8 +7,11 @@ var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
 var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
-                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', '內容', '內容2', '內容3', '內容4'];
-var REC_BIG = ['內容', '內容2', '內容3', '內容4'];        // 表單全文，列表用不到
+                '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', '內容', '內容2', '內容3', '內容4',
+                '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+var REC_DATA = ['內容', '內容2', '內容3', '內容4'];
+var REC_BASE = ['退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];   // 最近一次退回當下的全文，留到核可或下一次退回
+var REC_BIG = REC_DATA.concat(REC_BASE);                  // 列表用不到，要用時再讀
 var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可', chk: '待複核' };
 
 // ---------- 表單清單 ----------
@@ -106,34 +109,60 @@ function reviewers_(f) {
   var key = 'rv_' + f.no;
   if (MEMO_[key]) return MEMO_[key];
   var a = assignRows_()[f.no], list = a && str_(a['審核人']) ? peopleFrom_(a['審核人']) : byTitles_(f.sup);
-  list = list.filter(function (p) { return p.level >= LV.副主任; });
-  if (!list.length) list = pickable_().filter(function (p) { return p.level === LV.主任; });
+  list = list.filter(function (p) { return permits_(p.roles, 'review.do'); });
+  if (!list.length) list = pickable_().filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(p.roles, 'review.do'); });
   return (MEMO_[key] = list);
 }
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
-function canSee_(f) { return SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
-function canFill_(f) { return f.ready && (SESSION_.level >= LV.主任 || has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id)); }
-/** 「管理者審核需他人複核」開啟時：管理員（含系統管理員）核可的紀錄，要由另一位管理員複核才定案。 */
+function related_(f) { return has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
+function canSee_(f) { return can_('forms.viewAll') || can_('review.all') || related_(f); }
+function canFill_(f) { return canFillAs_(f, SESSION_); }
+/** 是不是這張表的審核人（reviewers_ 已經排除沒有審核權的人）。 */
+function isReviewer_(f) { return can_('review.all') || has_(reviewers_(f), SESSION_.id); }
+/** 「管理者審核需他人複核」開啟時：有複核權的人（預設是管理員、系統管理員）核可的紀錄，要由另一位有複核權的人複核才定案。 */
 function adminReview_() { return setting_('管理者審核需他人複核') === '是'; }
 /** 「關閉審核」開啟時：送出就定案，不需要審核，審核待辦也隱藏。 */
 function reviewOff_() { return setting_('關閉審核') === '是'; }
 function canReview_(f, rec) {
   if (reviewOff_()) return false;
-  if (!(SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id))) return false;
+  if (!isReviewer_(f)) return false;
   if (!rec) return true;
   if (adminReview_()) return rec.by !== SESSION_.id;          // 開啟時，填寫的人不能自己審
-  return rec.by !== SESSION_.id || SESSION_.level >= LV.管理員;
+  return rec.by !== SESSION_.id || can_('review.self');
 }
-/** 待複核：任一位管理員都可以複核，但不能是審核的人，也不能是填寫的人。 */
+/** 待複核：任一位有複核權的人都可以複核，但不能是審核的人，也不能是填寫的人。 */
 function canCheck_(rec) {
-  return !!rec && rec.status === ST.chk && SESSION_.level >= LV.管理員 && rec.by !== SESSION_.id && rec.reviewerId !== SESSION_.id;
+  return !!rec && rec.status === ST.chk && can_('review.check') && rec.by !== SESSION_.id && rec.reviewerId !== SESSION_.id;
 }
+/** 代修別人送審中（或待複核）的紀錄。 */
+/** 留言：送審、待複核、退回時，這張表的審核人、複核的人和填寫人（或接手修改的人）都可以。 */
+function canComment_(f, rec) {
+  return [ST.sub, ST.chk, ST.back].indexOf(rec.status) >= 0 && canSee_(f) &&
+    (isReviewer_(f) || rec.by === SESSION_.id || canCheck_(rec) || rec.status === ST.back && has_(fixersOf_(f, rec), SESSION_.id));
+}
+function canCoedit_(f, rec) {
+  return can_('records.editAny') || (can_('review.coedit') && (canReview_(f, rec) || canCheck_(rec)));
+}
+/** 已核可、待複核的紀錄只有 records.editAny 能改。 */
+/** 能不能直接改這筆的內容。別人已送審的：負責填寫的人可以，其他人要有「審核時代為修改」。 */
+function canEdit_(f, r) {
+  if (!canFill_(f)) return false;
+  return !r || r.status !== ST.sub || !r.by || r.by === SESSION_.id || reviewOff_() || has_(assignees_(f), SESSION_.id) || canCoedit_(f, r);
+}
+function isLocked_(status) { return (status === ST.ok || status === ST.chk) && !can_('records.editAny'); }
+function canDelete_(rec) { return rec.status !== ST.ok && (rec.by === SESSION_.id || can_('records.deleteAny')); }
+/** 紀錄的版本代號：存檔、送審、核可、退回都會變；留言和輸出不會。空字串＝還沒有紀錄。 */
+function recRev_(r) {
+  return r ? revOf_([r.id, r.status, r.by, r.updated, r.submitted, r.reviewerId, r.reviewed, r.checked, r.comment, r.label, dataOf_(r)]) : '';
+}
+function checkRecRev_(given, r) { if (given != null) checkRev_(given, recRev_(r), r ? { by: r.byName, at: r.updated, status: r.status } : null); }
 
 // ---------- 填寫紀錄 ----------
 function recTable_() { return table_(REC_SHEET, REC_HEAD); }
 function recRows_() {
   if (MEMO_.recs) return MEMO_.recs;
   var t = recTable_(), rows = rows_(t, REC_BIG), lazy = !!t.lazy;
+  var join = function (r, cols) { return lazy ? null : cols.map(function (c) { return String(r[c] == null ? '' : r[c]); }).join(''); };
   MEMO_.recs = rows.filter(function (r) { return str_(r['紀錄ID']); }).map(function (r) {
     var hist = null;
     return { row: r._row, id: str_(r['紀錄ID']), no: str_(r['表單序號']), name: str_(r['表單名稱']), cycle: str_(r['週期']),
@@ -146,7 +175,7 @@ function recRows_() {
                if (!hist) { hist = []; try { var hp = JSON.parse(str_(r['歷程']) || '[]'); if (hp instanceof Array) hist = hp; } catch (e) {} }
                return hist;
              },
-             _json: lazy ? null : [r['內容'], r['內容2'], r['內容3'], r['內容4']].map(function (x) { return String(x == null ? '' : x); }).join('') };
+             _json: join(r, REC_DATA), _base: join(r, REC_BASE) };
   });
   return MEMO_.recs;
 }
@@ -161,26 +190,36 @@ function recFor_(no, cycle, label) {
 }
 function recMeta_(r) {
   var o = {};
-  Object.keys(r).forEach(function (k) { if (k !== '_json' && k !== 'row') o[k] = r[k]; });
+  Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_' && k !== 'row') o[k] = r[k]; });
   return o;
 }
+function loadBig_(r) {
+  if (r._json != null) return;   // 從快取來的紀錄沒有內容欄，用到時只讀這一列
+  var t = recTable_(), v = t.sh.getRange(r.row, 1, 1, t.w).getValues()[0];
+  var join = function (cols) { return cols.map(function (c) { var x = t.col[c] ? v[t.col[c] - 1] : ''; return String(x == null ? '' : x); }).join(''); };
+  r._json = join(REC_DATA); r._base = join(REC_BASE);
+}
 function dataOf_(r) {
-  if (r._json == null) {   // 從快取來的紀錄沒有內容欄，用到時只讀這一列
-    var t = recTable_(), v = t.sh.getRange(r.row, 1, 1, t.w).getValues()[0];
-    r._json = ['內容', '內容2', '內容3', '內容4'].map(function (c) { var x = t.col[c] ? v[t.col[c] - 1] : ''; return String(x == null ? '' : x); }).join('');
-  }
+  loadBig_(r);
   try { return JSON.parse(r._json || '{}') || {}; } catch (e) { return {}; }
+}
+/** 最近一次退回當下的內容；沒被退回過，或已經核可，是 null。 */
+function baseOf_(r) {
+  loadBig_(r);
+  try { return r._base ? JSON.parse(r._base) : null; } catch (e) { return null; }
 }
 function isDone_(r) { return !!r && (r.status === ST.sub || r.status === ST.chk || r.status === ST.ok); }
 
 /** 寫回一列（只寫有給的欄位）。 */
 function writeRec_(row, o) {
   var t = recTable_();
+  ['json', 'base'].forEach(function (k) { if (o[k]) o[k] = o[k].replace(/'/g, '\\u0027'); });      // 儲存格開頭的 ' 會被試算表吃掉，分段時可能剛好切在那裡
+  ['json', 'base'].forEach(function (k) { if (o[k] && o[k].length > CHUNK * 4) throw new Error('too_big'); });   // 先檢查再寫：試算表沒有交易，寫到一半會壞
   Object.keys(o).forEach(function (k) {
-    if (k === 'json') {
-      var s = o.json, parts = [s.slice(0, CHUNK), s.slice(CHUNK, CHUNK * 2), s.slice(CHUNK * 2, CHUNK * 3), s.slice(CHUNK * 3)];
-      if (s.length > CHUNK * 4) throw new Error('too_big');
-      ['內容', '內容2', '內容3', '內容4'].forEach(function (c, i) { t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(parts[i]); });
+    var big = k === 'json' ? REC_DATA : k === 'base' ? REC_BASE : null;
+    if (big) {
+      var s = o[k], parts = [s.slice(0, CHUNK), s.slice(CHUNK, CHUNK * 2), s.slice(CHUNK * 2, CHUNK * 3), s.slice(CHUNK * 3)];
+      big.forEach(function (c, i) { t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(parts[i]); });
     } else if (t.col[k]) {
       t.sh.getRange(row, t.col[k]).setNumberFormat('@').setValue(o[k] == null ? '' : String(o[k]));
     }
@@ -199,7 +238,33 @@ function cleanData_(schema, data) {
       out[f.k] = JSON.parse(JSON.stringify(v));
     });
   });
-  return out;
+  return addRowIds_(schema, out);
+}
+function hasFixedRows_(fd) { return !!(fd.rows && fd.rows.length); }
+/** 可增減列的表格，每一列補上固定代號 _id：刪掉別列之後，退回的意見還是對到同一列。 */
+function addRowIds_(schema, data) {
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (f) {
+      if (f.type !== 'table' || hasFixedRows_(f) || !(data[f.k] instanceof Array)) return;
+      var seen = Object.create(null);
+      data[f.k].forEach(function (r) {
+        if (!r || typeof r !== 'object') return;
+        var id = String(r._id || '');
+        if (!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id) || seen[id]) id = 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 11);
+        seen[id] = 1;
+        r._id = id;
+      });
+    });
+  });
+  return data;
+}
+/** 表格的每一列：{id, name, row, own}。固定列的 id 是列序，可增減列的是 _id（own＝真的有 _id，舊資料沒有）。 */
+function tableRows_(fd, v) {
+  if (hasFixedRows_(fd)) return fd.rows.map(function (n, i) { return { id: String(i), name: String(n), row: (v && v[i]) || {}, own: true }; });
+  return (v instanceof Array ? v : []).map(function (r, i) {
+    r = r || {};
+    return { id: r._id ? String(r._id) : String(i), name: (fd.label || fd.k) + '第 ' + (i + 1) + ' 筆', row: r, own: !!r._id };
+  });
 }
 /** 欄位是否必填：欄位本身設 req，或管理設定「全部欄位必填」＝是（備註、說明、附件不算）。 */
 function isReq_(f) {
@@ -303,19 +368,19 @@ function periodStatus_(f, cycle, from, today, max) {
   });
 }
 function myTodo() {
+  guard_('myTodo');
   var today = today_(), start = startDate_(), me = SESSION_.id, out = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] };
   forms_().forEach(function (f) {
-    if (!f.ready || !has_(assignees_(f), me)) return;
+    if (!has_(assignees_(f), me) || !canFill_(f)) return;
     if (isEventForm_(f)) { out.events.push({ no: f.no, name: f.name, item: f.item, cycle: f.cycles[0] || '' }); return; }
     fixedCycles_(f).forEach(function (c) {
       var from = start;
       if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -LOOKBACK_DAILY + 1)); if (lb > from) from = lb; }
       var daily = CYCLE_DEF[c].kind === 'day', late = [];
       periodStatus_(f, c, from, today, 60).forEach(function (p) {
-        if (p.status === ST.sub || p.status === ST.chk || p.status === ST.ok) return;
+        if (p.status === ST.sub || p.status === ST.chk || p.status === ST.ok || p.status === ST.back) return;   // 被退回的在下面另外列
         var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: p.pa, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
-        if (p.status === ST.back) out.back.push(card);
-        else if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
+        if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
         else if (p.due < today) out.overdue.push(card);
         else if (p.due === today) out.today.push(card);
         else if (card.days <= 7) out.soon.push(card);
@@ -330,17 +395,52 @@ function myTodo() {
       }
     });
   });
-  // 自己的事件型草稿／退回
+  // 被退回、要由我修改的紀錄（不分週期），和自己的事件型草稿
   recRows_().forEach(function (r) {
-    if (r.by !== me || r.status === ST.sub || r.status === ST.chk || r.status === ST.ok) return;
+    if (isDone_(r) || r.status !== ST.back && r.by !== me) return;
     var f = forms_().filter(function (x) { return x.no === r.no; })[0];
-    if (!f || !isEventForm_(f)) return;
-    (r.status === ST.back ? out.back : out.draft).push({ no: r.no, name: r.name, item: f.item, cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary });
+    if (!f) return;
+    var card = { no: r.no, name: r.name, item: f.item, cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary };
+    if (r.status === ST.back) {
+      if (!has_(fixersOf_(f, r), me)) return;
+      if (isFixedCycle_(r.cycle)) { card.pa = pAlias_(f.no, r.cycle, r.label); card.due = r.due; if (r.due) card.days = daysBetween_(today, r.due); }
+      out.back.push(Object.assign(card, backInfo_(r)));
+    } else if (isEventForm_(f)) out.draft.push(card);
   });
   var byDue = function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; };
   ['overdue', 'today', 'soon', 'later'].forEach(function (k) { out[k].sort(byDue); });
-  if (SESSION_.level >= LV.副主任) out.reviews = reviewList_().length;
+  if (can_('review.do')) out.reviews = reviewList_().length;
   return out;
+}
+
+/** 被退回的紀錄該由誰改：原本填的人。他停用了、或已經不能填這張表時，換成這張表的負責人；再沒有就是退回的人。 */
+function fixersOf_(f, r) {
+  if (!f.ready) return [];
+  var a = acctOf_(r.by);
+  if (a && a.on && canFillAs_(f, a)) return [a];
+  var list = assignees_(f).filter(function (p) { return p.id && canFillAs_(f, p); });     // 沒有帳號的人登入不了
+  if (list.length) return list;
+  a = acctOf_(r.reviewerId);
+  return a && a.on && canFillAs_(f, a) ? [a] : [];
+}
+function canFillAs_(f, a) {
+  return f.ready && (permits_(a.roles, 'forms.fillAll') || permits_(a.roles, 'forms.fill') && (has_(assignees_(f), a.id) || has_(reviewers_(f), a.id)));
+}
+/** 最近一次退回的那筆歷程。 */
+function lastBack_(r) { return r.history.filter(function (h) { return /退回/.test(h.act || ''); }).pop() || null; }
+/** 首頁退回卡片：誰退回、整體意見、標了幾處、第一處。 */
+function backInfo_(r) {
+  var h = lastBack_(r), marks = (h && h.marks) || [];
+  return { reviewer: r.reviewer, comment: h ? h.msg || '' : r.comment, markCount: marks.length,
+           firstMark: marks[0] ? { label: marks[0].label || '', text: marks[0].text } : null };
+}
+/** 我填過的紀錄（包含草稿），最近更新的在前，最多 200 筆。 */
+function myRecords() {
+  guard_('myRecords');
+  var see = {};
+  forms_().forEach(function (f) { see[f.no] = canSee_(f); });
+  return recRows_().filter(function (r) { return r.by === SESSION_.id && see[r.no]; })
+    .sort(function (a, b) { return a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : 0; }).slice(0, 200).map(recMeta_);
 }
 
 // ---------- 表單列表、開表單 ----------
@@ -353,6 +453,7 @@ function fillOpts_() {
   return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是' };
 }
 function listForms() {
+  guard_('listForms');
   var opts = fillOpts_();
   return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, event: isEventForm_(f),
@@ -366,6 +467,7 @@ function formMeta_(f) {
 }
 /** 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。 */
 function openForm(no) {
+  guard_('openForm');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   var out = { form: formMeta_(f), canFill: canFill_(f), periods: [], records: [] };
@@ -383,6 +485,7 @@ function openForm(no) {
  * 回傳表單設定、資料、上一期資料（參考用）與可以做的動作。
  */
 function openRecord(q) {
+  guard_('openRecord');
   q = q || {};
   var r = q.id ? recOf_(q.id) : null;
   var f = formOf_(r ? r.no : q.no);
@@ -409,16 +512,15 @@ function openRecord(q) {
     prev = { label: mine[0].label, data: dataOf_(mine[0]), by: mine[0].byName };
   }
   var status = r ? r.status : '';
-  var editable = canFill_(f) && (status !== ST.ok || SESSION_.level >= LV.系統管理員);
   return {
     form: formMeta_(f), schema: f.schema, staff: staffNames_(),
-    rec: r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' },
-    data: r ? dataOf_(r) : {}, prev: prev, me: SESSION_.name,
-    can: { edit: editable, review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
-           coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && (canReview_(f, r) || canCheck_(r) || SESSION_.level >= LV.系統管理員),
-           comment: !!r && (SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id)),
-           del: !!r && status !== ST.ok && (r.by === SESSION_.id || SESSION_.level >= LV.系統管理員),
-           export: !!r }
+    rec: Object.assign(r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' }, { rev: recRev_(r) }),
+    data: r ? dataOf_(r) : {}, base: r ? baseOf_(r) : null, prev: prev, me: SESSION_.name,
+    can: { edit: canEdit_(f, r) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
+           coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && canCoedit_(f, r),
+           comment: !!r && canComment_(f, r),
+           del: !!r && canDelete_(r),
+           export: !!r && can_('records.export') }
   };
 }
 function periodByLabel_(cycle, label) {
@@ -429,18 +531,33 @@ function periodByLabel_(cycle, label) {
   return p;
 }
 function staffNames_() { return pickable_().map(function (a) { return { name: a.name, title: a.title }; }); }
-function newRecord(no) { return openRecord({ no: no, isNew: true }); }
+function newRecord(no) { guard_('newRecord'); return openRecord({ no: no, isNew: true }); }
 
 /** 比對代修前後的欄位變更摘要（給審核時間軸顯示）。 */
 function fmtVal_(v) {
-  if (v == null || v === '') return '（空）';
-  if (v instanceof Array) return v.length ? v.map(function (x) { return typeof x === 'object' ? JSON.stringify(x) : String(x); }).join('、').slice(0, 60) : '（空）';
-  if (typeof v === 'object') return JSON.stringify(v).slice(0, 60);
-  return String(v).slice(0, 60);
+  if (v instanceof Array) v = v.map(function (x) { return x && typeof x === 'object' ? String(x.name || JSON.stringify(x)) : String(x); }).join('、');
+  else if (v && typeof v === 'object') v = JSON.stringify(v);
+  return v == null || v === '' ? '（空）' : String(v);
+}
+/** 一處修改寫成「項目：「原本」→「改成」」；沒有變（空的換空的也算沒變）回空字串。太長時從不同的地方開始取 60 字。 */
+function diffLine_(label, a, b) {
+  var none = function (v) { return v == null || v === '' || (v instanceof Array && !v.length) ? '' : v; };
+  if (JSON.stringify(none(a)) === JSON.stringify(none(b))) return '';
+  var x = fmtVal_(a), y = fmtVal_(b), i = 0;
+  if (x === y) y += '（換過）';                       // 同檔名的另一個檔案
+  if (x.length > 60 || y.length > 60) while (i < x.length && x[i] === y[i]) i++;
+  var from = i > 50 ? i - 10 : 0, cut = function (s) { return (from ? '…' : '') + s.slice(from, from + 60) + (s.length > from + 60 ? '…' : ''); };
+  return label + '：「' + cut(x) + '」→「' + cut(y) + '」';
+}
+/** 檢查表一項的名稱，和畫面上的相同。 */
+function itemLabel_(fd, it) {
+  if (!it.g) return it.label || it.k;
+  return fd.items.filter(function (x) { return x.g === it.g; }).length > 1 ? it.g + '：' + (it.label || it.k) : it.g;
 }
 function diffData_(schema, oldD, newD) {
   var out = [];
   oldD = oldD || {}; newD = newD || {};
+  var add = function (label, a, b) { var s = diffLine_(label, a, b); if (s) out.push(s); };
   (schema.sections || []).forEach(function (s) {
     (s.fields || []).forEach(function (fd) {
       if (!fd.k || fd.type === 'note') return;
@@ -450,41 +567,79 @@ function diffData_(schema, oldD, newD) {
         var oa = a || {}, nb = b || {};
         fd.items.forEach(function (it) {
           var ov = oa[it.k] || {}, nv = nb[it.k] || {};
-          if (JSON.stringify(ov) !== JSON.stringify(nv)) {
-            out.push((it.label || it.k) + '：「' + fmtVal_([ov.v, ov.note].filter(Boolean).join('／')) + '」→「' + fmtVal_([nv.v, nv.note].filter(Boolean).join('／')) + '」');
-          }
+          add(itemLabel_(fd, it), [ov.v, ov.note].filter(Boolean).join('／'), [nv.v, nv.note].filter(Boolean).join('／'));
         });
       } else if (fd.type === 'table') {
-        out.push('修改「' + (fd.label || fd.k) + '」表格內容');
+        var was = tableRows_(fd, a), used = [];
+        tableRows_(fd, b).forEach(function (n, i) {
+          // 舊資料的列沒有 _id，照順序對
+          var o = was.filter(function (x) { return x.own && x.id === n.id; })[0] || (was[i] && !was[i].own ? was[i] : null);
+          if (o) used.push(o);
+          (fd.cols || []).forEach(function (c) { add(n.name + '，' + (c.label || c.k), o ? o.row[c.k] : '', n.row[c.k]); });
+        });
+        was.forEach(function (o) { if (used.indexOf(o) < 0) out.push(o.name + '：「有這一筆」→「刪掉了」'); });
       } else {
-        out.push((fd.label || fd.k) + '：「' + fmtVal_(a) + '」→「' + fmtVal_(b) + '」');
+        add(fd.label || fd.k, a, b);
       }
     });
   });
-  return out.slice(0, 15);
+  return out.length > DIFF_MAX ? out.slice(0, DIFF_MAX).concat(['另外還有 ' + (out.length - DIFF_MAX) + ' 處']) : out;
+}
+var DIFF_MAX = 40;                  // 歷程上限 40000 字，太多就不逐項列
+/** 整理退回時標的位置 [{k, item?, row?, col?, text}]：一定要是表單裡真的有的一格。label 先組好存起來，之後改了表單設定也看得懂。 */
+function cleanMarks_(schema, marks, data) {
+  if (marks == null) return [];
+  if (!(marks instanceof Array) || marks.length > 50) throw new Error('bad_request');
+  var fields = {};
+  (schema.sections || []).forEach(function (s) { (s.fields || []).forEach(function (f) { if (f.k && f.type !== 'note') fields['k:' + f.k] = f; }); });
+  return marks.map(function (m) {
+    var fd = m && fields['k:' + m.k], text = String((m && m.text) || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, 300);   // 控制字元存成 JSON 會變 6 倍長
+    if (!fd) throw new Error('bad_request');
+    if (!text) throw new Error('need_comment');
+    var out = { k: fd.k }, label = fd.label || fd.k, hit;
+    if (m.item != null) {
+      hit = (fd.type === 'checklist' && fd.items || []).filter(function (it) { return it.k === m.item; })[0];
+      if (!hit) throw new Error('bad_request');
+      out.item = hit.k; label = itemLabel_(fd, hit);
+    } else if (m.row != null) {
+      var rows = fd.type === 'table' ? tableRows_(fd, data[fd.k]) : [], at = String(m.row);
+      hit = rows.filter(function (x) { return x.id === at; })[0] || (/^\d+$/.test(at) ? rows[Number(at)] : null);   // 舊資料的列沒有 _id 時，畫面送來的是列序
+      if (!hit) throw new Error('bad_request');
+      out.row = hasFixedRows_(fd) ? Number(hit.id) : hit.id; label = hit.name;
+    }
+    if (m.col != null) out.col = String(m.col).slice(0, 60);
+    out.label = String(label).slice(0, 80); out.text = text;
+    return out;
+  });
 }
 function pushHistory_(r, entry) {
   var h = (r && r.history ? r.history.slice() : []);
   h.push(entry);
-  if (h.length > 50) h = h.slice(-50);
-  while (JSON.stringify(h).length > 40000 && h.length > 1) h.shift();
+  while (h.length > 1 && (h.length > 50 || JSON.stringify(h).length > 40000)) {       // 太長時先丟最舊的留言，送審和退回留到最後
+    var i = h.findIndex(function (x) { return x.act === '留言'; });
+    h.splice(i < 0 || i === h.length - 1 ? 0 : i, 1);
+  }
   return JSON.stringify(h);
 }
 
-/** 存檔：action = 'draft'（存草稿）、'submit'（送審）或 'coedit'（審核者／管理者代修）。 */
+/** 存檔：action = 'draft'（存草稿）、'submit'（送審）或 'coedit'（審核者／管理者代修）。
+ *  o.rev＝打開時拿到的 rec.rev（新的一份是空字串）；和現在的不同就丟 conflict，不會蓋掉別人的修改。 */
 function saveRecord(o) {
+  guard_('saveRecord');
   o = o || {};
   return withLock_(function () {
     MEMO_.recs = null;
     var r = o.id ? recOf_(o.id) : null;
+    if (o.id && !r) throw new Error('no_rec');                  // 已被刪除：不要默默變成新的一份
     var f = formOf_(r ? r.no : o.no);
+    if (!f.schema) throw new Error('no_schema');
     var isCoEdit = !!(r && o.action === 'coedit');
     if (isCoEdit) {
-      if (!canReview_(f, r) && !canCheck_(r) && SESSION_.level < LV.系統管理員) throw new Error('forbidden');
+      if (!canCoedit_(f, r)) throw new Error('forbidden');
       if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
     } else {
-      if (!canFill_(f)) throw new Error('forbidden');
-      if (r && (r.status === ST.ok || r.status === ST.chk) && SESSION_.level < LV.系統管理員) throw new Error('locked_rec');
+      if (!canEdit_(f, r)) throw new Error('forbidden');
+      if (r && isLocked_(r.status)) throw new Error('locked_rec');
     }
     var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
     var data = cleanData_(f.schema, o.data);
@@ -493,7 +648,8 @@ function saveRecord(o) {
         if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
         due = schedulePeriodByLabel_(f, cycle, label).due;
         r = recFor_(f.no, cycle, label);                  // 別人剛好也開了同一期：寫進同一份
-        if (r && r.status === ST.ok) throw new Error('locked_rec');
+        if (r && !canEdit_(f, r)) throw new Error('forbidden');
+        if (r && (r.status === ST.ok || r.status === ST.chk)) throw new Error('locked_rec');
       } else {
         var pk = f.schema.periodKey;
         label = (pk && data[pk]) ? String(data[pk]).slice(0, 10) : today_();
@@ -501,6 +657,7 @@ function saveRecord(o) {
     } else if (!isFixedCycle_(cycle) && f.schema.periodKey && data[f.schema.periodKey]) {
       label = String(data[f.schema.periodKey]).slice(0, 10);
     }
+    checkRecRev_(o.rev, r);
     var submit = o.action === 'submit';
     if (submit) {
       var miss = missing_(f.schema, data);
@@ -509,9 +666,10 @@ function saveRecord(o) {
       if (bad.length) throw new Error('rule:' + bad.join('、'));
     }
     var json = JSON.stringify(data), now = now_();
-    var oldData = r && (isCoEdit || (r.status === ST.sub && r.by && r.by !== SESSION_.id)) ? dataOf_(r) : null;
+    var back = !!r && r.status === ST.back, base = back ? baseOf_(r) : null;
+    var oldData = r && (isCoEdit || (r.status === ST.sub && r.by && r.by !== SESSION_.id)) ? dataOf_(r) : back && submit ? base || dataOf_(r) : null;
     var diffs = oldData ? diffData_(f.schema, oldData, data) : [];
-    var status = isCoEdit ? r.status : (submit ? (reviewOff_() ? ST.ok : ST.sub) : (r && (r.status === ST.sub || r.status === ST.chk) ? r.status : (r && r.status === ST.ok ? ST.ok : ST.draft)));
+    var status = isCoEdit ? r.status : (submit ? (reviewOff_() ? ST.ok : ST.sub) : (r && (r.status === ST.sub || r.status === ST.chk || back) ? r.status : (r && r.status === ST.ok ? ST.ok : ST.draft)));
     var keepBy = !!(r && r.by && r.by !== SESSION_.id && (isCoEdit || r.status === ST.sub || r.status === ST.chk || r.status === ST.ok));
     var fields = { '期別': label, '狀態': status, '填寫人帳號': keepBy ? r.by : SESSION_.id, '填寫人': keepBy ? r.byName : SESSION_.name, '更新時間': now, '摘要': summaryOf_(f.schema, data), json: json };
     if (submit) {
@@ -520,7 +678,8 @@ function saveRecord(o) {
     } else if (isCoEdit || (keepBy && diffs.length)) {
       fields['歷程'] = pushHistory_(r, { at: now, by: SESSION_.name, role: SESSION_.role, act: '代修', msg: String(o.editNote || '').trim().slice(0, 300), diffs: diffs });
     }
-    if (submit && reviewOff_()) { fields['審核人'] = ''; fields['審核人帳號'] = ''; fields['審核時間'] = now; }
+    if (back && !base) fields.base = JSON.stringify(dataOf_(r));             // 改版前退回的紀錄沒有留底
+    if (submit && reviewOff_()) { fields.base = ''; fields['審核人'] = ''; fields['審核人帳號'] = ''; fields['審核時間'] = now; }
     var id;
     if (r) {
       id = r.id;
@@ -528,7 +687,7 @@ function saveRecord(o) {
     } else {
       var t = recTable_();
       id = Utilities.getUuid().replace(/-/g, '');   // 128 位亂數，網址 #rec/ 不含時間或可猜的部分
-      var row = Math.max(t.sh.getLastRow(), 1) + 1;
+      var row = newRow_(t.sh);
       fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
       writeRec_(row, fields);
     }
@@ -542,55 +701,74 @@ function saveRecord(o) {
 /**
  * 審核：ok=true 核可；false 退回（要附意見）；'comment' 純留言不改變狀態。
  * 「管理者審核需他人複核」開啟時，管理員核可的紀錄先變成「待複核」，由另一位管理員按核可才定案。
+ * marks＝退回時標的位置（見 cleanMarks_），有意見或有標位置就能退回。
+ * rev＝打開時的 rec.rev：打開後內容被改過就丟 conflict，避免核可沒看過的內容（留言不檢查）。
  */
-function reviewRecord(id, ok, comment) {
+function reviewRecord(id, ok, comment, marks, rev) {
+  guard_('reviewRecord');
+  if (ok !== true && ok !== false && ok !== 'comment') throw new Error('bad_request');
   return withLock_(function () {
     MEMO_.recs = null;
     var r = recOf_(id);
     if (!r) throw new Error('no_rec');
     var f = formOf_(r.no);
+    if (!f.schema) throw new Error('no_schema');
     comment = String(comment || '').trim().slice(0, 1000);
     if (ok === 'comment') {
       if (!comment) throw new Error('need_comment');
-      if (!(SESSION_.level >= LV.主任 || has_(reviewers_(f), SESSION_.id))) throw new Error('forbidden');
+      if (!canComment_(f, r)) throw new Error('forbidden');
       var nowC = now_();
       writeRec_(r.row, { '歷程': pushHistory_(r, { at: nowC, by: SESSION_.name, role: SESSION_.role, act: '留言', msg: comment }) });
       MEMO_.recs = null;
-      log_('審核留言', f.name + ' ' + r.label, comment);
+      log_('留言', f.name + ' ' + r.label, comment);
       return openRecord({ id: id });
     }
     var checking = r.status === ST.chk;
-    if (checking ? !canCheck_(r) : (r.status !== ST.sub || !canReview_(f, r))) throw new Error('forbidden');
-    if (!ok && !comment) throw new Error('need_comment');
+    if (canSee_(f) && (isReviewer_(f) || can_('review.check'))) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
+    if (checking ? !(canSee_(f) && canCheck_(r)) : !canReview_(f, r)) throw new Error('forbidden');
+    checkRecRev_(rev, r);
+    if (!checking && r.status !== ST.sub) throw new Error('forbidden');
+    if (!ok) { loadBig_(r); try { JSON.parse(r._json || '{}'); } catch (e) { throw new Error('broken_rec'); } }   // 退回會重寫內容，不能把讀不出來的蓋成空的
+    var data = ok ? null : addRowIds_(f.schema, dataOf_(r));
+    marks = ok ? [] : cleanMarks_(f.schema, marks, data);
+    if (!ok && !comment && !marks.length) throw new Error('need_comment');
+    // 審核意見欄給通知信、審核歷史用：沒寫整體意見就用標的位置代替
+    var note = comment || (marks.length ? marks[0].label + '：' + marks[0].text + (marks.length > 1 ? '（共 ' + marks.length + ' 處）' : '') : '');
     var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
-    var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id) && SESSION_.level >= LV.主任;
+    var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id);      // 不是這張表的審核人，靠「審核全部表單」代審
     var fields, act;
     if (checking) {
       // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
       fields = ok ? { '狀態': ST.ok, '複核人': SESSION_.name, '複核人帳號': SESSION_.id, '複核時間': now }
-                  : Object.assign({ '狀態': ST.back, '審核意見': comment }, who);
+                  : Object.assign({ '狀態': ST.back, '審核意見': note }, who);
       act = ok ? '複核核可' : '複核退回';
-    } else if (ok && adminReview_() && SESSION_.level >= LV.管理員) {
+    } else if (ok && adminReview_() && can_('review.check')) {
       fields = Object.assign({ '狀態': ST.chk, '審核意見': comment }, who);
       act = proxy ? '代審（待複核）' : '審核（待複核）';
     } else {
-      fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': comment }, who);
+      fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': note }, who);
       act = ok ? (proxy ? '代審核可' : '核可') : '退回';
     }
-    fields['歷程'] = pushHistory_(r, { at: now, by: SESSION_.name, role: SESSION_.role, act: act, msg: comment });
+    var entry = { at: now, by: SESSION_.name, role: SESSION_.role, act: act, msg: comment };
+    if (marks.length) entry.marks = marks;
+    fields['歷程'] = pushHistory_(r, entry);
+    if (!ok) { fields.json = JSON.stringify(data); fields.base = fields.json; }   // json 一起寫：舊資料的列剛補上 _id
+    else if (fields['狀態'] === ST.ok && baseOf_(r)) fields.base = '';
     writeRec_(r.row, fields);
     MEMO_.recs = null;
-    log_(act, f.name + ' ' + r.label, comment);
+    log_(act, f.name + ' ' + r.label, note);
     if (!ok) try { notifyReturned_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
 }
-function deleteRecord(id) {
+function deleteRecord(id, rev) {
+  guard_('deleteRecord');
   return withLock_(function () {
     MEMO_.recs = null;
     var r = recOf_(id);
     if (!r) throw new Error('no_rec');
-    if (r.status === ST.ok || !(r.by === SESSION_.id || SESSION_.level >= LV.系統管理員)) throw new Error('forbidden');
+    if (!canDelete_(r)) throw new Error('forbidden');
+    checkRecRev_(rev, r);
     recTable_().sh.deleteRow(r.row);
     MEMO_.recs = null;
     log_('刪除', r.name + ' ' + r.label, '紀錄 ' + id + '（' + r.status + '）');
@@ -598,36 +776,38 @@ function deleteRecord(id) {
   });
 }
 function listRecords(no) {
+  guard_('listRecords');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
 }
 /** 待我審核。 */
-function reviewQueue() { return reviewList_().map(recMeta_); }
+function reviewQueue() { guard_('reviewQueue'); return reviewList_().map(recMeta_); }
 function reviewList_() {
-  if (SESSION_.level < LV.副主任 || reviewOff_()) return [];
+  if (!can_('review.do') || reviewOff_()) return [];
   var byNo = {};
   forms_().forEach(function (x) { if (!byNo[x.no]) byNo[x.no] = x; });
   return recRows_().filter(function (r) {
-    if (r.status === ST.chk) return canCheck_(r);
+    if (r.status === ST.chk) return canCheck_(r) && !!byNo[r.no] && canSee_(byNo[r.no]);     // 看不到的表單不列，點了也打不開
     if (r.status !== ST.sub) return false;
     var f = byNo[r.no];
     return f && canReview_(f, r);
   });
 }
 
-/** 已核准／已退回的紀錄（副主任以上）：主任以上看全部，副主任只看自己審過的；最近 200 筆。 */
+/** 已核准／已退回的紀錄：有「查看全部審核紀錄」的看全部，其他審核人只看自己審過的；最近 200 筆。 */
 function reviewHistory() {
-  if (SESSION_.level < LV.副主任) return [];
+  guard_('reviewHistory');
+  if (!can_('review.do')) return [];
   var rows = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
-  if (SESSION_.level < LV.主任) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
+  if (!can_('review.historyAll')) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
   rows.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
   return rows.slice(0, 200).map(recMeta_);
 }
 
-/** 總覽（主任以上）：每張可填寫的表本期狀態、逾期數、負責人。 */
+/** 總覽：每張可填寫的表本期狀態、逾期數、負責人。 */
 function overview() {
-  need_(LV.主任);
+  guard_('overview');
   var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 }, count = {};
   recRows_().forEach(function (r) { count[r.no] = (count[r.no] || 0) + 1; });
   forms_().forEach(function (f) {
@@ -654,11 +834,16 @@ function overview() {
   return { rows: rows, tot: tot, today: today, start: start };
 }
 
-// ---------- 表單管理（系統管理員） ----------
+// ---------- 表單管理 ----------
+/** 一張表的設定版本代號：基本設定、欄位設定、指派任何一項改過就會變。 */
+function formRev_(f) {
+  var a = assignRows_()[f.no] || {};
+  return revOf_([f.no, f.full, f.item, f.cycles, f.resp, f.sup, f.ready, f.tpl, f.fmt, f.sched, f.schema, str_(a['填寫人']), str_(a['審核人'])]);
+}
 function listFormConfig() {
-  need_(LV.系統管理員);
+  guard_('listFormConfig');
   return forms_().map(function (f) {
-    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
+    return { no: f.no, rev: formRev_(f), name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
              sched: f.sched, schedText: f.schedText,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
@@ -667,11 +852,12 @@ function listFormConfig() {
 }
 /** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
 function saveFormConfig(o) {
-  need_(LV.系統管理員);
+  guard_('saveFormConfig');
   o = o || {};
   return withLock_(function () {
     var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
     var f = formOf_(o.no), t = table_(FORMS_SHEET, head);
+    checkRev_(o.rev, formRev_(f));
     if (o.name != null) {
       var nm0 = String(o.name).trim();
       if (!nm0) throw new Error('no_name');
@@ -706,7 +892,7 @@ function saveFormConfig(o) {
     }
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
-      var row = cur ? cur._row : Math.max(at.sh.getLastRow(), 1) + 1;
+      var row = cur ? cur._row : newRow_(at.sh);
       at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, o.name ? String(o.name).trim() : f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
     log_('表單設定', o.name ? String(o.name).trim() : f.name, JSON.stringify(o));
@@ -717,7 +903,7 @@ function saveFormConfig(o) {
 
 /** 系統管理員新增一個項次（一張表單）：序號自動編號，預設可在本系統填寫、尚未建立填寫頁。 */
 function addFormItem(o) {
-  need_(LV.系統管理員);
+  guard_('addFormItem');
   o = o || {};
   var name = String(o.name || '').trim(), item = String(o.item || '').trim().toUpperCase();
   var cycle = String(o.cycle || '').trim(), resp = String(o.resp || '').trim(), sup = String(o.sup || '').trim();
@@ -738,7 +924,7 @@ function addFormItem(o) {
     var fill = String(o.fill || '').trim(), review = String(o.review || '').trim();
     if (fill || review) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD);
-      var arow = Math.max(at.sh.getLastRow(), 1) + 1;
+      var arow = newRow_(at.sh);
       at.sh.getRange(arow, 1, 1, 4).setNumberFormat('@').setValues([[no, name, fill, review]]);
     }
     log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
@@ -748,7 +934,7 @@ function addFormItem(o) {
 }
 /** 系統管理員刪除一個項次。已有填寫紀錄的表單不能刪（改用「停用」）；指派的人也一起移除。 */
 function deleteFormItem(o) {
-  need_(LV.系統管理員);
+  guard_('deleteFormItem');
   o = o || {};
   var f = formOf_(o.no);
   if (recRows_().some(function (r) { return r.no === f.no; })) throw new Error('has_records');
@@ -779,10 +965,10 @@ function ruleFieldsOf_(schema) {
 }
 /** 管理者看到的填寫限制：每個可設定的欄位與目前的規則。 */
 function getFieldRules(no) {
-  need_(LV.系統管理員);
+  guard_('getFieldRules');
   var f = formOf_(no);
   if (!f.schema) throw new Error('no_schema');
-  return { no: f.no, name: f.name, fields: ruleFieldsOf_(f.schema) };
+  return { no: f.no, rev: formRev_(f), name: f.name, fields: ruleFieldsOf_(f.schema) };
 }
 /** 把一個欄位的規則整理成安全的值；不合規的丟錯，不寫進試算表。 */
 function cleanRule_(fd, r) {
@@ -816,11 +1002,12 @@ function cleanRule_(fd, r) {
 }
 /** 存一張表的填寫限制：把規則寫進「欄位設定」（完整的欄位設定 JSON），其他欄位不動。 */
 function saveFieldRules(o) {
-  need_(LV.系統管理員);
+  guard_('saveFieldRules');
   o = o || {};
   return withLock_(function () {
     var f = formOf_(o.no);
     if (!f.schema) throw new Error('no_schema');
+    checkRev_(o.rev, formRev_(f));
     var schema = JSON.parse(JSON.stringify(f.schema)), rules = o.rules || {}, touched = 0;
     schema.sections.forEach(function (s) {
       (s.fields || []).forEach(function (fd) {
@@ -894,7 +1081,7 @@ function validateSchema_(s) {
 
 /** 讀取一張表的完整欄位設定（視覺化表單欄位建構器用）：含既有設定或空白範本、是否有歷史紀錄、內建表單範本清單。 */
 function getFormSchema(no) {
-  need_(LV.系統管理員);
+  guard_('getFormSchema');
   var f = formOf_(no);
   var hasRecords = recRows_().some(function (r) { return r.no === f.no; });
   var t = table_(FORMS_SHEET, FORM_EXTRA);
@@ -913,6 +1100,7 @@ function getFormSchema(no) {
   });
   return {
     no: f.no,
+    rev: formRev_(f),
     name: f.name,
     hasRecords: hasRecords,
     hasCustom: !!rawCustom,
@@ -924,10 +1112,11 @@ function getFormSchema(no) {
 
 /** 儲存一張表的完整欄位設定 JSON 到表單清單「欄位設定」；enableReady 為 true 時同步開放填寫。 */
 function saveFormSchema(o) {
-  need_(LV.系統管理員);
+  guard_('saveFormSchema');
   o = o || {};
   return withLock_(function () {
     var f = formOf_(o.no);
+    checkRev_(o.rev, formRev_(f));
     var totalFields = validateSchema_(o.schema);
     var json = JSON.stringify(o.schema);
     if (json.length > CHUNK) throw new Error('bad_schema');
@@ -1569,7 +1758,7 @@ function parseTemplateSchema_(fileId, mime, formName) {
 }
 /** 從已上傳的 Word／Excel／PDF 範本解析出建議欄位設定（供建構器預覽確認，不直接覆寫原設定）。 */
 function parseTemplateSchema(no) {
-  need_(LV.系統管理員);
+  guard_('parseTemplateSchema');
   var f = formOf_(no);
   if (!f.tpl) throw new Error('no_tpl');
   var mime = f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : f.tplType === 'PDF' ? 'application/pdf' : f.tplType === '圖片' ? 'image/png' : MimeType.GOOGLE_DOCS;
@@ -1604,7 +1793,7 @@ var TPL_TYPES = {
 };
 /** 表單設定：上傳範本檔（Word 會轉成 Google 文件，匯出時可自動填入；Excel 轉試算表；PDF、圖片原樣保存）。尚未建立填寫頁時會自動解析範本欄位並建立填寫格式。 */
 function uploadTemplate(o) {
-  need_(LV.系統管理員);
+  guard_('uploadTemplate');
   o = o || {};
   var f = formOf_(o.no);
   var type = String(o.type || ''), name = String(o.name || '範本').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
@@ -1641,14 +1830,17 @@ function uploadTemplate(o) {
     } catch (e) { parsed = null; }
   }
   return withLock_(function () {
+    MEMO_ = {};
+    f = formOf_(f.no);                                             // 轉檔要好幾秒：中間有人刪了別的表單，列號會變
     var t = table_(FORMS_SHEET, FORM_EXTRA);
     setTpl_(t, f.row, id, name, typeOfMime_(mime));
-    if (parsed && parsedCount > 0) {
+    var wrote = !f.schema && parsed && parsedCount > 0;
+    if (wrote) {
       t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(JSON.stringify(parsed));
       t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
     }
     if (typeof CAPTURE_ !== 'undefined' && CAPTURE_) CAPTURE_.grid[FORMS_SHEET] = 1;
-    log_('上傳範本', f.name, name + (parsedCount ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
+    log_('上傳範本', f.name, name + (wrote ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
     MEMO_ = {};
     return listFormConfig();
   });

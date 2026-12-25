@@ -96,7 +96,6 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
                     id="code"
                     className="in"
                     inputMode="numeric"
-                    maxLength={4}
                     autoComplete="one-time-code"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
@@ -115,8 +114,14 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
             <button
               type="button"
               className="btn big alt"
+              disabled={busy}
               onClick={() => {
+                // 共用的電腦：換畫面時不留著打到一半的密碼和代碼
                 setErr('')
+                setPw('')
+                setCode('')
+                setP1('')
+                setP2('')
                 setFirst(!first)
               }}
             >

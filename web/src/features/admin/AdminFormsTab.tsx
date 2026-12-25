@@ -5,14 +5,14 @@ import {
   Plus,
   Search,
 } from 'lucide-react'
-import { apiCall, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError } from '@/api/client'
 import type {
   DutiesPageData,
+  StaffPageData,
   FieldRuleItem,
   FieldRulesPayload,
   FormConfigItem,
   StaffMember,
-  StaffPageData,
 } from '@/api/types'
 import {
   ActionBtn,
@@ -25,6 +25,8 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
+import { merge } from '@/lib/merge'
+import { useRebase } from '@/lib/useRebase'
 import { useWide } from '@/lib/useRoute'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
@@ -321,10 +323,16 @@ function AssigneeUnitPicker({
 /** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
 export function AdminFormsTab({
   today,
+  seeStaff,
+  canDelete,
   adding,
   onAdded,
 }: {
   today: string
+  /** 可不可以看人員清單 */
+  seeStaff: boolean
+  /** 可不可以刪除項次 */
+  canDelete: boolean
   adding: boolean
   onAdded: () => void
 }) {
@@ -344,11 +352,6 @@ export function AdminFormsTab({
     queryFn: () => apiCall<FormConfigItem[]>('listFormConfig'),
   })
 
-  const staffQuery = useQuery({
-    queryKey: ['listStaffPage'],
-    queryFn: () => apiCall<StaffPageData>('listStaffPage'),
-  })
-
   const dutiesQuery = useQuery({
     queryKey: ['listDuties'],
     queryFn: () => apiCall<DutiesPageData>('listDuties'),
@@ -360,14 +363,21 @@ export function AdminFormsTab({
       const c = cleanTitle(d.title)
       if (c && !out.includes(c)) out.push(c)
     })
-    ;(staffQuery.data?.list || [])
-      .filter((a) => a.on)
-      .forEach((a) => {
-        parseUnitList(a.titles || '').forEach((t) => {
-          if (!out.includes(t)) out.push(t)
-        })
-      })
     return out
+  }, [dutiesQuery.data])
+
+  const staffQuery = useQuery({
+    queryKey: ['listStaffPage'],
+    queryFn: () => apiCall<StaffPageData>('listStaffPage'),
+    enabled: seeStaff,
+  })
+  const staffList = useMemo<StaffMember[]>(() => {
+    const full = staffQuery.data?.list || []
+    const pick = dutiesQuery.data?.staff || []
+    if (!pick.some((a) => a.canReview != null)) return full
+    // 新版後端：只管表單的人看不到人員清單，名單用職務負責人那一份。
+    // 那份不給帳號；看得到人員的人再補上，才認得出以前用帳號指定的人
+    return pick.map((a) => ({ ...a, on: true, id: full.find((x) => x.row === a.row)?.id || '' }))
   }, [dutiesQuery.data, staffQuery.data])
 
   if (!list) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
@@ -386,6 +396,17 @@ export function AdminFormsTab({
     onAdded()
   }
   const upCount = scope.filter((f) => f.tpl).length
+
+  /** 這張表的版本變了：開著的表單設定換成最新的，自己改過的欄位會留著 */
+  async function renew(no: string) {
+    const next = await qc.fetchQuery({
+      queryKey: ['listFormConfig'],
+      queryFn: () => apiCall<FormConfigItem[]>('listFormConfig'),
+      staleTime: 0,
+    })
+    const after = next.find((x) => x.no === no)
+    if (after) setEditing((cur) => (cur?.no === no ? after : cur))
+  }
 
   async function handleUploadTemplate(no: string, file: File): Promise<boolean> {
     if (file.size > 10 * 1024 * 1024) {
@@ -512,10 +533,12 @@ export function AdminFormsTab({
       {editing && (
         <EditFormConfigModal
           form={editing}
+          canDelete={canDelete}
           dutyTitles={dutyTitles}
-          staffList={staffQuery.data?.list || []}
+          staffList={staffList}
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
+          onStale={() => renew(editing.no)}
           onOpenRules={() => {
             const target = editing
             setRulesTarget(target)
@@ -527,8 +550,9 @@ export function AdminFormsTab({
           }}
           onSaved={(next) => {
             qc.setQueryData(['listFormConfig'], next)
-            void qc.invalidateQueries({ queryKey: ['listDuties'] })
-            void qc.invalidateQueries({ queryKey: ['listForms'] })
+            ;['listDuties', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
+              (k) => void qc.invalidateQueries({ queryKey: [k] }),
+            )
             setEditing(null)
           }}
         />
@@ -539,13 +563,18 @@ export function AdminFormsTab({
           formNo={rulesTarget.no}
           formName={rulesTarget.name}
           onClose={() => setRulesTarget(null)}
+          onSaved={() => {
+            // 底下的表單設定還開著，接著存要用新的版本
+            void renew(rulesTarget.no).catch(() => {})
+            void qc.invalidateQueries({ queryKey: ['openForm'] })
+          }}
         />
       )}
 
       {(addOpen || adding) && (
         <AddFormItemModal
           dutyTitles={dutyTitles}
-          staffList={staffQuery.data?.list || []}
+          staffList={staffList}
           onClose={closeAdd}
           onSaved={(next) => {
             qc.setQueryData(['listFormConfig'], next)
@@ -561,7 +590,7 @@ export function AdminFormsTab({
           formNo={builderTarget.no}
           formName={builderTarget.name}
           hasTpl={!!builderTarget.tpl}
-          staffList={(staffQuery.data?.list || [])
+          staffList={staffList
             .filter((s) => s.on)
             .map((s) => ({ name: s.name, title: s.title || s.role || '' }))}
           today={today}
@@ -577,27 +606,35 @@ export function AdminFormsTab({
   )
 }
 
+/** 自訂排程「每 3 月」拆成［全部, 數字, 單位］ */
+const ivOf = (f: FormConfigItem) => String(f.sched?.interval || '').match(/^(\d+)\s*(天|週|月|年)$/)
+
 function EditFormConfigModal({
   form,
+  canDelete,
   dutyTitles,
   staffList,
   onClose,
   onUpload,
+  onStale,
   onOpenRules,
   onOpenBuilder,
   onSaved,
 }: {
   form: FormConfigItem
+  canDelete: boolean
   dutyTitles: string[]
   staffList: StaffMember[]
   onClose: () => void
   onUpload: (file: File) => Promise<boolean>
+  /** 別人先改過：把 form 換成最新的 */
+  onStale: () => Promise<void>
   onOpenRules: () => void
   onOpenBuilder: () => void
   onSaved: (next: FormConfigItem[]) => void
 }) {
   const sc = form.sched || {}
-  const ivM = String(sc.interval || '').match(/^(\d+)\s*(天|週|月|年)$/)
+  const ivM = ivOf(form)
   const [item, setItem] = useState(form.item || '')
   const [cycle, setCycle] = useState((form.cycles || []).join('、'))
   const [ready, setReady] = useState(form.ready)
@@ -624,6 +661,29 @@ function EditFormConfigModal({
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useRebase(form, [
+    [(f) => f.item || '', item, setItem],
+    [(f) => (f.cycles || []).join('、'), cycle, setCycle],
+    [(f) => f.ready, ready, setReady],
+    [(f) => parseUnitList(f.resp || ''), respUnits, setRespUnits],
+    [(f) => splitToks(f.assign?.fill || ''), fillPeople, setFillPeople],
+    [(f) => parseUnitList(f.sup || ''), supUnits, setSupUnits],
+    [(f) => splitToks(f.assign?.review || ''), reviewPeople, setReviewPeople],
+    [(f) => f.sched?.start || '', scStart, setScStart],
+    // 數字和單位是一組，不能一個用我的、一個用別人的
+    [
+      (f) => [ivOf(f)?.[1] || '', ivOf(f)?.[2] || '月'],
+      [scN, scU],
+      ([n, u]: [string, string]) => {
+        setScN(n)
+        setScU(u)
+      },
+    ],
+    [(f) => f.sched?.dom || '', scDom, setScDom],
+    [(f) => f.sched?.md || '', scMd, setScMd],
+    [(f) => f.fmt || 'PDF', fmt, setFmt],
+  ])
+
   const schedPreview = useMemo(() => {
     const parts: string[] = []
     const n = scN.trim()
@@ -646,6 +706,7 @@ function EditFormConfigModal({
     setErr('')
     try {
       const next = await apiCall<FormConfigItem[]>('saveFormConfig', {
+        rev: form.rev,
         no: form.no,
         item: item.trim(),
         cycle: cycle.trim(),
@@ -665,7 +726,10 @@ function EditFormConfigModal({
       toast.success('已儲存表單設定')
       onSaved(next)
     } catch (er) {
-      setErr(formatError(er))
+      if (errorCode(er) === 'conflict') {
+        await onStale().catch(() => {})
+        setErr('別人剛剛也改了這張表。你沒動的欄位已換成最新的，你改的還在，看過再按一次儲存。')
+      } else setErr(formatError(er))
     } finally {
       setBusy(false)
     }
@@ -841,9 +905,11 @@ function EditFormConfigModal({
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
         <Foot>
-          <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
-            {delConfirm ? '再按一次刪除' : '刪除項次'}
-          </button>
+          {canDelete && (
+            <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
+              {delConfirm ? '再按一次刪除' : '刪除項次'}
+            </button>
+          )}
           {form.hasSchema && (
             <button type="button" className="btn big" onClick={onOpenRules}>
               填寫限制
@@ -865,36 +931,79 @@ function EditFormConfigModal({
 }
 
 /** 表單「填寫限制」規則彈窗（getFieldRules + saveFieldRules） */
+type RulesDraft = Record<
+  string,
+  {
+    req: boolean
+    min: string
+    max: string
+    int: boolean
+    maxLen: string
+    digits: boolean
+    fmt: string
+    pat: string
+    pm: string
+    mnMode: string
+    mnDate: string
+    mxMode: string
+    mxDate: string
+  }
+>
+
+const draftOf = (res: FieldRulesPayload) => {
+  const init: RulesDraft = {}
+  res.fields.forEach((f) => {
+    const r = f.rules || {}
+    const pre = r.pattern
+      ? Object.keys(RULE_PAT).find((k) => RULE_PAT[k][0] === r.pattern) || 'custom'
+      : ''
+    const minStr = r.min != null ? String(r.min) : ''
+    const maxStr = r.max != null ? String(r.max) : ''
+    init[f.k] = {
+      req: !!r.req,
+      min: minStr,
+      max: maxStr,
+      int: !!r.int,
+      maxLen: r.maxLen != null ? String(r.maxLen) : '',
+      digits: !!r.digits,
+      fmt: pre,
+      pat: pre === 'custom' ? r.pattern || '' : '',
+      pm: pre === 'custom' ? r.patternMsg || '' : '',
+      mnMode: minStr === 'today' ? 'today' : minStr ? 'date' : '',
+      mnDate: minStr && minStr !== 'today' ? minStr : '',
+      mxMode: maxStr === 'today' ? 'today' : maxStr ? 'date' : '',
+      mxDate: maxStr && maxStr !== 'today' ? maxStr : '',
+    }
+  })
+  return init
+}
+
+/** 合併時這幾格要一起看：日期的方式和日期、格式和它的樣式與提示（有 v 的物件 merge 不會拆開） */
+const pack = (d: RulesDraft) =>
+  Object.fromEntries(
+    Object.entries(d).map(([k, { mnMode, mnDate, mxMode, mxDate, fmt, pat, pm, ...rest }]) => [
+      k,
+      { ...rest, mn: { v: { mnMode, mnDate } }, mx: { v: { mxMode, mxDate } }, ft: { v: { fmt, pat, pm } } },
+    ]),
+  )
+const unpack = (d: ReturnType<typeof pack>): RulesDraft =>
+  Object.fromEntries(
+    Object.entries(d).map(([k, { mn, mx, ft, ...rest }]) => [k, { ...rest, ...mn.v, ...mx.v, ...ft.v }]),
+  )
+
 function FieldRulesModal({
   formNo,
   formName,
   onClose,
+  onSaved,
 }: {
   formNo: string
   formName: string
   onClose: () => void
+  onSaved: () => void
 }) {
   const [data, setData] = useState<FieldRulesPayload | null>(null)
-  const [draft, setDraft] = useState<
-    Record<
-      string,
-      {
-        req: boolean
-        min: string
-        max: string
-        int: boolean
-        maxLen: string
-        digits: boolean
-        fmt: string
-        pat: string
-        pm: string
-        mnMode: string
-        mnDate: string
-        mxMode: string
-        mxDate: string
-      }
-    >
-  >({})
+  const [draft, setDraft] = useState<RulesDraft>({})
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -904,31 +1013,7 @@ function FieldRulesModal({
       .then((res) => {
         if (!alive) return
         setData(res)
-        const init: typeof draft = {}
-        res.fields.forEach((f) => {
-          const r = f.rules || {}
-          const pre = r.pattern
-            ? Object.keys(RULE_PAT).find((k) => RULE_PAT[k][0] === r.pattern) || 'custom'
-            : ''
-          const minStr = r.min != null ? String(r.min) : ''
-          const maxStr = r.max != null ? String(r.max) : ''
-          init[f.k] = {
-            req: !!r.req,
-            min: minStr,
-            max: maxStr,
-            int: !!r.int,
-            maxLen: r.maxLen != null ? String(r.maxLen) : '',
-            digits: !!r.digits,
-            fmt: pre,
-            pat: pre === 'custom' ? r.pattern || '' : '',
-            pm: pre === 'custom' ? r.patternMsg || '' : '',
-            mnMode: minStr === 'today' ? 'today' : minStr ? 'date' : '',
-            mnDate: minStr && minStr !== 'today' ? minStr : '',
-            mxMode: maxStr === 'today' ? 'today' : maxStr ? 'date' : '',
-            mxDate: maxStr && maxStr !== 'today' ? maxStr : '',
-          }
-        })
-        setDraft(init)
+        setDraft(draftOf(res))
       })
       .catch((e) => {
         if (alive) setErr(formatError(e))
@@ -975,11 +1060,19 @@ function FieldRulesModal({
       rules[f.k] = r
     })
     try {
-      await apiCall('saveFieldRules', { no: formNo, rules })
+      await apiCall('saveFieldRules', { no: formNo, rev: data.rev, rules })
       toast.success('已儲存填寫限制')
+      onSaved()
       onClose()
     } catch (er) {
-      setErr(formatError(er))
+      if (errorCode(er) === 'conflict') {
+        const now = await apiCall<FieldRulesPayload>('getFieldRules', formNo).catch(() => null)
+        if (now) {
+          setData(now)
+          setDraft(unpack(merge(pack(draftOf(data)), pack(draft), pack(draftOf(now)))))
+        }
+        setErr('別人剛剛也改了這張表。你沒動的已換成最新的，你改的還在，看過再按一次儲存。')
+      } else setErr(formatError(er))
     } finally {
       setSaving(false)
     }

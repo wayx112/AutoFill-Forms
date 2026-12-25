@@ -13,6 +13,8 @@ export const COMMENT_MAX = 1000
 
 export interface SaveArgs {
   id?: string
+  /** 打開時的版本；新的一份是空字串 */
+  rev?: string
   no: string
   cycle?: string
   label?: string
@@ -22,13 +24,16 @@ export interface SaveArgs {
   note?: string
 }
 
-export const saveRecord = ({ note, ...o }: SaveArgs) =>
-  apiCall<OpenRecordData>('saveRecord', { ...o, editNote: note || undefined })
+export const saveRecord = ({ note, rev = '', ...o }: SaveArgs) =>
+  apiCall<OpenRecordData>('saveRecord', { ...o, rev, editNote: note || undefined })
 
-export const approveRecord = (id: string) => apiCall<OpenRecordData>('reviewRecord', id, true, '')
+export const approveRecord = (id: string, rev = '') =>
+  apiCall<OpenRecordData>('reviewRecord', id, true, '', [], rev)
 
-export const commentRecord = (id: string, text: string) =>
-  apiCall<OpenRecordData>('reviewRecord', id, 'comment', text)
+export const commentRecord = (id: string, text: string, rev = '') =>
+  apiCall<OpenRecordData>('reviewRecord', id, 'comment', text, [], rev)
+
+export const deleteRecord = (id: string, rev = '') => apiCall('deleteRecord', id, rev)
 
 /** 後端還不收標記時，把標記的位置和文字併進退回意見，填寫的人一樣看得到 */
 export const foldMarks = (comment: string, marks: { label: string; text: string }[]) =>
@@ -39,6 +44,7 @@ export function sendBackRecord(
   comment: string,
   marks: (Mark & { label: string })[],
   flowOn: boolean,
+  rev = '',
 ) {
   if (!flowOn) return apiCall<OpenRecordData>('reviewRecord', id, false, foldMarks(comment, marks))
   return apiCall<OpenRecordData>(
@@ -47,6 +53,7 @@ export function sendBackRecord(
     false,
     comment,
     marks.map(({ label: _label, ...m }) => m),
+    rev,
   )
 }
 

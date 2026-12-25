@@ -7,7 +7,7 @@ import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
 import { AdminStaffTab } from './AdminStaffTab'
 import { PermsView } from './PermsView'
-import { ADMIN_SUBS, adminSub } from './subs'
+import { adminSub, adminSubs } from './subs'
 
 interface AdminViewProps {
   boot: BootData
@@ -20,12 +20,15 @@ interface AdminViewProps {
 
 export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
   const [adding, setAdding] = useState(false)
-  const cur = adminSub(sub)
-  // 電腦版的左邊選單已經列出每個項目，不需要總頁；舊網址直接換到第一個常用的項目
-  const skip = useWide() && !cur
+  const has = (key: string) => !boot.perms || !!boot.perms[key]
+  const subs = adminSubs(boot.perms)
+  const cur = adminSub(sub, boot.perms)
+  // 電腦版的左邊選單已經列出每個項目，不需要總頁；舊網址直接換到人員，看不到人員的職位就換到第一個看得到的項目
+  const first = (subs.find((s) => s.id === 'staff') || subs[0])?.id
+  const skip = useWide() && !cur && !!first
   useLayoutEffect(() => {
-    if (skip) onReplace('admin/staff')
-  }, [skip, onReplace])
+    if (skip) onReplace(`admin/${first}`)
+  }, [skip, first, onReplace])
   if (skip) return null
   if (!cur) {
     return (
@@ -36,7 +39,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
           </h1>
         </div>
         <ul className="rows card">
-          {ADMIN_SUBS.map((s) => (
+          {subs.map((s) => (
             <Row key={s.id} title={s.label} info={s.desc} onClick={() => onNavigate(`admin/${s.id}`)} />
           ))}
         </ul>
@@ -46,7 +49,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
   return (
     <>
       <BackBar phone label="管理" onClick={() => onBack('admin')}>
-        {(cur.id === 'staff' || cur.id === 'forms') && (
+        {((cur.id === 'staff' && has('staff.edit')) || cur.id === 'forms') && (
           <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
             <Ic n="plus" />
             {cur.id === 'staff' ? '新增人員' : '新增項次'}
@@ -63,10 +66,24 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
             </h1>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            {cur.id === 'staff' && <AdminStaffTab adding={adding} onAdded={() => setAdding(false)} />}
+            {cur.id === 'staff' && (
+              <AdminStaffTab
+                can={{ edit: has('staff.edit'), pw: has('staff.password'), titles: has('duties.manage') }}
+                adding={adding}
+                onAdded={() => setAdding(false)}
+              />
+            )}
             {cur.id === 'duties' && <AdminDutiesTab />}
-            {cur.id === 'forms' && <AdminFormsTab today={boot.today} adding={adding} onAdded={() => setAdding(false)} />}
-            {cur.id === 'settings' && <AdminSettingsTab onOptsChanged={onOptsChanged} />}
+            {cur.id === 'forms' && (
+              <AdminFormsTab
+                today={boot.today}
+                seeStaff={has('staff.view')}
+                canDelete={has('forms.delete')}
+                adding={adding}
+                onAdded={() => setAdding(false)}
+              />
+            )}
+            {cur.id === 'settings' && <AdminSettingsTab canLink={has('perms.manage')} onOptsChanged={onOptsChanged} />}
             {cur.id === 'log' && <AdminLogTab />}
           </div>
         </>

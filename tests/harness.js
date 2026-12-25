@@ -14,13 +14,18 @@ const bytesOf = b => Buffer.from(b.map ? b.map(x => (x + 256) % 256) : b);
 const signed = buf => Array.from(buf).map(x => (x > 127 ? x - 256 : x));
 
 class Range {
-  constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 }); }
+  constructor(sh, r, c, nr, nc) {
+    Object.assign(this, { sh, r, c, nr: nr || 1, nc: nc || 1 });
+    if (r + this.nr - 1 > sh.getMaxRows()) throw new Error('範圍的座標超出工作表的大小');
+    if (c + this.nc - 1 > sh.getMaxColumns()) throw new Error('範圍的座標超出工作表的大小');      // 真的試算表也會：要先 insertColumnsAfter
+  }
   getValues() {
     const out = [];
     for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.get(this.r + i, this.c + j)); out.push(row); }
     return out;
   }
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
+  clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, ''); return this; }
   setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, x); return this; }
   setNumberFormat() { return this; }
   setNumberFormats() { return this; }
@@ -33,11 +38,13 @@ class Sheet {
   set(r, c, v) { while (this.d.length < r) this.d.push([]); const row = this.d[r - 1]; while (row.length < c) row.push(''); row[c - 1] = typeof v === 'string' && /^'/.test(v) ? v.slice(1) : v; }
   getLastRow() { for (let i = this.d.length; i > 0; i--) if (this.d[i - 1].some(x => x !== '' && x != null)) return i; return 0; }
   getLastColumn() { return Math.max(0, ...this.d.map(r => { for (let j = r.length; j > 0; j--) if (r[j - 1] !== '' && r[j - 1] != null) return j; return 0; })); }
+  getMaxRows() { return Math.max(this.maxRows || 1000, this.d.length); }
+  insertRowsAfter(a, n) { this.maxRows = this.getMaxRows() + n; }
   getMaxColumns() { return Math.max(this.maxCols, this.getLastColumn()); }
   insertColumnsAfter(a, n) { this.maxCols += n; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
   getDataRange() { return this.getRange(1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
-  appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
+  appendRow(v) { if (this.getLastRow() + 1 > this.getMaxRows()) this.insertRowsAfter(0, 1); this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); }
   deleteRow(r) { this.d.splice(r - 1, 1); }
   setFrozenRows() {}
 }
@@ -45,7 +52,7 @@ class Sheet {
 function load(seed) {
   const sheets = {};
   Object.keys(seed || {}).forEach(k => { sheets[k] = new Sheet(k, seed[k]); });
-  const props = {}, cache = {}, calls = [];
+  const props = {}, cache = {}, calls = [], user = { active: 'owner@example.com', effective: 'owner@example.com' };
   const ss = {
     getSheetByName: n => sheets[n] || null,
     insertSheet: n => (sheets[n] = new Sheet(n, [])),
@@ -55,7 +62,11 @@ function load(seed) {
     console,
     Logger: { log: () => {} },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
-    Session: { getScriptTimeZone: () => 'Asia/Taipei' },
+    Session: {
+      getScriptTimeZone: () => 'Asia/Taipei',
+      getActiveUser: () => ({ getEmail: () => user.active }),
+      getEffectiveUser: () => ({ getEmail: () => user.effective })
+    },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; },
       getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, putAll: o => { Object.assign(cache, o); } }) },
@@ -101,7 +112,7 @@ function load(seed) {
   // 每次呼叫前清掉 MEMO_（Apps Script 每次呼叫都是新的執行環境）
   const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false; FROM_WORKER_ = false;', ctx);
   return {
-    ctx, sheets, props, calls, cache,
+    ctx, sheets, props, calls, cache, user,
     login: (id, pw) => { fresh(); return ctx.login(id, pw); },
     api: (tok, fn, ...args) => { fresh(); return JSON.parse(JSON.stringify(ctx.api(tok, fn, args))); },
     run: code => { fresh(); return vm.runInContext(code, ctx); }
@@ -121,13 +132,13 @@ const FORMS = [
 ];
 const STAFF = [
   ['姓名', '職稱', '部門', '在職', '對應總表職稱（建議）', '建議系統職位', '備註'],
-  ['許哲源', '執行長', '總部', '是', '執行長、負責人', '管理員', ''],
-  ['許泰彬', '總監', '總部', '是', '（總表未列）', '系統管理員', ''],
-  ['朱淑靜', '護理副主任', '主任室', '是', '副主任、主任？、護理長？', '主任', ''],
-  ['王又生', '儲備副主任', '行政組', '是', '副主任、防火管理人', '副主任', ''],
-  ['李婕瑀', '護理師', '護理組', '是', '護理師', '填寫者', ''],
-  ['蘇筱雯', '專案社工', '社工組', '是', '社工行政', '填寫者', ''],
-  ['黃秉皇', '巡診醫師', '醫師組', '是', '（簽到對象）', '不需登入？', ''],
+  ['林大同', '執行長', '總部', '是', '執行長、負責人', '管理員', ''],
+  ['張大明', '總監', '總部', '是', '（總表未列）', '系統管理員', ''],
+  ['陳小美', '護理副主任', '主任室', '是', '副主任、主任？、護理長？', '主任', ''],
+  ['王小明', '儲備副主任', '行政組', '是', '副主任、防火管理人', '副主任', ''],
+  ['李小華', '護理師', '護理組', '是', '護理師', '填寫者', ''],
+  ['吳小玲', '專案社工', '社工組', '是', '社工行政', '填寫者', ''],
+  ['黃大年', '巡診醫師', '醫師組', '是', '（簽到對象）', '不需登入？', ''],
   [],
   ['來源：住民服務計畫資料 › 員工分頁（帳號、密碼等欄位未複製）']
 ];
