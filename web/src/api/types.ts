@@ -299,6 +299,8 @@ export interface FormConfigItem {
   tplName?: string
   tplType?: string
   fmt: string
+  /** 這張表不輸出檔案 */
+  noExport?: boolean
   sched?: {
     start?: string
     interval?: string

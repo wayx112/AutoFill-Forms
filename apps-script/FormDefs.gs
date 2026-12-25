@@ -12,7 +12,7 @@
  *   text、textarea 的 maxLen（最多字數）、digits（只能數字）、pattern（正規表示式）＋ patternMsg（格式錯誤時顯示的話）；
  *   date 的 min／max（YYYY-MM-DD，或寫 "today"）。
  * 其他：req 必填、wide 佔整列、hint 提示、auto:'me'（帶入填寫人）/'today'/'now'、show:{k, in:[…]} 依其他欄位顯示。
- * 表單層級：summary 列表顯示的摘要欄位、periodKey 事件型以哪個日期欄當期別、monthExport 每日表可輸出月彙整。
+ * 表單層級：summary 列表顯示的摘要欄位、periodKey 事件型以哪個日期欄當期別、monthExport 每日表可輸出月彙整、noExport 不輸出檔案（沒有「輸出」按鍵）。
  */
 var OK3 = ['符合', '不符合', '不適用'];
 var FORM_DEFS = {};
