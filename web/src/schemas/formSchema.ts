@@ -99,6 +99,8 @@ export const SectionDefSchema = z.object({
 export const FormSchemaZ = z
   .object({
     monthExport: z.boolean().optional(),
+    /** 不輸出檔案：紀錄頁沒有「輸出」，表單設定也沒有「預設輸出格式」 */
+    noExport: z.boolean().optional(),
     summary: z.array(z.string()).optional(),
     periodKey: z.string().optional(),
     /** 已配發過的最大 f 編號：刪除（或停用後永久刪除）的代號不再重用，避免舊回覆錯配到新欄位。 */
@@ -148,7 +150,7 @@ const PROPS: Record<string, string> = {
   rows: '固定列', fields: '欄位', sections: '區段', req: '必填', wide: '整行寬度', off: '停用', hint: '提示', text: '說明文字',
   unit: '單位', auto: '自動帶入', multi: '可選多位', noteOn: '要寫原因的選項', show: '顯示條件', eq: '等於', in: '其中之一',
   min: '最小值', max: '最大值', int: '只能整數', maxLen: '字數上限', digits: '只能數字', pattern: '格式規則',
-  patternMsg: '格式提醒', tap: '點選', add: '可加列', summary: '摘要欄位', periodKey: '期別欄位', monthExport: '月彙整',
+  patternMsg: '格式提醒', tap: '點選', add: '可加列', summary: '摘要欄位', periodKey: '期別欄位', monthExport: '月彙整', noExport: '不輸出檔案',
 }
 const KINDS: Record<string, string> = {
   string: '文字', number: '數字', integer: '整數', boolean: ' true 或 false', array: '清單（[ ]）', object: '一組設定（{ }）',

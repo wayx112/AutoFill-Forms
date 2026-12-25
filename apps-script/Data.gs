@@ -520,7 +520,7 @@ function openRecord(q) {
            coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && canCoedit_(f, r),
            comment: !!r && canComment_(f, r),
            del: !!r && canDelete_(r),
-           export: !!r && can_('records.export') }
+           export: !!r && !f.schema.noExport && can_('records.export') }
   };
 }
 function periodByLabel_(cycle, label) {
@@ -844,7 +844,7 @@ function listFormConfig() {
   guard_('listFormConfig');
   return forms_().map(function (f) {
     return { no: f.no, rev: formRev_(f), name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
-             tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
+             tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, noExport: !!(f.schema && f.schema.noExport), builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
              sched: f.sched, schedText: f.schedText,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };

@@ -1,4 +1,4 @@
-// forms/表單欄位總表.json 的每一份欄位設定（含通用填寫頁）：格式正確，而且能填寫、送審、核可、輸出。
+// forms/表單欄位總表.json 的每一份欄位設定（含通用填寫頁、打勾頁）：格式正確，而且能填寫、送審、核可、輸出。
 // 執行：TZ=Asia/Taipei node --test tests/forms.test.js
 const test = require('node:test');
 const assert = require('node:assert');
@@ -6,11 +6,11 @@ const { load, STAFF } = require('./harness');
 const master = require('../forms/表單欄位總表.json');
 
 const expand = f => ({
-  ...(f.periodKey && { periodKey: f.periodKey }), summary: f.summary || [],
+  ...(f.periodKey && { periodKey: f.periodKey }), ...(f.noExport && { noExport: true }), summary: f.summary || [],
   sections: f.sections.map(s => (typeof s === 'string' ? master.共用[s] : s))
 });
 const FORMS = Object.entries(master.表單).map(([no, f]) => ({ no, name: f.name, schema: expand(f) }))
-  .concat({ no: '900', name: '通用填寫頁', schema: expand(master.通用) });
+  .concat({ no: '900', name: '通用填寫頁', schema: expand(master.通用) }, { no: '901', name: '打勾頁', schema: expand(master.打勾) });
 const fieldsOf = s => s.sections.flatMap(x => x.fields);
 
 test('欄位設定的格式：代號、選項、顯示條件、摘要都對得起來', () => {
@@ -35,8 +35,8 @@ test('欄位設定的格式：代號、選項、顯示條件、摘要都對得�
   }
 });
 
-test('通用填寫頁：適用序號沒有重複，也沒有已經有專用欄位的表單', () => {
-  const nos = master.通用.適用序號.map(String);
+test('通用填寫頁、打勾頁：適用序號沒有重複，也沒有已經有專用欄位的表單', () => {
+  const nos = [...master.通用.適用序號, ...master.打勾.適用序號].map(String);
   assert.strictEqual(new Set(nos).size, nos.length);
   assert.deepStrictEqual(nos.filter(n => master.表單[n]), []);
 });
@@ -82,6 +82,7 @@ test('每一份都能存檔、送審、核可，輸出的文件有填的內容',
   });
   h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
   const wang = h.login('wang', 'pass1234').token, admin = h.login('admin', 'pass1234').token;
+  assert.deepStrictEqual(h.api(admin, 'listFormConfig').filter(f => f.noExport).map(f => f.no), ['901']);
   h.ctx.DocumentApp = { Attribute: {}, HorizontalAlignment: {} };
 
   for (const { no, name, schema } of FORMS) {
@@ -94,6 +95,7 @@ test('每一份都能存檔、送審、核可，輸出的文件有填的內容',
     const saved = h.api(wang, 'saveRecord', { ...base, data, action: 'submit' });
     assert.strictEqual(saved.rec.status, '送審', at);
     assert.deepStrictEqual(noRowId(saved.data), data, at + '：讀回來要跟填的一樣');
+    assert.strictEqual(saved.can.export, !schema.noExport, at + '：打勾頁不能輸出，其他的都可以');
     if (schema.periodKey && open.rec.cycle === '發生時') assert.strictEqual(saved.rec.label, '2026-12-20', at);
     assert.strictEqual(h.api(admin, 'reviewRecord', saved.rec.id, true, '').rec.status, '核可', at);
 

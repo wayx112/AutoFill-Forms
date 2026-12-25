@@ -891,16 +891,18 @@ function EditFormConfigModal({
           </label>
         </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-[0.9375rem] font-semibold">預設輸出格式</span>
-          <select value={fmt} onChange={(e) => setFmt(e.target.value)} className="af-select">
-            {['PDF', 'Word', '兩者'].map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!form.noExport && (
+          <label className="flex flex-col gap-1">
+            <span className="text-[0.9375rem] font-semibold">預設輸出格式</span>
+            <select value={fmt} onChange={(e) => setFmt(e.target.value)} className="af-select">
+              {['PDF', 'Word', '兩者'].map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
