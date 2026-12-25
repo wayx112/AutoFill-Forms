@@ -170,6 +170,183 @@
   ]
  },
  "表單": {
+  "2": {
+   "name": "住民月報表（呈報社會局）",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "填報資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "填報日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填表人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "人數以當月月底為準。每月 3 日前報送嘉義縣社會局。核准床位 45 床：一般養護 23 床、2 管養護 22 床。"
+      }
+     ]
+    },
+    {
+     "title": "實際進住人數",
+     "fields": [
+      {
+       "k": "beds",
+       "label": "依床位類型",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "長期照護床",
+        "養護床合計",
+        "其中：一般養護",
+        "其中：2 管養護（1 管、2 管都算）"
+       ],
+       "req": true,
+       "hint": "本中心的住民都填在養護床，沒有的填 0。",
+       "cols": [
+        {
+         "k": "m",
+         "label": "男",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "req": true
+        },
+        {
+         "k": "f",
+         "label": "女",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "req": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "具原住民身分的進住人數",
+     "fields": [
+      {
+       "k": "native",
+       "label": "依照顧類型",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "長期照護型",
+        "養護型",
+        "失智照顧型",
+        "安養機構"
+       ],
+       "req": true,
+       "hint": "沒有的填 0。",
+       "cols": [
+        {
+         "k": "m",
+         "label": "男",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "req": true
+        },
+        {
+         "k": "f",
+         "label": "女",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "req": true
+        }
+       ]
+      }
+     ]
+    },
+    "@備註",
+    "@簽名附件"
+   ]
+  },
+  "8": {
+   "name": "員工申訴案件處理報告",
+   "periodKey": "date",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "申訴資料",
+     "fields": [
+      {
+       "k": "name",
+       "label": "申訴者姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "申訴日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "處理人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "處理報告",
+     "fields": [
+      {
+       "k": "content",
+       "label": "申訴內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      },
+      {
+       "k": "handle",
+       "label": "處理經過",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      },
+      {
+       "k": "review",
+       "label": "檢討及後續追蹤",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "主管批閱在紙本上簽名，簽完拍照上傳。"
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
   "9": {
    "name": "住民危險物品保管定期檢查表",
    "summary": [
@@ -1602,6 +1779,555 @@
     "@簽名附件"
    ]
   },
+  "40": {
+   "name": "社會工作人員服務簽到記錄--兼職社工",
+   "periodKey": "date",
+   "summary": [
+    "name",
+    "in",
+    "out"
+   ],
+   "sections": [
+    {
+     "title": "簽到記錄",
+     "fields": [
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "name",
+       "label": "社工姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "in",
+       "label": "簽到時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "out",
+       "label": "簽退時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "text",
+       "wide": true
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "兼職社工每週至少到班 16 小時。"
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "44": {
+   "name": "營養師服務簽到記錄",
+   "periodKey": "date",
+   "summary": [
+    "name",
+    "in",
+    "out"
+   ],
+   "sections": [
+    {
+     "title": "簽到記錄",
+     "fields": [
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "name",
+       "label": "營養師姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "in",
+       "label": "簽到時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "out",
+       "label": "簽退時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "text",
+       "wide": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "45": {
+   "name": "特約藥師服務簽到記錄",
+   "periodKey": "date",
+   "summary": [
+    "name",
+    "in",
+    "out"
+   ],
+   "sections": [
+    {
+     "title": "簽到記錄",
+     "fields": [
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "name",
+       "label": "藥師姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "in",
+       "label": "簽到時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "out",
+       "label": "簽退時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "text",
+       "wide": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "46": {
+   "name": "特約醫師巡診簽到記錄",
+   "periodKey": "date",
+   "summary": [
+    "name",
+    "in",
+    "out"
+   ],
+   "sections": [
+    {
+     "title": "簽到記錄",
+     "fields": [
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "name",
+       "label": "醫師姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "in",
+       "label": "簽到時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "out",
+       "label": "簽退時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "text",
+       "wide": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "48": {
+   "name": "職前訓練計畫暨評量紀錄",
+   "periodKey": "inDate",
+   "summary": [
+    "name",
+    "role"
+   ],
+   "sections": [
+    {
+     "title": "新進人員",
+     "fields": [
+      {
+       "k": "name",
+       "label": "姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "inDate",
+       "label": "到職日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "role",
+       "label": "職務",
+       "type": "radio",
+       "options": [
+        "護理人員",
+        "照顧服務員",
+        "外籍照顧服務員",
+        "廚工",
+        "清潔工"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "訓練進度",
+     "fields": [
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "每個階段要教的項目照該職務的紙本逐項指導、簽名，再把日期和人員登記在下面，紙本拍照上傳。廚工和清潔工只有第一週。"
+      },
+      {
+       "k": "stages",
+       "label": "各階段指導與評值",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "第一週第 1、2 天",
+        "第一週第 3、4、5 天",
+        "第二週",
+        "第三週",
+        "第四週"
+       ],
+       "cols": [
+        {
+         "k": "teach",
+         "label": "指導日期",
+         "type": "date"
+        },
+        {
+         "k": "teacher",
+         "label": "指導人",
+         "type": "text"
+        },
+        {
+         "k": "check",
+         "label": "評值日期",
+         "type": "date"
+        },
+        {
+         "k": "checker",
+         "label": "評值人",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "適任性考核",
+     "fields": [
+      {
+       "k": "fit",
+       "label": "考核項目",
+       "type": "checklist",
+       "options": [
+        "優",
+        "尚可",
+        "劣"
+       ],
+       "noteOn": "劣",
+       "show": {
+        "k": "role",
+        "in": [
+         "護理人員",
+         "照顧服務員",
+         "外籍照顧服務員",
+         "廚工"
+        ]
+       },
+       "items": [
+        {
+         "k": "i1",
+         "label": "專業知識"
+        },
+        {
+         "k": "i2",
+         "label": "工作技能"
+        },
+        {
+         "k": "i3",
+         "label": "出勤狀況"
+        },
+        {
+         "k": "i4",
+         "label": "服務態度"
+        },
+        {
+         "k": "i5",
+         "label": "工作熱忱"
+        },
+        {
+         "k": "i6",
+         "label": "遵守規範"
+        },
+        {
+         "k": "i7",
+         "label": "個人品德"
+        }
+       ]
+      },
+      {
+       "k": "ok",
+       "label": "總結是否適任",
+       "type": "radio",
+       "options": [
+        "是",
+        "否"
+       ],
+       "show": {
+        "k": "role",
+        "in": [
+         "護理人員",
+         "照顧服務員",
+         "外籍照顧服務員",
+         "廚工"
+        ]
+       }
+      },
+      {
+       "k": "why",
+       "label": "不適任的原因",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "show": {
+        "k": "ok",
+        "in": [
+         "否"
+        ]
+       }
+      },
+      {
+       "k": "judge",
+       "label": "考核人",
+       "type": "text",
+       "show": {
+        "k": "role",
+        "in": [
+         "護理人員",
+         "照顧服務員",
+         "外籍照顧服務員",
+         "廚工"
+        ]
+       }
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "53": {
+   "name": "年度內部教育訓練資料（簽到記錄、照片、前後測及講義）",
+   "periodKey": "date",
+   "summary": [
+    "course"
+   ],
+   "sections": [
+    {
+     "title": "課程資料",
+     "fields": [
+      {
+       "k": "course",
+       "label": "課程名稱",
+       "type": "text",
+       "req": true,
+       "wide": true
+      },
+      {
+       "k": "date",
+       "label": "上課日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "開始時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "to",
+       "label": "結束時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "課程流程",
+     "fields": [
+      {
+       "k": "flow",
+       "label": "每個時段一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "hint": "最後一段通常是綜合討論與回覆示教。",
+       "cols": [
+        {
+         "k": "time",
+         "label": "時間",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "what",
+         "label": "課程流程",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "講師",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "課程評值",
+     "fields": [
+      {
+       "k": "total",
+       "label": "參加考核人數",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "pass",
+       "label": "通過",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "fail",
+       "label": "未通過",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "memo",
+       "label": "未通過人員的補救方式",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "簽到",
+     "fields": [
+      {
+       "k": "people",
+       "label": "參加人員",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "hint": "簽名請簽在紙本簽到單上，拍照上傳。",
+       "cols": [
+        {
+         "k": "title",
+         "label": "職稱",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "name",
+         "label": "姓名",
+         "type": "text",
+         "req": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "簽到單、課程講義、照片、前後測",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
   "55": {
    "name": "員工外派研習訓練心得報告",
    "periodKey": "trainDate",
@@ -2824,6 +3550,105 @@
     "@備註"
    ]
   },
+  "113": {
+   "name": "慢性處方簽收取及藥品配送簽收單",
+   "periodKey": "date",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "收單資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "收單日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "shop",
+       "label": "配送藥局",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "處方簽與配送",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每張處方簽每次領藥一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "同一張處方簽下一次領藥時，再加一筆。藥師和機構的簽名簽在紙本上。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "住民姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "hosp",
+         "label": "醫院",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "dept",
+         "label": "科別",
+         "type": "text"
+        },
+        {
+         "k": "times",
+         "label": "第幾次領藥",
+         "type": "number",
+         "int": true,
+         "min": 1
+        },
+        {
+         "k": "from",
+         "label": "領藥區間（起）",
+         "type": "date"
+        },
+        {
+         "k": "to",
+         "label": "領藥區間（迄）",
+         "type": "date"
+        },
+        {
+         "k": "send",
+         "label": "配送日期",
+         "type": "date"
+        },
+        {
+         "k": "chemist",
+         "label": "配送藥師",
+         "type": "text"
+        },
+        {
+         "k": "got",
+         "label": "機構簽收人",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
   "117": {
    "name": "藥師服務簽到記錄",
    "summary": [
@@ -3251,6 +4076,62 @@
     }
    ]
   },
+  "178": {
+   "name": "自立支援訓練紀錄--坐站訓練",
+   "monthExport": true,
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "今日坐站訓練",
+     "fields": [
+      {
+       "k": "rows",
+       "label": "每位住民一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "有訓練的填分鐘數；沒有訓練的選原因，選「其他」時寫在備註。",
+       "cols": [
+        {
+         "k": "resident",
+         "label": "住民姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "min",
+         "label": "訓練分鐘數",
+         "type": "number",
+         "int": true,
+         "min": 0
+        },
+        {
+         "k": "why",
+         "label": "沒有訓練的原因",
+         "type": "select",
+         "options": [
+          "門診",
+          "住院",
+          "復健",
+          "拒絕",
+          "其他"
+         ]
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
   "180": {
    "name": "輪椅提供及維護情形 - 輔具請修單",
    "periodKey": "date",
@@ -3455,6 +4336,219 @@
     "@附件"
    ]
   },
+  "181": {
+   "name": "住民衛教活動實施紀錄",
+   "summary": [
+    "course"
+   ],
+   "sections": [
+    {
+     "title": "課程資料",
+     "fields": [
+      {
+       "k": "course",
+       "label": "課程名稱",
+       "type": "text",
+       "req": true,
+       "wide": true
+      },
+      {
+       "k": "date",
+       "label": "課程日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "開始時間",
+       "type": "time"
+      },
+      {
+       "k": "to",
+       "label": "結束時間",
+       "type": "time"
+      },
+      {
+       "k": "n",
+       "label": "課程人數",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "teacher",
+       "label": "授課講師",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "記錄",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "團體評值",
+     "fields": [
+      {
+       "k": "gTip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "佳 4 分、可 3 分、尚可 2 分、差 1 分"
+      },
+      {
+       "k": "g1",
+       "label": "課程內容豐富度",
+       "type": "radio",
+       "options": [
+        "佳",
+        "可",
+        "尚可",
+        "差"
+       ],
+       "req": true
+      },
+      {
+       "k": "g2",
+       "label": "課程目標達成度",
+       "type": "radio",
+       "options": [
+        "佳",
+        "可",
+        "尚可",
+        "差"
+       ],
+       "req": true
+      },
+      {
+       "k": "g3",
+       "label": "住民參與接受度",
+       "type": "radio",
+       "options": [
+        "佳",
+        "可",
+        "尚可",
+        "差"
+       ],
+       "req": true
+      },
+      {
+       "k": "g4",
+       "label": "住民課程投入度",
+       "type": "radio",
+       "options": [
+        "佳",
+        "可",
+        "尚可",
+        "差"
+       ],
+       "req": true
+      },
+      {
+       "k": "g5",
+       "label": "住民課程反應度",
+       "type": "radio",
+       "options": [
+        "佳",
+        "可",
+        "尚可",
+        "差"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "個別評值",
+     "fields": [
+      {
+       "k": "each",
+       "label": "每位住民一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "hint": "佳 4 分、可 3 分、尚可 2 分、差 1 分",
+       "cols": [
+        {
+         "k": "name",
+         "label": "住民姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "s1",
+         "label": "參與意願",
+         "type": "select",
+         "options": [
+          "佳",
+          "可",
+          "尚可",
+          "差"
+         ]
+        },
+        {
+         "k": "s2",
+         "label": "課程表現",
+         "type": "select",
+         "options": [
+          "佳",
+          "可",
+          "尚可",
+          "差"
+         ]
+        },
+        {
+         "k": "s3",
+         "label": "課程回應",
+         "type": "select",
+         "options": [
+          "佳",
+          "可",
+          "尚可",
+          "差"
+         ]
+        },
+        {
+         "k": "s4",
+         "label": "課程專注力",
+         "type": "select",
+         "options": [
+          "佳",
+          "可",
+          "尚可",
+          "差"
+         ]
+        },
+        {
+         "k": "s5",
+         "label": "情緒表現",
+         "type": "select",
+         "options": [
+          "佳",
+          "可",
+          "尚可",
+          "差"
+         ]
+        },
+        {
+         "k": "memo",
+         "label": "特殊表現",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
   "183": {
    "name": "休閒娛樂／體能活動設施設備使用紀錄",
    "monthExport": true,
@@ -3610,6 +4704,572 @@
     }
    ]
   },
+  "201": {
+   "name": "機構內外環境清潔消毒紀錄",
+   "monthExport": true,
+   "summary": [
+    "items"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "清潔消毒項目",
+     "fields": [
+      {
+       "k": "items",
+       "label": "執行情形",
+       "type": "checklist",
+       "options": [
+        "已完成",
+        "未完成"
+       ],
+       "noteOn": "未完成",
+       "req": true,
+       "hint": "高架床每二天消毒一次；室內地板、浴室每天消毒一次",
+       "items": [
+        {
+         "k": "r1",
+         "g": "室內",
+         "label": "1樓寢室"
+        },
+        {
+         "k": "r2",
+         "g": "室內",
+         "label": "2樓寢室"
+        },
+        {
+         "k": "wc",
+         "g": "室內",
+         "label": "廁所"
+        },
+        {
+         "k": "bath",
+         "g": "室內",
+         "label": "浴室"
+        },
+        {
+         "k": "hall",
+         "g": "室內",
+         "label": "走廊＆扶手"
+        },
+        {
+         "k": "ns1",
+         "g": "室內",
+         "label": "1樓護理站"
+        },
+        {
+         "k": "ns2",
+         "g": "室內",
+         "label": "2樓護理站"
+        },
+        {
+         "k": "kit",
+         "g": "室內",
+         "label": "廚房及配膳區"
+        },
+        {
+         "k": "rec",
+         "g": "室內",
+         "label": "休閒育樂區"
+        },
+        {
+         "k": "faith",
+         "g": "室內",
+         "label": "心靈信仰區"
+        },
+        {
+         "k": "store",
+         "g": "室內",
+         "label": "儲藏室"
+        },
+        {
+         "k": "read",
+         "g": "室內",
+         "label": "閱讀區"
+        },
+        {
+         "k": "dirty",
+         "g": "室外",
+         "label": "汙物間"
+        },
+        {
+         "k": "recycle",
+         "g": "室外",
+         "label": "資源回收區"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "204": {
+   "name": "機構環境消毒記錄",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "消毒資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "實施日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "工作人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "消毒區域",
+     "fields": [
+      {
+       "k": "items",
+       "label": "執行情形",
+       "type": "checklist",
+       "options": [
+        "已消毒",
+        "未消毒"
+       ],
+       "noteOn": "未消毒",
+       "req": true,
+       "hint": "每 3 個月至少使用消毒藥水或漂白水（1000 PPM）全面噴灑消毒 1 次。",
+       "items": [
+        {
+         "k": "i1",
+         "label": "1樓寢室"
+        },
+        {
+         "k": "i2",
+         "label": "2樓寢室"
+        },
+        {
+         "k": "i3",
+         "label": "3樓所有空間"
+        },
+        {
+         "k": "i4",
+         "label": "1樓休閒育樂區"
+        },
+        {
+         "k": "i5",
+         "label": "2樓休閒育樂區"
+        },
+        {
+         "k": "i6",
+         "label": "1樓護理站"
+        },
+        {
+         "k": "i7",
+         "label": "2樓護理站"
+        },
+        {
+         "k": "i8",
+         "label": "隔離房"
+        },
+        {
+         "k": "i9",
+         "label": "廚房及供膳區"
+        },
+        {
+         "k": "i10",
+         "label": "走廊"
+        },
+        {
+         "k": "i11",
+         "label": "浴室"
+        },
+        {
+         "k": "i12",
+         "label": "殘障廁所"
+        }
+       ]
+      }
+     ]
+    },
+    "@備註",
+    "@附件"
+   ]
+  },
+  "216": {
+   "name": "自衛消防編組訓練或驗證成果【每年一次日間、一次夜間】",
+   "summary": [
+    "shift",
+    "result"
+   ],
+   "sections": [
+    {
+     "title": "驗證資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "驗證日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "shift",
+       "label": "時段",
+       "type": "radio",
+       "options": [
+        "日間",
+        "夜間"
+       ],
+       "req": true
+      },
+      {
+       "k": "fireAt",
+       "label": "假設火災發生時間",
+       "type": "time"
+      },
+      {
+       "k": "floor",
+       "label": "起火樓層及地點",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "cause",
+       "label": "起火原因",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "自衛消防編組",
+     "fields": [
+      {
+       "k": "team",
+       "label": "參加人員",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "hint": "副隊長由防火管理人或值班主管擔任，編號 1 號。",
+       "cols": [
+        {
+         "k": "job",
+         "label": "編組",
+         "type": "select",
+         "options": [
+          "副隊長",
+          "通報班",
+          "滅火班",
+          "避難引導班班長",
+          "避難引導班",
+          "救護班",
+          "預備班"
+         ],
+         "req": true
+        },
+        {
+         "k": "no",
+         "label": "編號",
+         "type": "number",
+         "int": true,
+         "min": 1
+        },
+        {
+         "k": "name",
+         "label": "姓名",
+         "type": "text",
+         "req": true
+        }
+       ]
+      },
+      {
+       "k": "all",
+       "label": "總收容人員",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "cannot",
+       "label": "無法參與人數",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "sub",
+       "label": "員工替代人數",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "out",
+       "label": "成功疏散人數",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      }
+     ]
+    },
+    {
+     "title": "界限時間實測",
+     "fields": [
+      {
+       "k": "time",
+       "label": "從火警鳴動到最後 1 人離開",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "起火區劃",
+        "鄰接區劃",
+        "垂直鄰接區劃"
+       ],
+       "req": true,
+       "hint": "起火區劃的預估界限時間是 6 分 0 秒。",
+       "cols": [
+        {
+         "k": "min",
+         "label": "實測（分）",
+         "type": "number",
+         "int": true,
+         "min": 0
+        },
+        {
+         "k": "sec",
+         "label": "實測（秒）",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 59
+        },
+        {
+         "k": "lmin",
+         "label": "界限（分）",
+         "type": "number",
+         "int": true,
+         "min": 0
+        },
+        {
+         "k": "lsec",
+         "label": "界限（秒）",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 59
+        }
+       ]
+      },
+      {
+       "k": "result",
+       "label": "演練結果",
+       "type": "radio",
+       "options": [
+        "符合界限時間",
+        "超過界限時間",
+        "僅部分人員參與"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "應變行動優缺點",
+     "fields": [
+      {
+       "k": "act1",
+       "label": "確認火災訊號",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act2",
+       "label": "確認現場",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act3",
+       "label": "火災通報",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act4",
+       "label": "初期滅火",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act5",
+       "label": "避難引導",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act6",
+       "label": "安全防護及形成區劃",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "act7",
+       "label": "緊急救護及向抵達後的消防機關提供訊息",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "檢討會議",
+     "fields": [
+      {
+       "k": "meetAt",
+       "label": "會議時間",
+       "type": "time"
+      },
+      {
+       "k": "chair",
+       "label": "主席",
+       "type": "text"
+      },
+      {
+       "k": "scribe",
+       "label": "記錄",
+       "type": "text"
+      },
+      {
+       "k": "speech",
+       "label": "主席致詞",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "rv1",
+       "label": "應變行動的檢討",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "rv2",
+       "label": "界限時間的檢討",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "rv3",
+       "label": "消防防護計畫的檢討",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "rv4",
+       "label": "未來強化火災預防事項的檢討",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "motion",
+       "label": "臨時動議",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "強化火災預防事項",
+     "fields": [
+      {
+       "k": "fast",
+       "label": "初期應變的迅速化",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "訓練全體員工以最短時間利用受信總機尋找初期火災發生地點",
+        "反覆演練，讓各項初期應變行動熟練順遂",
+        "強化全體員工之間的相互合作及各自衛消防編組人員互相支援之能力",
+        "全體員工熟悉消防安全設備及防火避難設施之運用及操作",
+        "熟練行動不便者之搬運方法、技術",
+        "其他"
+       ]
+      },
+      {
+       "k": "system",
+       "label": "防火管理體制的修正",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "修正消防防護計畫及自衛消防編組內容，以符合場所實際運作情形",
+        "考慮員工的技能，合理建構日夜間災害應變機制",
+        "行動不便者安置於火災受信總機附近，並靠近隨時有人或容易避難之處所",
+        "讓員工瞭解場所特性，避免繞遠路，不重覆相同的應變行動",
+        "與鄰近居民或機構建立協力機制，並合理分配輪值員工",
+        "其他"
+       ]
+      },
+      {
+       "k": "gear",
+       "label": "消防安全設備及相關器具之強化",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "安裝 R 型定址式探測器及 R 型受信總機",
+        "安裝 119 火災通報裝置",
+        "火警自動警報設備與 119 火災通報裝置連動",
+        "設置自動撒水設備",
+        "設置第二種室內消防栓",
+        "設置逃生避難設施、器具（如輪椅、自走式避難梯、樓梯昇降機）",
+        "其他"
+       ]
+      },
+      {
+       "k": "build",
+       "label": "建築構造等之提升",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "建築物內部不燃化（符合室內裝修規定）",
+        "居室門戶人員出入後能自動關閉",
+        "增加避難通路，如室外安全梯及具有避難功能之陽台",
+        "其他"
+       ]
+      },
+      {
+       "k": "hardEx",
+       "label": "其他事項說明",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "驗證紀錄、會議簽到、演練照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
   "217": {
    "name": "長期照顧機構用電設備檢測自主檢查紀錄",
    "summary": [
@@ -3699,6 +5359,563 @@
      ]
     },
     "@附件"
+   ]
+  },
+  "219": {
+   "name": "插座與延長線用電安全自行檢查表",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "檢核資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "檢核日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "檢核人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "title",
+       "label": "檢核人員職稱",
+       "type": "text"
+      },
+      {
+       "k": "last",
+       "label": "上次檢查日期",
+       "type": "date"
+      }
+     ]
+    },
+    {
+     "title": "檢核項目",
+     "fields": [
+      {
+       "k": "items",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "符合",
+        "不符合"
+       ],
+       "noteOn": "不符合",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "g": "用電設備",
+         "label": "自上次至今使用電器時無跳電現象"
+        },
+        {
+         "k": "i2",
+         "g": "電器設備",
+         "label": "電器、加熱設備及延長線，均有造冊管理並定期巡檢"
+        },
+        {
+         "k": "i3",
+         "g": "電器設備",
+         "label": "住民或其家屬有自帶電器，自帶電器為標檢局檢驗合格之產品，並向機構申請限於指定插座使用"
+        },
+        {
+         "k": "i4",
+         "g": "電器設備",
+         "label": "電器及延長線使用標檢局檢驗合格之產品，使用時並在允許電流範圍正確使用，未同時使用高耗電電器（如吹風機、電鍋、電磁爐、熱水器、微波爐等）"
+        },
+        {
+         "k": "i5",
+         "g": "電器設備",
+         "label": "使用加熱電器產品周邊無可燃物（如報紙、蚊帳及衣物等）"
+        },
+        {
+         "k": "i6",
+         "g": "電器設備",
+         "label": "加熱設備（含電毯）、照明燈具與可燃物（如床單、傢俱、窗簾、毛巾、衣物、紙張、塑膠袋）或可燃性液體（如酒精、乾洗手等）保持適當距離"
+        },
+        {
+         "k": "i7",
+         "g": "電器設備",
+         "label": "電器設備無發燙或異常動作，四周保持通風良好，無堆積雜物，牆壁無漏水，牆角無積水"
+        },
+        {
+         "k": "i8",
+         "g": "電器設備",
+         "label": "空調室外機、電暖器未堆積灰塵，其插座有專屬插座"
+        },
+        {
+         "k": "i9",
+         "g": "電器設備",
+         "label": "護理站或工作站等辦公空間，及機構內宿舍使用之電器設備有整理，其線路未有任何物品壓放其上"
+        },
+        {
+         "k": "i10",
+         "g": "電器設備",
+         "label": "機構內使用之充電器在下班無使用時皆有移除"
+        },
+        {
+         "k": "i11",
+         "g": "電器設備",
+         "label": "住房內禁止各項 3C 產品充電行為"
+        },
+        {
+         "k": "i12",
+         "g": "插座開關",
+         "label": "插座及電燈開關外觀無破損、鬆脫及接觸不良現象"
+        },
+        {
+         "k": "i13",
+         "g": "插座開關",
+         "label": "同一個插座無加裝多向插頭"
+        },
+        {
+         "k": "i14",
+         "g": "插座開關",
+         "label": "電器插頭無破損，外表亦無過熱熔解現象"
+        },
+        {
+         "k": "i15",
+         "g": "插座開關",
+         "label": "電燈開關無接觸不良，燈具未發出異常聲音"
+        },
+        {
+         "k": "i16",
+         "g": "插座開關",
+         "label": "使用中的電器插頭有插牢、緊密插入插座中"
+        },
+        {
+         "k": "i17",
+         "g": "插座開關",
+         "label": "冷氣機排水管未裝設於插座上方"
+        },
+        {
+         "k": "i18",
+         "g": "插座開關",
+         "label": "不同電壓的插座有標明使用電壓，並有防呆插孔"
+        },
+        {
+         "k": "i19",
+         "g": "電線／延長線",
+         "label": "電器使用中延長線無發燙或異味，延長線無綑綁捲曲"
+        },
+        {
+         "k": "i20",
+         "g": "電線／延長線",
+         "label": "延長線使用有造冊，包含編號、使用地點、電流電壓並有過載保護"
+        },
+        {
+         "k": "i21",
+         "g": "電線／延長線",
+         "label": "延長線無同時使用多種耗電及發熱電器產品，或兩條延長線續接在一起"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "檢討與追蹤",
+     "fields": [
+      {
+       "k": "advice",
+       "label": "檢討與建議",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "fixDate",
+       "label": "追蹤改善日期",
+       "type": "date"
+      },
+      {
+       "k": "reWho",
+       "label": "複查人員",
+       "type": "text"
+      },
+      {
+       "k": "fix",
+       "label": "改善情形說明",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "220": {
+   "name": "用電設備檢測報告",
+   "summary": [
+    "vendor",
+    "result"
+   ],
+   "sections": [
+    {
+     "title": "檢測資料",
+     "fields": [
+      {
+       "k": "testDate",
+       "label": "檢測日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "next",
+       "label": "下次檢測月份",
+       "type": "text",
+       "hint": "每半年檢測 1 次"
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "檢測由用電設備檢驗維護業執行。把報告上的重點登記在這裡，整份報告掃描上傳。"
+      }
+     ]
+    },
+    {
+     "title": "檢驗維護業",
+     "fields": [
+      {
+       "k": "vendor",
+       "label": "檢驗維護業名稱",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "lic",
+       "label": "登記執照證號",
+       "type": "text"
+      },
+      {
+       "k": "licEnd",
+       "label": "執照有效期限",
+       "type": "date"
+      },
+      {
+       "k": "tester",
+       "label": "檢測人員",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "用電資料",
+     "fields": [
+      {
+       "k": "meter",
+       "label": "電號",
+       "type": "text"
+      },
+      {
+       "k": "use",
+       "label": "用電種類",
+       "type": "radio",
+       "options": [
+        "表燈",
+        "需量契約"
+       ]
+      },
+      {
+       "k": "kw",
+       "label": "契約容量",
+       "type": "number",
+       "show": {
+        "k": "use",
+        "in": [
+         "需量契約"
+        ]
+       },
+       "min": 0,
+       "unit": "kW"
+      },
+      {
+       "k": "volt",
+       "label": "供電電壓",
+       "type": "radio",
+       "options": [
+        "高壓",
+        "低壓"
+       ]
+      },
+      {
+       "k": "way",
+       "label": "檢測方式",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "停電檢測",
+        "活電檢測"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "開關箱檢測結果",
+     "fields": [
+      {
+       "k": "box",
+       "label": "每個開關箱一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "cols": [
+        {
+         "k": "name",
+         "label": "開關箱名稱及位置",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "low",
+         "label": "低壓設備檢測",
+         "type": "select",
+         "options": [
+          "G 良好",
+          "D 劣化",
+          "I 待修檢查",
+          "B 不良"
+         ]
+        },
+        {
+         "k": "heat",
+         "label": "紅外線熱顯影",
+         "type": "select",
+         "options": [
+          "G 良好",
+          "D 劣化",
+          "I 待修檢查",
+          "B 不良"
+         ]
+        },
+        {
+         "k": "memo",
+         "label": "說明",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "用電設備使用安全檢查表",
+     "fields": [
+      {
+       "k": "items",
+       "label": "檢查結果",
+       "type": "checklist",
+       "options": [
+        "符合",
+        "不符合"
+       ],
+       "noteOn": "不符合",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "g": "用電設備",
+         "label": "自上次至今使用電器時無跳電現象"
+        },
+        {
+         "k": "i2",
+         "g": "用電設備",
+         "label": "分電箱上鎖管制，箱內有中板隔開裸露的銅排及端子"
+        },
+        {
+         "k": "i3",
+         "g": "用電設備",
+         "label": "分電箱中板有標示各回路名稱，並附單線圖及回路平面圖"
+        },
+        {
+         "k": "i4",
+         "g": "用電設備",
+         "label": "開關箱引入、引出管路有填塞且無脫落"
+        },
+        {
+         "k": "i5",
+         "g": "用電設備",
+         "label": "無熔絲開關或漏電斷路器無並接使用二回路負載導線"
+        },
+        {
+         "k": "i6",
+         "g": "用電設備",
+         "label": "漏電斷路器跳脫功能測試正常"
+        },
+        {
+         "k": "i7",
+         "g": "用電設備",
+         "label": "新增設回路所配置之導線均符合「用戶用電設備裝置規則」"
+        },
+        {
+         "k": "i8",
+         "g": "電器設備",
+         "label": "加熱設備（如電磁爐、電暖器、熱水爐等）有過熱保護裝置"
+        },
+        {
+         "k": "i9",
+         "g": "電器設備",
+         "label": "廚房或備餐空間之用電回路為專用回路"
+        },
+        {
+         "k": "i10",
+         "g": "電器設備",
+         "label": "電動機車之充電裝置有獨立之用電回路"
+        },
+        {
+         "k": "i11",
+         "g": "電器設備",
+         "label": "每月自主檢查電器設備的各項目，並留有紀錄"
+        },
+        {
+         "k": "i12",
+         "g": "插座開關",
+         "label": "插座及電燈開關外觀無破損、鬆脫及接觸不良現象"
+        },
+        {
+         "k": "i13",
+         "g": "插座開關",
+         "label": "電器插頭無破損，外表亦無過熱熔解現象"
+        },
+        {
+         "k": "i14",
+         "g": "插座開關",
+         "label": "電燈開關無接觸不良，燈具未發出異常聲音"
+        },
+        {
+         "k": "i15",
+         "g": "插座開關",
+         "label": "冷氣機排水管未裝設於插座上方"
+        },
+        {
+         "k": "i16",
+         "g": "插座開關",
+         "label": "插頭避開用水設備，或設有漏電斷路器或保護蓋"
+        },
+        {
+         "k": "i17",
+         "g": "插座開關",
+         "label": "不同電壓的插座有標明使用電壓，並有防呆插孔"
+        },
+        {
+         "k": "i18",
+         "g": "插座開關",
+         "label": "依用戶用電設備裝置規則規定裝設漏電斷路器"
+        },
+        {
+         "k": "i19",
+         "g": "插座開關",
+         "label": "每月自主檢查插座開關的各項目，並留有紀錄"
+        },
+        {
+         "k": "i20",
+         "g": "電線／延長線",
+         "label": "電線接頭連接穩固，電線表層無破損或重物輾壓"
+        },
+        {
+         "k": "i21",
+         "g": "電線／延長線",
+         "label": "天花板上的電路無裸露電線，接線盒有加蓋板保護"
+        },
+        {
+         "k": "i22",
+         "g": "電線／延長線",
+         "label": "延長線使用有造冊，包含編號、使用地點、電流電壓並有過載保護"
+        },
+        {
+         "k": "i23",
+         "g": "電線／延長線",
+         "label": "每月自主檢查延長線的各項目，並留有紀錄"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "結論與改善",
+     "fields": [
+      {
+       "k": "result",
+       "label": "整體結果",
+       "type": "radio",
+       "options": [
+        "全部合格",
+        "有不合格項目"
+       ],
+       "req": true
+      },
+      {
+       "k": "bad",
+       "label": "不合格項目",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "hint": "不合格的地方要拍照。",
+       "show": {
+        "k": "result",
+        "in": [
+         "有不合格項目"
+        ]
+       },
+       "cols": [
+        {
+         "k": "where",
+         "label": "位置",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "why",
+         "label": "原因",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "plan",
+         "label": "改善對策",
+         "type": "text"
+        },
+        {
+         "k": "done",
+         "label": "完成改善日期",
+         "type": "date"
+        }
+       ]
+      },
+      {
+       "k": "advice",
+       "label": "改善對策或提升方案",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "檢測報告掃描檔、不合格照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
    ]
   },
   "222": {
@@ -4148,7 +6365,7 @@
        "k": "building",
        "label": "檢查的大樓",
        "type": "text",
-       "hint": "一棟大樓填一份"
+       "hint": "兩棟以上都寫在這一份，有不同的地方註明是哪一棟"
       }
      ]
     },
@@ -4426,6 +6643,459 @@
     "@附件"
    ]
   },
+  "225": {
+   "name": "防火及避難安全風險自主檢核表",
+   "summary": [
+    "building",
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "檢核概要",
+     "fields": [
+      {
+       "k": "date",
+       "label": "檢核日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "檢核人員（防火管理人）",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "building",
+       "label": "棟別",
+       "type": "text",
+       "hint": "兩棟以上都寫在這一份，有不同的地方註明是哪一棟"
+      },
+      {
+       "k": "kind",
+       "label": "建築物使用類組",
+       "type": "text"
+      },
+      {
+       "k": "type",
+       "label": "機構型態",
+       "type": "text"
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "標 ★ 的是關鍵項目，選「是」時要附照片或資料佐證。選「否」時要寫原因。標「可選不適用」的項目，沒有該設備時才選「不適用」。"
+      }
+     ]
+    },
+    {
+     "title": "一、機構建築物環境條件",
+     "fields": [
+      {
+       "k": "a",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "★機構附近之道路，消防救災車輛可通行靠近並進行救災（五層以下建築物，道路或通路至少有 3.5 公尺以上之淨寬，六層以上至少有 4 公尺；或位於狹小巷弄，出入口無固定式障礙物）"
+        },
+        {
+         "k": "i2",
+         "label": "機構所在位置非國家災害防救科技中心所公布之土石流或淹水等災害潛勢區"
+        },
+        {
+         "k": "i3",
+         "label": "機構所在位置非國家災害防救科技中心所公布之土壤液化潛勢區"
+        },
+        {
+         "k": "i4",
+         "label": "機構建築非為國家地震中心指引之軟弱底層的建築物"
+        },
+        {
+         "k": "i5",
+         "label": "機構為獨棟使用，不是使用建築物部分樓層或樓層部分空間"
+        },
+        {
+         "k": "i6",
+         "label": "就近年周邊鄰里之災情，針對五大災害（風災、水災、震災、火災、停電）之風險，補充提出減災方案"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "二、建築物具備基本防火安全性能",
+     "fields": [
+      {
+       "k": "b",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "有依規定申報頻率委託專業檢查人完成建築物公共安全檢查申報並有合格文件"
+        },
+        {
+         "k": "i2",
+         "label": "每半年有委託消防設備師（士）完成消防安全設備檢修申報，並有消防機關申報單及複查合格文件"
+        },
+        {
+         "k": "i3",
+         "label": "★經衛生福利部獎助或自設之 119 火災通報裝置及自動撒水設備，每半年完成消防安全設備檢修申報，如有缺失者並已改善並有證明文件"
+        },
+        {
+         "k": "i4",
+         "label": "★經衛生福利部獎助或自籌改善之各寢室隔牆天花板上方孔洞已填補，並每年列表檢查仍維持各寢室隔間高度與樓板密接無破壞，如有破壞已改善並有證明"
+        },
+        {
+         "k": "i5",
+         "label": "依法確實使用附有防焰標示之防焰窗簾（含圍簾）、地毯及布幕"
+        },
+        {
+         "k": "i6",
+         "label": "依內政部 100 年 7 月 18 日內授消字第 1000824302 號函，指定機構專職人員擔任防火管理人"
+        },
+        {
+         "k": "i7",
+         "label": "有制定消防防護計畫書，依法每半年進行演訓並有紀錄"
+        }
+       ]
+      },
+      {
+       "k": "pubEnd",
+       "label": "公共安全檢查合格效期",
+       "type": "date"
+      },
+      {
+       "k": "fireChk",
+       "label": "最近消防設備檢查日期",
+       "type": "date"
+      },
+      {
+       "k": "mgr",
+       "label": "防火管理人姓名及職稱",
+       "type": "text"
+      },
+      {
+       "k": "mgrEnd",
+       "label": "防火管理人效期",
+       "type": "date"
+      },
+      {
+       "k": "drill",
+       "label": "最近演訓日期",
+       "type": "date"
+      }
+     ]
+    },
+    {
+     "title": "三、火氣預防管理",
+     "fields": [
+      {
+       "k": "c",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否",
+        "不適用"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "機構內禁止住民及訪客吸菸，並不得自行持有打火機"
+        },
+        {
+         "k": "i2",
+         "label": "如有吸菸需求，於機構外設有專區並有妥善煙頭處理方式，例如將其浸泡在水中然後丟棄"
+        },
+        {
+         "k": "i3",
+         "label": "住房內禁止燒香、燃燒紙錢、蠟燭等明火行為"
+        },
+        {
+         "k": "i4",
+         "label": "住房內禁止使用加熱設備，含爐具、電磁爐、碳火爐及電暖爐等"
+        },
+        {
+         "k": "i5",
+         "label": "廚房、加熱等炊煮備餐空間，日間有住民出入時有適當的管制，夜間上鎖管制"
+        },
+        {
+         "k": "i6",
+         "label": "★高風險區域（如存放鋼瓶／液氧槽等空間、儲藏室、機房設備室等）上鎖管制"
+        },
+        {
+         "k": "i7",
+         "label": "瓦斯鋼瓶及氧氣鋼瓶適當固定，防止地震時傾倒"
+        },
+        {
+         "k": "i8",
+         "label": "供氧系統於火災發生時具有自動關閉裝置（可選不適用）"
+        },
+        {
+         "k": "i9",
+         "label": "除廚房等指定區域外，未使用明火器具（爐灶等）"
+        },
+        {
+         "k": "i10",
+         "label": "酒精、含酒精乾洗手液等易燃液體備品放置儲藏或鐵製櫃內"
+        }
+       ]
+      },
+      {
+       "k": "smoke",
+       "label": "機構外吸菸專區",
+       "type": "text"
+      },
+      {
+       "k": "butt",
+       "label": "煙頭處理方式",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "四、火煙蔓延控制",
+     "fields": [
+      {
+       "k": "d",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否",
+        "不適用"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "防火門未使用門止、門檔、門鎖或相關物品防礙防火門關閉"
+        },
+        {
+         "k": "i2",
+         "label": "滅火器、室內消防栓、防火門、避難逃生圖前無任何阻礙物"
+        },
+        {
+         "k": "i3",
+         "label": "★防火門的閉合性能有確保（常時開放式能連動「自動關閉」並確實「閉合」；常時關閉式於開啟後能「自動關閉」並確實「閉合」；門扇兩側均可開啟）"
+        },
+        {
+         "k": "i4",
+         "label": "防火捲門於消防安全設備檢修申報時檢測偵煙探測器，能連動「自動關閉」並確實「閉合」，附設門扇兩側均可開啟，並「自動關閉」並確實「閉合」（可選不適用）"
+        },
+        {
+         "k": "i5",
+         "label": "空調設備有風管穿越各寢室者，穿越防火牆處風管孔洞有防火填塞且設有防火閘門，且火災時空調換氣箱有自動切斷功能之裝置（可選不適用）"
+        },
+        {
+         "k": "i6",
+         "label": "住房內部裝修材料壁材、天花板使用耐燃材料"
+        },
+        {
+         "k": "i7",
+         "label": "貫穿樓層的管道間、廚房送菜口（送菜梯），或衣服投遞口以防火牆區隔，各樓層開口採防火門或防火捲門予以區劃（可選不適用）"
+        },
+        {
+         "k": "i8",
+         "label": "機構內洗衣機、烘衣機等空間有足夠通風，並定時檢查通風，設置之定溫控制器定期檢查其功能正常（可選不適用）"
+        },
+        {
+         "k": "i9",
+         "label": "機構之下方鄰接樓層無洗衣廠／洗衣店（設有大型洗衣機、烘乾機）（可選不適用）"
+        },
+        {
+         "k": "i10",
+         "label": "機構住房窗戶旁或門外無堆置物品或放置瓦斯鋼瓶"
+        },
+        {
+         "k": "i11",
+         "label": "機構建築物外圍若有雨遮或棚架，無與鄰棟建築物相互連接，及有防止延燒措施（例如無堆置可燃物等）（可選不適用）"
+        },
+        {
+         "k": "i12",
+         "label": "機構之物品、被褥、床單存放櫃及雜物之公共儲藏空間及閒置無使用空間，隨時上鎖（可選不適用）"
+        },
+        {
+         "k": "i13",
+         "label": "天花板上方、寢室床下方無「堆置」物品"
+        },
+        {
+         "k": "i14",
+         "label": "公共空間、機構出入口及獨立型機構建築物外圍有照明及監控設備等防止縱火方案"
+        },
+        {
+         "k": "i15",
+         "label": "★自動撒水設備制水閥（主閥）無關閉鎖死情形，開關並有巡檢機制以防被破壞或惡意關閉（可選不適用）"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "五、即早滅火、偵知及通報",
+     "fields": [
+      {
+       "k": "e",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否",
+        "不適用"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "火警受信總機無異常訊號，並定期維護管理，火警事件留有紀錄，並有檢討減少誤動作"
+        },
+        {
+         "k": "i2",
+         "label": "★火警受信總機附近常時有工作人員常駐（24 小時），並有火警廣播設備"
+        },
+        {
+         "k": "i3",
+         "label": "儲藏室隔間至少以耐燃材料區隔（防火時效牆體及防火門設置尤佳），且該空間設有偵煙式火警探測器或火警探測器"
+        },
+        {
+         "k": "i4",
+         "label": "各空間（包含儲藏室及寢室）設有自動撒水設備"
+        },
+        {
+         "k": "i5",
+         "label": "廚房等用火使用空間設有滅火器，並列入防護計畫書之巡檢表檢查內容（含滅火器壓力表無失壓及皮帶無龜裂）"
+        },
+        {
+         "k": "i6",
+         "label": "工作人員掌握各區域之滅火器，也熟悉操作方式"
+        },
+        {
+         "k": "i7",
+         "label": "廚房油煙罩有使用維護及備有滅火設備（有簡易滅火設備且油煙管定期清潔油污；或屬簡易爐具，使用後確實清潔油煙罩，旁置有滅火器）（可選不適用）"
+        },
+        {
+         "k": "i8",
+         "label": "廚房使用天然氣或瓦斯鋼瓶（液化石油氣）者，有一氧化碳探測器及自動遮斷器（可選不適用）"
+        },
+        {
+         "k": "i9",
+         "label": "各緊急應變小組組長有提供災害時之行動聯絡裝置（如行動電話、無線電等）"
+        }
+       ]
+      },
+      {
+       "k": "noSpr",
+       "label": "未設置自動撒水設備的棟別",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "六、（輔助）避難及疏散搶救",
+     "fields": [
+      {
+       "k": "g",
+       "label": "檢核結果",
+       "type": "checklist",
+       "options": [
+        "是",
+        "否"
+       ],
+       "noteOn": "否",
+       "req": true,
+       "items": [
+        {
+         "k": "i1",
+         "label": "各層樓之住房出口，有往兩個不同方位安全梯之避難方向。如若僅一個安全梯避難方向，另一方向可至相對安全等待救援空間"
+        },
+        {
+         "k": "i2",
+         "label": "各樓層平面具有兩個水平防火區劃之避難設計（例如 A 區移至 B 區之具防火防煙性能及同等持續照護功能之空間）"
+        },
+        {
+         "k": "i3",
+         "label": "各樓層提供無法自行避難住民兩個不同方位之相對安全等待救援空間（該空間具有防火時效牆體及防火遮煙性門扇等，可防止火煙進入，供消防人員快速到達）"
+        },
+        {
+         "k": "i4",
+         "label": "需輪椅或床單等輔助避難設備放置於住民房內方便取用位置"
+        },
+        {
+         "k": "i5",
+         "label": "避難通道路徑至少維持有效淨寬 1.2 公尺，保持平順"
+        },
+        {
+         "k": "i6",
+         "label": "避難通道轉彎處、樓梯間內設有足夠之緊急照明燈，以於斷電時提供照明路徑。樓梯間內並有上、下樓層號碼標示"
+        },
+        {
+         "k": "i7",
+         "label": "定期訓練員工操作疏散輔助工具（如輪椅、床等）"
+        },
+        {
+         "k": "i8",
+         "label": "火災發生時供消防人員進入機構之緊急進口（外牆窗戶或陽台等替代開口），其室內側無妨礙消防人員進入之阻礙物"
+        },
+        {
+         "k": "i9",
+         "label": "避難通道之門扇無上鎖，保持通暢"
+        }
+       ]
+      },
+      {
+       "k": "train",
+       "label": "最近訓練日期",
+       "type": "date"
+      }
+     ]
+    },
+    {
+     "title": "綜合檢討與分析",
+     "fields": [
+      {
+       "k": "review",
+       "label": "「否」項目的困難或改善對策",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "★ 項目的照片或佐證資料",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
   "226": {
    "name": "緊急避難演練成果報告書",
    "summary": [
@@ -4506,6 +7176,187 @@
      ]
     },
     "@附件"
+   ]
+  },
+  "233": {
+   "name": "設備儀器檢測、校正及維護紀錄",
+   "periodKey": "date",
+   "summary": [
+    "item"
+   ],
+   "sections": [
+    {
+     "title": "請修資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "請修日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "請修人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "item",
+       "label": "設備名稱",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "place",
+       "label": "損壞地點",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "desc",
+       "label": "損壞說明",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "處理情形",
+     "fields": [
+      {
+       "k": "doDate",
+       "label": "處理日期",
+       "type": "date"
+      },
+      {
+       "k": "doWho",
+       "label": "處理人員",
+       "type": "text"
+      },
+      {
+       "k": "doWhat",
+       "label": "處理內容",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "維修結果",
+     "fields": [
+      {
+       "k": "fixDate",
+       "label": "維修日期",
+       "type": "date"
+      },
+      {
+       "k": "okWho",
+       "label": "驗收人員",
+       "type": "text"
+      },
+      {
+       "k": "fixWhat",
+       "label": "維修內容及結果",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "檢測或校正由廠商做時，請把廠商的報告掃描上傳。"
+      }
+     ]
+    },
+    "@附件"
+   ]
+  },
+  "239": {
+   "name": "飲水機清潔保養及更換濾心紀錄、照片",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "清洗紀錄",
+     "fields": [
+      {
+       "k": "wash",
+       "label": "每次清洗一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "至少每 3 天清洗 1 次。可以先存草稿，洗完一次加一筆，月底再送審。",
+       "cols": [
+        {
+         "k": "date",
+         "label": "清洗日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "清洗者",
+         "type": "text",
+         "req": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "更換濾心",
+     "fields": [
+      {
+       "k": "core",
+       "label": "有更換時加一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "cols": [
+        {
+         "k": "date",
+         "label": "更換日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "what",
+         "label": "更換的濾心",
+         "type": "text"
+        },
+        {
+         "k": "by",
+         "label": "更換人員或廠商",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "清洗、更換濾心的照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
    ]
   },
   "240": {
@@ -4641,6 +7492,1014 @@
      ]
     },
     "@簽名附件"
+   ]
+  },
+  "241": {
+   "name": "辦理住民資訊設備使用及防詐騙宣導成果紀錄",
+   "summary": [
+    "place"
+   ],
+   "sections": [
+    {
+     "title": "宣導資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "宣導日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "開始時間",
+       "type": "time"
+      },
+      {
+       "k": "to",
+       "label": "結束時間",
+       "type": "time"
+      },
+      {
+       "k": "place",
+       "label": "地點",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "by",
+       "label": "宣導人",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "參加人數",
+     "fields": [
+      {
+       "k": "nRes",
+       "label": "住民",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      },
+      {
+       "k": "nStaff",
+       "label": "工作人員",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "人"
+      }
+     ]
+    },
+    {
+     "title": "宣導內容",
+     "fields": [
+      {
+       "k": "topic",
+       "label": "宣導項目",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "資訊設備使用教學",
+        "反詐騙宣導",
+        "互動問答"
+       ],
+       "req": true
+      },
+      {
+       "k": "content",
+       "label": "內容說明",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "result",
+       "label": "成果與回饋",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "活動照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "244": {
+   "name": "簽訂安置照顧契約書【低收、喘息、托育、緊急安置等】",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "契約",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每位住民一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "簽約前至少給 5 天審閱。低收公費安置由嘉義縣社會局每月支付 22,000 元。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "住民姓名（丙方）",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "kind",
+         "label": "契約類型",
+         "type": "select",
+         "options": [
+          "低收公費安置",
+          "喘息",
+          "托育",
+          "緊急安置"
+         ],
+         "req": true
+        },
+        {
+         "k": "read",
+         "label": "契約審閱日期",
+         "type": "date"
+        },
+        {
+         "k": "sign",
+         "label": "簽約日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "from",
+         "label": "契約開始日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "emName",
+         "label": "緊急聯絡人",
+         "type": "text"
+        },
+        {
+         "k": "emRel",
+         "label": "與住民關係",
+         "type": "text"
+        },
+        {
+         "k": "emTel",
+         "label": "緊急聯絡人電話",
+         "type": "text"
+        },
+        {
+         "k": "bail",
+         "label": "連帶保證人",
+         "type": "text"
+        }
+       ]
+      },
+      {
+       "k": "idTip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "身分證統一編號只寫在紙本契約上，不用在這裡填。目前只有低收公費安置的契約範本。"
+      }
+     ]
+    },
+    {
+     "title": "簽好的契約",
+     "fields": [
+      {
+       "k": "files",
+       "label": "簽名後的契約書（掃描）",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "245": {
+   "name": "養護（長期照護）定型化契約（自費-定有期限）",
+   "periodKey": "sign",
+   "summary": [
+    "resident"
+   ],
+   "sections": [
+    {
+     "title": "契約當事人",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "住民姓名（丙方）",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "client",
+       "label": "委託人姓名（乙方）",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "rel",
+       "label": "委託人與住民關係",
+       "type": "text"
+      },
+      {
+       "k": "addr",
+       "label": "委託人地址",
+       "type": "text",
+       "wide": true
+      },
+      {
+       "k": "bail",
+       "label": "連帶保證人",
+       "type": "text"
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "契約期間",
+     "fields": [
+      {
+       "k": "read",
+       "label": "契約審閱日期",
+       "type": "date",
+       "req": true,
+       "hint": "簽約前至少給 5 天審閱"
+      },
+      {
+       "k": "sign",
+       "label": "簽約日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "契約開始日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "to",
+       "label": "契約截止日期",
+       "type": "date",
+       "req": true,
+       "hint": "期滿要續約"
+      }
+     ]
+    },
+    {
+     "title": "費用",
+     "fields": [
+      {
+       "k": "depM",
+       "label": "保證金",
+       "type": "number",
+       "int": true,
+       "max": 2,
+       "hint": "最高 2 個月",
+       "min": 0,
+       "unit": "個月"
+      },
+      {
+       "k": "dep",
+       "label": "保證金金額",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "fee",
+       "label": "養護費（每月）",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "payDay",
+       "label": "每月繳費日",
+       "type": "number",
+       "int": true,
+       "min": 1,
+       "max": 31,
+       "unit": "日"
+      },
+      {
+       "k": "meal",
+       "label": "其中膳食費（每月）",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "care",
+       "label": "其中照顧費（每月）",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "leave",
+       "label": "請假退費（每日）",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "hosp",
+       "label": "就醫退費（每日）",
+       "type": "number",
+       "int": true,
+       "hint": "從第 4 天起算",
+       "min": 0,
+       "unit": "元"
+      },
+      {
+       "k": "early",
+       "label": "30 日內終止契約（每日）",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "元"
+      }
+     ]
+    },
+    {
+     "title": "緊急聯絡人",
+     "fields": [
+      {
+       "k": "emName",
+       "label": "姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "emRel",
+       "label": "與住民關係",
+       "type": "text"
+      },
+      {
+       "k": "emTel",
+       "label": "電話",
+       "type": "text"
+      },
+      {
+       "k": "emCell",
+       "label": "手機",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "emFax",
+       "label": "傳真",
+       "type": "text"
+      },
+      {
+       "k": "emMail",
+       "label": "電子郵件",
+       "type": "text"
+      },
+      {
+       "k": "emAddr",
+       "label": "地址",
+       "type": "text",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "其他",
+     "fields": [
+      {
+       "k": "extra",
+       "label": "補充契約條件（第 27 條）",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "idTip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "身分證統一編號只寫在紙本契約上，不用在這裡填。"
+      }
+     ]
+    },
+    {
+     "title": "簽好的契約",
+     "fields": [
+      {
+       "k": "files",
+       "label": "簽名後的契約書（掃描）",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "246": {
+   "name": "辦理住民自身權益認識宣導成果紀錄",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    "@填寫資料",
+    {
+     "title": "宣導紀錄",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每位住民一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "鼓勵服務對象表達自己的權益。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "住民姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "family",
+         "label": "聯繫家屬姓名",
+         "type": "text"
+        },
+        {
+         "k": "date",
+         "label": "日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "time",
+         "label": "時間",
+         "type": "time"
+        },
+        {
+         "k": "topic",
+         "label": "權益主題",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "what",
+         "label": "服務內容",
+         "type": "text",
+         "req": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "活動照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "247": {
+   "name": "主動增能服務對象認識",
+   "periodKey": "date",
+   "summary": [
+    "name"
+   ],
+   "sections": [
+    {
+     "title": "服務對象",
+     "fields": [
+      {
+       "k": "name",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "family",
+       "label": "聯繫家屬姓名",
+       "type": "text"
+      },
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "time",
+       "label": "時間",
+       "type": "time"
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "服務內容",
+     "fields": [
+      {
+       "k": "topic",
+       "label": "權益主題",
+       "type": "text",
+       "req": true,
+       "wide": true,
+       "hint": "例如：住民個人生命徵象的認識"
+      },
+      {
+       "k": "did",
+       "label": "聯繫內容",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "提供簡易衛教，讓住民及家屬認識數值的意義，並鼓勵住民主動詢問自身生理監測狀況",
+        "協助住民認識並理解自己的生命徵象數值，促使住民能主動關心健康狀況",
+        "藉由教育與溝通，讓住民能夠與醫護人員共同討論個人健康計畫",
+        "鼓勵住民在能力範圍內，參與每日健康檢測或紀錄活動，提升自我照顧的意識與技能"
+       ],
+       "req": true
+      },
+      {
+       "k": "memo",
+       "label": "其他內容或住民反應",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "248": {
+   "name": "住民違反生活公約會議紀錄【會議照片佐證】",
+   "periodKey": "date",
+   "summary": [
+    "resident"
+   ],
+   "sections": [
+    {
+     "title": "違約資料",
+     "fields": [
+      {
+       "k": "caseNo",
+       "label": "案件編號",
+       "type": "text",
+       "hint": "民雙住民違約第幾號"
+      },
+      {
+       "k": "resident",
+       "label": "違約住民",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "brokeDate",
+       "label": "違約日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "brokeTime",
+       "label": "違約時間",
+       "type": "time"
+      },
+      {
+       "k": "fact",
+       "label": "違約事實",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "會議紀錄",
+     "fields": [
+      {
+       "k": "date",
+       "label": "會議日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "time",
+       "label": "會議時間",
+       "type": "time"
+      },
+      {
+       "k": "who",
+       "label": "紀錄者",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "ours",
+       "label": "與會人員（本中心）",
+       "type": "text",
+       "req": true,
+       "wide": true
+      },
+      {
+       "k": "theirs",
+       "label": "與會人員（個案、家屬）",
+       "type": "text",
+       "wide": true
+      },
+      {
+       "k": "talk",
+       "label": "討論內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      },
+      {
+       "k": "follow",
+       "label": "後續追蹤狀況",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "會議照片、簽名後的紙本",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "250": {
+   "name": "申訴案件處理報告",
+   "periodKey": "date",
+   "summary": [
+    "way",
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "申訴資料",
+     "fields": [
+      {
+       "k": "caseNo",
+       "label": "案件編號",
+       "type": "text",
+       "hint": "民雙客訴第幾號"
+      },
+      {
+       "k": "name",
+       "label": "申訴者姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "role",
+       "label": "申訴者身分",
+       "type": "radio",
+       "options": [
+        "個案本人",
+        "個案家屬",
+        "其他"
+       ],
+       "req": true
+      },
+      {
+       "k": "roleEx",
+       "label": "其他身分說明",
+       "type": "text",
+       "show": {
+        "k": "role",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "way",
+       "label": "申訴方式",
+       "type": "select",
+       "options": [
+        "意見箱",
+        "專線電話",
+        "業務電話",
+        "郵寄",
+        "傳真",
+        "e-mail",
+        "網站",
+        "其他"
+       ],
+       "req": true
+      },
+      {
+       "k": "wayEx",
+       "label": "其他方式說明",
+       "type": "text",
+       "show": {
+        "k": "way",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "date",
+       "label": "申訴日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "time",
+       "label": "申訴時間",
+       "type": "time"
+      },
+      {
+       "k": "who",
+       "label": "填報者",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "處理報告",
+     "fields": [
+      {
+       "k": "content",
+       "label": "申訴內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      },
+      {
+       "k": "handle",
+       "label": "處理經過",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      },
+      {
+       "k": "review",
+       "label": "檢討及後續追蹤",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "252": {
+   "name": "住民靈性關懷輔導紀錄（團體及個人）",
+   "periodKey": "date",
+   "summary": [
+    "kind",
+    "faith"
+   ],
+   "sections": [
+    {
+     "title": "輔導資料",
+     "fields": [
+      {
+       "k": "kind",
+       "label": "輔導方式",
+       "type": "radio",
+       "options": [
+        "團體",
+        "個人"
+       ],
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "社工員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "團體活動",
+     "fields": [
+      {
+       "k": "place",
+       "label": "地點",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "團體"
+        ]
+       }
+      },
+      {
+       "k": "faith",
+       "label": "宗教類別",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "團體"
+        ]
+       }
+      },
+      {
+       "k": "people",
+       "label": "參與住民",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "團體"
+        ]
+       }
+      },
+      {
+       "k": "staff",
+       "label": "工作人員",
+       "type": "text",
+       "wide": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "團體"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "個人輔導",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "個人"
+        ]
+       }
+      },
+      {
+       "k": "birth",
+       "label": "出生日期",
+       "type": "date",
+       "show": {
+        "k": "kind",
+        "in": [
+         "個人"
+        ]
+       }
+      },
+      {
+       "k": "inDate",
+       "label": "入住日期",
+       "type": "date",
+       "show": {
+        "k": "kind",
+        "in": [
+         "個人"
+        ]
+       }
+      },
+      {
+       "k": "belief",
+       "label": "宗教信仰",
+       "type": "text",
+       "show": {
+        "k": "kind",
+        "in": [
+         "個人"
+        ]
+       }
+      },
+      {
+       "k": "mind",
+       "label": "近期心理狀況評估",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "個人"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "關懷內容",
+     "fields": [
+      {
+       "k": "content",
+       "label": "靈性關懷內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "活動或關懷照片",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
    ]
   },
   "253": {
@@ -4849,6 +8708,205 @@
      ]
     },
     "@簽名附件"
+   ]
+  },
+  "260": {
+   "name": "安寧緩和介紹與討論紀錄",
+   "periodKey": "date",
+   "summary": [
+    "name"
+   ],
+   "sections": [
+    {
+     "title": "個案資料",
+     "fields": [
+      {
+       "k": "name",
+       "label": "個案姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "開始日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "end",
+       "label": "結束日期",
+       "type": "date"
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "這份紀錄只記錄介紹和討論的過程，不代表已經做了任何醫療決定。"
+      }
+     ]
+    },
+    {
+     "title": "介紹內容",
+     "fields": [
+      {
+       "k": "topics",
+       "label": "每個主題的說明",
+       "type": "table",
+       "wide": true,
+       "rows": [
+        "DNR 意願書（健保卡註記）",
+        "DNR 同意書（意識不清或無法表達意見時）",
+        "預立醫療自主（病人自主權利法）"
+       ],
+       "cols": [
+        {
+         "k": "ok",
+         "label": "已說明",
+         "type": "select",
+         "options": [
+          "✓"
+         ],
+         "tap": true
+        },
+        {
+         "k": "by",
+         "label": "說明者",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "討論紀錄",
+     "fields": [
+      {
+       "k": "family",
+       "label": "參與討論的家屬",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "cols": [
+        {
+         "k": "name",
+         "label": "姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "rel",
+         "label": "與個案關係",
+         "type": "text",
+         "req": true
+        }
+       ]
+      },
+      {
+       "k": "talk",
+       "label": "討論內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "261": {
+   "name": "臨終照護關懷及協助處理喪葬事宜紀錄",
+   "periodKey": "death",
+   "summary": [
+    "name"
+   ],
+   "sections": [
+    {
+     "title": "個案資料",
+     "fields": [
+      {
+       "k": "name",
+       "label": "個案姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "sex",
+       "label": "性別",
+       "type": "radio",
+       "options": [
+        "男",
+        "女"
+       ],
+       "req": true
+      },
+      {
+       "k": "age",
+       "label": "年齡",
+       "type": "number",
+       "int": true,
+       "min": 0,
+       "unit": "歲"
+      },
+      {
+       "k": "death",
+       "label": "死亡日期",
+       "type": "date",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "關懷紀錄",
+     "fields": [
+      {
+       "k": "from",
+       "label": "關懷開始日期",
+       "type": "date"
+      },
+      {
+       "k": "to",
+       "label": "關懷結束日期",
+       "type": "date"
+      },
+      {
+       "k": "place",
+       "label": "訪視地點",
+       "type": "text"
+      },
+      {
+       "k": "times",
+       "label": "訪視次數",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "min": 0,
+       "unit": "次"
+      },
+      {
+       "k": "memo",
+       "label": "關懷及協助喪葬事宜說明",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    "@附件"
    ]
   },
   "262": {
