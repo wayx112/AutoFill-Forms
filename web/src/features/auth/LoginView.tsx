@@ -48,82 +48,84 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
   }
 
   return (
-    <div className="login">
-      <div className="brand">
-        <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
-        <h1 className="t1">例行表單系統</h1>
-        <p className="sub">{orgName || '雙福寶佛門老人長期照顧機構'}</p>
-      </div>
-      <div className="box">
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            void go()
-          }}
-        >
-          {first && (
-            <div>
-              <h2 className="t2">第一次登入</h2>
-              <p className="sub">用管理員給你的 4 位數代碼，設定自己的密碼。</p>
-            </div>
-          )}
-          {kicked && !first && <p className="sub">你已被登出，請重新登入。填到一半的表單暫存在這台裝置，重新登入後可以接著填。</p>}
-          <div>
-            <label className="lab" htmlFor="lid">
-              帳號
-            </label>
-            <input
-              id="lid"
-              className="in"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-            />
-          </div>
-          {first ? (
-            <>
-              <div>
-                <label className="lab" htmlFor="code">
-                  4 位數代碼
-                </label>
-                <input
-                  id="code"
-                  className="in"
-                  inputMode="numeric"
-                  maxLength={4}
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </div>
-              <PwInput id="lp1" label="新密碼（至少 6 個字）" value={p1} auto="new-password" onChange={setP1} />
-              <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
-            </>
-          ) : (
-            <PwInput id="lpw" label="密碼" value={pw} auto="current-password" onChange={setPw} />
-          )}
-          {err && <Err>{err}</Err>}
-          <button type="submit" className="btn go big" disabled={busy}>
-            {busy ? '登入中…' : first ? '設定密碼並登入' : '登入'}
-          </button>
-          <button
-            type="button"
-            className="btn big"
-            onClick={() => {
-              setErr('')
-              setFirst(!first)
+    <main className="login">
+      <div className={first ? 'door first' : 'door'}>
+        <div className="brand">
+          <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
+          <h1 className="t1">例行表單系統</h1>
+          <p className="sub">{orgName || '雙福寶佛門老人長期照顧機構'}</p>
+        </div>
+        <div className="box">
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault()
+              void go()
             }}
           >
-            {first ? '回到登入' : '第一次登入，用代碼設定密碼'}
-          </button>
-        </form>
-        <p className="note" style={{ marginTop: 20 }}>
-          {first ? '代碼過期或忘記時，請系統管理員重新產生。' : '忘記密碼請找系統管理員。共用的電腦用完請登出。'}
-        </p>
+            {first && (
+              <div>
+                <h2 className="t2">第一次登入</h2>
+                <p className="sub">用管理員給你的 4 位數代碼，設定自己的密碼。</p>
+              </div>
+            )}
+            {kicked && !first && <p className="say">你已被登出，請重新登入。填到一半的表單暫存在這台裝置，重新登入後可以接著填。</p>}
+            <div>
+              <label className="lab" htmlFor="lid">
+                帳號
+              </label>
+              <input
+                id="lid"
+                className="in"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+              />
+            </div>
+            {first ? (
+              <>
+                <div>
+                  <label className="lab" htmlFor="code">
+                    4 位數代碼
+                  </label>
+                  <input
+                    id="code"
+                    className="in"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </div>
+                <PwInput id="lp1" label="新密碼（至少 6 個字）" value={p1} auto="new-password" onChange={setP1} />
+                <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
+              </>
+            ) : (
+              <PwInput id="lpw" label="密碼" value={pw} auto="current-password" onChange={setPw} />
+            )}
+            {err && <Err>{err}</Err>}
+            <button type="submit" className="btn go big" disabled={busy}>
+              {busy ? '登入中…' : first ? '設定密碼並登入' : '登入'}
+            </button>
+            <button
+              type="button"
+              className="btn big alt"
+              onClick={() => {
+                setErr('')
+                setFirst(!first)
+              }}
+            >
+              {first ? '回到登入' : '第一次登入，用代碼設定密碼'}
+            </button>
+          </form>
+          <p className="note">
+            {first ? '代碼過期或忘記時，請系統管理員重新產生。' : '忘記密碼請找系統管理員。共用的電腦用完請登出。'}
+          </p>
+        </div>
       </div>
-    </div>
+    </main>
   )
 }

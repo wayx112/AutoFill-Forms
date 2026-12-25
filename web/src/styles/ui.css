@@ -315,11 +315,30 @@ div.item { background: none; padding: 0; }
 .lst { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
 /* ---------- 登入 ---------- */
-.login { display: grid; align-content: start; justify-items: center; min-height: 100dvh; padding: max(36px, 8dvh) 24px 32px; background: var(--bg); }
-.login > div { width: 100%; max-width: 400px; }
-.login .brand { margin-bottom: 32px; }
-.login .brand .logo { width: 166px; margin-bottom: 14px; }
+.login { display: grid; align-content: safe center; justify-items: center; min-height: 100dvh; padding: 32px 24px max(48px, 9dvh); background: var(--bg); }
+.login .door { display: grid; gap: 28px; width: 100%; max-width: 400px; }
+.login .brand { display: grid; justify-items: center; text-align: center; }
+.login .brand .logo { width: 200px; margin-bottom: 12px; }
+.login .brand .t1 { font-size: 1.75rem; line-height: 1.35; }
 .login form { display: grid; gap: 18px; }
+.login .in, .login .btn.big { min-height: max(3rem, 44px); }
+.login .btn.go { margin-top: 6px; }
+/* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
+.login .alt { justify-self: center; margin-top: -10px; background: none; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 5px; }
+.login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
+.login .note { margin-top: 10px; text-align: center; text-wrap: balance; }
+/* 欄位比較多，或視窗比較矮：上面收小，按鍵才不會被推出畫面 */
+.login .first { gap: 20px; }
+.login .first .brand .logo { width: 150px; margin-bottom: 4px; }
+.login .first .brand .t1 { font-size: 1.25rem; }
+.login .first .brand .sub { display: none; }
+@media (max-height: 760px) {
+  .login { padding-block: 24px; }
+  .login .door { gap: 18px; }
+  .login .brand .logo { width: 160px; margin-bottom: 6px; }
+  .login .brand .t1 { font-size: 1.375rem; }
+  .login form { gap: 14px; }
+}
 .pw { position: relative; }
 .pw .in { padding-right: 5.25rem; }
 .pw .btn { position: absolute; right: 5px; top: 50%; translate: 0 -50%; min-height: 2.25rem; padding: 0 .75rem; }
@@ -431,11 +450,8 @@ div.item { background: none; padding: 0; }
   .mx td.c label { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 12px; }
   .mx tfoot td, .mx tfoot th[scope=row] { vertical-align: top; padding: 14px 8px 18px; font-size: .9375rem; line-height: 1.5; color: var(--mute); }
   .mx tfoot th[scope=row] { padding-left: 20px; color: var(--ink); font-size: 1rem; }
-  .login { grid-template-columns: minmax(0, 400px) minmax(0, 440px); place-content: center; align-items: center; padding: 40px; gap: 72px; }
-  .login .brand { margin: 0; }
-  .login .brand .logo { width: 260px; margin-bottom: 26px; }
-  .login .brand .t1 { font-size: 2.125rem; }
-  .login .box { max-width: 440px; padding: 34px; background: var(--card); border-radius: 28px; }
+  .login .door { max-width: 440px; }
+  .login .box { padding: 32px 32px 26px; background: var(--card); border-radius: 28px; }
 }
 @media (min-width: 1180px) {
   .act.m, .fillbar .m { display: none; }
