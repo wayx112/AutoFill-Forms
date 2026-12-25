@@ -56,6 +56,9 @@ function sample(f) {
   if (f.type === 'table') return f.rows ? Object.fromEntries(f.rows.map((_, i) => [i, rowOf(f.cols)])) : [rowOf(f.cols), rowOf(f.cols)];
   return one(f);
 }
+/** 後端會幫可加列表格的每一列補上固定代號 _id（退回的意見靠它對到同一列），比對內容時拿掉。 */
+const noRowId = data => Object.fromEntries(Object.entries(data).map(([k, v]) =>
+  [k, Array.isArray(v) ? v.map(r => { if (!r || typeof r !== 'object') return r; const { _id, ...rest } = r; return rest; }) : v]));
 /** 只記下文字的 Google 文件。 */
 function fakeDoc(out) {
   const any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : any), apply: () => any });
@@ -72,7 +75,7 @@ test('每一份都能存檔、送審、核可，輸出的文件有填的內容',
   const h = load({ '表單清單': rows, '員工': STAFF });
   h.run('staffTable_()');
   const sh = h.sheets['員工'], head = sh.d[0];
-  [['許泰彬', 'admin'], ['王又生', 'wang']].forEach(([n, id]) => {
+  [['張大明', 'admin'], ['王小明', 'wang']].forEach(([n, id]) => {
     const r = sh.d.findIndex(x => x[0] === n) + 1;
     sh.set(r, head.indexOf('帳號') + 1, id); sh.set(r, head.indexOf('密碼') + 1, 'pass1234');
   });
@@ -89,7 +92,7 @@ test('每一份都能存檔、送審、核可，輸出的文件有填的內容',
     const data = Object.fromEntries(fs.map(f => [f.k, sample(f)]));
     const saved = h.api(wang, 'saveRecord', { ...base, data, action: 'submit' });
     assert.strictEqual(saved.rec.status, '送審', at);
-    assert.deepStrictEqual(saved.data, data, at + '：讀回來要跟填的一樣');
+    assert.deepStrictEqual(noRowId(saved.data), data, at + '：讀回來要跟填的一樣');
     if (schema.periodKey && open.rec.cycle === '發生時') assert.strictEqual(saved.rec.label, '2026-12-20', at);
     assert.strictEqual(h.api(admin, 'reviewRecord', saved.rec.id, true, '').rec.status, '核可', at);
 
