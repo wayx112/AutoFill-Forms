@@ -46,6 +46,7 @@ const one = f => {
   if (f.type === 'number') return Math.max(f.min || 0, 1);
   if (f.type === 'date') return '2026-12-20';
   if (f.type === 'time') return '09:30';
+  if (f.digits) return '1'.repeat(f.maxLen || 5);
   return '測試' + f.label.slice(0, 6);
 };
 const rowOf = cols => Object.fromEntries(cols.map(c => [c.k, one(c)]));

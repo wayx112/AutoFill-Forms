@@ -70,11 +70,9 @@
  "通用": {
   "說明": "還沒有空白範本的表單先用這一份。拿到空白表、做好專用欄位後，把序號從「適用序號」移除，並在「表單」加一筆。",
   "適用序號": [
-   4,
    17,
    23,
    29,
-   30,
    49,
    50,
    51,
@@ -85,25 +83,18 @@
    82,
    85,
    92,
-   100,
    101,
    104,
    114,
-   115,
    118,
-   119,
-   142,
-   160,
    171,
    172,
    176,
    177,
    184,
-   194,
    198,
    200,
    203,
-   207,
    218,
    227,
    228,
@@ -111,10 +102,7 @@
    236,
    237,
    249,
-   254,
-   255,
-   256,
-   258
+   254
   ],
   "periodKey": "date",
   "summary": [
@@ -277,6 +265,231 @@
      ]
     },
     "@備註",
+    "@簽名附件"
+   ]
+  },
+  "4": {
+   "name": "同意書或切結書",
+   "periodKey": "date",
+   "summary": [
+    "kind",
+    "signer"
+   ],
+   "sections": [
+    {
+     "title": "切結資料",
+     "fields": [
+      {
+       "k": "kind",
+       "label": "切結書種類",
+       "type": "radio",
+       "options": [
+        "自行保管財物",
+        "帶住民外出",
+        "代辦補助",
+        "遺失長照證明"
+       ],
+       "req": true
+      },
+      {
+       "k": "signer",
+       "label": "切結人姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "切結日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "切結內容",
+     "fields": [
+      {
+       "k": "keepOk",
+       "label": "住民自行保管財物",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "同意"
+       ],
+       "req": true,
+       "hint": "住民希望自行攜帶保管財物，並自負管理之責任。",
+       "show": {
+        "k": "kind",
+        "in": [
+         "自行保管財物"
+        ]
+       }
+      },
+      {
+       "k": "outName",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       }
+      },
+      {
+       "k": "outRel",
+       "label": "切結人與住民關係",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       }
+      },
+      {
+       "k": "outWhen",
+       "label": "外出時段",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       }
+      },
+      {
+       "k": "outHours",
+       "label": "約幾小時後回到機構",
+       "type": "number",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       },
+       "min": 0,
+       "unit": "小時"
+      },
+      {
+       "k": "outWhy",
+       "label": "外出事由",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       }
+      },
+      {
+       "k": "outOk",
+       "label": "親友帶住民外出",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "同意"
+       ],
+       "req": true,
+       "hint": "切結人自行決定帶住民外出。如有虛構事實或其他非法行為導致住民身體有所傷害，切結人願負法律上之一切責任。",
+       "show": {
+        "k": "kind",
+        "in": [
+         "帶住民外出"
+        ]
+       }
+      },
+      {
+       "k": "aidName",
+       "label": "代為申請的住民姓名",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "代辦補助"
+        ]
+       }
+      },
+      {
+       "k": "aidYear",
+       "label": "補助年度",
+       "type": "number",
+       "int": true,
+       "req": true,
+       "hint": "民國年",
+       "show": {
+        "k": "kind",
+        "in": [
+         "代辦補助"
+        ]
+       },
+       "min": 0,
+       "unit": "年度"
+      },
+      {
+       "k": "aidOk",
+       "label": "代為申請住宿式服務機構使用者補助",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "同意"
+       ],
+       "req": true,
+       "hint": "切結人與所有親屬協議並取得共識，如有虛偽不實，願負一切法律責任。",
+       "show": {
+        "k": "kind",
+        "in": [
+         "代辦補助"
+        ]
+       }
+      },
+      {
+       "k": "lostOk",
+       "label": "遺失長照服務人員證明",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "同意"
+       ],
+       "req": true,
+       "hint": "切結人不慎遺失長照服務人員證明，申請補發。如有虛構事實或其他非法行為，願負法律上之一切責任。",
+       "show": {
+        "k": "kind",
+        "in": [
+         "遺失長照證明"
+        ]
+       }
+      },
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "idTip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "身分證字號和住址只寫在紙本切結書上，不用在這裡填。"
+      }
+     ]
+    },
     "@簽名附件"
    ]
   },
@@ -1779,6 +1992,220 @@
     "@簽名附件"
    ]
   },
+  "30": {
+   "name": "性侵害犯罪事件通報表、性騷擾或性侵害事件報告書",
+   "periodKey": "date",
+   "summary": [
+    "kind",
+    "code"
+   ],
+   "sections": [
+    {
+     "title": "事件資料",
+     "fields": [
+      {
+       "k": "tip",
+       "label": "",
+       "type": "note",
+       "wide": true,
+       "text": "這一頁只登記處理進度，請不要寫被害人的姓名或任何可以認出身分的內容。通報表和申訴書用紙本或線上填寫，不要整份上傳到這裡。"
+      },
+      {
+       "k": "kind",
+       "label": "事件類別",
+       "type": "radio",
+       "options": [
+        "性侵害案件",
+        "性騷擾事件"
+       ],
+       "req": true
+      },
+      {
+       "k": "code",
+       "label": "事件代號",
+       "type": "text",
+       "req": true,
+       "hint": "自己編一個代號，不要用姓名，例如 115-01"
+      },
+      {
+       "k": "date",
+       "label": "知悉日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "time",
+       "label": "知悉時間",
+       "type": "time",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "登記人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "性侵害通報",
+     "fields": [
+      {
+       "k": "saDate",
+       "label": "通報日期",
+       "type": "date",
+       "req": true,
+       "hint": "知悉後要立即通報，最晚不能超過 24 小時",
+       "show": {
+        "k": "kind",
+        "in": [
+         "性侵害案件"
+        ]
+       }
+      },
+      {
+       "k": "saTime",
+       "label": "通報時間",
+       "type": "time",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "性侵害案件"
+        ]
+       }
+      },
+      {
+       "k": "saBy",
+       "label": "通報人員",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "kind",
+        "in": [
+         "性侵害案件"
+        ]
+       }
+      },
+      {
+       "k": "saTo",
+       "label": "受理單位",
+       "type": "text",
+       "req": true,
+       "hint": "例如嘉義縣家庭暴力暨性侵害防治中心",
+       "show": {
+        "k": "kind",
+        "in": [
+         "性侵害案件"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "性騷擾申訴",
+     "fields": [
+      {
+       "k": "shDate",
+       "label": "申訴日期",
+       "type": "date",
+       "show": {
+        "k": "kind",
+        "in": [
+         "性騷擾事件"
+        ]
+       }
+      },
+      {
+       "k": "shTo",
+       "label": "受理單位",
+       "type": "text",
+       "show": {
+        "k": "kind",
+        "in": [
+         "性騷擾事件"
+        ]
+       }
+      },
+      {
+       "k": "shHelp",
+       "label": "後續服務需求",
+       "type": "radio",
+       "options": [
+        "有保護扶助需求",
+        "無服務需求"
+       ],
+       "show": {
+        "k": "kind",
+        "in": [
+         "性騷擾事件"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "處理情形",
+     "fields": [
+      {
+       "k": "done",
+       "label": "已協助的事項",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "驗傷或採證",
+        "報案",
+        "陪同偵訊",
+        "緊急送醫",
+        "聲請保護令",
+        "緊急安置或庇護",
+        "自殺通報",
+        "其他"
+       ]
+      },
+      {
+       "k": "doneEx",
+       "label": "其他事項說明",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "done",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "handle",
+       "label": "處理經過",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "hint": "只寫機構做了哪些處理，不要寫案情細節"
+      },
+      {
+       "k": "follow",
+       "label": "後續追蹤",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "通報回執等文件（先遮住姓名和個人資料）",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
   "40": {
    "name": "社會工作人員服務簽到記錄--兼職社工",
    "periodKey": "date",
@@ -2833,6 +3260,125 @@
     }
    ]
   },
+  "100": {
+   "name": "特約醫院巡診紀錄（醫師巡診紀錄單）",
+   "summary": [
+    "doctor"
+   ],
+   "sections": [
+    {
+     "title": "巡診資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "巡診日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "doctor",
+       "label": "巡診醫師",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "hosp",
+       "label": "特約醫院",
+       "type": "text"
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "巡診結果",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每位住民一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "每兩週一份，這次看診的住民都加在這裡。過去病史、用藥和管路寫在紙本。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "住民姓名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "bed",
+         "label": "床位",
+         "type": "text"
+        },
+        {
+         "k": "kg",
+         "label": "近期體重（公斤）",
+         "type": "number",
+         "min": 0
+        },
+        {
+         "k": "tpr",
+         "label": "TPR",
+         "type": "text"
+        },
+        {
+         "k": "bp",
+         "label": "BP",
+         "type": "text"
+        },
+        {
+         "k": "bs",
+         "label": "BS",
+         "type": "text"
+        },
+        {
+         "k": "ask",
+         "label": "特殊問題描述",
+         "type": "text"
+        },
+        {
+         "k": "s",
+         "label": "S 主觀描述",
+         "type": "text"
+        },
+        {
+         "k": "o",
+         "label": "O 客觀檢查",
+         "type": "text"
+        },
+        {
+         "k": "a",
+         "label": "A 醫師評估",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "p",
+         "label": "P 處置計畫",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "follow",
+         "label": "處理與追蹤",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
   "108": {
    "name": "長期照護機構手部衛生設備稽核表（內部自評）",
    "summary": [
@@ -3649,6 +4195,87 @@
     "@簽名附件"
    ]
   },
+  "115": {
+   "name": "管制藥物回收紀錄單",
+   "periodKey": "date",
+   "summary": [
+    "from"
+   ],
+   "sections": [
+    {
+     "title": "回收資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "回收日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "退回者姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "點收者",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "list",
+       "label": "回收的管制藥品",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "數量請連單位一起寫，例如 10 顆。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "品名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "qty",
+         "label": "數量",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "銷燬紀錄",
+     "fields": [
+      {
+       "k": "gone",
+       "label": "銷燬日期",
+       "type": "date",
+       "req": true,
+       "hint": "還沒銷燬先存草稿，銷燬後補上再送審"
+      },
+      {
+       "k": "goneBy",
+       "label": "銷燬人員",
+       "type": "text",
+       "req": true
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
   "117": {
    "name": "藥師服務簽到記錄",
    "summary": [
@@ -3695,6 +4322,148 @@
      ]
     },
     "@附件"
+   ]
+  },
+  "119": {
+   "name": "藥品管理建議單",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "評估資料",
+     "fields": [
+      {
+       "k": "no",
+       "label": "編號",
+       "type": "text"
+      },
+      {
+       "k": "to",
+       "label": "建議對象",
+       "type": "radio",
+       "options": [
+        "護理部門主管",
+        "機構負責人",
+        "其他"
+       ],
+       "req": true
+      },
+      {
+       "k": "toEx",
+       "label": "其他對象說明",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "to",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "date",
+       "label": "評估日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "score",
+       "label": "評估表得分",
+       "type": "number",
+       "min": 0,
+       "unit": "分"
+      },
+      {
+       "k": "who",
+       "label": "藥師姓名",
+       "type": "text",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "藥師建議",
+     "fields": [
+      {
+       "k": "event",
+       "label": "事件內容",
+       "type": "textarea",
+       "wide": true,
+       "req": true,
+       "hint": "依用藥安全管理品質評估表的不符合項目填寫，一項一行。都符合就寫「無」"
+      },
+      {
+       "k": "issue",
+       "label": "問題描述",
+       "type": "textarea",
+       "wide": true
+      },
+      {
+       "k": "advice",
+       "label": "建議事項",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "機構回覆",
+     "fields": [
+      {
+       "k": "reply",
+       "label": "回覆內容",
+       "type": "textarea",
+       "wide": true,
+       "hint": "還沒回覆先存草稿，回覆後補上再送審"
+      },
+      {
+       "k": "replyBy",
+       "label": "回覆單位或負責人",
+       "type": "text"
+      },
+      {
+       "k": "replyDate",
+       "label": "回覆日期",
+       "type": "date"
+      }
+     ]
+    },
+    {
+     "title": "結案或追蹤",
+     "fields": [
+      {
+       "k": "end",
+       "label": "藥師結案或追蹤",
+       "type": "radio",
+       "options": [
+        "改善",
+        "未改善",
+        "其他"
+       ]
+      },
+      {
+       "k": "endEx",
+       "label": "其他情形說明",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "end",
+        "in": [
+         "其他"
+        ]
+       }
+      },
+      {
+       "k": "endDate",
+       "label": "結案或追蹤日期",
+       "type": "date"
+      }
+     ]
+    },
+    "@簽名附件"
    ]
   },
   "134": {
@@ -3839,6 +4608,953 @@
      ]
     },
     "@附件"
+   ]
+  },
+  "142": {
+   "name": "機構間感染管制轉介單（醫院回覆）",
+   "periodKey": "date",
+   "summary": [
+    "resident",
+    "from"
+   ],
+   "sections": [
+    {
+     "title": "住民基本資料",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "住民姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "birth",
+       "label": "出生日期",
+       "type": "date",
+       "max": "today"
+      },
+      {
+       "k": "date",
+       "label": "填寫日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "from",
+       "label": "轉出醫院或機構",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "unit",
+       "label": "轉出單位",
+       "type": "text"
+      },
+      {
+       "k": "tel",
+       "label": "連絡電話",
+       "type": "text"
+      },
+      {
+       "k": "to",
+       "label": "轉入單位",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "title": "隔離防護措施",
+     "fields": [
+      {
+       "k": "iso",
+       "label": "目前是否採取隔離防護措施",
+       "type": "radio",
+       "options": [
+        "無",
+        "有"
+       ],
+       "req": true
+      },
+      {
+       "k": "isoKind",
+       "label": "採取的防護措施",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "接觸傳染",
+        "飛沫傳染",
+        "空氣傳染",
+        "其他"
+       ],
+       "req": true,
+       "show": {
+        "k": "iso",
+        "in": [
+         "有"
+        ]
+       }
+      },
+      {
+       "k": "isoWhy",
+       "label": "採取的理由",
+       "type": "text",
+       "wide": true,
+       "req": true,
+       "hint": "選了其他的，一起寫明是什麼措施",
+       "show": {
+        "k": "iso",
+        "in": [
+         "有"
+        ]
+       }
+      },
+      {
+       "k": "isoEnd",
+       "label": "轉出前是否解除隔離",
+       "type": "radio",
+       "options": [
+        "是",
+        "否"
+       ],
+       "req": true,
+       "show": {
+        "k": "iso",
+        "in": [
+         "有"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "多重抗藥性微生物",
+     "fields": [
+      {
+       "k": "mdro",
+       "label": "過去 6 個月內是否感染、移生或曾檢驗陽性",
+       "type": "radio",
+       "options": [
+        "否",
+        "是"
+       ],
+       "req": true,
+       "hint": "包含多重抗藥性微生物和其他可能傳播感染的微生物。移生是指微生物在人體內，但沒有感染的症狀"
+      },
+      {
+       "k": "mrsa",
+       "label": "MRSA",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "vre",
+       "label": "VRE",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "crab",
+       "label": "CRAB",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "移生或曾檢驗陽性",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "cre",
+       "label": "CRE",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "移生或曾檢驗陽性",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "cau",
+       "label": "Candida auris",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "移生或曾檢驗陽性",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "bugOther",
+       "label": "其他微生物，例如疥瘡",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "移生或曾檢驗陽性",
+        "感染或治療中",
+        "已治癒"
+       ],
+       "req": true,
+       "show": {
+        "k": "mdro",
+        "in": [
+         "是"
+        ]
+       }
+      },
+      {
+       "k": "bugEx",
+       "label": "其他微生物名稱",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "bugOther",
+        "in": [
+         "移生或曾檢驗陽性",
+         "感染或治療中",
+         "已治癒"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "抗生素",
+     "fields": [
+      {
+       "k": "abx",
+       "label": "目前是否使用抗生素",
+       "type": "radio",
+       "options": [
+        "未使用",
+        "有使用"
+       ],
+       "req": true
+      },
+      {
+       "k": "abxList",
+       "label": "使用中的抗生素",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "show": {
+        "k": "abx",
+        "in": [
+         "有使用"
+        ]
+       },
+       "cols": [
+        {
+         "k": "name",
+         "label": "名稱、劑量、途徑、頻率",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "why",
+         "label": "治療目的",
+         "type": "text"
+        },
+        {
+         "k": "from",
+         "label": "開始日期",
+         "type": "date"
+        },
+        {
+         "k": "to",
+         "label": "預計停止日期",
+         "type": "date"
+        },
+        {
+         "k": "last",
+         "label": "最後一次給藥時間",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "症狀或處置",
+     "fields": [
+      {
+       "k": "sym",
+       "label": "目前有沒有下列症狀或處置",
+       "type": "radio",
+       "options": [
+        "沒有",
+        "有"
+       ],
+       "req": true,
+       "hint": "咳嗽或抽痰、腹瀉、嘔吐、大小便失禁、傷口、疹子和各種管路"
+      },
+      {
+       "k": "symList",
+       "label": "症狀或處置",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "咳嗽或需要抽痰",
+        "腹瀉",
+        "嘔吐",
+        "大小便失禁",
+        "開放性傷口或需換藥之傷口",
+        "斑丘疹或會癢的疹子",
+        "鼻胃管",
+        "胃造口管",
+        "氣切管",
+        "中心導管",
+        "血液透析導管",
+        "導尿管",
+        "恥骨上導尿管",
+        "引流管"
+       ],
+       "req": true,
+       "show": {
+        "k": "sym",
+        "in": [
+         "有"
+        ]
+       }
+      },
+      {
+       "k": "cvc",
+       "label": "中心導管置放日期",
+       "type": "date",
+       "show": {
+        "k": "symList",
+        "in": [
+         "中心導管"
+        ]
+       }
+      },
+      {
+       "k": "foley",
+       "label": "導尿管置放日期",
+       "type": "date",
+       "show": {
+        "k": "symList",
+        "in": [
+         "導尿管"
+        ]
+       }
+      },
+      {
+       "k": "drain",
+       "label": "引流管部位",
+       "type": "text",
+       "show": {
+        "k": "symList",
+        "in": [
+         "引流管"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "其他建議",
+     "fields": [
+      {
+       "k": "advice",
+       "label": "其他建議事項",
+       "type": "textarea",
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "最近一次細菌學檢驗報告、簽名後的紙本",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "160": {
+   "name": "侵入性照護技術考核紀錄【換藥、抽痰、鼻胃管插入、血糖測定法、置換留存導尿管、胰島素皮下注射法—共6項】",
+   "summary": [
+    "kinds"
+   ],
+   "sections": [
+    {
+     "title": "考核資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "登記日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "填寫人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "kinds",
+       "label": "這次評核的技術",
+       "type": "checks",
+       "wide": true,
+       "options": [
+        "換藥",
+        "抽痰",
+        "置換鼻胃管",
+        "置換導尿管"
+       ],
+       "req": true,
+       "hint": "選了才會出現題目和結果。題目後面有＊的只有通過或不通過，沒有部分通過。"
+      }
+     ]
+    },
+    {
+     "title": "換藥",
+     "fields": [
+      {
+       "k": "t11",
+       "label": "執行技術前準備",
+       "type": "note",
+       "wide": true,
+       "text": "1. 洗手與用物準備齊全　2. 向住民解釋並安撫住民　3. 協助住民採適當姿勢",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "換藥"
+        ]
+       }
+      },
+      {
+       "k": "t12",
+       "label": "執行技術過程",
+       "type": "note",
+       "wide": true,
+       "text": "4. 以無菌棉枝或紗布沾生理食鹽水清洗傷口＊　5. 用無菌乾棉枝或紗布將傷口周圍皮膚拭乾　6. 視傷口情形使用醫囑外用藥塗抹於傷口，使用適當敷料或無菌紗布覆蓋於傷口上　7. 正確固定敷料：敷料四周以透氣膠帶固定　8. 換藥過程以無菌技術執行＊",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "換藥"
+        ]
+       }
+      },
+      {
+       "k": "t13",
+       "label": "執行技術後處理",
+       "type": "note",
+       "wide": true,
+       "text": "9. 洗手　10. 用物處理",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "換藥"
+        ]
+       }
+      },
+      {
+       "k": "t14",
+       "label": "相關注意事項",
+       "type": "note",
+       "wide": true,
+       "text": "11. 正確記錄傷口情形＊　12. 能隨時觀察換藥過程中住民的情形，並適時回饋住民反應",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "換藥"
+        ]
+       }
+      },
+      {
+       "k": "r1",
+       "label": "換藥評核結果",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "每位受評人員一筆，共 12 題。",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "換藥"
+        ]
+       },
+       "cols": [
+        {
+         "k": "name",
+         "label": "受評人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "date",
+         "label": "評核日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "評核人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "ok",
+         "label": "通過題數",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 12,
+         "req": true
+        },
+        {
+         "k": "part",
+         "label": "部分通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "bad",
+         "label": "不通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "抽痰",
+     "fields": [
+      {
+       "k": "t21",
+       "label": "執行技術前準備",
+       "type": "note",
+       "wide": true,
+       "text": "1. 洗手與用物準備齊全　2. 測試抽吸系統的功能＊　3. 向住民解釋並安撫住民",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "抽痰"
+        ]
+       }
+      },
+      {
+       "k": "t22",
+       "label": "執行技術過程",
+       "type": "note",
+       "wide": true,
+       "text": "4. 戴無菌手套將無菌抽痰管放入抽吸　5. 依照正確順序抽出痰液或分泌物＊　6. 以快速旋轉的方式將痰抽出，使各方向的痰液均能抽到＊　7. 抽吸壓力在正常範圍內＊　8. 抽吸潤濕瓶內之清水清洗抽痰管及引流管管壁",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "抽痰"
+        ]
+       }
+      },
+      {
+       "k": "t23",
+       "label": "執行技術後處理",
+       "type": "note",
+       "wide": true,
+       "text": "9. 洗手　10. 用物處理",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "抽痰"
+        ]
+       }
+      },
+      {
+       "k": "t24",
+       "label": "相關注意事項",
+       "type": "note",
+       "wide": true,
+       "text": "11. 能正確回答抽痰注意事項＊　12. 抽痰管使用後丟棄不可重複使用＊",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "抽痰"
+        ]
+       }
+      },
+      {
+       "k": "r2",
+       "label": "抽痰評核結果",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "每位受評人員一筆，共 12 題。",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "抽痰"
+        ]
+       },
+       "cols": [
+        {
+         "k": "name",
+         "label": "受評人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "date",
+         "label": "評核日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "評核人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "ok",
+         "label": "通過題數",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 12,
+         "req": true
+        },
+        {
+         "k": "part",
+         "label": "部分通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "bad",
+         "label": "不通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "置換鼻胃管",
+     "fields": [
+      {
+       "k": "t31",
+       "label": "執行技術前準備",
+       "type": "note",
+       "wide": true,
+       "text": "1. 洗手與用物準備齊全　2. 向住民解釋並安撫住民　3. 協助住民抬高床頭＊",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換鼻胃管"
+        ]
+       }
+      },
+      {
+       "k": "t32",
+       "label": "執行技術過程",
+       "type": "note",
+       "wide": true,
+       "text": "4. 潤滑鼻胃管前端　5. 測量鼻胃管插入之長度並做記號＊　6. 協助住民稍為彎曲頸部，順著鼻胃管插入鼻孔內　7. 利用每次吞嚥時將鼻胃管慢慢往前推進至做記號處　8. 評估鼻胃管是否在胃內＊",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換鼻胃管"
+        ]
+       }
+      },
+      {
+       "k": "t33",
+       "label": "執行技術後處理",
+       "type": "note",
+       "wide": true,
+       "text": "9. 選擇適當的固定鼻胃管方法　10. 洗手",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換鼻胃管"
+        ]
+       }
+      },
+      {
+       "k": "t34",
+       "label": "相關注意事項",
+       "type": "note",
+       "wide": true,
+       "text": "11. 能正確回答放置鼻胃管注意事項＊　12. 能隨時觀察及回饋住民反應",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換鼻胃管"
+        ]
+       }
+      },
+      {
+       "k": "r3",
+       "label": "置換鼻胃管評核結果",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "每位受評人員一筆，共 12 題。",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換鼻胃管"
+        ]
+       },
+       "cols": [
+        {
+         "k": "name",
+         "label": "受評人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "date",
+         "label": "評核日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "評核人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "ok",
+         "label": "通過題數",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 12,
+         "req": true
+        },
+        {
+         "k": "part",
+         "label": "部分通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "bad",
+         "label": "不通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "置換導尿管",
+     "fields": [
+      {
+       "k": "t41",
+       "label": "執行技術前準備",
+       "type": "note",
+       "wide": true,
+       "text": "1. 洗手與用物準備齊全　2. 向住民解釋並安撫住民　3. 協助住民採適當臥位並注意隱私＊",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換導尿管"
+        ]
+       }
+      },
+      {
+       "k": "t42",
+       "label": "執行技術過程",
+       "type": "note",
+       "wide": true,
+       "text": "4. 以無菌技術打開導尿包、導尿管及相關用物　5. 以正確方式消毒會陰＊　6. 導尿管以輕柔方式放入尿道約 7.5～10 公分，待尿液流出後，再插入 2～3 公分＊　7. 於留置導尿管固定球內注入蒸餾水 5～10 c.c.＊　8. 將留置導尿管與尿袋銜接，並固定導尿管",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換導尿管"
+        ]
+       }
+      },
+      {
+       "k": "t43",
+       "label": "執行技術後處理",
+       "type": "note",
+       "wide": true,
+       "text": "9. 協助住民恢復姿勢並穿好衣褲　10. 洗手與用物處理",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換導尿管"
+        ]
+       }
+      },
+      {
+       "k": "t44",
+       "label": "相關注意事項",
+       "type": "note",
+       "wide": true,
+       "text": "11. 能正確回答放置導尿管注意事項＊　12. 能隨時觀察及回饋住民反應",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換導尿管"
+        ]
+       }
+      },
+      {
+       "k": "r4",
+       "label": "置換導尿管評核結果",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "每位受評人員一筆，共 12 題。",
+       "show": {
+        "k": "kinds",
+        "in": [
+         "置換導尿管"
+        ]
+       },
+       "cols": [
+        {
+         "k": "name",
+         "label": "受評人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "date",
+         "label": "評核日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "評核人員",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "ok",
+         "label": "通過題數",
+         "type": "number",
+         "int": true,
+         "min": 0,
+         "max": 12,
+         "req": true
+        },
+        {
+         "k": "part",
+         "label": "部分通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "bad",
+         "label": "不通過的題號",
+         "type": "text"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "其他技術",
+     "fields": [
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "textarea",
+       "wide": true,
+       "hint": "血糖測定和胰島素注射還沒有評核表，有評核的話先寫在這裡"
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "評核表（拍照或掃描）",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
    ]
   },
   "170": {
@@ -4605,6 +6321,209 @@
     }
    ]
   },
+  "194": {
+   "name": "照護技術稽查紀錄--鼻胃管灌食",
+   "periodKey": "date",
+   "summary": [
+    "name"
+   ],
+   "sections": [
+    {
+     "title": "評核資料",
+     "fields": [
+      {
+       "k": "name",
+       "label": "受評人員",
+       "type": "staff",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "評核日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "評核人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "執行技術前準備",
+     "fields": [
+      {
+       "k": "q1",
+       "label": "1. 洗手與用物準備齊全",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q2",
+       "label": "2. 向住民解釋並安撫住民",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q3",
+       "label": "3. 協助住民採坐姿",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "執行技術過程",
+     "fields": [
+      {
+       "k": "q4",
+       "label": "4. 灌食前確認鼻胃管固定在正確位置",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q5",
+       "label": "5. 灌食前反抽胃內容物並評估食物消化程度",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q6",
+       "label": "6. 灌食高度為 30～45 cm",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q7",
+       "label": "7. 灌食後有以少量開水沖淨管子",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q8",
+       "label": "8. 保持住民抬高床頭至少 30 分鐘",
+       "type": "radio",
+       "options": [
+        "通過",
+        "不通過"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "執行技術後處理",
+     "fields": [
+      {
+       "k": "q9",
+       "label": "9. 洗手",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q10",
+       "label": "10. 用物處理",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "相關注意事項",
+     "fields": [
+      {
+       "k": "q11",
+       "label": "11. 能正確回答灌食注意事項",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      },
+      {
+       "k": "q12",
+       "label": "12. 能正確完成紀錄",
+       "type": "radio",
+       "options": [
+        "通過",
+        "部分通過",
+        "不通過"
+       ],
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "備註",
+     "fields": [
+      {
+       "k": "memo",
+       "label": "備註",
+       "type": "textarea",
+       "wide": true,
+       "hint": "部分通過或不通過的，寫明第幾題、怎麼改善"
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "評核表（拍照或掃描）",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
   "199": {
    "name": "機構內外環境清潔／消毒紀錄",
    "monthExport": true,
@@ -4890,6 +6809,190 @@
         {
          "k": "i12",
          "label": "殘障廁所"
+        }
+       ]
+      }
+     ]
+    },
+    "@備註",
+    "@附件"
+   ]
+  },
+  "207": {
+   "name": "清除登革熱病媒蚊孳生源自我檢查表",
+   "summary": [
+    "who"
+   ],
+   "sections": [
+    {
+     "title": "檢查資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "檢查日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "檢查人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "place",
+       "label": "檢查地點",
+       "type": "text",
+       "req": true,
+       "wide": true
+      }
+     ]
+    },
+    {
+     "title": "屋外廢棄容器",
+     "fields": [
+      {
+       "k": "out",
+       "label": "有沒有下列容器",
+       "type": "checklist",
+       "options": [
+        "沒有",
+        "已處理",
+        "未處理"
+       ],
+       "noteOn": "未處理",
+       "req": true,
+       "hint": "有的話，清除了選已處理，還沒清除選未處理並馬上動手清除。",
+       "items": [
+        {
+         "k": "i1",
+         "label": "空瓶、空罐"
+        },
+        {
+         "k": "i2",
+         "label": "陶甕、水缸"
+        },
+        {
+         "k": "i3",
+         "label": "杯子、碟子、盤子、碗"
+        },
+        {
+         "k": "i4",
+         "label": "鍋、壺"
+        },
+        {
+         "k": "i5",
+         "label": "保麗龍製品或塑膠製品"
+        },
+        {
+         "k": "i6",
+         "label": "桶子（木桶、鐵桶、塑膠桶）"
+        },
+        {
+         "k": "i7",
+         "label": "廢輪胎"
+        },
+        {
+         "k": "i8",
+         "label": "廢棄冰箱或洗衣機"
+        },
+        {
+         "k": "i9",
+         "label": "其他廢棄容器或雜物"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "花草和水生植物",
+     "fields": [
+      {
+       "k": "plant",
+       "label": "中心內外有沒有種花、種菜或水生植物",
+       "type": "radio",
+       "options": [
+        "無",
+        "有"
+       ],
+       "req": true
+      },
+      {
+       "k": "pot",
+       "label": "有沒有下列容器",
+       "type": "checklist",
+       "options": [
+        "沒有",
+        "已處理",
+        "未處理"
+       ],
+       "noteOn": "未處理",
+       "req": true,
+       "hint": "有的話，做到括號裡寫的選已處理，沒做到選未處理。",
+       "show": {
+        "k": "plant",
+        "in": [
+         "有"
+        ]
+       },
+       "items": [
+        {
+         "k": "i10",
+         "label": "花盤、花瓶、插水生植物容器（一週換水一次並洗刷乾淨）"
+        },
+        {
+         "k": "i11",
+         "label": "花盆底盤（一週倒水一次）"
+        },
+        {
+         "k": "i12",
+         "label": "貯水容器，例如水缸、水泥槽、水桶、陶甕（加蓋密封）"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "其他地方",
+     "fields": [
+      {
+       "k": "etc",
+       "label": "有沒有下列情形",
+       "type": "checklist",
+       "options": [
+        "沒有",
+        "已處理",
+        "未處理"
+       ],
+       "noteOn": "未處理",
+       "req": true,
+       "hint": "有的話，做到括號裡寫的選已處理，沒做到選未處理。",
+       "items": [
+        {
+         "k": "i13",
+         "label": "積水地下室（已清除）"
+        },
+        {
+         "k": "i14",
+         "label": "冰箱底盤、開飲機水盤（一週倒水一次）"
+        },
+        {
+         "k": "i15",
+         "label": "寵物水盤（一週換水一次）"
+        },
+        {
+         "k": "i16",
+         "label": "戶外暫不使用的容器（倒置並保持乾燥）"
+        },
+        {
+         "k": "i17",
+         "label": "竹林中的積水竹筒（鋸於竹節）"
+        },
+        {
+         "k": "i18",
+         "label": "樹幹上的樹洞（以土填滿並種小花等植物）"
         }
        ]
       }
@@ -5552,7 +7655,7 @@
   "220": {
    "name": "用電設備檢測報告",
    "summary": [
-    "vendor",
+    "half",
     "result"
    ],
    "sections": [
@@ -5573,6 +7676,16 @@
        "req": true
       },
       {
+       "k": "half",
+       "label": "這次做的檢測",
+       "type": "radio",
+       "options": [
+        "上半年：低壓設備",
+        "下半年：紅外線熱顯影"
+       ],
+       "req": true
+      },
+      {
        "k": "next",
        "label": "下次檢測月份",
        "type": "text",
@@ -5583,33 +7696,87 @@
        "label": "",
        "type": "note",
        "wide": true,
-       "text": "檢測由用電設備檢驗維護業執行。把報告上的重點登記在這裡，整份報告掃描上傳。"
+       "text": "把報告上的重點登記在這裡，整份報告掃描上傳。報告一式 2 份，機構和檢驗單位各留 1 份。"
       }
      ]
     },
     {
-     "title": "檢驗維護業",
+     "title": "檢測單位",
      "fields": [
       {
-       "k": "vendor",
-       "label": "檢驗維護業名稱",
+       "k": "by",
+       "label": "由誰檢測",
+       "type": "radio",
+       "options": [
+        "檢驗維護業",
+        "電匠或技術士"
+       ],
+       "req": true
+      },
+      {
+       "k": "tester",
+       "label": "檢測人員姓名",
        "type": "text",
        "req": true
       },
       {
+       "k": "vendor",
+       "label": "檢驗維護業名稱",
+       "type": "text",
+       "req": true,
+       "show": {
+        "k": "by",
+        "in": [
+         "檢驗維護業"
+        ]
+       }
+      },
+      {
        "k": "lic",
        "label": "登記執照證號",
-       "type": "text"
+       "type": "text",
+       "show": {
+        "k": "by",
+        "in": [
+         "檢驗維護業"
+        ]
+       }
       },
       {
        "k": "licEnd",
        "label": "執照有效期限",
-       "type": "date"
+       "type": "date",
+       "show": {
+        "k": "by",
+        "in": [
+         "檢驗維護業"
+        ]
+       }
       },
       {
-       "k": "tester",
-       "label": "檢測人員",
-       "type": "text"
+       "k": "zone",
+       "label": "維護轄區範圍",
+       "type": "text",
+       "hint": "要包含嘉義縣",
+       "show": {
+        "k": "by",
+        "in": [
+         "檢驗維護業"
+        ]
+       }
+      },
+      {
+       "k": "cert",
+       "label": "電匠或技術士證號",
+       "type": "text",
+       "req": true,
+       "hint": "電匠要乙種以上，技術士要丙級以上",
+       "show": {
+        "k": "by",
+        "in": [
+         "電匠或技術士"
+        ]
+       }
       }
      ]
     },
@@ -5675,6 +7842,7 @@
        "wide": true,
        "add": true,
        "req": true,
+       "hint": "有劣化、待修檢查或不良的回路，評判結果選最差的那一個，並在說明寫是哪個回路。",
        "cols": [
         {
          "k": "name",
@@ -5683,26 +7851,16 @@
          "req": true
         },
         {
-         "k": "low",
-         "label": "低壓設備檢測",
+         "k": "res",
+         "label": "評判結果",
          "type": "select",
          "options": [
           "G 良好",
           "D 劣化",
           "I 待修檢查",
           "B 不良"
-         ]
-        },
-        {
-         "k": "heat",
-         "label": "紅外線熱顯影",
-         "type": "select",
-         "options": [
-          "G 良好",
-          "D 劣化",
-          "I 待修檢查",
-          "B 不良"
-         ]
+         ],
+         "req": true
         },
         {
          "k": "memo",
@@ -7624,7 +9782,7 @@
        "wide": true,
        "add": true,
        "req": true,
-       "hint": "簽約前至少給 5 天審閱。低收公費安置由嘉義縣社會局每月支付 22,000 元。",
+       "hint": "簽約前要給家屬審閱：低收公費安置至少 5 天，喘息和短照至少 3 天。低收公費安置由嘉義縣社會局每月支付 22,000 元。",
        "cols": [
         {
          "k": "name",
@@ -7639,6 +9797,7 @@
          "options": [
           "低收公費安置",
           "喘息",
+          "短照",
           "托育",
           "緊急安置"
          ],
@@ -7660,6 +9819,11 @@
          "label": "契約開始日期",
          "type": "date",
          "req": true
+        },
+        {
+         "k": "to",
+         "label": "契約截止日期",
+         "type": "date"
         },
         {
          "k": "emName",
@@ -7688,7 +9852,7 @@
        "label": "",
        "type": "note",
        "wide": true,
-       "text": "身分證統一編號只寫在紙本契約上，不用在這裡填。目前只有低收公費安置的契約範本。"
+       "text": "身分證統一編號只寫在紙本契約上，不用在這裡填。目前有低收公費安置和喘息（含短照）的契約範本，托育和緊急安置還沒有。"
       }
      ]
     },
@@ -8608,6 +10772,309 @@
      ]
     },
     "@簽名附件"
+   ]
+  },
+  "255": {
+   "name": "住民財物寄託保管申請書",
+   "periodKey": "date",
+   "summary": [
+    "resident"
+   ],
+   "sections": [
+    {
+     "title": "申請資料",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "申請人姓名（住民）",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "date",
+       "label": "申請日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "承辦人員",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      },
+      {
+       "k": "why",
+       "label": "寄託原因",
+       "type": "textarea",
+       "wide": true,
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "寄託的財物",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每樣財物一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "cols": [
+        {
+         "k": "name",
+         "label": "品名",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "no",
+         "label": "字據編號",
+         "type": "text"
+        },
+        {
+         "k": "qty",
+         "label": "件數",
+         "type": "number",
+         "int": true,
+         "min": 1,
+         "req": true
+        },
+        {
+         "k": "sum",
+         "label": "金額（新臺幣元）",
+         "type": "number",
+         "min": 0
+        },
+        {
+         "k": "memo",
+         "label": "備註或物品特徵",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "@簽名附件"
+   ]
+  },
+  "256": {
+   "name": "住民財物保管情形",
+   "periodKey": "date",
+   "summary": [
+    "resident"
+   ],
+   "sections": [
+    {
+     "title": "託管資料",
+     "fields": [
+      {
+       "k": "date",
+       "label": "託管日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "resident",
+       "label": "託管人姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "承辦人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "託管的財物",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每樣物品一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "物品的照片請加在下面的附件。",
+       "cols": [
+        {
+         "k": "name",
+         "label": "託管物品",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "look",
+         "label": "物品特徵",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "unit",
+         "label": "單位",
+         "type": "text"
+        },
+        {
+         "k": "qty",
+         "label": "數量",
+         "type": "number",
+         "min": 0,
+         "req": true
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "物品照片、簽名後的紙本",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
+   ]
+  },
+  "258": {
+   "name": "住民託管金保管紀錄",
+   "periodKey": "date",
+   "summary": [
+    "resident"
+   ],
+   "sections": [
+    {
+     "title": "託管資料",
+     "fields": [
+      {
+       "k": "resident",
+       "label": "寄託住民姓名",
+       "type": "text",
+       "req": true
+      },
+      {
+       "k": "bank",
+       "label": "立帳局名",
+       "type": "text"
+      },
+      {
+       "k": "acct",
+       "label": "帳號末 5 碼",
+       "type": "text",
+       "digits": true,
+       "maxLen": 5,
+       "hint": "完整帳號只寫在紙本"
+      },
+      {
+       "k": "date",
+       "label": "登記日期",
+       "type": "date",
+       "auto": "today",
+       "req": true
+      },
+      {
+       "k": "who",
+       "label": "承辦人",
+       "type": "text",
+       "auto": "me",
+       "req": true
+      }
+     ]
+    },
+    {
+     "title": "收支明細",
+     "fields": [
+      {
+       "k": "list",
+       "label": "每筆收支一筆",
+       "type": "table",
+       "wide": true,
+       "add": true,
+       "req": true,
+       "hint": "金額都是新臺幣元。",
+       "cols": [
+        {
+         "k": "date",
+         "label": "日期",
+         "type": "date",
+         "req": true
+        },
+        {
+         "k": "no",
+         "label": "單據編號",
+         "type": "text"
+        },
+        {
+         "k": "what",
+         "label": "摘要",
+         "type": "text",
+         "req": true
+        },
+        {
+         "k": "in",
+         "label": "收入金額",
+         "type": "number",
+         "min": 0
+        },
+        {
+         "k": "out",
+         "label": "支出金額",
+         "type": "number",
+         "min": 0
+        },
+        {
+         "k": "save",
+         "label": "存入儲金帳戶金額",
+         "type": "number",
+         "min": 0
+        },
+        {
+         "k": "left",
+         "label": "結存金額",
+         "type": "number",
+         "min": 0,
+         "req": true
+        },
+        {
+         "k": "by",
+         "label": "託管人",
+         "type": "text"
+        },
+        {
+         "k": "memo",
+         "label": "備註",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "附件",
+     "fields": [
+      {
+       "k": "files",
+       "label": "單據、簽名後的紙本",
+       "type": "files",
+       "wide": true
+      }
+     ]
+    }
    ]
   },
   "259": {
