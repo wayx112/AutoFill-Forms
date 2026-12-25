@@ -12,10 +12,10 @@ function setup() {
   const head = sh.d[0];
   const col = n => head.indexOf(n) + 1;
   const row = name => sh.d.findIndex(r => r[0] === name) + 1;
-  [['許泰彬', 'admin'], ['朱淑靜', 'chu'], ['王又生', 'wang'], ['李婕瑀', 'lee'], ['蘇筱雯', 'su'], ['黃秉皇', 'doc']].forEach(([n, id]) => {
+  [['張大明', 'admin'], ['陳小美', 'chen'], ['王小明', 'wang'], ['李小華', 'lee'], ['吳小玲', 'su'], ['黃大年', 'doc']].forEach(([n, id]) => {
     sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234');
   });
-  sh.set(row('王又生'), col('Email'), 'wang@example.com');
+  sh.set(row('王小明'), col('Email'), 'wang@example.com');
   h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
   return h;
 }
@@ -26,7 +26,7 @@ test('登入：密碼自動加密、錯密碼、沒有職位不能登入', () =>
   assert.ok(s.token);
   assert.strictEqual(s.role, '系統管理員');
   const sh = h.sheets['員工'], head = sh.d[0];
-  const r = sh.d.find(x => x[0] === '許泰彬');
+  const r = sh.d.find(x => x[0] === '張大明');
   assert.strictEqual(r[head.indexOf('密碼')], '已設定');
   assert.ok(r[head.indexOf('密碼雜湊')].length > 20);
   assert.throws(() => h.login('admin', 'wrong'), /bad_login/);
@@ -44,13 +44,13 @@ test('角色：填寫者只看到自己的表，系統管理員看全部', () =>
   assert.throws(() => h.api(lee, 'overview'), /forbidden/);
   assert.throws(() => h.api(lee, 'listAccounts'), /forbidden/);
   const wf = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name);
-  assert.ok(wf.includes('日常火源自行檢查表'), '防火管理人對應到王又生');
+  assert.ok(wf.includes('日常火源自行檢查表'), '防火管理人對應到王小明');
   assert.throws(() => h.api(lee, 'openForm', '211'), /forbidden/);
 });
 
 test('待辦、填寫、送審、退回、再送審、核可', () => {
   const h = setup();
-  const wang = h.login('wang', 'pass1234').token, chu = h.login('chu', 'pass1234').token;
+  const wang = h.login('wang', 'pass1234').token, chen = h.login('chen', 'pass1234').token;
   const t = h.api(wang, 'myTodo');
   const fire = t.overdue.filter(c => c.no === '211');
   assert.strictEqual(fire.length, 1, '每日表的漏填合併成一張卡');
@@ -61,10 +61,10 @@ test('待辦、填寫、送審、退回、再送審、核可', () => {
   assert.strictEqual(cur.rec.id, '');
   assert.ok(cur.can.edit);
   // 缺必填不能送審
-  assert.throws(() => h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data: { who: '王又生' }, action: 'submit' }), /missing:/);
+  assert.throws(() => h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data: { who: '王小明' }, action: 'submit' }), /missing:/);
   const items = {};
   cur.schema.sections[1].fields[0].items.forEach(it => { items[it.k] = { v: '正常' }; });
-  const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常', junk: 'x' };
+  const data = { date: cur.rec.label, time: '08:10', who: '王小明', items, result: '全部正常', junk: 'x' };
   const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'submit' });
   assert.strictEqual(saved.rec.status, '送審');
   assert.match(saved.rec.id, /^[0-9a-f]{32}$/, '紀錄ID 是 128 位亂數，網址 #rec/ 不含時間或可猜的部分');
@@ -74,17 +74,17 @@ test('待辦、填寫、送審、退回、再送審、核可', () => {
   // 不能自己審自己
   assert.strictEqual(saved.can.review, false);
   // 主任審核：退回要意見
-  const q = h.api(chu, 'reviewQueue');
+  const q = h.api(chen, 'reviewQueue');
   assert.strictEqual(q.length, 1);
-  assert.throws(() => h.api(chu, 'reviewRecord', saved.rec.id, false, ''), /need_comment/);
-  const back = h.api(chu, 'reviewRecord', saved.rec.id, false, '時間請寫實際檢查時間');
+  assert.throws(() => h.api(chen, 'reviewRecord', saved.rec.id, false, ''), /need_comment/);
+  const back = h.api(chen, 'reviewRecord', saved.rec.id, false, '時間請寫實際檢查時間');
   assert.strictEqual(back.rec.status, '退回');
   assert.ok(h.api(wang, 'myTodo').back.some(c => c.id === saved.rec.id));
   const again = h.api(wang, 'saveRecord', { id: saved.rec.id, data: Object.assign({}, data, { time: '07:55' }), action: 'submit' });
   assert.strictEqual(again.rec.status, '送審');
-  const ok = h.api(chu, 'reviewRecord', saved.rec.id, true, '');
+  const ok = h.api(chen, 'reviewRecord', saved.rec.id, true, '');
   assert.strictEqual(ok.rec.status, '核可');
-  assert.strictEqual(ok.rec.reviewer, '朱淑靜');
+  assert.strictEqual(ok.rec.reviewer, '陳小美');
   // 核可後填寫人不能改、不能刪
   assert.throws(() => h.api(wang, 'saveRecord', { id: saved.rec.id, data, action: 'draft' }), /locked_rec/);
   assert.throws(() => h.api(wang, 'deleteRecord', saved.rec.id), /forbidden/);
@@ -98,7 +98,7 @@ test('事件型：新增一筆，期別＝發生日期；上一份可參考', ()
   const wang = h.login('wang', 'pass1234').token;
   const n = h.api(wang, 'newRecord', '33');
   assert.strictEqual(n.form.event, true);
-  const r1 = h.api(wang, 'saveRecord', { no: '33', data: { repDate: '2026-12-01', name: '測試住民', evDate: '2026-11-30', evTime: '11:45', cat: ['跌倒'], b1: '走廊', desc: '自行起身跌坐', who: '王又生' }, action: 'submit' });
+  const r1 = h.api(wang, 'saveRecord', { no: '33', data: { repDate: '2026-12-01', name: '測試住民', evDate: '2026-11-30', evTime: '11:45', cat: ['跌倒'], b1: '走廊', desc: '自行起身跌坐', who: '王小明' }, action: 'submit' });
   assert.strictEqual(r1.rec.label, '2026-11-30');
   assert.strictEqual(r1.rec.summary, '測試住民／跌倒');
   const n2 = h.api(wang, 'newRecord', '33');
@@ -127,7 +127,7 @@ test('總覽、表單設定、人員管理、設定', () => {
   assert.strictEqual(vital.ready, false);
   // 指定填寫人
   const cfg = h.api(admin, 'saveFormConfig', { no: '197', fill: 'lee', review: '' });
-  assert.deepStrictEqual(cfg.find(f => f.no === '197').assignees, ['李婕瑀']);
+  assert.deepStrictEqual(cfg.find(f => f.no === '197').assignees, ['李小華']);
   // 新增人員、帳號重複
   const list = h.api(admin, 'saveAccount', { name: '測試員', title: '照服員', id: 'tester', pw: 'abcdef', role: '填寫者', titles: '照服員', email: 't@example.com', on: true });
   assert.ok(list.some(a => a.id === 'tester' && a.hasPw));
@@ -149,7 +149,7 @@ test('日曆同步：每張固定週期表一個重複事件，參與者是負�
   const fire = ins.find(c => /日常火源/.test(c[1]));
   assert.strictEqual(fire[2], 'RRULE:FREQ=DAILY');
   assert.strictEqual(fire[4], 1);
-  assert.ok(r.noEmail.includes('蘇筱雯'));
+  assert.ok(r.noEmail.includes('吳小玲'));
   const again = h.api(admin, 'syncCalendar');
   assert.strictEqual(again.created + again.updated, 0, '沒有變動就不重複建立');
 });
@@ -158,12 +158,12 @@ test('每日排程：Email 模式寄彙整信給負責人與主管', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token;
   h.api(admin, 'saveSettings', { '通知方式': 'Email' });
-  const chuRow = h.sheets['員工'].d.findIndex(r => r[0] === '朱淑靜') + 1;
-  h.sheets['員工'].set(chuRow, h.sheets['員工'].d[0].indexOf('Email') + 1, 'chu@example.com');
+  const chenRow = h.sheets['員工'].d.findIndex(r => r[0] === '陳小美') + 1;
+  h.sheets['員工'].set(chenRow, h.sheets['員工'].d[0].indexOf('Email') + 1, 'chen@example.com');
   h.run('dailyJob()');
   const mails = h.calls.filter(c => c[0] === 'mail');
   assert.ok(mails.some(m => m[1] === 'wang@example.com' && /逾期/.test(m[2])));
-  assert.ok(mails.some(m => m[1] === 'chu@example.com' && /逾期超過/.test(m[2])));
+  assert.ok(mails.some(m => m[1] === 'chen@example.com' && /逾期超過/.test(m[2])));
 });
 
 test('setup：補齊工作表與員工帳號欄位、安裝排程', () => {
@@ -174,6 +174,32 @@ test('setup：補齊工作表與員工帳號欄位、安裝排程', () => {
   assert.ok(h.calls.some(c => c[0] === 'trigger'));
 });
 
+test('安裝、每日排程、試算表變動：只在該執行的時候執行', () => {
+  const h0 = load({ '表單清單': FORMS, '員工': STAFF });
+  h0.user.active = '';
+  assert.throws(() => h0.run('setup()'), /need_login/);
+  assert.strictEqual(h0.calls.filter(c => c[0] === 'trigger').length, 0);
+
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  h.api(admin, 'saveSettings', { '通知方式': 'Email' });
+  h.user.active = '';
+  h.calls.length = 0;
+  h.run('dailyJob()');
+  assert.ok(h.calls.filter(c => c[0] === 'mail').length > 0, '當天第一次會寄信');
+  h.calls.length = 0;
+  h.run('dailyJob()');
+  assert.strictEqual(h.calls.filter(c => c[0] === 'mail').length, 0, '當天第二次不重複寄');
+
+  Object.assign(h.props, { workerUrl: 'https://api.example', syncKey: 'k'.repeat(32) });
+  h.calls.length = 0;
+  h.run('onSheetChange()');
+  h.run("onSheetChange({ changeType: 'OTHER' })");
+  assert.strictEqual(h.calls.filter(c => c[0] === 'fetch').length, 0);
+  h.run("onSheetChange({ changeType: 'OTHER', source: { getId: function () { return 'SS_ID'; } } })");
+  assert.ok(h.calls.some(c => c[0] === 'fetch' && /\/sync$/.test(c[1])));
+});
+
 test('職務負責人：改由別人負責後，表單跟著換人', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
@@ -181,13 +207,13 @@ test('職務負責人：改由別人負責後，表單跟著換人', () => {
   const fire = d0.duties.find(d => d.title === '防火管理人');
   assert.ok(fire && fire.resp >= 1);
   const row = n => d0.staff.find(a => a.name === n).row;
-  const d1 = h.api(admin, 'saveDuty', { title: '防火管理人', rows: [row('許泰彬')] });
-  assert.deepStrictEqual(d1.duties.find(d => d.title === '防火管理人').people, [row('許泰彬')]);
+  const d1 = h.api(admin, 'saveDuty', { title: '防火管理人', rows: [row('張大明')] });
+  assert.deepStrictEqual(d1.duties.find(d => d.title === '防火管理人').people, [row('張大明')]);
   const wf = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name).join(',');
   assert.ok(!wf.includes('日常火源自行檢查表'));
   const af = h.api(admin, 'listForms').filter(f => f.mine).map(f => f.name).join(',');
   assert.ok(af.includes('日常火源自行檢查表'));
-  const r = h.sheets['員工'].d.find(x => x[0] === '王又生');
+  const r = h.sheets['員工'].d.find(x => x[0] === '王小明');
   assert.ok(!r.join('|').includes('防火管理人'));
   assert.throws(() => h.api(wang, 'listDuties'), /forbidden/);
 });
@@ -209,7 +235,7 @@ test('讀取快取：第二次讀不碰試算表；存檔、直接改試算表�
   const cur = h.api(wang, 'openRecord', { no: '211', cycle: '每日', label: h.run('today_()') });
   const items = {};
   cur.schema.sections[1].fields[0].items.forEach(it => { items[it.k] = { v: '正常' }; });
-  const data = { date: cur.rec.label, time: '08:10', who: '王又生', items, result: '全部正常' };
+  const data = { date: cur.rec.label, time: '08:10', who: '王小明', items, result: '全部正常' };
   const saved = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: cur.rec.label, data, action: 'draft' });
   const t3 = h.api(wang, 'myTodo');
   assert.ok(t3.today.concat(t3.draft).some(c => c.id === saved.rec.id && c.status === '草稿'), '存完馬上看得到');
@@ -284,7 +310,7 @@ test('接上 Cloudflare 之後，Google 網址不能登入或讀寫；Cloudflare
   Object.assign(h.props, { workerUrl: 'https://api.example', syncKey: key });
   const before = JSON.stringify([h.sheets['員工'].d, h.sheets['修改紀錄'].d]);
   // 直接打網址
-  for (const q of [{ fn: 'login', args: ['wang', 'pass1234'] }, { fn: 'login', args: ['wang', 'nope'] }, { fn: 'firstLogin', args: ['lin', '1234', 'newpass1'] }, { fn: 'boot', tok, args: [] }, { fn: 'listForms', tok, args: [] }]) assert.deepStrictEqual(post(q), { err: 'moved' }, q.fn);
+  for (const q of [{ fn: 'login', args: ['wang', 'pass1234'] }, { fn: 'login', args: ['wang', 'nope'] }, { fn: 'firstLogin', args: ['lin', '1234', 'newpass1'] }, { fn: 'boot', tok, args: [] }, { fn: 'listForms', tok, args: [] }]) assert.strictEqual(post(q).err, 'moved', q.fn);
   // 從頁面用 google.script.run
   assert.throws(() => h.login('wang', 'pass1234'), /moved/);
   assert.throws(() => h.run("firstLogin('lin', '1234', 'newpass1')"), /moved/);
@@ -314,7 +340,7 @@ test('職務改名：表單與人員一起改；改成已存在的名稱就併�
   assert.strictEqual(renamed.resp, a.resp);
   assert.deepStrictEqual(renamed.people, a.people);
   const f1 = h.api(wang, 'listForms').filter(f => f.mine).map(f => f.name);
-  assert.ok(f1.includes('日常火源自行檢查表'));           // 人員跟著改名，表單還在王又生的待辦
+  assert.ok(f1.includes('日常火源自行檢查表'));           // 人員跟著改名，表單還在王小明的待辦
   // 2) 併入：把「防火管理員」改成既有的「護理師」，人員與表單合併
   const d2 = h.api(admin, 'renameDuty', { from: '防火管理員', to: '護理師' });
   const merged = d2.duties.find(d => d.title === '護理師');
@@ -334,13 +360,13 @@ test('職務改人後，人員頁跟著變（即使有「（建議）」欄且�
   const fire = sh.d[0].length; sh.d[0].push('對應總表職稱');
   const row = n => sh.d.findIndex(r => r[0] === n);
   sh.d.forEach((r, i) => { if (i) { while (r.length < fire + 1) r.push(''); } });
-  sh.d[row('王又生')][sug] = '防火管理人';
+  sh.d[row('王小明')][sug] = '防火管理人';
   h.api(admin, 'saveDuty', { title: '防火管理人', rows: [] });               // 拿掉所有人
-  const a = h.api(admin, 'listStaffPage').list.find(x => x.name === '王又生');
+  const a = h.api(admin, 'listStaffPage').list.find(x => x.name === '王小明');
   assert.ok(!a.titles.includes('防火管理人'), '人員頁不該再顯示舊的職務：' + a.titles);
-  const kid = h.api(admin, 'listStaffPage').list.find(x => x.name === '許泰彬').row;
+  const kid = h.api(admin, 'listStaffPage').list.find(x => x.name === '張大明').row;
   h.api(admin, 'saveDuty', { title: '防火管理人', rows: [kid] });
-  assert.ok(h.api(admin, 'listStaffPage').list.find(x => x.name === '許泰彬').titles.includes('防火管理人'));
+  assert.ok(h.api(admin, 'listStaffPage').list.find(x => x.name === '張大明').titles.includes('防火管理人'));
 });
 
 test('日曆同步自動設定說明、清空預設提醒、分享給系統管理員（失敗不中斷）', () => {
@@ -349,19 +375,19 @@ test('日曆同步自動設定說明、清空預設提醒、分享給系統管�
   // 還沒填 Email 時列入 shareNoEmail，不中斷同步
   const r0 = h.api(admin, 'syncCalendar');
   assert.ok(r0.created >= 1);
-  assert.ok(r0.shareNoEmail.includes('許泰彬'));
+  assert.ok(r0.shareNoEmail.includes('張大明'));
   assert.ok(h.calls.some(c => c[0] === 'cal.desc' && /自動產生與同步/.test(c[2])));
   assert.ok(h.calls.some(c => c[0] === 'cal.reminders' && Array.isArray(c[2]) && c[2].length === 0));
   // 補上管理員 Email 後自動分享唯讀權限
   const sh = h.sheets['員工'], head = sh.d[0];
-  sh.set(sh.d.findIndex(r => r[0] === '許泰彬') + 1, head.indexOf('Email') + 1, 'admin@example.com');
+  sh.set(sh.d.findIndex(r => r[0] === '張大明') + 1, head.indexOf('Email') + 1, 'admin@example.com');
   const r1 = h.api(admin, 'syncCalendar');
   assert.ok(h.calls.some(c => c[0] === 'cal.acl' && c[2] === 'reader' && c[3] === 'admin@example.com'));
-  assert.ok(r1.shared.includes('許泰彬'));
+  assert.ok(r1.shared.includes('張大明'));
   // 分享失敗時不中斷事件同步，且記入提醒紀錄
   h.ctx.Calendar.Acl.insert = () => { throw new Error('acl_fail'); };
   const r2 = h.api(admin, 'syncCalendar');
-  assert.ok(r2.shareErrors.includes('許泰彬'));
+  assert.ok(r2.shareErrors.includes('張大明'));
 });
 
 test('每張表單自訂排程：儲存設定、待辦期別計算、日曆 RRULE 與變更自動更新', () => {
@@ -523,4 +549,22 @@ test('部門「管理員」：可以登入管理，但不出現在任何填寫�
   assert.ok(!h.run('peopleFrom_("純管理")').length);
   // 仍然能用管理功能
   assert.doesNotThrow(() => h.api(s.token, 'listStaffPage'));
+});
+
+test('填寫紀錄空白列用完時，Google 端新增紀錄會先加列不會失敗', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  h.run('recTable_()');
+  const sh = h.sheets['填寫紀錄'];
+  sh.maxRows = sh.getLastRow();
+  const r = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: h.run('today_()'), data: { time: '08:00' }, action: 'draft' });
+  assert.ok(r.rec.id);
+  assert.ok(sh.getMaxRows() > 1);
+});
+
+test('每日排程：不比排定的時間早跑', () => {
+  const h = setup(), hour = new Date().getHours();
+  h.user.active = '';
+  h.props.dailyHour = String(hour + 1); h.run('dailyJob()'); assert.strictEqual(h.props.dailyJob, undefined);
+  h.props.dailyHour = String(hour); h.run('dailyJob()'); assert.ok(h.props.dailyJob, '時間到了就照常');
 });

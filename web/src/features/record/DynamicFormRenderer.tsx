@@ -22,6 +22,7 @@ import {
 import { valueText } from './flow'
 
 export interface UploadedFile {
+  id?: string
   name: string
   url: string
 }
@@ -724,7 +725,8 @@ function TableField({
               const pos = posId(fd.k, r.id)
               const bad = errs?.get(pos)
               return (
-                <tr key={r.id} data-pos={pos} className={bad ? 'has-err' : ''}>
+                // 用順序當 key：存檔時補上列代號，正在打字的那一格不會被換掉
+                <tr key={i} data-pos={pos} className={bad ? 'has-err' : ''}>
                   <th scope="row">
                     <span>
                       {r.name}

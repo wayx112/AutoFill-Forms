@@ -5,7 +5,9 @@
 import master from '../../../forms/表單欄位總表.json'
 import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
 import type { FieldDef, FormSchema, RecordData } from '@/schemas/formSchema'
-import { defaultGrants, type Grants } from '@/api/perms'
+import { ApiError, formatError } from '@/api/client'
+import { ADMIN_PERMS, samplePerms, type Grant } from '@/api/perms'
+import { diffData, labelAt, posOf } from '@/features/record/flow'
 
 const TODAY = '2026-12-22'
 type Raw = { name: string; summary?: string[]; sections: (string | { title: string; fields: FieldDef[] })[] }
@@ -64,6 +66,7 @@ export const loginAs = (id: string) => (me = PEOPLE.find((p) => p.id === id) || 
 
 interface Rec {
   id: string
+  rev: string
   no: string
   cycle: string
   label: string
@@ -151,6 +154,7 @@ const rec = (no: string, label: string, status: string, byName: string, history:
   const day = String(sent?.at || `${TODAY} 08:00`).slice(0, 10)
   return {
     id: `demo${++seq}`,
+    rev: 'v0',
     no,
     cycle,
     label,
@@ -220,12 +224,18 @@ const seedRecs = (): Rec[] => [
   ].map(([no, label, by, a, b]) => rec(no, label, '核可', by, [h(a, by, '送審'), h(b, '陳主任', '核可')])),
 ]
 let recs = seedRecs()
-let grants: Grants = defaultGrants()
+const perms = { ...samplePerms(), rev: 'p1' }
+perms.roles.forEach((x, i) => (x.people = [8, 2, 2, 0, 1][i]))
 
 const stamp = () => `${TODAY} ${new Date().toTimeString().slice(0, 8)}`
-const fail = (code: string): never => {
-  throw new Error(code)
+const fail = (err: string, detail: ApiError['detail'] = null): never => {
+  throw new ApiError({ err, code: err.split(':')[0], detail })
 }
+/** 打開之後有沒有別人改過，和新版後端一樣用 rev 比 */
+const fresh = (r: Rec, rev?: string) => {
+  if (rev !== r.rev) fail('conflict', { by: r.byName, at: r.updated, status: r.status })
+}
+const bump = (r: Rec) => Object.assign(r, { rev: `v${++seq}`, updated: stamp() })
 const meta = (r: Rec) => {
   const { data: _d, base: _b, ...m } = r
   return { name: FORMS[r.no].name, ...clone(m) }
@@ -269,28 +279,13 @@ function openRecord(q: { id?: string; no?: string; cycle?: string; label?: strin
   }
 }
 
-const show = (v: unknown) => (v == null || v === '' ? '（空）' : Array.isArray(v) ? v.join('、') : String(v))
-function diffText(schema: FormSchema, a: RecordData, b: RecordData): string[] {
-  const out: string[] = []
-  const add = (label: string, x: unknown, y: unknown) => show(x) !== show(y) && out.push(`${label}：「${show(x)}」→「${show(y)}」`)
-  type Cells = Record<string, Record<string, unknown>>
-  schema.sections.forEach((s) =>
-    s.fields.forEach((fd) => {
-      const p = (a[fd.k] || {}) as Cells
-      const q = (b[fd.k] || {}) as Cells
-      if (fd.type === 'checklist') fd.items?.forEach((it) => add(it.g || it.label, [p[it.k]?.v, p[it.k]?.note].filter(Boolean).join('，'), [q[it.k]?.v, q[it.k]?.note].filter(Boolean).join('，')))
-      else if (fd.type === 'table')
-        Array.from({ length: Math.max(fd.rows?.length || 0, Object.keys(p).length, Object.keys(q).length) }).forEach((_, i) =>
-          fd.cols?.forEach((c) => add(`${fd.rows?.[i] || `第 ${i + 1} 筆`}，${c.label}`, p[i]?.[c.k], q[i]?.[c.k])),
-        )
-      else if (fd.type !== 'files') add(fd.label, a[fd.k], b[fd.k])
-    }),
-  )
-  return out
-}
+const blank = (v: string) => (v === '沒有填' ? '（空）' : v)
+const diffText = (schema: FormSchema, a: RecordData, b: RecordData) =>
+  diffData(schema, a, b).map((d) => `${d.label}：「${blank(d.from)}」→「${blank(d.to)}」`)
 
 interface SaveIn {
   id?: string
+  rev?: string
   no: string
   cycle?: string
   label?: string
@@ -309,6 +304,9 @@ function saveRecord(o: SaveIn) {
     }),
   )
   let r = o.id ? find(o.id) : undefined
+  // 新的一份：別人已經先開了同一期也算衝突
+  const taken = r || (EVENT.has(META[o.no][0]) ? undefined : recs.find((x) => x.no === o.no && x.label === o.label))
+  if (taken) fresh(taken, o.rev)
   if (!r) {
     r = rec(o.no, o.label || TODAY, '草稿', me.name, [], data)
     recs.unshift(r)
@@ -325,14 +323,14 @@ function saveRecord(o: SaveIn) {
     r.status = '送審'
     r.submitted = stamp()
   } else if (o.action === 'coedit') add('代修', diffText(schema, old, data))
-  else if (r.status === '退回') r.status = '草稿'
   r.data = data
-  r.updated = stamp()
+  bump(r)
   return openRecord({ id: r.id })
 }
 
-function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks?: Mark[]) {
+function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: Mark[] = [], rev?: string) {
   const r = find(id)
+  if (ok !== 'comment') fresh(r, rev)
   if (ok !== 'comment') {
     if (!canReview(r)) fail('forbidden')
     r.status = ok ? '核可' : '退回'
@@ -341,8 +339,8 @@ function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks?:
     r.comment = comment
     if (!ok) r.base = clone(r.data)
   }
-  r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks })
-  r.updated = stamp()
+  r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks: marks.map((m) => ({ ...m, label: labelAt(FORMS[r.no].schema, posOf(m), r.data) })) })
+  if (ok !== 'comment') bump(r)
   return openRecord({ id })
 }
 
@@ -429,7 +427,10 @@ const ADMIN: Record<string, (...a: never[]) => unknown> = {
   listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構' }),
   listDuties: () => ({
     duties: Object.entries({ 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
-    staff: staffList(),
+    // 帳號、職位、Email 刻意不給，和新版後端一樣
+    staff: staffList()
+      .filter((s) => s.on)
+      .map(({ row, name, title, dept, campus, titles, role }) => ({ row, name, title, dept, campus, titles, canReview: !!perms.grant[role]?.includes('review.do') })),
   }),
   listFormConfig: config,
   getFormSchema: (no: string) => ({ no, name: FORMS[no]?.name || no, hasRecords: !!FORMS[no], hasCustom: true, ready: true, schema: clone(FORMS[no]?.schema || { sections: [] }), builtInPresets: [] }),
@@ -459,11 +460,12 @@ const API: Record<string, (...a: never[]) => unknown> = {
     who: { id: me.id, name: me.name, role: me.role, level: me.level, titles: [me.title] },
     org: '雙福寶佛門老人長期照顧機構',
     opts: { tickAll: true },
-    can: { review: me.level >= 2, overview: me.level >= 3, admin: me.level >= 5 },
+    can: { review: me.level >= 2, overview: me.level >= 3, admin: Object.values(ADMIN_PERMS).some((k) => perms.grant[me.role]?.includes(k)) },
     today: TODAY,
     aliases: {},
     todo: myTodo(),
-    features: { flow: true, perms: false, myRecords: true },
+    features: { flow: true, perms: true, myRecords: true },
+    perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
   }),
   myTodo,
   listForms: () => Object.keys(META).map(formInfo),
@@ -475,22 +477,33 @@ const API: Record<string, (...a: never[]) => unknown> = {
   reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
   overview,
   myRecords: () => recs.filter((r) => r.by === me.id && r.status !== '草稿').map(meta),
-  deleteRecord: (id: string) => {
+  deleteRecord: (id: string, rev?: string) => {
+    fresh(find(id), rev)
     recs = recs.filter((r) => r.id !== id)
   },
-  uploadFile: ({ name }: { name: string }) => ({ name, url: '#demo-file' }),
+  uploadFile: ({ name }: { name: string }) => ({ id: `f${++seq}`, name, url: '#demo-file' }),
   exportRecord: () => fail('rule_bad:示範版不會真的輸出檔案。'),
-  getPerms: () => ({ grants, people: {} }),
+  getPerms: () => perms,
+  savePerms: ({ rev, grant }: { rev: string; grant: Grant }) => {
+    if (rev !== perms.rev) fail('conflict')
+    perms.items.forEach((x) => {
+      if (x.needs && Object.values(grant).some((l) => l.includes(x.key) && !l.includes(x.needs!))) fail('perm_needs')
+    })
+    Object.assign(perms.grant, grant)
+    perms.rev = `p${++seq}`
+    return perms
+  },
 }
 
 export const session = () => ({ token: me.id, id: me.id, name: me.name, role: me.role, level: me.level })
 
-export async function handle(fn: string, args: unknown[]): Promise<{ res?: unknown; err?: string }> {
+export async function handle(fn: string, args: unknown[]): Promise<object> {
   await new Promise((r) => setTimeout(r, 120))
   try {
     if (!API[fn]) fail('rule_bad:示範版只能看，這裡的設定不會存。')
     return { res: clone(API[fn](...(args as never[])) ?? null) }
   } catch (e) {
-    return { err: String((e as Error).message) }
+    const x = e as ApiError
+    return { err: x.message, code: x.code || 'unknown', msg: formatError(new Error(x.message)), detail: x.detail ?? null }
   }
 }

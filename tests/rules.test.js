@@ -45,7 +45,7 @@ test('管理者設定填寫限制：寫入欄位設定、只有系統管理員�
   const sh = h.sheets['員工'], head = sh.d[0];
   h.run('staffTable_()');
   const row = n => sh.d.findIndex(r => r[0] === n) + 1, col = n => head.indexOf(n) + 1;
-  [['許泰彬', 'admin'], ['王又生', 'wang']].forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
+  [['張大明', 'admin'], ['王小明', 'wang']].forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
   h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
   const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
   const got = h.api(admin, 'getFieldRules', '211');
@@ -84,7 +84,7 @@ test('必填開關與表格格必填', () => {
   const sh = h.sheets['員工'], head = sh.d[0];
   h.run('staffTable_()');
   const row = n => sh.d.findIndex(r => r[0] === n) + 1, col = n => head.indexOf(n) + 1;
-  [['許泰彬', 'admin']].forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
+  [['張大明', 'admin']].forEach(([n, id]) => { sh.set(row(n), col('帳號'), id); sh.set(row(n), col('密碼'), 'pass1234'); });
   h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -40)))");
   const admin = h.login('admin', 'pass1234').token;
   const before = h.api(admin, 'getFieldRules', '211');

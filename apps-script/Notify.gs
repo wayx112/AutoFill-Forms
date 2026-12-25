@@ -132,7 +132,7 @@ function syncCalendar_() {
       } catch (e) { /* 事件被刪掉了：重建 */ }
     }
     var ev = Calendar.Events.insert(eventBody_(f, c, emails), calId, { sendUpdates: 'all' });
-    var row = cur ? cur._row : Math.max(t.sh.getLastRow(), 1) + 1;
+    var row = cur ? cur._row : newRow_(t.sh);
     t.sh.getRange(row, 1, 1, 7).setNumberFormat('@').setValues([[f.no, f.name, c, ev.id, sig, now_(), ruleSig]]);
     res.created++;
   });
@@ -151,7 +151,7 @@ function syncCalendar_() {
 }
 /** 網頁：系統管理員按「同步日曆」。 */
 function syncCalendar() {
-  need_(LV.系統管理員);
+  guard_('syncCalendar');
   var r = withLock_(syncCalendar_);
   log_('同步日曆', '', JSON.stringify(r));
   return r;
@@ -178,8 +178,12 @@ function notifyReviewers_(f, r) {
 }
 function notifyReturned_(f, r) {
   if (!useMail_() || !r) return;
-  var p = acctOf_(r.by);
-  if (p && p.email) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。', '意見：' + escH_(r.comment)]);
+  var h = lastBack_(r), marks = (h && h.marks) || [];
+  fixersOf_(f, r).forEach(function (p) {
+    if (p.email && p.id !== r.reviewerId) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。']
+    .concat(h && h.msg || !marks.length ? ['意見：' + escH_(h ? h.msg : r.comment)] : [])
+    .concat(marks.map(function (m, i) { return (i + 1) + '. ' + escH_(m.label) + '：' + escH_(m.text); })));
+  });
 }
 
 // ---------- 每日排程 ----------
@@ -195,6 +199,7 @@ function syncReviewSheet_() {
   sh.clear();
   sh.getRange(1, 1, 1, REVIEW_HEAD.length).setValues([REVIEW_HEAD]).setFontWeight('bold');
   sh.setFrozenRows(1);
+  tall_(sh, vals.length + 1);
   if (vals.length) sh.getRange(2, 1, vals.length, REVIEW_HEAD.length).setNumberFormat('@').setValues(vals);
   return vals.length;
 }
@@ -202,6 +207,14 @@ function syncReviewSheet_() {
 function dailyJob() {
   MEMO_ = {};
   SESSION_ = null;
+  var skip = withLock_(function () {
+    var d = today_(), p = props_();
+    // 一天只做一次，也不比排定的時間早；本人在編輯器執行時除外
+    if (!isOwner_() && (p.getProperty('dailyJob') === d || Number(now_().slice(11, 13)) < Number(p.getProperty('dailyHour') || 0))) return true;
+    p.setProperty('dailyJob', d);
+    return false;
+  });
+  if (skip) return;
   try { syncReviewSheet_(); } catch (e) { log_('審核歷史同步失敗', '', String(e)); }
   var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
@@ -220,7 +233,7 @@ function dailyJob() {
         else if (!daily && (d === before || d === 0)) kind = d === 0 ? 'today' : 'soon';
         if (!kind) return;
         var item = { f: f, p: p, d: d, kind: kind, st: r ? r.status : '' };
-        assignees_(f).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
+        (r && r.status === ST.back ? fixersOf_(f, r) : assignees_(f)).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
         if (kind === 'late' && -d >= boss) reviewers_(f).forEach(function (b) { (perBoss[b.id || b.name] = perBoss[b.id || b.name] || { who: b, list: [] }).list.push(item); });
       });
     });
@@ -250,9 +263,13 @@ function dailyJob() {
 
 /** 安裝（或重裝）每日排程。 */
 function installTriggers() {
-  if (SESSION_) need_(LV.系統管理員);
+  guard_('installTriggers');
+  return installTriggers_();
+}
+function installTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyJob') ScriptApp.deleteTrigger(t); });
   var h = Math.min(23, Math.max(0, Number(setting_('每日提醒時間')) || 7));
+  props_().setProperty('dailyHour', String(h));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(h).inTimezone('Asia/Taipei').create();
   // 試算表結構變動（插入／刪除列、改工作表）onEdit 抓不到，另裝 onChange 讓網站快取失效
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'onSheetChange') ScriptApp.deleteTrigger(t); });
@@ -264,19 +281,31 @@ function installTriggers() {
 
 // ---------- 設定頁 ----------
 function getSettings() {
-  need_(LV.系統管理員);
+  guard_('getSettings');
+  if (CAPTURE_) CAPTURE_.grid[SETTINGS_SHEET] = 1;               // 順便讓網站的設定和 Google 端一致（上次存檔的回應可能沒送到）
   var trig = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dailyJob'; }).length > 0;
   var quota = -1;
   try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
-  return { values: settings_(), notes: SETTING_NOTES, url: appUrl_(), trigger: trig, quota: quota, worker: workerConf_().url,
+  var url = appUrl_(), values = Object.assign({}, settings_());
+  delete values[PERM_SETTING];                                      // 在「職位權限」頁改
+  return { rev: settingsRev_(), values: values, notes: SETTING_NOTES, url: url, trigger: trig, quota: quota, worker: workerConf_().url,
            calendar: setting_('日曆ID') ? 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(setting_('日曆ID')) : '' };
 }
+/** 只看系統設定頁能改的項目（日曆ID、網址由系統自己寫，不算）。 */
+function settingsRev_() {
+  var s = settings_();
+  return revOf_(SETTING_EDITABLE.map(function (k) { return s[k] || ''; }));
+}
+var SETTING_EDITABLE = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
 function saveSettings(o) {
-  need_(LV.系統管理員);
-  o = o || {};
-  var ok = ['機構名稱', '通知方式', '提前提醒天數', '逾期通知主管天數', '每日提醒時間', '輸出資料夾ID', '附件資料夾ID', '範本資料夾ID', '啟用日期', '院區清單', '日曆通知', '凱琳表單也提醒', '表單頁顯示凱琳表單', '顯示全部打勾按鈕', '全部欄位必填', '按鈕留白', '管理者審核需他人複核', '關閉審核'];
+  guard_('saveSettings');
+  o = Object.assign({}, o);
+  var rev = o.rev;
+  delete o.rev;
   withLock_(function () {
-    ok.forEach(function (k) {
+    MEMO_.settings = null;
+    checkRev_(rev, settingsRev_());
+    SETTING_EDITABLE.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
       if (k === '通知方式' && !/^(日曆|Email|兩者|關閉)$/.test(v)) throw new Error('bad_setting');
@@ -287,7 +316,7 @@ function saveSettings(o) {
     });
   });
   log_('設定', '', JSON.stringify(o));
-  if (o['每日提醒時間'] != null) installTriggers();
+  if (o['每日提醒時間'] != null) installTriggers_();
   return getSettings();
 }
 
@@ -296,6 +325,7 @@ function saveSettings(o) {
  * 會建立／補齊各工作表與欄位（員工表的帳號、密碼等欄），並安裝每日排程。
  */
 function setup() {
+  if (!isOwner_()) throw new Error('need_login');
   MEMO_ = {};
   SESSION_ = null;
   settings_();
@@ -305,6 +335,6 @@ function setup() {
   recTable_();
   table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
   hashPlain_();
-  installTriggers();
+  installTriggers_();
   Logger.log('完成：工作表已建立，每日排程已安裝。');
 }

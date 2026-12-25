@@ -1,24 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { formatError } from '@/api/client'
-import {
-  defaultGrants,
-  loadPerms,
-  LOCKED_ROLE,
-  menusOf,
-  PERMS,
-  ROLES,
-  savePerms,
-  togglePerm,
-  type Grants,
-  type Perm,
-  type RoleName,
-} from '@/api/perms'
+import { errorCode, formatError } from '@/api/client'
+import { loadPerms, menusOf, rebaseGrant, savePerms, togglePerm, type Grant, type Perm, type PermsPage } from '@/api/perms'
 import type { BootData } from '@/api/types'
 import { Ask, DemoNote, Fail, Ic, Loading } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
-
-const GROUPS = [...new Set(PERMS.map((p) => p.group))]
 
 /** 職位權限：電腦看整張對照表，手機一次看一個職位 */
 export function PermsView({ boot }: { boot: BootData }) {
@@ -28,13 +14,16 @@ export function PermsView({ boot }: { boot: BootData }) {
     queryKey: ['perms', connected],
     queryFn: () => loadPerms(connected),
   })
-  const [grant, setGrant] = useState<Grants | null>(null)
-  const [role, setRole] = useState<RoleName>('主任')
+  const [grant, setGrant] = useState<Grant | null>(null)
+  const [picked, setPicked] = useState('主任')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (data) setGrant(data.grants)
-  }, [data])
+  /** 畫面上的勾選是從哪一份開始改的。網路恢復後會自動重讀，還沒存的勾選要留著 */
+  const [from, setFrom] = useState<PermsPage | null>(null)
+  if (data && data !== from) {
+    setGrant(from && grant ? rebaseGrant(from, grant, data) : data.grant)
+    setFrom(data)
+  }
 
   const head = (
     <div className="head">
@@ -54,29 +43,39 @@ export function PermsView({ boot }: { boot: BootData }) {
   }
   if (!data || !grant) return <>{head}<Loading /></>
 
-  const saved = data.grants
-  const has = (r: RoleName, k: string) => grant[r].includes(k)
-  const same = (r: RoleName, k: string) => has(r, k) === saved[r].includes(k)
-  const changes = ROLES.flatMap((r) => PERMS.filter((p) => !same(r, p.key)).map((p) => ({ r, p, on: has(r, p.key) })))
-  const fixed = (r: RoleName, p: Perm) => r === LOCKED_ROLE || !!p.locked
-  const people = (r: RoleName) => (data.people[r] == null ? '' : `${data.people[r]} 人`)
+  const { roles, items } = data
+  const groups = [...new Set(items.map((p) => p.group))]
+  const saved = data.grant
+  const role = roles.some((r) => r.name === picked) ? picked : roles[0].name
+  const lockedRole = !!roles.find((r) => r.name === role)?.locked
+  const listOf = (g: Grant, r: string) => g[r] || []
+  const has = (r: string, k: string) => listOf(grant, r).includes(k)
+  const same = (r: string, k: string) => has(r, k) === listOf(saved, r).includes(k)
+  const changes = roles.flatMap(({ name: r }) =>
+    items.filter((p) => !same(r, p.key)).map((p) => ({ r, p, on: has(r, p.key) })),
+  )
+  const people = (r: string) => {
+    const n = roles.find((x) => x.name === r)?.people
+    return n == null ? '' : `${n} 人`
+  }
 
-  const set = (r: RoleName, p: Perm, on: boolean) => {
-    const { next, also } = togglePerm(grant[r], p.key, on)
+  const set = (r: string, p: Perm, on: boolean) => {
+    const { next, also } = togglePerm(items, listOf(grant, r), p.key, on)
     setGrant({ ...grant, [r]: next })
     if (also.length) toast.info(`一起${on ? '開啟' : '關閉'}了「${also.join('」「')}」`)
   }
-  const reset = (r: RoleName) => {
-    const next = defaultGrants()[r]
-    const diff = next.length !== saved[r].length || next.some((k) => !saved[r].includes(k))
+  const reset = (r: string) => {
+    const next = listOf(data.defaults, r)
+    const now = listOf(saved, r)
+    const diff = next.length !== now.length || next.some((k) => !now.includes(k))
     setGrant({ ...grant, [r]: next })
     toast.info(diff ? `${r}已換回預設，記得儲存` : `${r}已經是預設值`)
   }
-  const box = (r: RoleName, p: Perm, label?: string) => (
+  const box = (r: string, p: Perm, label?: string) => (
     <input
       type="checkbox"
       checked={has(r, p.key)}
-      disabled={fixed(r, p)}
+      disabled={!!p.locked || !!roles.find((x) => x.name === r)?.locked}
       aria-label={label}
       onChange={(e) => set(r, p, e.target.checked)}
     />
@@ -85,17 +84,24 @@ export function PermsView({ boot }: { boot: BootData }) {
   async function save() {
     setBusy(true)
     try {
-      qc.setQueryData(['perms', connected], await savePerms(grant!))
+      const u = await savePerms(data!, grant!)
+      setGrant(u.grant)
+      setFrom(u)
+      qc.setQueryData(['perms', connected], u)
       setAsking(false)
       toast.success('職位權限已儲存')
     } catch (e) {
-      toast.error(formatError(e))
+      if (errorCode(e) !== 'conflict') return toast.error(formatError(e))
+      // 別人先改過：換成最新的，自己勾的留著，看過再存一次
+      setAsking(false)
+      await refetch()
+      toast.error('別人剛剛也改了權限。已換成最新的，你勾的還在，看過再儲存一次')
     } finally {
       setBusy(false)
     }
   }
 
-  const menus = menusOf(grant[role])
+  const menus = menusOf(listOf(grant, role))
   const hidden = menus.filter((m) => !m.on).map((m) => m.label)
   return (
     <>
@@ -116,9 +122,9 @@ export function PermsView({ boot }: { boot: BootData }) {
           className="in"
           style={{ marginBottom: 12 }}
           value={role}
-          onChange={(e) => setRole(e.target.value as RoleName)}
+          onChange={(e) => setPicked(e.target.value)}
         >
-          {ROLES.map((r) => (
+          {roles.map(({ name: r }) => (
             <option key={r} value={r}>
               {r}
               {people(r) && `（${people(r)}）`}
@@ -136,22 +142,22 @@ export function PermsView({ boot }: { boot: BootData }) {
           </div>
           {hidden.length > 0 && <div className="note">看不到：{hidden.join('、')}</div>}
         </div>
-        {role === LOCKED_ROLE && (
+        {lockedRole && (
           <p className="sub" style={{ margin: '0 2px 16px' }}>
-            系統管理員固定全部都有，不能改，避免把自己鎖在外面。
+            {role}固定全部都有，不能改，避免把自己鎖在外面。
           </p>
         )}
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <section key={g} className="grp">
             <h2 className="t2">{g}</h2>
             <ul className="card plist">
-              {PERMS.filter((p) => p.group === g).map((p) => (
+              {items.filter((p) => p.group === g).map((p) => (
                 <li key={p.key}>
                   <label className={`prow ${p.needs ? 'child' : ''}`}>
                     {box(role, p)}
                     <span>
                       {p.label}
-                      {p.locked && role !== LOCKED_ROLE && (
+                      {p.locked && !lockedRole && (
                         <span className="note" style={{ display: 'block' }}>
                           只有系統管理員
                         </span>
@@ -164,7 +170,7 @@ export function PermsView({ boot }: { boot: BootData }) {
             </ul>
           </section>
         ))}
-        {role !== LOCKED_ROLE && (
+        {!lockedRole && (
           <button type="button" className="btn" style={{ marginTop: 20 }} onClick={() => reset(role)}>
             {role}還原成預設
           </button>
@@ -177,27 +183,27 @@ export function PermsView({ boot }: { boot: BootData }) {
           <thead>
             <tr>
               <th style={{ textAlign: 'left', paddingLeft: 20 }}>能看什麼、做什麼</th>
-              {ROLES.map((r) => (
+              {roles.map(({ name: r, locked }) => (
                 <th key={r} scope="col">
                   {r}
-                  <small>{r === LOCKED_ROLE ? '固定全開' : people(r)}</small>
+                  <small>{locked ? '固定全開' : people(r)}</small>
                 </th>
               ))}
             </tr>
           </thead>
-          {GROUPS.map((g) => (
+          {groups.map((g) => (
             <tbody key={g}>
               <tr>
-                <th scope="rowgroup" colSpan={6}>
+                <th scope="rowgroup" colSpan={roles.length + 1}>
                   {g}
                 </th>
               </tr>
-              {PERMS.filter((p) => p.group === g).map((p) => (
+              {items.filter((p) => p.group === g).map((p) => (
                 <tr key={p.key}>
                   <th scope="row" className={p.needs ? 'child' : ''}>
                     {p.label}
                   </th>
-                  {ROLES.map((r) => (
+                  {roles.map(({ name: r }) => (
                     <td key={r} className={same(r, p.key) ? '' : 'c'}>
                       <label>{box(r, p, `${r}：${p.label}`)}</label>
                     </td>
@@ -209,9 +215,9 @@ export function PermsView({ boot }: { boot: BootData }) {
           <tfoot>
             <tr>
               <th scope="row">看得到的主選單</th>
-              {ROLES.map((r) => (
+              {roles.map(({ name: r }) => (
                 <td key={r}>
-                  {menusOf(grant[r])
+                  {menusOf(listOf(grant, r))
                     .filter((m) => m.on)
                     .map((m) => (
                       <div key={m.label}>{m.label}</div>
@@ -221,9 +227,9 @@ export function PermsView({ boot }: { boot: BootData }) {
             </tr>
             <tr>
               <th scope="row">還原成預設</th>
-              {ROLES.map((r) => (
+              {roles.map(({ name: r, locked }) => (
                 <td key={r}>
-                  {r !== LOCKED_ROLE && (
+                  {!locked && (
                     <button type="button" className="btn quiet" aria-label={`${r}還原成預設`} onClick={() => reset(r)}>
                       還原
                     </button>
@@ -265,7 +271,7 @@ export function PermsView({ boot }: { boot: BootData }) {
             </>
           }
         >
-          {ROLES.filter((r) => changes.some((c) => c.r === r)).map((r) => (
+          {[...new Set(changes.map((c) => c.r))].map((r) => (
             <div key={r}>
               <p style={{ margin: '12px 0 0' }}>
                 <b>{r}</b>

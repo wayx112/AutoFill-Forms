@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, storage } from '@/api/client'
-import type { BootData, OverviewData } from '@/api/types'
+import type { BootData, FormListItem, OverviewData } from '@/api/types'
 import { Empty, Fail, Loading, Meter, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
 
@@ -21,6 +21,14 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
     queryKey: ['overview'],
     queryFn: () => apiCall<OverviewData>('overview'),
   })
+  // 看得到總覽、但不能看全部表單的人：打不開的那幾張只顯示進度，不能點
+  const some = !!boot.perms && !boot.perms['forms.viewAll']
+  const { data: seen } = useQuery({
+    queryKey: ['listForms'],
+    queryFn: () => apiCall<FormListItem[]>('listForms'),
+    enabled: some,
+  })
+  const canOpen = (no: string) => !some || !!seen?.some((f) => f.no === no)
 
   const head = (
     <div className="head">
@@ -96,7 +104,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
               <Row
                 key={r.no}
                 title={r.name}
-                onClick={() => go(r)}
+                onClick={canOpen(r.no) ? () => go(r) : undefined}
                 info={
                   <>
                     <span>{period(r)}</span>
@@ -120,10 +128,10 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.no} onClick={() => go(r)}>
+                  <tr key={r.no} className={canOpen(r.no) ? '' : 'still'} onClick={canOpen(r.no) ? () => go(r) : undefined}>
                     <td className="q nw">{r.item || '—'}</td>
                     <td>
-                      <button type="button">{r.name}</button>
+                      {canOpen(r.no) ? <button type="button">{r.name}</button> : <b>{r.name}</b>}
                     </td>
                     <td className="q nw">{period(r)}</td>
                     <td className="nw">

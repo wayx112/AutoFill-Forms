@@ -13,6 +13,7 @@
  *   提醒紀錄   寄過的 Email、日曆同步紀錄
  *
  * 權限全部在伺服器端判斷：網頁只拿得到登入者看得到的資料。
+ * API 登記表與錯誤碼在 Api.gs，職位權限在 Perms.gs。
  */
 var APP_TITLE = '例行表單系統';
 var CHUNK = 45000;                 // 儲存格上限 50,000 字，JSON 分段存
@@ -31,23 +32,6 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-/**
- * JSON API：body 是 JSON 字串，Content-Type text/plain。
- * {fn:'login', args:[帳號, 密碼]} 或 {fn:<api 名稱>, tok:<登入憑證>, args:[...]}，回傳 {res} 或 {err}。
- * 權限判斷和 google.script.run 走的 api() 完全一樣。接上 Cloudflare 之後這裡只收帶金鑰的內部呼叫（見 closed_）。
- */
-function doPost(e) {
-  var out;
-  try {
-    var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (q.key) return ContentService.createTextOutput(JSON.stringify(syncPost_(q))).setMimeType(ContentService.MimeType.JSON);
-    out = { res: publicCall_(q) };
-  } catch (err) {
-    out = { err: String(err && err.message || err).replace(/^Error:\s*/, '') };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-
 // ---------- 試算表小工具 ----------
 var MEMO_ = {};
 function ss_() { return MEMO_.ss || (MEMO_.ss = SpreadsheetApp.getActiveSpreadsheet()); }
@@ -64,6 +48,7 @@ function table_(name, head) {
   var sh = ss_().getSheetByName(name);
   if (!sh) {
     sh = ss_().insertSheet(name);
+    widen_(sh, head.length);
     sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -71,14 +56,18 @@ function table_(name, head) {
   var H = sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).replace(/\s+/g, ''); });
   var miss = (head || []).filter(function (c) { return H.indexOf(c) < 0; });
   if (miss.length) {
-    var max = sh.getMaxColumns(), need = H.length + miss.length;
-    if (need > max) sh.insertColumnsAfter(max, need - max);
+    widen_(sh, H.length + miss.length);
     sh.getRange(1, H.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold');
     H = H.concat(miss);
     bumpCache_();
   }
   return (MEMO_[key] = tableObj_(name, sh, H, null));
 }
+/** 新工作表只有 26 欄，寫到更右邊之前要先加欄。 */
+function widen_(sh, w) { var max = sh.getMaxColumns(); if (w > max) sh.insertColumnsAfter(max, w - max); }
+/** 列數不夠就先加：試算表用完空白列時，直接寫會失敗。 */
+function tall_(sh, n) { var max = sh.getMaxRows(); if (n > max) sh.insertRowsAfter(max, n - max + 200); }
+function newRow_(sh) { var r = Math.max(sh.getLastRow(), 1) + 1; tall_(sh, r); return r; }
 function tableObj_(name, sh, H, grid) {
   var col = {};
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
@@ -121,7 +110,7 @@ var CACHE_TTL = 600;
 var CACHE_PIECE = 30000;              // 每段字數（快取單筆上限 100KB）
 var CACHE_MAX_PIECES = 30;
 var CACHE_SKIP = { '修改紀錄': 1, '提醒紀錄': 1, '日曆事件': 1 };
-var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4'] };   // 這些欄太大，不放快取，要用時再讀
+var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'] };   // 這些欄太大，不放快取，要用時再讀
 function cache_() { return MEMO_.cache || (MEMO_.cache = CacheService.getScriptCache()); }
 function cacheVer_() {
   if (MEMO_.ver) return MEMO_.ver;
@@ -129,8 +118,6 @@ function cacheVer_() {
   if (!v) { v = String(Date.now()); cache_().put('dv', v, 21600); }
   return (MEMO_.ver = v);
 }
-/** 可安裝觸發：試算表結構有變（插入／刪除列等）。 */
-function onSheetChange() { bumpCache_(); }
 /** 資料有變：讓所有快取失效（若有設定 WORKER_URL 與 SYNC_KEY，一併通知 Cloudflare Worker 清除邊緣快取）。 */
 function bumpCache_() {
   try { CacheService.getScriptCache().put('dv', String(Date.now()) + String(Math.random()).slice(2, 6), 21600); } catch (e) {}
@@ -171,6 +158,7 @@ function cachePutGrid_(name, g) {
   } catch (e) {}
 }
 function tz_() { return MEMO_.tz || (MEMO_.tz = Session.getScriptTimeZone()); }
+function isOwner_() { try { var me = Session.getActiveUser().getEmail(); return !!me && me === Session.getEffectiveUser().getEmail(); } catch (e) { return false; } }
 function str_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd HH:mm');
   return String(v == null ? '' : v).trim();
@@ -249,73 +237,17 @@ var LOG_SHEET = '修改紀錄';
 function log_(action, target, detail) {
   try {
     var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
-    t.sh.appendRow([now_(), SESSION_ ? SESSION_.id : '(系統)', SESSION_ ? SESSION_.name : '', action, target, String(detail || '').slice(0, 2000)]);
+    // 姓名、對象、說明都是人輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，試算表才不會執行
+    var text = function (v, n) { v = String(v || '').slice(0, n); return /^['=+-]/.test(v) ? "'" + v : v; };
+    t.sh.appendRow([now_(), text(SESSION_ ? SESSION_.id : '(系統)', 100), text(SESSION_ ? SESSION_.name : '', 100), action, text(target, 300), text(detail, 2000)]);
   } catch (e) {}
 }
 function getLog(n) {
-  need_(LV.系統管理員);
+  guard_('getLog');
   var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
   var last = t.sh.getLastRow();
   n = Math.min(Number(n) || 200, 1000);
   if (last < 2) return [];
   var from = Math.max(2, last - n + 1);
   return t.sh.getRange(from, 1, last - from + 1, 6).getValues().reverse().map(function (r) { return r.map(str_); });
-}
-
-/** 網頁呼叫：登入、首次登入、其他一律走 api()。 */
-function publicCall_(q) {
-  return q.fn === 'login' ? login.apply(null, (q.args || []).slice(0, 2))
-    : q.fn === 'firstLogin' ? firstLogin.apply(null, (q.args || []).slice(0, 3))
-    : api(q.tok, q.fn, q.args);
-}
-/**
- * 接上 Cloudflare 之後，網站只走 Cloudflare，這個 Google 網址不再接受登入和讀寫：
- * 這裡的登入錯誤次數和 Cloudflare 分開算，等於能多試密碼；寫進試算表的資料網站也看不到。
- * Cloudflare 帶金鑰轉來的（syncPost_）照常；這份程式在 Cloudflare 上跑時沒有 workerUrl，不會擋。
- */
-var FROM_WORKER_ = false;
-function closed_() { if (!FROM_WORKER_ && workerConf_().url) throw new Error('moved'); }
-
-// ---------- 網頁 API：所有呼叫都經過 api()，先驗證登入身分 ----------
-// 用函式回傳（不是頂層物件）：Apps Script 依檔案順序載入，頂層物件引用其他檔案的函式會找不到
-function apiTable_() { return {
-  boot: boot, myTodo: myTodo, listForms: listForms, openForm: openForm, openRecord: openRecord,
-  newRecord: newRecord, saveRecord: saveRecord, reviewRecord: reviewRecord, deleteRecord: deleteRecord,
-  listRecords: listRecords, reviewQueue: reviewQueue, reviewHistory: reviewHistory, overview: overview, exportRecord: exportRecord,
-  exportMonth: exportMonth, uploadFile: uploadFile, uploadTemplate: uploadTemplate, parseTemplateSchema: parseTemplateSchema,
-  listAccounts: listAccounts, listStaffPage: listStaffPage, listDuties: listDuties, saveDuty: saveDuty, renameDuty: renameDuty, saveAccount: saveAccount, issueFirstCode: issueFirstCode, resetToFirstLogin: resetToFirstLogin, changePassword: changePassword,
-  getSettings: getSettings, saveSettings: saveSettings, syncCalendar: syncCalendar, installTriggers: installTriggers,
-  getLog: getLog, listFormConfig: listFormConfig, saveFormConfig: saveFormConfig, connectWorker: connectWorker,
-  getFieldRules: getFieldRules, saveFieldRules: saveFieldRules,
-  getFormSchema: getFormSchema, saveFormSchema: saveFormSchema,
-  addFormItem: addFormItem, deleteFormItem: deleteFormItem
-}; }
-/** 只讀資料的呼叫：可以用快取。其他呼叫（存檔、審核、設定…）讀最新資料，做完讓快取失效。 */
-var READ_FNS = { boot: 1, myTodo: 1, listForms: 1, openForm: 1, openRecord: 1, newRecord: 1, listRecords: 1, reviewQueue: 1, reviewHistory: 1, overview: 1,
-                 listAccounts: 1, listStaffPage: 1, listDuties: 1, getSettings: 1, getLog: 1, listFormConfig: 1 };
-function api(tok, fn, args) {
-  closed_();
-  var table = apiTable_();
-  if (!Object.prototype.hasOwnProperty.call(table, fn)) throw new Error('bad_fn');
-  var read = READ_FNS[fn] === 1;
-  CACHE_ON_ = read;
-  SESSION_ = session_(tok);
-  if (!SESSION_) throw new Error('need_login');
-  try { return table[fn].apply(null, args || []); }
-  finally { if (!read) bumpCache_(); }
-}
-/** 登入後第一次載入：身分、選單、設定摘要。withTodo＝順便帶回首頁待辦（開網頁少一趟來回）。 */
-function boot(withTodo) {
-  var s = SESSION_;
-  var out = {
-    who: { id: s.id, name: s.name, role: s.role, level: s.level, titles: s.titles },
-    org: setting_('機構名稱'),
-    opts: fillOpts_(),
-    can:{ review: s.level >= LV.副主任 && !reviewOff_(), overview: s.level >= LV.主任, admin: s.level >= LV.系統管理員 },
-    today: today_()
-  };
-  out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
-  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
-  if (withTodo) out.todo = myTodo();
-  return out;
 }

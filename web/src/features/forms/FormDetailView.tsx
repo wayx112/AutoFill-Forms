@@ -92,7 +92,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
               {f.event ? '新增一筆' : cur.status ? '打開這一期' : '填寫這一期'}
             </button>
           )}
-          {f.monthExport && (
+          {f.monthExport && (!boot.perms || boot.perms['records.export']) && (
             <>
               <input
                 type="month"

@@ -2,7 +2,6 @@ import type { Mark, RecordHistoryItem } from '@/api/types'
 import type { IcName } from '@/components/ui/kit'
 import { fullDay } from '@/lib/format'
 import {
-  badOptionOf,
   isEmptyVal,
   isFieldShown,
   itemLabel,
@@ -74,11 +73,43 @@ export function labelAt(schema: FormSchema, pos: string, data: RecordData = {}):
   return fd.rows?.length ? fd.rows[Number(sub)] || fd.label : `${fd.label}${row?.name || '的一筆'}`
 }
 
-/** 改了別的答案之後，那一格可能已經不用填了 */
-export function isGone(schema: FormSchema, pos: string, data: RecordData): boolean {
+/** 那個欄位、項目或那一列還在不在：表單改過、或那一列被刪掉就不在了 */
+function exists(schema: FormSchema, pos: string, data: RecordData): boolean {
   const [fd, sub] = spot(schema, pos)
-  if (!fd || !isFieldShown(fd, data)) return true
-  return fd.type === 'table' && !fd.rows?.length && sub != null && !tableRows(fd, data[fd.k]).some((r) => r.id === sub)
+  if (!fd || sub == null) return !!fd
+  if (fd.type === 'checklist') return !!fd.items?.some((x) => x.k === sub)
+  return tableRows(fd, data[fd.k]).some((r) => r.id === sub)
+}
+
+/** 不在了，或改了別的答案之後那一格已經不用填 */
+export function isGone(schema: FormSchema, pos: string, data: RecordData): boolean {
+  return !exists(schema, pos, data) || !isFieldShown(spot(schema, pos)[0]!, data)
+}
+
+/** 標記的名稱：那一格不在了就用退回當時的名稱 */
+export function markLabel(schema: FormSchema, m: Mark, data: RecordData): string {
+  const pos = posOf(m)
+  return (!exists(schema, pos, data) && m.label) || labelAt(schema, pos, data)
+}
+
+const ROW_ID = /^[A-Za-z][\w-]{0,39}$/
+/** 可加列的表格：替沒有代號的列補上，存檔後才認得出是同一列。沒有要補的就回傳原本那一份 */
+export function withRowIds(schema: FormSchema, data: RecordData): RecordData {
+  let out = data
+  allFields(schema).forEach((fd) => {
+    const v = data[fd.k]
+    if (fd.type !== 'table' || fd.rows?.length || !Array.isArray(v)) return
+    const used = new Set<string>()
+    const rows = (v as Record<string, unknown>[]).map((row) => {
+      let id = String(row?._id ?? '')
+      const ok = ROW_ID.test(id) && !used.has(id)
+      if (!ok) id = `r${Math.random().toString(36).slice(2, 12)}`
+      used.add(id)
+      return ok ? row : { ...row, _id: id }
+    })
+    if (rows.some((row, i) => row !== v[i])) out = { ...out, [fd.k]: rows }
+  })
+  return out
 }
 
 /** 任何一格的內容換成一行字 */
@@ -96,6 +127,12 @@ export interface Diff {
   to: string
 }
 
+/** 附件換成同名的另一個檔案也算改過，所以比代號或網址 */
+const fileKeys = (v: unknown) =>
+  (Array.isArray(v) ? (v as { id?: string; url?: string; name?: string }[]) : [])
+    .map((x) => x?.id || x?.url || x?.name)
+    .join('\n')
+
 /** 逐格比對兩份內容。可加列的表格用 _id 對列，刪掉的列也會列出來 */
 export function diffData(schema: FormSchema, a: RecordData, b: RecordData): Diff[] {
   const out: Diff[] = []
@@ -108,19 +145,29 @@ export function diffData(schema: FormSchema, a: RecordData, b: RecordData): Diff
     const q = b[fd.k]
     if (fd.type === 'checklist') {
       const text = (x?: { v?: string; note?: string }) =>
-        x?.v ? x.v + (x.note && x.v === badOptionOf(fd) ? `，${x.note}` : '') : '沒有填'
+        [x?.v || '沒有填', x?.note].filter(Boolean).join('，')
       const pm = (p || {}) as Record<string, { v?: string; note?: string }>
       const qm = (q || {}) as typeof pm
       fd.items?.forEach((it) => add(posId(fd.k, it.k), itemLabel(fd, it), text(pm[it.k]), text(qm[it.k])))
     } else if (fd.type === 'table') {
       const old = tableRows(fd, p)
       const now = tableRows(fd, q)
+      const fixed = !!fd.rows?.length
+      const seen = new Set<unknown>()
       const cells = (id: string, name: string, x: Record<string, unknown> = {}, y: Record<string, unknown> = {}) =>
         fd.cols?.forEach((c) => add(posId(fd.k, id), `${name}，${c.label}`, valueText(x[c.k], c), valueText(y[c.k], c)))
-      now.forEach((r) => cells(r.id, r.name, old.find((o) => o.id === r.id)?.row, r.row))
+      now.forEach((r, i) => {
+        // 舊紀錄的列還沒有代號，只能照順序對
+        const was = old.find((o) => o.id === r.id) || (old[i] && !old[i].row._id ? old[i] : undefined)
+        seen.add(was)
+        cells(r.id, fixed ? r.name : fd.label + r.name, was?.row, r.row)
+      })
       old
-        .filter((o) => !now.some((r) => r.id === o.id))
+        .filter((o) => !seen.has(o))
         .forEach((o) => out.push({ label: `${fd.label}${o.name}`, from: '有這一筆', to: '刪掉了' }))
+    } else if (fd.type === 'files') {
+      const [from, to] = [valueText(p, fd), valueText(q, fd)]
+      if (fileKeys(p) !== fileKeys(q)) out.push({ pos: fd.k, label: fd.label, from, to: from === to ? `${to}（換過檔案）` : to })
     } else add(fd.k, fd.label, valueText(p, fd), valueText(q, fd))
   })
   return out
@@ -131,6 +178,19 @@ export function parseDiff(s: string): Diff | string {
   const m = /^(.*?)：「([\s\S]*)」→「([\s\S]*)」$/.exec(s)
   const word = (v: string) => (v === '（空）' || !v ? '沒有填' : v)
   return m ? { label: m[1], from: word(m[2]), to: word(m[3]) } : s
+}
+
+/** 改了幾處。後端最多列 40 項，超過時最後一項是「另外還有 N 處」 */
+export function diffCount(list: (Diff | string)[]): number {
+  const last = list[list.length - 1]
+  const more = typeof last === 'string' ? /^另外還有 (\d+) 處$/.exec(last) : null
+  return more ? list.length - 1 + Number(more[1]) : list.length
+}
+
+/** 最後一次送審之後，審核的人有沒有代為修改過 */
+export function fixedAfterSend(hist: RecordHistoryItem[]): boolean {
+  const at = hist.map(isSend).lastIndexOf(true)
+  return at >= 0 && hist.slice(at + 1).some((h) => h.act === '代修')
 }
 
 /** 舊紀錄沒有歷程時，用紀錄上的欄位補出最基本的過程 */

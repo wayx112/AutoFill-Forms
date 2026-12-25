@@ -218,6 +218,7 @@ function convert_(docId, folder, name, fmt) {
 
 /** 輸出一份紀錄。fmt：PDF／Word／兩者（空白＝表單預設）。回傳檔案連結。 */
 function exportRecord(id, fmt) {
+  guard_('exportRecord');
   var r = recOf_(id);
   if (!r) throw new Error('no_rec');
   var f = formOf_(r.no);
@@ -244,6 +245,7 @@ function exportRecord(id, fmt) {
 
 /** 每日表的月彙整：項目 × 日期一張表（✓ 正常、✗ 異常），下方列出異常說明。ym＝'2027-01'。 */
 function exportMonth(no, ym, fmt) {
+  guard_('exportMonth');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   if (!f.schema || !f.schema.monthExport) throw new Error('no_month');
@@ -295,6 +297,7 @@ function exportMonth(no, ym, fmt) {
 
 /** 附件上傳（照片、掃描檔，10 MB 以內）。 */
 function uploadFile(o) {
+  guard_('uploadFile');
   o = o || {};
   var f = formOf_(o.no);
   if (!canFill_(f)) throw new Error('forbidden');
