@@ -3,6 +3,7 @@ import { formatError, rpcFirstLogin, rpcLogin, storage } from '@/api/client'
 import type { SessionInfo } from '@/api/types'
 import { PwInput } from '@/components/layout/Shell'
 import { Err } from '@/components/ui/kit'
+import { GlassLotus } from './GlassLotus'
 
 interface LoginViewProps {
   orgName?: string
@@ -51,6 +52,7 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
     <main className="login">
       <div className={first ? 'door first' : 'door'}>
         <div className="brand">
+          <GlassLotus />
           <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
           <h1 className="t1">例行表單系統</h1>
           <p className="sub">{orgName || '雙福寶佛門老人長期照顧機構'}</p>
