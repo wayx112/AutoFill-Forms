@@ -639,7 +639,7 @@ test('抄到試算表：晚到的刪除和整張表也會略過；快取壞掉�
   assert.deepStrictEqual(now(), ['a核可']);
 });
 
-test('Google 端網址：沒登入的人直接叫任何功能都會被擋', () => {
+test('每個功能都自己檢查登入', () => {
   const dir = path.join(__dirname, '../apps-script');
   const names = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^function (\w+)\(/gm)].map(m => m[1])).filter(n => !n.endsWith('_'));
   // Google 自己叫的（排程、觸發、開網頁）和登入前就要能用的
@@ -683,4 +683,137 @@ test('Worker：試算表整張送來時，還沒抄過去的職位權限不會�
   const ops = [{ t: 'grid', sheet: '設定', grid: old }];
   assert.strictEqual(await keepPerms(env.DB, ops), true); await applyOps(env.DB, ops);
   assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '職位權限')[1], '{"新":1}');
+});
+
+test('Worker：onlyForm 處理刪除表單、補新欄位、uploadTemplate 局部合併與 saveFormConfig 整列合併', { skip: !DatabaseSync }, async () => {
+  const { Book, gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), unit = old[0].indexOf('負責單位');
+
+  // 1) 回傳有 D1 還沒有的新欄位，且別人同時改了 197 的負責單位
+  const b1 = await new Book(env.DB).load(), sh1 = b1.sheets.get('表單清單'), r197 = old.findIndex(r => String(r[0]) === '197');
+  sh1.getRange(r197 + 1, unit + 1).setValue('D1單位'); await b1.commit();
+  const extra = ['啟用填寫', '欄位設定', '範本檔ID', '範本檔名', '範本類型'];
+  const sent1 = old.map((r, i) => {
+    if (!i) return r.concat(extra);
+    if (String(r[0]) === '211') return r.concat(['', '{"sections":[]}', 'TPL1', 'a.docx', '文件']);
+    if (String(r[0]) === '197') return r.concat(['否', '', 'T197', '', '']);
+    return r.concat(['', '', '', '', '']);
+  });
+  const ag1 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent1 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag1.grid, ['表單清單']);
+  let now = await gridOf(env.DB, '表單清單');
+  const col = n => now[0].indexOf(n), rowOf = (g, no) => g.find(r => String(r[0]) === no);
+  assert.strictEqual(rowOf(now, '197')[unit], 'D1單位', '其他表單 D1 的修改保留');
+  assert.strictEqual(rowOf(now, '197')[col('範本檔ID')], 'T197', '新欄位帶入回傳值');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔ID')], 'TPL1');
+  assert.strictEqual(rowOf(now, '211')[col('欄位設定')], '{"sections":[]}');
+
+  // 2) uploadTemplate：D1 已有欄位設定且同一張表的負責單位被改過 → 只收範本三欄，不蓋欄位設定／啟用填寫／負責單位
+  const b2 = await new Book(env.DB).load(), sh2 = b2.sheets.get('表單清單'), r211 = now.findIndex(r => String(r[0]) === '211');
+  sh2.getRange(r211 + 1, unit + 1).setValue('新負責');
+  sh2.getRange(r211 + 1, col('啟用填寫') + 1).setValue('否');
+  await b2.commit();
+  const sent2 = now.map(r => r.slice());
+  rowOf(sent2, '211')[col('範本檔ID')] = 'TPL2';
+  rowOf(sent2, '211')[col('範本檔名')] = 'b.docx';
+  rowOf(sent2, '211')[col('範本類型')] = '文件';
+  rowOf(sent2, '211')[col('欄位設定')] = '{"parsed":1}';
+  rowOf(sent2, '211')[col('啟用填寫')] = '';
+  rowOf(sent2, '211')[unit] = '舊負責';
+  const ag2 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent2 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag2.grid, ['表單清單'], '同一列有保留 D1 值，須通知重抄');
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔ID')], 'TPL2');
+  assert.strictEqual(rowOf(now, '211')[col('範本檔名')], 'b.docx');
+  assert.strictEqual(rowOf(now, '211')[col('欄位設定')], '{"sections":[]}', '既有欄位設定不被蓋');
+  assert.strictEqual(rowOf(now, '211')[col('啟用填寫')], '否', '啟用填寫不被蓋');
+  assert.strictEqual(rowOf(now, '211')[unit], '新負責', '負責單位不被蓋');
+
+  // 3) saveFormConfig 仍整列採用；沒有差異時不重抄
+  const sent3 = now.map(r => r.slice());
+  rowOf(sent3, '211')[unit] = '設定頁改的';
+  const ag3 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent3 }], { no: '211' }, 'saveFormConfig');
+  assert.deepStrictEqual(ag3.grid, []);
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211')[unit], '設定頁改的');
+
+  // 4) 中途表單在 D1 被刪除：不復活，也不覆蓋其他表單，回傳 true 讓試算表更正
+  const sent4 = now.map(r => r.slice());
+  rowOf(sent4, '197')[unit] = '舊197';
+  const b4 = await new Book(env.DB).load(), sh4 = b4.sheets.get('表單清單');
+  sh4.deleteRow(now.findIndex(r => String(r[0]) === '211') + 1); await b4.commit();
+  const ag4 = await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent4 }], { no: '211' }, 'uploadTemplate');
+  assert.deepStrictEqual(ag4.grid, ['表單清單']);
+  now = await gridOf(env.DB, '表單清單');
+  assert.strictEqual(rowOf(now, '211'), undefined, '已刪的表單不能回來');
+  assert.strictEqual(rowOf(now, '197')[unit], 'D1單位', '其他表單不被蓋回舊值');
+});
+
+test('空設定表保護：keepOwn_ 不寫壞空表並保留第 3 欄說明；keepPerms 缺或空的設定表保留整份 D1 設定', { skip: !DatabaseSync }, async () => {
+  const gas = load({});
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 1, grid: [['項目', '值', '說明'], ['日曆ID', 'CAL_1', '自動建立'], ['機構名稱', '甲', '名稱']] }]);
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 2, grid: [] }]);
+  assert.deepStrictEqual(gas.sheets['設定'].d[0], ['項目', '值', '說明'], '空設定不會把標題蓋掉');
+  assert.strictEqual(gas.sheets['設定'].d.find(r => r[0] === '日曆ID')[1], 'CAL_1');
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '設定', ver: 3, grid: [['項目', '值', '說明'], ['機構名稱', '乙', '名稱']] }]);
+  assert.deepStrictEqual(gas.sheets['設定'].d.find(r => r[0] === '日曆ID'), ['日曆ID', 'CAL_1', '自動建立'], '補回列時一併保留說明');
+
+  const { gridOf, keepPerms, applyOps } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  // D1 還沒有設定時，缺少 grid 不能丟錯
+  assert.strictEqual(await keepPerms(env.DB, [{ t: 'grid', sheet: '設定' }]), false);
+  const full = [['項目', '值', '說明'], ['機構名稱', '甲機構', '名稱'], ['職位權限', '{"新":1}', '']];
+  await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: full }]);
+  for (const op of [{ t: 'grid', sheet: '設定', grid: [] }, { t: 'grid', sheet: '設定' }]) {
+    const ops = [op];
+    assert.strictEqual(await keepPerms(env.DB, ops), true);
+    await applyOps(env.DB, ops);
+    assert.deepStrictEqual(await gridOf(env.DB, '設定'), full);
+  }
+});
+
+test('Worker：getSettings 執行途中有人改了設定，舊的設定表不會蓋回 D1', { skip: !DatabaseSync }, async t => {
+  const { applyOps, gridOf } = await import('../worker/src/shim.js');
+  const { post, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  const base = [['項目', '值', '說明'], ['提前提醒天數', '3', '']];
+  await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: base }]);
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  let during = null, replyGrid = base;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body);
+    if (q.fn !== '_call') return new Response('{"ok":true}');
+    if (during) await during();
+    return new Response(JSON.stringify({ res: { values: {} }, ops: [{ t: 'grid', sheet: '設定', grid: replyGrid }] }));
+  });
+  during = async () => { await applyOps(env.DB, [{ t: 'grid', sheet: '設定', grid: [['項目', '值', '說明'], ['提前提醒天數', '9', '']] }]); };
+  assert.ok(!(await post('getSettings', [], tok)).err);
+  await settle();
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '提前提醒天數')[1], '9', '途中改過設定，舊副本不得覆蓋');
+  during = null;
+  replyGrid = [['項目', '值', '說明'], ['提前提醒天數', '5', '']];
+  assert.ok(!(await post('getSettings', [], tok)).err);
+  await settle();
+  assert.strictEqual((await gridOf(env.DB, '設定')).find(r => r[0] === '提前提醒天數')[1], '5', '沒變動時正常對齊');
+});
+
+test('Worker：Sheet.insertRowsAfter 在超過 1000 列時正常增加上限且不重複呼叫', async () => {
+  const { Sheet } = await import('../worker/src/shim.js');
+  const sh = new Sheet('填寫紀錄');
+  assert.strictEqual(sh.getMaxRows(), 1000);
+  sh.insertRowsAfter(1000, 201);
+  assert.strictEqual(sh.getMaxRows(), 1201);
+  assert.strictEqual(sh.rows.length, 0);
+});
+
+test('Worker：上傳範本沒有自動對應出欄位時，不會把別人剛關掉的表單又打開', { skip: !DatabaseSync }, async () => {
+  const { gridOf, applyFromGas } = await import('../worker/src/shim.js'), { env } = await startWorker();
+  const old = await gridOf(env.DB, '表單清單'), H = old[0].map(x => String(x || '').replace(/\s/g, ''));
+  const add = n => { if (!H.includes(n)) { H.push(n); old.forEach((r, i) => { while (r.length < H.length - 1) r.push(''); r.push(i ? '' : n); }); } return H.indexOf(n); };
+  ['範本檔ID', '範本檔名', '範本類型', '欄位設定', '啟用填寫'].forEach(add);
+  const { applyOps } = await import('../worker/src/shim.js'), at = old.findIndex(r => String(r[0]) === '211');
+  const now = old.map(r => r.slice()); now[at][add('啟用填寫')] = '否'; await applyOps(env.DB, [{ t: 'grid', sheet: '表單清單', grid: now }]);
+  const sent = old.map(r => r.slice()); sent[at][add('範本檔ID')] = 'T1';
+  await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent }], { no: '211' }, 'uploadTemplate');
+  const row = (await gridOf(env.DB, '表單清單'))[at];
+  assert.deepStrictEqual([row[add('範本檔ID')], row[add('啟用填寫')]], ['T1', '否']);
 });

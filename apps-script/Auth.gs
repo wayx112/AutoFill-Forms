@@ -354,7 +354,7 @@ function saveAccount(o) {
     checkNewRoles_(next, cur ? cur.roles : []);
     if (cur && cur.on && cur.roles.indexOf(TOP_ROLE) >= 0 && (o.on === false || !id || next.indexOf(TOP_ROLE) < 0) &&
         !list.some(function (a) { return a.row !== row && a.on && a.id && a.roles.indexOf(TOP_ROLE) >= 0; })) throw new Error('last_admin');
-    if (!row) row = Math.max(t.sh.getLastRow(), 1) + 1;
+    if (!row) row = newRow_(t.sh);
     var put = function (c, v) { if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(v); };
     put('姓名', name);
     if (o.title != null) put('職稱', String(o.title).trim().slice(0, 30));

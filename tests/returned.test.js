@@ -213,3 +213,14 @@ test('關掉「審核時代為修改」後，審核的人不能改別人已送�
   assert.deepStrictEqual(edit('chen'), [false, 'forbidden']);
   assert.deepStrictEqual(edit('wang'), [true, 'ok']);
 });
+
+test('關掉「審核時代為修改」後，不帶 id 改別人已送審的同一期也會被擋', () => {
+  const s = setup();
+  s.send(FULL);
+  const byPeriod = () => s.call('chen', 'saveRecord', { no: '211', cycle: '每日', label: s.label, data: FULL, action: 'draft' });
+  assert.ok(byPeriod().res, '預設權限可以改');
+  const p = s.ok('admin', 'getPerms', {}), grant = { ...p.grant }; delete grant['系統管理員'];
+  Object.keys(grant).forEach(k => { grant[k] = grant[k].filter(x => x !== 'review.coedit'); });
+  s.ok('admin', 'savePerms', { rev: p.rev, grant });
+  assert.strictEqual(byPeriod().code, 'forbidden');
+});

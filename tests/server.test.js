@@ -174,6 +174,32 @@ test('setup：補齊工作表與員工帳號欄位、安裝排程', () => {
   assert.ok(h.calls.some(c => c[0] === 'trigger'));
 });
 
+test('安裝、每日排程、試算表變動：只在該執行的時候執行', () => {
+  const h0 = load({ '表單清單': FORMS, '員工': STAFF });
+  h0.user.active = '';
+  assert.throws(() => h0.run('setup()'), /need_login/);
+  assert.strictEqual(h0.calls.filter(c => c[0] === 'trigger').length, 0);
+
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token;
+  h.api(admin, 'saveSettings', { '通知方式': 'Email' });
+  h.user.active = '';
+  h.calls.length = 0;
+  h.run('dailyJob()');
+  assert.ok(h.calls.filter(c => c[0] === 'mail').length > 0, '當天第一次會寄信');
+  h.calls.length = 0;
+  h.run('dailyJob()');
+  assert.strictEqual(h.calls.filter(c => c[0] === 'mail').length, 0, '當天第二次不重複寄');
+
+  Object.assign(h.props, { workerUrl: 'https://api.example', syncKey: 'k'.repeat(32) });
+  h.calls.length = 0;
+  h.run('onSheetChange()');
+  h.run("onSheetChange({ changeType: 'OTHER' })");
+  assert.strictEqual(h.calls.filter(c => c[0] === 'fetch').length, 0);
+  h.run("onSheetChange({ changeType: 'OTHER', source: { getId: function () { return 'SS_ID'; } } })");
+  assert.ok(h.calls.some(c => c[0] === 'fetch' && /\/sync$/.test(c[1])));
+});
+
 test('職務負責人：改由別人負責後，表單跟著換人', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
@@ -523,4 +549,22 @@ test('部門「管理員」：可以登入管理，但不出現在任何填寫�
   assert.ok(!h.run('peopleFrom_("純管理")').length);
   // 仍然能用管理功能
   assert.doesNotThrow(() => h.api(s.token, 'listStaffPage'));
+});
+
+test('填寫紀錄空白列用完時，Google 端新增紀錄會先加列不會失敗', () => {
+  const h = setup();
+  const wang = h.login('wang', 'pass1234').token;
+  h.run('recTable_()');
+  const sh = h.sheets['填寫紀錄'];
+  sh.maxRows = sh.getLastRow();
+  const r = h.api(wang, 'saveRecord', { no: '211', cycle: '每日', label: h.run('today_()'), data: { time: '08:00' }, action: 'draft' });
+  assert.ok(r.rec.id);
+  assert.ok(sh.getMaxRows() > 1);
+});
+
+test('每日排程：不比排定的時間早跑', () => {
+  const h = setup(), hour = new Date().getHours();
+  h.user.active = '';
+  h.props.dailyHour = String(hour + 1); h.run('dailyJob()'); assert.strictEqual(h.props.dailyJob, undefined);
+  h.props.dailyHour = String(hour); h.run('dailyJob()'); assert.ok(h.props.dailyJob, '時間到了就照常');
 });

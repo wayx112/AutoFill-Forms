@@ -25,6 +25,7 @@ class Range {
     return out;
   }
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
+  clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, ''); return this; }
   setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, x); return this; }
   setNumberFormat() { return this; }
   setNumberFormats() { return this; }
@@ -51,7 +52,7 @@ class Sheet {
 function load(seed) {
   const sheets = {};
   Object.keys(seed || {}).forEach(k => { sheets[k] = new Sheet(k, seed[k]); });
-  const props = {}, cache = {}, calls = [];
+  const props = {}, cache = {}, calls = [], user = { active: 'owner@example.com', effective: 'owner@example.com' };
   const ss = {
     getSheetByName: n => sheets[n] || null,
     insertSheet: n => (sheets[n] = new Sheet(n, [])),
@@ -61,7 +62,11 @@ function load(seed) {
     console,
     Logger: { log: () => {} },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
-    Session: { getScriptTimeZone: () => 'Asia/Taipei' },
+    Session: {
+      getScriptTimeZone: () => 'Asia/Taipei',
+      getActiveUser: () => ({ getEmail: () => user.active }),
+      getEffectiveUser: () => ({ getEmail: () => user.effective })
+    },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; },
       getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, putAll: o => { Object.assign(cache, o); } }) },
@@ -107,7 +112,7 @@ function load(seed) {
   // 每次呼叫前清掉 MEMO_（Apps Script 每次呼叫都是新的執行環境）
   const fresh = () => vm.runInContext('MEMO_ = {}; SESSION_ = null; CACHE_ON_ = false; FROM_WORKER_ = false;', ctx);
   return {
-    ctx, sheets, props, calls, cache,
+    ctx, sheets, props, calls, cache, user,
     login: (id, pw) => { fresh(); return ctx.login(id, pw); },
     api: (tok, fn, ...args) => { fresh(); return JSON.parse(JSON.stringify(ctx.api(tok, fn, args))); },
     run: code => { fresh(); return vm.runInContext(code, ctx); }

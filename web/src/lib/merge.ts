@@ -27,6 +27,8 @@ function mergeRows(base: Obj[], mine: Obj[], theirs: Obj[]): Obj[] {
   if (base.length && base.some((r) => idOf(r) == null)) {
     if (mine.length === base.length && theirs.length === base.length)
       return theirs.map((t, i) => ({ ...mergeObj(bare(base[i]), bare(mine[i]), bare(t)), ...(t._id == null ? null : { _id: t._id }) }))
+    // 對方沒動這張表，只是存檔時補了代號：照我的
+    if (same(theirs.map(bare), base.map(bare))) return mine
     const known = [...base, ...theirs].map(bare)
     return [...theirs, ...mine.filter((m) => !known.some((x) => same(x, bare(m))))]
   }

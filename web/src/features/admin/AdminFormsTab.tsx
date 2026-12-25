@@ -670,8 +670,15 @@ function EditFormConfigModal({
     [(f) => parseUnitList(f.sup || ''), supUnits, setSupUnits],
     [(f) => splitToks(f.assign?.review || ''), reviewPeople, setReviewPeople],
     [(f) => f.sched?.start || '', scStart, setScStart],
-    [(f) => ivOf(f)?.[1] || '', scN, setScN],
-    [(f) => ivOf(f)?.[2] || '月', scU, setScU],
+    // 數字和單位是一組，不能一個用我的、一個用別人的
+    [
+      (f) => [ivOf(f)?.[1] || '', ivOf(f)?.[2] || '月'],
+      [scN, scU],
+      ([n, u]: [string, string]) => {
+        setScN(n)
+        setScU(u)
+      },
+    ],
     [(f) => f.sched?.dom || '', scDom, setScDom],
     [(f) => f.sched?.md || '', scMd, setScMd],
     [(f) => f.fmt || 'PDF', fmt, setFmt],
@@ -971,6 +978,19 @@ const draftOf = (res: FieldRulesPayload) => {
   return init
 }
 
+/** 合併時這幾格要一起看：日期的方式和日期、格式和它的樣式與提示（有 v 的物件 merge 不會拆開） */
+const pack = (d: RulesDraft) =>
+  Object.fromEntries(
+    Object.entries(d).map(([k, { mnMode, mnDate, mxMode, mxDate, fmt, pat, pm, ...rest }]) => [
+      k,
+      { ...rest, mn: { v: { mnMode, mnDate } }, mx: { v: { mxMode, mxDate } }, ft: { v: { fmt, pat, pm } } },
+    ]),
+  )
+const unpack = (d: ReturnType<typeof pack>): RulesDraft =>
+  Object.fromEntries(
+    Object.entries(d).map(([k, { mn, mx, ft, ...rest }]) => [k, { ...rest, ...mn.v, ...mx.v, ...ft.v }]),
+  )
+
 function FieldRulesModal({
   formNo,
   formName,
@@ -1049,7 +1069,7 @@ function FieldRulesModal({
         const now = await apiCall<FieldRulesPayload>('getFieldRules', formNo).catch(() => null)
         if (now) {
           setData(now)
-          setDraft(merge(draftOf(data), draft, draftOf(now)))
+          setDraft(unpack(merge(pack(draftOf(data)), pack(draft), pack(draftOf(now)))))
         }
         setErr('別人剛剛也改了這張表。你沒動的已換成最新的，你改的還在，看過再按一次儲存。')
       } else setErr(formatError(er))

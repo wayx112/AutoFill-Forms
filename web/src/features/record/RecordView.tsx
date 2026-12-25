@@ -309,7 +309,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     }
     if (errorCode(e) === 'no_rec') {
       refreshLists()
-      if (filling) {
+      // 代為修改別人的那一份時不重開：重開會變成自己填的
+      if (filling && !coedit) {
         setClash(e as ApiError)
         return setDialog('clash')
       }

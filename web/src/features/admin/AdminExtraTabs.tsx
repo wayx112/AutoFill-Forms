@@ -234,6 +234,8 @@ function DutyEditModal({
   const [name, setName] = useState(duty.title)
   const [search, setSearch] = useState('')
   const [sel, setSel] = useState<Set<number>>(() => new Set(duty.people))
+  /** 上次存好的名單，用來看出這次勾選或取消了誰 */
+  const was = useRef(duty.people)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -263,9 +265,10 @@ function DutyEditModal({
     try {
       // 名單可能在別的地方改過：以最新的為準，只套用這次勾選或取消的人
       const now = (await apiCall<DutiesPageData>('listDuties')).duties.find((d) => d.title === duty.title)
-      const rows = new Set(now?.people || duty.people)
-      new Set([...sel, ...duty.people]).forEach((r) => {
-        if (sel.has(r) === duty.people.includes(r)) return
+      if (!now) return setErr('這個職務剛剛被改名或移除了。請關掉這個視窗，重新整理後再改。')
+      const rows = new Set(now.people)
+      new Set([...sel, ...was.current]).forEach((r) => {
+        if (sel.has(r) === was.current.includes(r)) return
         if (sel.has(r)) rows.add(r)
         else rows.delete(r)
       })
@@ -273,6 +276,8 @@ function DutyEditModal({
         title: duty.title,
         rows: [...rows],
       })
+      was.current = [...rows]
+      setSel(rows)
       const nm = name.trim()
       if (nm && nm !== duty.title) {
         next = await apiCall<DutiesPageData>('renameDuty', { from: duty.title, to: nm })
@@ -422,6 +427,8 @@ export function AdminSettingsTab({
   const [doneTicks, setDoneTicks] = useState<Record<string, number>>({})
   /** 存檔一個一個來：每次都要帶上一次存好的版本，同時送會被當成別人改過 */
   const line = useRef<Promise<unknown>>(Promise.resolve())
+  /** 有一個被別人的修改擋下時，排在後面的也不送：他還沒看過最新的內容 */
+  const clash = useRef<{ n: number; e: unknown }>({ n: 0, e: null })
   const bumpDone = (k: string) => setDoneTicks((p) => ({ ...p, [k]: (p[k] || 0) + 1 }))
 
   if (!s) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
@@ -430,12 +437,17 @@ export function AdminSettingsTab({
 
   /** 只送這次改的；回來後一定是最新的版本，下一個才接著送 */
   function put(patch: Record<string, string>): Promise<void> {
+    const { n } = clash.current
     const job = line.current.then(async () => {
+      if (n !== clash.current.n) throw clash.current.e
       const rev = qc.getQueryData<SettingsPageData>(['getSettings'])?.rev
       try {
         qc.setQueryData(['getSettings'], await apiCall<SettingsPageData>('saveSettings', { ...patch, rev }))
       } catch (e) {
-        if (errorCode(e) === 'conflict') await refetch()
+        if (errorCode(e) === 'conflict') {
+          clash.current = { n: clash.current.n + 1, e }
+          await refetch()
+        }
         throw e
       }
     })

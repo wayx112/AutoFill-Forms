@@ -446,12 +446,17 @@ function StaffEditModal({
     [(m) => m.on !== false, on, setOn],
   ])
 
+  /** 改別人已經在用的帳號，和重設密碼一樣要有權限 */
+  const idLocked = !!member.hasPw && !can.pw
+  const idNow = idLocked ? member.id || '' : id
+
   async function commitSave(overridePw?: string) {
     setBusy(true)
     setErr('')
     try {
-      const idv = id.trim().toLowerCase().split('@')[0]
-      const pwv = overridePw ?? pw
+      const idv = idNow.trim().toLowerCase().split('@')[0]
+      // 視窗開著時本人可能已經自己設好密碼：這裡打的就不能再送
+      const pwv = overridePw ?? (member.hasPw ? '' : pw)
       const isNewNoPw = !member.row && !pwv && !!idv && !!role && on
       let nextList = await apiCall<StaffMember[]>('saveAccount', {
         row: member.row,
@@ -460,7 +465,7 @@ function StaffEditModal({
         title,
         campus,
         dept,
-        id,
+        id: idNow,
         pw: pwv,
         role,
         // 不能管職務的人不送這一欄，後端會保留原本的
@@ -603,10 +608,9 @@ function StaffEditModal({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">帳號</span>
-              {/* 改別人已經在用的帳號，和重設密碼一樣要有權限 */}
               <input
-                value={id}
-                disabled={!!member.hasPw && !can.pw}
+                value={idNow}
+                disabled={idLocked}
                 onChange={(e) => setId(e.target.value)}
                 className="af-input"
               />

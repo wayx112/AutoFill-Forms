@@ -67,6 +67,7 @@ function table_(name, head) {
 function widen_(sh, w) { var max = sh.getMaxColumns(); if (w > max) sh.insertColumnsAfter(max, w - max); }
 /** 列數不夠就先加：試算表用完空白列時，直接寫會失敗。 */
 function tall_(sh, n) { var max = sh.getMaxRows(); if (n > max) sh.insertRowsAfter(max, n - max + 200); }
+function newRow_(sh) { var r = Math.max(sh.getLastRow(), 1) + 1; tall_(sh, r); return r; }
 function tableObj_(name, sh, H, grid) {
   var col = {};
   H.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; });
@@ -117,8 +118,6 @@ function cacheVer_() {
   if (!v) { v = String(Date.now()); cache_().put('dv', v, 21600); }
   return (MEMO_.ver = v);
 }
-/** 可安裝觸發：試算表結構有變（插入／刪除列等）。 */
-function onSheetChange() { bumpCache_(); }
 /** 資料有變：讓所有快取失效（若有設定 WORKER_URL 與 SYNC_KEY，一併通知 Cloudflare Worker 清除邊緣快取）。 */
 function bumpCache_() {
   try { CacheService.getScriptCache().put('dv', String(Date.now()) + String(Math.random()).slice(2, 6), 21600); } catch (e) {}
@@ -159,6 +158,7 @@ function cachePutGrid_(name, g) {
   } catch (e) {}
 }
 function tz_() { return MEMO_.tz || (MEMO_.tz = Session.getScriptTimeZone()); }
+function isOwner_() { try { var me = Session.getActiveUser().getEmail(); return !!me && me === Session.getEffectiveUser().getEmail(); } catch (e) { return false; } }
 function str_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd HH:mm');
   return String(v == null ? '' : v).trim();

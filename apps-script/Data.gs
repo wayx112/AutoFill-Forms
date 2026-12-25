@@ -648,6 +648,7 @@ function saveRecord(o) {
         if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
         due = schedulePeriodByLabel_(f, cycle, label).due;
         r = recFor_(f.no, cycle, label);                  // 別人剛好也開了同一期：寫進同一份
+        if (r && !canEdit_(f, r)) throw new Error('forbidden');
         if (r && (r.status === ST.ok || r.status === ST.chk)) throw new Error('locked_rec');
       } else {
         var pk = f.schema.periodKey;
@@ -686,7 +687,7 @@ function saveRecord(o) {
     } else {
       var t = recTable_();
       id = Utilities.getUuid().replace(/-/g, '');   // 128 位亂數，網址 #rec/ 不含時間或可猜的部分
-      var row = Math.max(t.sh.getLastRow(), 1) + 1;
+      var row = newRow_(t.sh);
       fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
       writeRec_(row, fields);
     }
@@ -891,7 +892,7 @@ function saveFormConfig(o) {
     }
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
-      var row = cur ? cur._row : Math.max(at.sh.getLastRow(), 1) + 1;
+      var row = cur ? cur._row : newRow_(at.sh);
       at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, o.name ? String(o.name).trim() : f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
     log_('表單設定', o.name ? String(o.name).trim() : f.name, JSON.stringify(o));
@@ -923,7 +924,7 @@ function addFormItem(o) {
     var fill = String(o.fill || '').trim(), review = String(o.review || '').trim();
     if (fill || review) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD);
-      var arow = Math.max(at.sh.getLastRow(), 1) + 1;
+      var arow = newRow_(at.sh);
       at.sh.getRange(arow, 1, 1, 4).setNumberFormat('@').setValues([[no, name, fill, review]]);
     }
     log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
@@ -1833,12 +1834,13 @@ function uploadTemplate(o) {
     f = formOf_(f.no);                                             // 轉檔要好幾秒：中間有人刪了別的表單，列號會變
     var t = table_(FORMS_SHEET, FORM_EXTRA);
     setTpl_(t, f.row, id, name, typeOfMime_(mime));
-    if (parsed && parsedCount > 0) {
+    var wrote = !f.schema && parsed && parsedCount > 0;
+    if (wrote) {
       t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(JSON.stringify(parsed));
       t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
     }
     if (typeof CAPTURE_ !== 'undefined' && CAPTURE_) CAPTURE_.grid[FORMS_SHEET] = 1;
-    log_('上傳範本', f.name, name + (parsedCount ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
+    log_('上傳範本', f.name, name + (wrote ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
     MEMO_ = {};
     return listFormConfig();
   });

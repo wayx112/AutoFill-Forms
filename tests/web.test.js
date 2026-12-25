@@ -174,6 +174,9 @@ test('兩個人改到同一張可加列的表格', { skip: !ts }, async () => {
   // 舊紀錄沒有代號，兩邊各補各的：照順序對，代號用後端的
   assert.deepStrictEqual(m([{ w: '甲' }, { w: '乙' }], [{ _id: 'x1', w: '甲二' }, { _id: 'x2', w: '乙' }], [{ _id: 'n1', w: '甲' }, { _id: 'n2', w: '乙二' }]),
     [{ _id: 'n1', w: '甲二' }, { _id: 'n2', w: '乙二' }].map(({ _id, w }) => ({ w, _id })));
+  // 對方只是存了別的欄位，這張表順便補了代號：我改的、加的、刪的都照我的
+  assert.deepStrictEqual(m([{ w: '甲' }], [{ w: '甲二' }, { w: '乙' }], [{ _id: 'n1', w: '甲' }]), [{ w: '甲二' }, { w: '乙' }]);
+  assert.deepStrictEqual(m([{ w: '甲' }], [], [{ _id: 'n1', w: '甲' }]), []);
   // 附件認 id
   const f = id => ({ id, name: id, url: id });
   assert.deepStrictEqual(m([f('1')], [f('1'), f('2')], [f('1'), f('3')]), [f('1'), f('3'), f('2')]);

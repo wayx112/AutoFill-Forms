@@ -66,7 +66,7 @@ class Range {
 
 export class Sheet {
   // partial：只載入了標題列；miss：缺資料時記下要補什麼（Book.miss）
-  constructor(name) { this.name = name; this.rows = []; this.deleted = []; this.extraCols = 0; this.loaded = 0; this.partial = false; this.miss = null; this.big_ = null; }
+  constructor(name) { this.name = name; this.rows = []; this.deleted = []; this.extraCols = 0; this.extraRows = 0; this.loaded = 0; this.partial = false; this.miss = null; this.big_ = null; }
   bigIdx() {
     if (this.name !== REC || !this.rows[0]) return [];
     if (!this.big_) this.big_ = bigAt(this.rows[0].vals.map(norm));      // 標題列改了才重算
@@ -104,8 +104,9 @@ export class Sheet {
     return w;
   }
   getMaxColumns() { return Math.max(26, this.getLastColumn()) + this.extraCols; }
-  getMaxRows() { return Math.max(1000, this.rows.length); }
+  getMaxRows() { return Math.max(1000, this.rows.length) + this.extraRows; }
   insertColumnsAfter(a, n) { this.extraCols += n; }
+  insertRowsAfter(a, n) { this.extraRows += n; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr, nc); }
   getDataRange() { return new Range(this, 1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
   appendRow(v) { this.getRange(this.getLastRow() + 1, 1, 1, v.length).setValues([v]); return this; }
@@ -412,7 +413,13 @@ export async function keepPerms(db, ops) {
   let kept = false;
   for (const op of ops || []) {
     if (op.sheet !== '設定' || op.t !== 'grid') continue;
-    const is = r => norm((r || [])[0]) === '職位權限', mine = (await gridOf(db, '設定')).find(is), at = op.grid.findIndex(is);
+    const cur = await gridOf(db, '設定');
+    const empty = !Array.isArray(op.grid) || !op.grid.some(r => (r || []).some(x => x !== '' && x != null));
+    if (empty) {
+      if (cur.length) { op.grid = cur; kept = true; }
+      continue;
+    }
+    const is = r => norm((r || [])[0]) === '職位權限', mine = cur.find(is), at = op.grid.findIndex(is);
     if (!mine || at >= 0 && String(op.grid[at][1]) === String(mine[1])) continue;
     op.grid.splice(at < 0 ? op.grid.length : at, at < 0 ? 0 : 1, mine);
     kept = true;
@@ -420,14 +427,48 @@ export async function keepPerms(db, ops) {
   return kept;
 }
 /** 上傳範本後 Google 送回整張表單清單，只收那一張表單的那一列：這幾秒別人改的其他表單不能被蓋回去。 */
-async function onlyForm(db, ops, no) {
+async function onlyForm(db, ops, no, fn) {
   const op = ops.find(x => x.sheet === '表單清單' && x.t === 'grid');
   if (!op || !no) return false;
-  const cur = await gridOf(db, '表單清單'), H = (cur[0] || []).map(norm), G = (op.grid[0] || []).map(norm), is = r => String((r || [])[0]) === String(no);
-  const row = op.grid.find(is), at = cur.findIndex(is), txt = x => JSON.stringify(x == null ? '' : x);
-  if (!row || at < 1 || G.some(n => n && !H.includes(n))) return false;
-  const diff = cur.length !== op.grid.length || cur.some((r, i) => i && i !== at && G.some((n, j) => n && txt((op.grid[i] || [])[j]) !== txt(r[H.indexOf(n)])));
-  cur[at] = H.map((n, i) => (n && G.includes(n) ? row[G.indexOf(n)] : cur[at][i]));
+  const sent = op.grid || [], is = r => String((r || [])[0]) === String(no);
+  const row = sent.find((r, i) => i && is(r));
+  if (!row) return false;
+  const cur = await gridOf(db, '表單清單'), at = cur.findIndex(is);
+  if (at < 1) { op.grid = cur; return true; }
+  const H = (cur[0] || []).map(norm), G = (sent[0] || []).map(norm), txt = x => JSON.stringify(x == null ? '' : x);
+  const cSch = H.indexOf('欄位設定'), emptySchema = cSch < 0 || !String(cur[at][cSch] == null ? '' : cur[at][cSch]).trim();
+  const byNo = new Map();
+  for (let i = 1; i < sent.length; i++) {
+    const k = String((sent[i] || [])[0] == null ? '' : sent[i][0]);
+    if (k && !byNo.has(k)) byNo.set(k, sent[i]);
+  }
+  for (let j = 0; j < G.length; j++) {
+    const n = G[j];
+    if (!n || H.includes(n)) continue;
+    for (let i = 1; i < cur.length; i++) while (cur[i].length < cur[0].length) cur[i].push('');
+    cur[0].push(sent[0][j]);
+    H.push(n);
+    for (let i = 1; i < cur.length; i++) {
+      const sr = byNo.get(String((cur[i] || [])[0] == null ? '' : cur[i][0]));
+      cur[i].push(sr && sr[j] != null ? sr[j] : '');
+    }
+  }
+  // Google 只有自動對應出欄位時才會寫這兩格；沒寫就不能拿它送回的舊值
+  const gSch = G.indexOf('欄位設定'), wrote = emptySchema && gSch >= 0 && !!String(row[gSch] == null ? '' : row[gSch]).trim();
+  const keep = fn === 'uploadTemplate'
+    ? new Set(['範本檔ID', '範本檔名', '範本類型'].concat(wrote ? ['欄位設定', '啟用填寫'] : []))
+    : null;
+  cur[at] = H.map((n, i) => {
+    const j = n ? G.indexOf(n) : -1;
+    if (j >= 0 && (!keep || keep.has(n))) return row[j] == null ? '' : row[j];
+    return cur[at][i] == null ? '' : cur[at][i];
+  });
+  const sameRow = (a, b) => {
+    const m = Math.max((a || []).length, (b || []).length);
+    for (let j = 0; j < m; j++) if (txt((a || [])[j]) !== txt((b || [])[j])) return false;
+    return true;
+  };
+  const diff = cur.length !== sent.length || cur.some((r, i) => !sameRow(r, sent[i]));
   op.grid = cur;
   return diff;
 }
@@ -436,10 +477,10 @@ async function onlyForm(db, ops, no) {
  * 所以填寫紀錄只收 Google 端會寫的「輸出檔」，而且只改輸出的那一筆（id）的那一格。
  * 回傳 true＝那一筆在輸出途中被存過：試算表上的「輸出檔」可能已被那次存檔的抄寫蓋成空白，要再抄一次。
  */
-export async function applyFromGas(db, ops, id) {
+export async function applyFromGas(db, ops, id, fn) {
   const again = { rec: [], grid: [] };
   if (await keepPerms(db, ops)) again.grid.push('設定');
-  if (await onlyForm(db, ops, id && typeof id === 'object' ? id.no : '')) again.grid.push('表單清單');
+  if (await onlyForm(db, ops, id && typeof id === 'object' ? id.no : '', fn)) again.grid.push('表單清單');
   await applyOps(db, ops.filter(op => op.sheet !== REC));
   for (const op of ops) {
     if (op.sheet !== REC) continue;

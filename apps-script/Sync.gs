@@ -171,11 +171,11 @@ function saveVer_(ids, ver) {
 }
 /** 日曆ID、資料夾ID、網址是 Google 端自己建立後填的，網站可能還不知道：送來的是空白時保留試算表上的，不然會再建一個新日曆。 */
 function keepOwn_(sh, grid) {
-  if (!sh.getLastRow() || !grid) return;
-  sh.getRange(1, 1, sh.getLastRow(), 2).getValues().forEach(function (r) {
+  if (!sh.getLastRow() || !grid || !grid.length) return;
+  sh.getRange(1, 1, sh.getLastRow(), 3).getValues().forEach(function (r) {
     if (!/(ID|^網址)$/.test(String(r[0])) || r[1] === '') return;
     var mine = grid.filter(function (g) { return String(g[0]) === String(r[0]); })[0];
-    if (!mine) grid.push([r[0], r[1]]);
+    if (!mine) grid.push([r[0], r[1], r[2] == null ? '' : r[2]]);
     else if (mine[1] === '' || mine[1] == null) mine[1] = r[1];
   });
 }
@@ -249,10 +249,11 @@ function onSheetEdit(e) {
 }
 /** 可安裝觸發：插入／刪除列、改工作表名稱等結構變動，整份重送。 */
 function onSheetChange(e) {
+  if (!(e && e.source && typeof e.source.getId === 'function')) return;
   bumpCache_();
   var c = workerConf_();
   if (!c.url) return;
-  var type = e && e.changeType;
+  var type = e.changeType;
   if (type === 'EDIT' || type === 'FORMAT') return;                 // 一般編輯由 onSheetEdit 處理
   // 只重送設定類的表；填寫紀錄以網站為主，不在這裡整份覆蓋（要重送請到系統設定按「重新同步」）
   pushOps_(SYNC_GRID.map(function (n) { return { t: 'grid', sheet: n, grid: gridOf_(n) }; }));

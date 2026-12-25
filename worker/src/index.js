@@ -3,7 +3,7 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, applyFromGas, keepPerms, mirrorOps, pendOf, STALE } from './shim.js';
+import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
@@ -161,8 +161,12 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     const id = String(args[0]), form = p => p.grid.includes('表單清單');
     await afterCommit(env, env.DB, NO_CHANGE(), [], { exportRecord: p => form(p) || p.rec.includes(id), exportMonth: p => form(p) || p.rec.length || p.del.length,
       connectWorker: () => true }[fn] || (p => p.grid.length));       // connectWorker 會用試算表整份蓋掉 D1：一筆都不能漏
+    const setBefore = fn === 'getSettings' ? JSON.stringify(await gridOf(env.DB, '設定')) : null;
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
-    if (x.ops && x.ops.length) book.again = await applyFromGas(env.DB, x.ops, args[0]);
+    if (x.ops && x.ops.length) {
+      if (setBefore != null && JSON.stringify(await gridOf(env.DB, '設定')) !== setBefore) x.ops = x.ops.filter(o => o.sheet !== '設定');
+      if (x.ops.length) book.again = await applyFromGas(env.DB, x.ops, args[0], fn);
+    }
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
 

@@ -107,7 +107,7 @@ function authorize_(tok, fn) {
 function gate_(spec) {
   if (spec.perm && ![].concat(spec.perm).some(can_)) throw new Error('forbidden');
 }
-/** 上面登記的每個函式，第一行都要呼叫這個。Apps Script 的網頁可以直接叫任何名稱結尾沒有 _ 的函式，不會經過 api()。 */
+/** 上面登記的每個函式，第一行都要呼叫這個，自己檢查登入和權限。 */
 function guard_(fn) {
   if (!SESSION_) throw new Error('need_login');
   gate_(apiTable_()[fn]);

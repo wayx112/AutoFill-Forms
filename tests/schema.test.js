@@ -470,3 +470,31 @@ test('Google Drive PDF 轉檔把章節橫幅與說明框包進表格列時，仍
   assert.deepStrictEqual(t7.cols.map(c => c.type), ['date', 'time', 'text', 'select', 'select', 'select', 'text']);
   assert.strictEqual(s.sections[6].fields[0].type, 'files');
 });
+
+test('uploadTemplate 轉檔途中若已有人建立欄位設定，不覆蓋既有設定且紀錄不寫自動對應', () => {
+  const { h, admin } = boot();
+  const list = h.api(admin, 'addFormItem', { item: 'T8', name: '併發範本測試', cycle: '發生時' });
+  const target = list.find(x => x.name === '併發範本測試');
+  const custom = { sections: [{ title: '手動建立', fields: [{ k: 'memo', label: '備註', type: 'text' }] }] };
+  const sh = h.sheets['表單清單'], col = n => sh.d[0].indexOf(n) + 1;
+  const row = sh.d.findIndex(r => String(r[0]) === String(target.no)) + 1;
+  const kids = [{ getType: () => 'PARAGRAPH', asText: () => ({ getText: () => '日期：____    填寫人：____' }) }];
+  h.ctx.DocumentApp = {
+    ElementType: { PARAGRAPH: 'PARAGRAPH', LIST_ITEM: 'LIST_ITEM', TABLE: 'TABLE' },
+    openById: () => {
+      // 模擬轉檔解析途中，另一位管理員已先寫入欄位設定
+      sh.set(row, col('欄位設定'), JSON.stringify(custom));
+      sh.set(row, col('啟用填寫'), '否');
+      return { getBody: () => ({ getNumChildren: () => kids.length, getChild: i => kids[i] }) };
+    }
+  };
+  const after = h.api(admin, 'uploadTemplate', { no: target.no, name: '併發範本.docx', type: '', b64: Buffer.from('docx').toString('base64') });
+  const got = after.find(x => x.no === target.no);
+  assert.strictEqual(got.tpl, 'DOC1');
+  assert.strictEqual(got.tplName, '併發範本.docx');
+  assert.deepStrictEqual(JSON.parse(sh.get(row, col('欄位設定'))), custom);
+  assert.strictEqual(sh.get(row, col('啟用填寫')), '否');
+  const log = h.api(admin, 'getLog', 20).find(r => r[3] === '上傳範本' && r[4] === '併發範本測試');
+  assert.ok(log);
+  assert.strictEqual(log[5], '併發範本.docx');
+});
