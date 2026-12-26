@@ -351,6 +351,62 @@ test('職務改名：表單與人員一起改；改成已存在的名稱就併�
   assert.throws(() => h.api(wang, 'renameDuty', { from: '護理師', to: '社工' }), /forbidden/);
 });
 
+test('新增職務：還沒有人、還沒有表單也會留著；改名、選人、移除都跟著動', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const get = (d, t) => d.duties.find(x => x.title === t);
+  const row = n => h.api(admin, 'listDuties').staff.find(a => a.name === n).row;
+  // 1) 只填名稱也可以，重新讀還在
+  assert.deepStrictEqual(get(h.api(admin, 'addDuty', { title: ' 志工隊長 ' }), '志工隊長'), { title: '志工隊長', resp: 0, respSys: 0, sup: 0, people: [] });
+  h.run('MEMO_ = {}');
+  assert.ok(get(h.api(admin, 'listDuties'), '志工隊長'));
+  // 2) 同時選人：不會動到那個人原本的職務
+  const had = h.api(admin, 'listDuties').staff.find(a => a.name === '李小華').titles;
+  const d2 = h.api(admin, 'addDuty', { title: '環保專員', rows: [row('李小華')] });
+  assert.deepStrictEqual(get(d2, '環保專員').people, [row('李小華')]);
+  assert.strictEqual(d2.staff.find(a => a.name === '李小華').titles, [had, '環保專員'].filter(Boolean).join('、'));
+  // 把人都拿掉，職務還在
+  assert.deepStrictEqual(get(h.api(admin, 'saveDuty', { title: '環保專員', rows: [] }), '環保專員').people, []);
+  // 3) 已經有的（表單上的、人員的、剛新增的）不能再加一次
+  ['防火管理人', '副主任', '志工隊長'].forEach(t => assert.throws(() => h.api(admin, 'addDuty', { title: t }), /dup_title/, t));
+  // 4) 名稱要和存進去的一樣，不能偷偷改掉
+  ['', '志工 隊長', '志工、隊長', '志工/隊長', '志工／隊長', '志工（日班）', '志工?', '長'.repeat(31)].forEach(t => assert.throws(() => h.api(admin, 'addDuty', { title: t }), /bad_title/, t));
+  assert.throws(() => h.api(admin, 'addDuty', { title: '司機', rows: 5 }), /bad_request/);
+  assert.ok(!get(h.api(admin, 'listDuties'), '司機'), '沒存成功就不能留下名稱');
+  assert.throws(() => h.api(wang, 'addDuty', { title: '司機' }), /forbidden/);
+  // 5) 改名、併入
+  const d5 = h.api(admin, 'renameDuty', { from: '志工隊長', to: '志工組長' });
+  assert.ok(get(d5, '志工組長') && !get(d5, '志工隊長'));
+  const d6 = h.api(admin, 'renameDuty', { from: '志工組長', to: '環保專員' });
+  assert.strictEqual(d6.duties.filter(x => /志工|環保/.test(x.title)).length, 1);
+  // 6) 表單設定選了它，就是一般的職務
+  const f = h.api(admin, 'listFormConfig').find(x => x.no === '65');
+  h.api(admin, 'saveFormConfig', { no: '65', rev: f.rev, resp: '環保專員' });
+  h.api(admin, 'saveDuty', { title: '環保專員', rows: [row('李小華')] });
+  assert.strictEqual(get(h.api(admin, 'listDuties'), '環保專員').resp, 1);
+  assert.ok(h.api(admin, 'listFormConfig').find(x => x.no === '65').assignees.includes('李小華'));
+  // 7) 還有表單在用就不能移除
+  assert.throws(() => h.api(admin, 'deleteDuty', { title: '環保專員' }), /duty_used/);
+});
+
+test('移除職務：沒有表單在用才可以，人員的職務一起拿掉', () => {
+  const h = setup();
+  const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;
+  const staff = n => h.api(admin, 'listStaffPage').list.find(a => a.name === n);
+  const had = ['李小華', '張大明'].map(n => staff(n).titles);
+  h.api(admin, 'saveAccount', Object.assign({}, staff('張大明'), { dept: '管理員', titles: [had[1], '司機'].filter(Boolean).join('、') }));   // 選人的名單看不到的人也要拿掉
+  h.api(admin, 'saveDuty', { title: '司機', rows: [staff('李小華').row] });
+  assert.throws(() => h.api(wang, 'deleteDuty', { title: '司機' }), /forbidden/);
+  const d = h.api(admin, 'deleteDuty', { title: '司機' });
+  assert.ok(!d.duties.some(x => x.title === '司機'));
+  assert.deepStrictEqual(['李小華', '張大明'].map(n => staff(n).titles), had);
+  h.api(admin, 'addDuty', { title: '司機' });
+  h.api(admin, 'deleteDuty', { title: '司機' });
+  assert.ok(!h.api(admin, 'listDuties').duties.some(x => x.title === '司機'));
+  assert.throws(() => h.api(admin, 'deleteDuty', { title: '司機' }), /no_duty/);
+  assert.throws(() => h.api(admin, 'deleteDuty', { title: '防火管理人' }), /duty_used/);
+});
+
 test('職務改人後，人員頁跟著變（即使有「（建議）」欄且「對應總表職稱」是空的）', () => {
   const h = setup();
   const sh = h.sheets['員工'];

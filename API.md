@@ -122,6 +122,8 @@
 | | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw`、`id` 或 `email` 改別人已經在用的帳號 | `staff.password` |
 | 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
 | | `saveDuty(title, rows[])`、`renameDuty(from, to)` | `duties.manage` |
+| | `addDuty(title, rows[])`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
+| | `deleteDuty(title)`：人員的職務一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
 | 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |

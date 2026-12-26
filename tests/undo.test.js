@@ -131,6 +131,27 @@ test('還原職務、職務改名', () => {
   assert.match(row('王小明').titles, /副主任/);
 });
 
+test('還原新增職務、移除職務', () => {
+  const { api, last, undo, cell } = setup();
+  const duty = t => api('admin', 'listDuties').duties.find(d => d.title === t);
+  const row = api('admin', 'listDuties').staff.find(s => s.name === '李小華').row;
+  api('admin', 'addDuty', { title: '志工隊長' });                               // 第一次新增：設定裡原本沒有這一項
+  undo(last('新增職務')[6]);
+  assert.ok(!duty('志工隊長'));
+  api('admin', 'addDuty', { title: '志工隊長', rows: [row] });
+  api('admin', 'deleteDuty', { title: '志工隊長' });
+  assert.ok(!duty('志工隊長'));
+  undo(last('移除職務')[6]);
+  assert.deepStrictEqual(duty('志工隊長').people, [row]);
+  undo(last('新增職務')[6]);
+  assert.ok(!duty('志工隊長'));
+  assert.strictEqual(cell('設定', '職務清單', '值'), '');
+  api('admin', 'addDuty', { title: '志工隊長' });
+  api('admin', 'renameDuty', { from: '志工隊長', to: '志工組長' });
+  undo(last('職務改名')[6]);
+  assert.ok(duty('志工隊長') && !duty('志工組長'));
+});
+
 test('還原人員：職位、停用都改得回來，密碼不存也不還原；新增的人改成不在職', () => {
   const { h, api, last, undo } = setup();
   const who = id => api('admin', 'listAccounts').find(a => a.id === id);
