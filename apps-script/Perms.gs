@@ -147,7 +147,8 @@ function getPerms() {
   guard_('getPerms');
   var g = grants_(), grant = {}, defaults = {}, count = {};
   staff_().forEach(function (a) { if (a.on && a.id) keysOf_(a).forEach(function (r) { count[r] = (count[r] || 0) + 1; }); });
-  var roles = Object.keys(g);
+  var roles = Object.keys(LV).concat(Object.keys(g).filter(function (k) { return !isRole_(k); })
+    .sort(function (a, b) { return dutyRank_(a.slice(DUTY_.length)) - dutyRank_(b.slice(DUTY_.length)); }));
   roles.forEach(function (r) {
     grant[r] = PERMS_.filter(function (p) { return g[r][p.key]; }).map(function (p) { return p.key; });
     defaults[r] = PERMS_.filter(function (p) { return byDefault_(r, p); }).map(function (p) { return p.key; });
