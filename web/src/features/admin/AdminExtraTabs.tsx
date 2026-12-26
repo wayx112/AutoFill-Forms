@@ -22,6 +22,16 @@ import { UndoAsk, UndoBtn } from '@/features/record/Undo'
 import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
+type DutyCol = 'title' | 'who' | 'resp' | 'sup'
+/** 可以排序的欄位：標題、第一次按是不是從大到小 */
+const DUTY_COLS: Record<DutyCol, [head: string, down: boolean]> = {
+  title: ['職務', false],
+  who: ['由誰負責', false],
+  resp: ['負責的表', true],
+  sup: ['督促的表', true],
+}
+const DUTY_SORT = 'rf_dutysort'
+
 export function AdminDutiesTab() {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
@@ -29,6 +39,15 @@ export function AdminDutiesTab() {
   const [editing, setEditing] = useState<DutyItem | 'new' | null>(null)
   /** 剛新增的職務：還沒有表單會排在最下面，先放到最上面才看得到 */
   const [fresh, setFresh] = useState('')
+  const [sort, setSort] = useState(() => {
+    const v = storage.get<{ col: DutyCol; down: boolean }>(DUTY_SORT)
+    return v && v.col in DUTY_COLS ? v : { col: 'resp' as DutyCol, down: true }
+  })
+  const sortBy = (col: DutyCol, down: boolean) => {
+    setSort({ col, down })
+    storage.set(DUTY_SORT, { col, down })
+    setFresh('')
+  }
 
   const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
@@ -44,8 +63,16 @@ export function AdminDutiesTab() {
   const found = pg.duties.filter(
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
+  const nameOf = (d: DutyItem) => staffMap.get(d.people[0])?.name || ''
+  const cmp: Record<DutyCol, (a: DutyItem, b: DutyItem) => number> = {
+    title: (a, b) => a.title.localeCompare(b.title, 'zh-Hant'),
+    who: (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'),
+    resp: (a, b) => a.resp - b.resp,
+    sup: (a, b) => a.sup - b.sup,
+  }
   const list = (onlyEmpty ? found.filter(alone) : [...found]).sort(
-    (a, b) => Number(b.title === fresh) - Number(a.title === fresh),
+    (a, b) =>
+      Number(b.title === fresh) - Number(a.title === fresh) || (sort.down ? -1 : 1) * cmp[sort.col](a, b),
   )
   /** 誰負責；手機只列前幾位 */
   const who = (d: DutyItem, short = false) => {
@@ -107,10 +134,21 @@ export function AdminDutiesTab() {
             <table className="dt">
               <thead>
                 <tr>
-                  <th>職務</th>
-                  <th>由誰負責</th>
-                  <th>負責的表</th>
-                  <th>督促的表</th>
+                  {(Object.keys(DUTY_COLS) as DutyCol[]).map((k) => {
+                    const on = sort.col === k
+                    const [head, down] = DUTY_COLS[k]
+                    return (
+                      <th key={k} aria-sort={!on ? 'none' : sort.down ? 'descending' : 'ascending'}>
+                        <button
+                          type="button"
+                          className={`sort ${(on ? sort.down : down) ? '' : 'up'}`}
+                          onClick={() => sortBy(k, on ? !sort.down : down)}
+                        >
+                          {head}
+                        </button>
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody>
