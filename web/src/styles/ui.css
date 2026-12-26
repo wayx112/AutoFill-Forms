@@ -438,6 +438,9 @@ div.item { background: none; padding: 0; }
 /* 選到的框跟著這一塊的圓角走，中間那幾格是直角 */
 .login .acct > div:first-child .in { border-radius: 19px 19px 0 0; }
 .login .acct > div:last-child .in { border-radius: 0 0 19px 19px; }
+/* 這一欄每一樣東西的左右邊緣都對齊，滑過和選取時也不凸出去：框畫在裡面 */
+.login .acct .in:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.login .btn:is(.go, .goog):focus-visible { outline: 2px solid currentcolor; outline-offset: -5px; }
 .login .acct .pw .in { padding-right: 5rem; }
 .login .acct .pw .btn { right: 6px; min-height: 2.75rem; padding: 0 12px; background: none; color: var(--mute); }
 .login .btn.go { min-height: 3.25rem; }
@@ -447,7 +450,10 @@ div.item { background: none; padding: 0; }
 /* 這兩個按鍵本來就夠高，可以點的範圍不用再往外加，才不會蓋到彼此 */
 .login .btn.big::after { inset: -2px; }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
-.login .alt { flex: none; min-height: 44px; margin: 10px 0 0 -12px; padding: 0 12px; background: none; font-weight: 600; }
+.login .btn.alt { flex: none; min-height: 44px; margin: 10px 0 0; padding: 0; background: none; font-weight: 600; text-underline-offset: .3em; transform-origin: left; }
+.login .btn.alt::after { inset: -2px -12px; }
+.login .btn.alt:focus-visible { outline: none; text-decoration: underline 2px; }
+@media (hover: hover) { .login .btn.alt:hover:not(:disabled) { background: none; text-decoration: underline 2px; } }
 .login .note { margin: 10px 0 0; text-wrap: balance; }
 .login .note.w-only { flex: 0 0 100%; margin-top: 0; }
 .login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; }

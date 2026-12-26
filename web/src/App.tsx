@@ -90,9 +90,10 @@ export default function App() {
   const boot = bootQuery.data
 
   useEffect(() => {
+    // 登出後要拿掉，不然登入畫面的按鍵會跟著變寬
+    document.body.classList.toggle('roomy', !!boot?.opts?.roomy)
     if (!boot) return
     saveFrame(boot)
-    document.body.classList.toggle('roomy', !!boot.opts?.roomy)
     if (boot.opts?.login) storage.set('rf_look', boot.opts.login)
     if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
   }, [boot])
