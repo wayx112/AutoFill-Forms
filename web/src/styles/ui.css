@@ -400,11 +400,20 @@ div.item { background: none; padding: 0; }
 .login .brand .logo { width: 200px; margin-bottom: 12px; }
 .login .brand .t1 { font-size: 1.75rem; line-height: 1.35; }
 .login form { display: grid; gap: 18px; }
-.login .lotus { display: none; }
 .login .in, .login .btn.big { min-height: max(3rem, 44px); }
 .login .btn.go { margin-top: 6px; }
 /* 這兩個按鍵本來就夠高，可以點的範圍不用再往外加，才不會蓋到彼此 */
 .login .btn.big::after { inset: -2px; }
+/* 玻璃的亮面和邊緣光，深色淺色各一組 */
+.login .lotus { --g1: .62; --g2: .1; --r1: 1; --r2: .5; --r3: .95; --e: .16; display: block; }
+[data-theme=dark] .login .lotus { --g1: .34; --g2: .05; --r1: .85; --r2: .18; --r3: .5; --e: 0; }
+.lotus stop[class] { stop-color: #fff; }
+.lotus .g1 { stop-opacity: var(--g1); }
+.lotus .g2 { stop-opacity: var(--g2); }
+.lotus .r1 { stop-opacity: var(--r1); }
+.lotus .r2 { stop-opacity: var(--r2); }
+.lotus .r3 { stop-opacity: var(--r3); }
+.lotus .edge { fill: none; stroke: var(--accent); stroke-width: 2.6; opacity: var(--e); }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
 .login .alt { justify-self: center; margin-top: -10px; background: none; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 5px; }
 .login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
@@ -420,6 +429,39 @@ div.item { background: none; padding: 0; }
   .login .brand .logo { width: 160px; margin-bottom: 6px; }
   .login .brand .t1 { font-size: 1.375rem; }
   .login form { gap: 14px; }
+}
+/* 手機：上面整片是玻璃蓮花，登入欄位像一張往上疊的紙，螢幕越高蓮花越大 */
+@media (max-width: 959.98px) {
+  html:has(.login) { overscroll-behavior: none; }
+  .login { display: block; padding: 0; }
+  .login .door, .login .door.first { grid-template-rows: 1fr auto; gap: 0; max-width: none; min-height: 100dvh; background: var(--soft); }
+  .login .brand { align-content: center; padding: calc(20px + env(safe-area-inset-top)) 24px 48px; }
+  .login .brand .lotus { width: clamp(150px, 31dvh, 300px); margin-bottom: 14px; }
+  .login .door:has(.say) .lotus { width: clamp(140px, 22dvh, 300px); }
+  .login .brand .logo { width: 176px; margin-bottom: 6px; }
+  .login .brand .t1 { font-size: 1.5rem; }
+  .login .box { margin-top: -28px; padding: 28px max(24px, (100% - 400px) / 2) max(20px, env(safe-area-inset-bottom) + 12px); background: var(--bg); border-radius: 28px 28px 0 0; }
+  .login .note { margin-top: 4px; }
+  /* 第一次登入的欄位多：蓮花縮小放到標誌左邊，把位置讓給欄位 */
+  .login .first .brand { grid-template-columns: auto auto; justify-content: center; justify-items: start; column-gap: 16px; padding-block: calc(16px + env(safe-area-inset-top)) 44px; text-align: left; }
+  .login .first .brand .lotus { grid-row: 1 / 3; width: 116px; margin: 0; }
+  .login .first .brand .logo { align-self: end; width: 150px; margin-bottom: 2px; }
+  .login .first .brand .t1 { font-size: 1.25rem; }
+}
+/* 瀏覽器的上下列佔掉一些高度時，登入到最下面的說明還是一眼看完 */
+@media (max-width: 959.98px) and (max-height: 760px) {
+  .login .door:not(.first) .brand { padding-block: calc(14px + env(safe-area-inset-top)) 40px; }
+  .login .door:not(.first) .lotus { width: 23dvh; margin-bottom: 8px; }
+  .login .door:not(.first) .logo { width: 156px; margin-bottom: 2px; }
+  .login .door:not(.first) .t1 { font-size: 1.375rem; }
+  .login .brand .sub { display: none; }
+  .login .box { padding-top: 24px; }
+}
+@media (max-width: 959.98px) and (max-height: 600px) {
+  .login .door:not(.first) .brand { grid-template-columns: auto auto; justify-content: center; justify-items: start; column-gap: 16px; padding-block: calc(16px + env(safe-area-inset-top)) 44px; text-align: left; }
+  .login .door:not(.first) .brand .lotus { grid-row: 1 / 3; width: 116px; margin: 0; }
+  .login .door:not(.first) .brand .logo { align-self: end; width: 150px; margin-bottom: 2px; }
+  .login .door:not(.first) .brand .t1 { font-size: 1.25rem; }
 }
 .pw { position: relative; }
 .pw .in { padding-right: 5.25rem; }
@@ -575,16 +617,7 @@ div.item { background: none; padding: 0; }
   .login .door .brand .t1 { font-size: 1.75rem; }
   .login .door .brand .sub { display: block; }
   .login .box { align-self: center; padding: 36px 40px 28px; }
-  /* 玻璃的亮面和邊緣光，深色淺色各一組 */
-  .login .lotus { --g1: .62; --g2: .1; --r1: 1; --r2: .5; --r3: .95; --e: .16; display: block; width: min(330px, 40dvh); margin-bottom: 20px; }
-  [data-theme=dark] .login .lotus { --g1: .34; --g2: .05; --r1: .85; --r2: .18; --r3: .5; --e: 0; }
-  .lotus stop[class] { stop-color: #fff; }
-  .lotus .g1 { stop-opacity: var(--g1); }
-  .lotus .g2 { stop-opacity: var(--g2); }
-  .lotus .r1 { stop-opacity: var(--r1); }
-  .lotus .r2 { stop-opacity: var(--r2); }
-  .lotus .r3 { stop-opacity: var(--r3); }
-  .lotus .edge { fill: none; stroke: var(--accent); stroke-width: 2.6; opacity: var(--e); }
+  .login .lotus { width: min(330px, 40dvh); margin-bottom: 20px; }
 }
 @media (min-width: 1180px) {
   .act.m, .fillbar .m { display: none; }

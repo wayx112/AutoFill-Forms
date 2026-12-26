@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { formatError, rpcFirstLogin, rpcLogin, storage } from '@/api/client'
 import type { SessionInfo } from '@/api/types'
 import { PwInput } from '@/components/layout/Shell'
@@ -12,7 +12,20 @@ interface LoginViewProps {
   onSuccess: (sess: SessionInfo) => void
 }
 
+/** 手機：狀態列的顏色跟著上面那一片蓮花的底，離開登入畫面再換回來 */
+function useTopColor() {
+  useLayoutEffect(() => {
+    if (!window.matchMedia('(max-width: 959.98px)').matches) return
+    const tags = [...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')]
+    const was = tags.map((t) => t.content)
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--soft').trim()
+    tags.forEach((t) => (t.content = color))
+    return () => tags.forEach((t, i) => (t.content = was[i]))
+  }, [])
+}
+
 export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
+  useTopColor()
   const [first, setFirst] = useState(false)
   const [id, setId] = useState(() => storage.get<string>('rf_lastid') || '')
   const [pw, setPw] = useState('')
