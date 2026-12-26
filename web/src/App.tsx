@@ -13,6 +13,7 @@ import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/R
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
+import { swapPage } from '@/lib/motion'
 import { isMain, useRoute, useWide } from '@/lib/useRoute'
 
 const NAV_OF: Record<string, NavName> = {
@@ -96,12 +97,14 @@ export default function App() {
       <>
         <LoginView
           kicked={!!kicked}
-          onSuccess={(s) => {
-            qc.clear()
-            if (kicked && kicked.id === s.id) replace(kicked.route)
-            setKicked(null)
-            setSessionState(s)
-          }}
+          onSuccess={(s) =>
+            swapPage('login', () => {
+              qc.clear()
+              if (kicked && kicked.id === s.id) replace(kicked.route)
+              setKicked(null)
+              setSessionState(s)
+            })
+          }
         />
         <Toaster />
       </>

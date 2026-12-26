@@ -319,6 +319,7 @@ export function PwInput({
           className="in"
           type={show ? 'text' : 'password'}
           autoComplete={auto}
+          placeholder=" "
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
