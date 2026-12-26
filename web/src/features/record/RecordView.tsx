@@ -13,10 +13,11 @@ import {
 } from '@/api/flow'
 import type { BootData, ExportFileItem, OpenRecordData } from '@/api/types'
 import { ModalShell } from '@/components/ui/Sheet'
-import { Ask, Empty, Err, Fail, Ic, jumpTo, Loading, Meter, St, useFocusPage } from '@/components/ui/kit'
+import { Ask, Empty, Err, Fail, Ic, jumpTo, Loading, Meter, showAt, St, useFocusPage } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { names, nowHM, periodText, stampText } from '@/lib/format'
-import { merge } from '@/lib/merge'
+import { merge, same } from '@/lib/merge'
+import { Steps, typing } from '@/lib/steps'
 import { badItems, checkItems, cleanForSubmit, isFieldShown, type RecordData } from '@/schemas/formSchema'
 import { DynamicFormRenderer, type UploadedFile } from './DynamicFormRenderer'
 import {
@@ -99,6 +100,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   latest.current = data
   /** 目前這份內容打開（或上次存好）時的樣子 */
   const opened = useRef<RecordData>({})
+  const [moves] = useState(() => new Steps<RecordData>())
 
   const { data: fetched, error, refetch } = useQuery({
     queryKey: ['openRecord', JSON.stringify(target)],
@@ -127,6 +129,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     setRec(fetched)
     setData(next)
     opened.current = next
+    moves.clear()
     setDirty(false)
     setTried(false)
     setEditing(false)
@@ -243,15 +246,36 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
 
   /* ---------- 填寫 ---------- */
   function change(next: RecordData) {
+    if (moves.more) toast.hide() // 又改了新的，就不能「重做」了
+    moves.add(latest.current, next, typing())
+    put(next)
+  }
+  function put(next: RecordData) {
     setData(next)
     latest.current = next
-    setDirty(true)
+    setDirty(!same(next, opened.current))
     if (timer.current) window.clearTimeout(timer.current)
     const key = keyOf(rec!)
     timer.current = window.setTimeout(() => {
       storage.set(key, { data: next, at: Date.now(), base: opened.current })
       setSaved(`已暫存在這台裝置 ${nowHM()}`)
     }, 500)
+  }
+
+  /** 上一步（again＝退錯了，再做一次）：只動這一步改過的格子，並帶到那個位置 */
+  function step(again = false) {
+    const cur = latest.current
+    const next = again ? moves.again(cur) : moves.back(cur)
+    if (!next) return
+    put(next)
+    const list = diffData(schema, cur, next)
+    const what = list[0]?.label || ''
+    toast.success(
+      `${again ? '已重做' : '已回到上一步'}${what && `：${what.length > 20 ? `${what.slice(0, 20)}…` : what}`}${list.length > 1 ? `等 ${list.length} 處` : ''}`,
+      moves.more ? { label: '重做', run: () => step(true) } : undefined,
+    )
+    const pos = list.find((d) => d.pos)?.pos
+    if (pos) requestAnimationFrame(() => showAt(pos))
   }
 
   async function upload(k: string, list: FileList) {
@@ -402,6 +426,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
           toast.success('草稿已存，換一台裝置也能繼續填')
           return
         }
+        moves.clear()
         setEditing(false)
         setTried(false)
         toast.success(
@@ -436,6 +461,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     storage.set(keyOf(rec!), null)
     setData(rec!.data)
     opened.current = rec!.data
+    moves.clear()
     setDirty(false)
     setTried(false)
     setEditing(false)
@@ -532,6 +558,12 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       : '處理過程'
   const sendWord = back ? '重新送審' : openStatus ? '送審' : '更新並送審'
 
+  const stepBtn = (
+    <button type="button" className="btn step" disabled={busy || !moves.size} onClick={() => step()}>
+      <Ic n="undo" />
+      上一步
+    </button>
+  )
   const fillActs = coedit ? (
     <button type="button" className="btn go" disabled={busy || !dirty} onClick={() => setDialog('coedit')}>
       儲存修改
@@ -825,7 +857,10 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
                 )
               })}
             </ol>
-            <div className="acts">{fillActs}</div>
+            <div className="acts">
+              {stepBtn}
+              {fillActs}
+            </div>
           </aside>
         </div>
       ) : (
@@ -835,7 +870,10 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       {filling && (
         <div className={`act ${embedded ? '' : 'm'}`}>
           <div className="grow">{progress}</div>
-          {fillActs}
+          <div className="acts">
+            {stepBtn}
+            {fillActs}
+          </div>
         </div>
       )}
       {marking && (

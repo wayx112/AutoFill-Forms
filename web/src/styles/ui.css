@@ -302,6 +302,11 @@ div.item { background: none; padding: 0; }
 .act { position: fixed; inset: auto 0 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--bar); backdrop-filter: var(--blur); font-size: 1.125rem; line-height: 1.6; }
 .act .btn { padding-inline: .875rem; }
 .act .grow { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* 按鍵多：一排放不下（小手機、大字）時，進度自己一行 */
+.act:has(> .acts) { flex-wrap: wrap; row-gap: 8px; }
+.act:has(> .acts) .grow { flex: 1 1 5rem; }
+.act > .acts { flex: 1 0 auto; flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; }
+@media (max-width: 439px) { .act .step .u-svg { display: none; } }
 .meter { display: block; height: 5px; margin-top: 5px; max-width: 9rem; border-radius: 9px; background: var(--soft); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
 .meter.full { max-width: none; height: 8px; }
@@ -589,6 +594,7 @@ div.item { background: none; padding: 0; }
   .panel li .note { white-space: nowrap; }
   .panel .meter { max-width: none; height: 6px; }
   .panel .acts .btn { flex: 1; }
+  .panel .acts .step { flex-basis: 100%; }
   .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
   .split > .rows { position: sticky; top: 32px; max-height: calc(100dvh - 64px); overflow: auto; }
   .split .detail { padding: 24px; min-width: 0; }

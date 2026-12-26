@@ -398,6 +398,40 @@ function undone_(list) {
   return off;
 }
 
+// ---------- Google 端的程式比較舊時 ----------
+var FILL_ACT = { saveSettings: '設定', uploadTemplate: '上傳範本', saveFormConfig: '表單設定' };
+/**
+ * 系統設定和範本由 Google 端執行，那邊的程式要按「一鍵更新」才會換新；還沒換的不會帶回還原資料。
+ * Cloudflare 比對前後的內容自己補上。was、now＝{工作表: 整張表}；ops＝Google 送回的操作紀錄。
+ */
+function fillUndo_(fn, o, was, now, ops) {
+  var log = ((ops[0] || {}).rows || []).filter(function (r) { return r[3] === FILL_ACT[fn]; })[0];
+  if (!log || log[6] || !o) return ops;
+  var items = [], lines = [];
+  var row = function (grid, id) {
+    var out = {}, hit = (grid || []).filter(function (r, i) { return i && cellText_(r[0]) === String(id); })[0];
+    if (hit) grid[0].forEach(function (h, i) { h = String(h).replace(/\s+/g, ''); if (h && !(h in out)) out[h] = hit[i] == null ? '' : hit[i]; });
+    return out;
+  };
+  var add = function (sheet, id, only) {
+    var a = row(was[sheet], id), b = row(now[sheet], id), c = cellDiff_(a, b, only);
+    if (!Object.keys(c).length) return;
+    items.push(itemOf_(sheet, 0, b, c));
+    Object.keys(c).forEach(function (h) { lines = lines.concat(cellLines_(sheet, sheet === SETTINGS_SHEET ? id : h, c[h][0], b[h], c, firstLine_(cellText_(b['表單名稱'])))); });
+  };
+  // 只看這次送出的項目：等 Google 回應的幾秒裡，別人改的不能算進來
+  if (fn === 'saveSettings') SETTING_EDITABLE.forEach(function (k) { if (o[k] != null) add(SETTINGS_SHEET, k, ['值']); });
+  else add(FORMS_SHEET, o.no, fn === 'uploadTemplate' ? ['範本檔ID', '範本檔名', '範本類型', '欄位設定', '啟用填寫'] : null);
+  if (fn === 'saveFormConfig') add(ASSIGN_SHEET, o.no, ['填寫人', '審核人']);
+  if (fn !== 'uploadTemplate') log[5] = lines.join('；').slice(0, 2000) || '沒有改到東西';
+  var undo = cellsUndo_(fn === 'saveSettings' ? 'settings.manage' : 'forms.manage', items);
+  if (!undo) return ops;
+  CAPTURE_ = { append: [] };
+  try { log[6] = putUndo_(log[3], log[4], undo, function (v, n) { return String(v || '').slice(0, n); }); log[7] = ''; }
+  finally { var got = CAPTURE_.append; CAPTURE_ = null; }
+  return ops.concat(got.map(function (x) { return { t: 'append', sheet: x.sheet, rows: [[x.row[0], log[0], log[1], log[2]].concat(x.row.slice(4))] }; }));
+}
+
 // ---------- 表單項次 ----------
 /** 刪除一張表單（和它的指派）。能不能刪由呼叫的人先檢查。 */
 function dropForm_(f) {

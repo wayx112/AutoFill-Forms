@@ -165,10 +165,20 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     await afterCommit(env, env.DB, NO_CHANGE(), [], { exportRecord: p => form(p) || p.rec.includes(id), exportMonth: p => form(p) || p.rec.length || p.del.length,
       connectWorker: () => true }[fn] || (p => p.grid.length));       // connectWorker 會用試算表整份蓋掉 D1：一筆都不能漏
     const setBefore = fn === 'getSettings' ? JSON.stringify(await gridOf(env.DB, '設定')) : null;
+    const grids = async () => Object.fromEntries(await Promise.all(['設定', '表單清單', '指派'].map(async n => [n, await gridOf(env.DB, n)])));
+    const was = fn === 'saveSettings' || fn === 'uploadTemplate' || fn === 'saveFormConfig' ? await grids() : null;
     const x = await callGas(env, { fn: '_call', user: s.id, name: fn, args });
     if (x.ops && x.ops.length) {
+      // 操作紀錄等別的都寫好再寫：Google 端是舊版時，要比對前後才補得出還原資料
+      const isLog = o => !!was && o.t === 'append' && o.sheet === '修改紀錄';
+      let log = x.ops.filter(isLog);
+      x.ops = x.ops.filter(o => !isLog(o));
       if (setBefore != null && JSON.stringify(await gridOf(env.DB, '設定')) !== setBefore) x.ops = x.ops.filter(o => o.sheet !== '設定');
       if (x.ops.length) book.again = await applyFromGas(env.DB, x.ops, args[0], fn);
+      if (log.length) {
+        try { log = gas.fillUndo(fn, args[0], was, await grids(), log); } catch (e) { console.log('undo failed', errMsg(e)); }
+        await applyOps(env.DB, log);
+      }
     }
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));

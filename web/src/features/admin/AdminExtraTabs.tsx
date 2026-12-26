@@ -854,6 +854,9 @@ export function AdminLogTab() {
                           />
                         )}
                       </div>
+                      {!x.raw[6] && x.detail !== '沒有改到東西' && (
+                        <p className="at">這一筆沒有留下修改前的內容，不能還原。</p>
+                      )}
                     </div>
                   )}
                 </li>
