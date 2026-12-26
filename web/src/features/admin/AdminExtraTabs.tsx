@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Clock,
@@ -18,7 +18,7 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
-import { names, periodText, stampText } from '@/lib/format'
+import { dayText, names, periodText, stampText, weekdayText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
 export function AdminDutiesTab() {
@@ -785,15 +785,12 @@ export function AdminLogTab() {
 
   const acts = [...new Set(logs.map((r) => r[3]).filter(Boolean))]
   const kw = q.trim().toLowerCase()
-  const rows = logs.filter(
-    (r) => (!act || r[3] === act) && (!kw || r.join(' ').toLowerCase().includes(kw)),
-  )
-
-  const lines = rows.map((r, i) => {
-    const [target, period] = logTarget(r[4])
-    return { i, at: stampText(r[0]), who: r[2] || r[1], act: r[3], target, period, detail: humanLogDetail(r[5] || '') }
-  })
-  const toggle = (i: number) => setExpanded(expanded === i ? null : i)
+  const lines = logs
+    .map((r, i) => {
+      const [target, period] = logTarget(r[4])
+      return { i, raw: r, day: String(r[0]).slice(0, 10), time: String(r[0]).slice(11, 16), who: r[2] || r[1], target, period, detail: humanLogDetail(r[5] || '') }
+    })
+    .filter(({ raw: r }) => (!act || r[3] === act) && (!kw || r.join(' ').toLowerCase().includes(kw)))
 
   return (
     <div>
@@ -811,72 +808,51 @@ export function AdminLogTab() {
       {!lines.length ? (
         <Empty title={kw ? `找不到「${q.trim()}」` : '沒有這類紀錄'}>換個關鍵字，或看所有動作。</Empty>
       ) : (
-        <>
-          <ul className="rows card narrow">
-            {lines.map((x) => (
-              <Row
-                key={x.i}
-                title={
-                  <>
-                    {x.who}
-                    <span className="job">{x.act}</span>
-                  </>
-                }
-                info={
-                  <>
-                    {x.target && <span>{x.target}</span>}
-                    {x.period && <span>{x.period}</span>}
-                  </>
-                }
-              >
-                <span className="when">{x.at}</span>
-                {x.detail && <LogDetail text={x.detail} open={expanded === x.i} onToggle={() => toggle(x.i)} />}
-              </Row>
-            ))}
-          </ul>
-          <div className="card">
-            <table className="dt">
-              <thead>
-                <tr>
-                  <th>時間</th>
-                  <th>人員</th>
-                  <th>動作</th>
-                  <th>內容</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((x) => (
-                  <tr key={x.i} className="still">
-                    <td className="q nw tabular-nums">{x.at}</td>
-                    <td className="nw">
-                      <b>{x.who}</b>
-                    </td>
-                    <td className="nw">{x.act}</td>
-                    <td>
+        <ul className="rows card log">
+          <li className="log-h" aria-hidden="true">
+            <span>時間</span>
+            <span>人員</span>
+            <span className="doing">動作</span>
+            <span>內容</span>
+          </li>
+          {lines.map((x, n) => {
+            const open = expanded === x.i
+            return (
+              <Fragment key={x.i}>
+                {x.day !== lines[n - 1]?.day && (
+                  <li className="log-day">
+                    {dayText(x.day)}，{weekdayText(x.day)}
+                  </li>
+                )}
+                <li>
+                  <button type="button" className="log-r" aria-expanded={open} onClick={() => setExpanded(open ? null : x.i)}>
+                    <span className="at">
+                      <span className="d">{dayText(x.day)} </span>
+                      {x.time}
+                    </span>
+                    <b>{x.who}</b>
+                    <span className="doing">{x.raw[3]}</span>
+                    <span className="what">
+                      {/* 手機把動作接在內容前面，不另外佔一欄 */}
+                      <span className="doing-in">{x.raw[3]}　</span>
                       {x.target}
-                      {x.period && <span className="text-[var(--mute)]">{`　${x.period}`}</span>}
-                      {x.detail && <LogDetail text={x.detail} open={expanded === x.i} onToggle={() => toggle(x.i)} />}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-/** 改了什麼：先看兩行，太長的可以展開 */
-function LogDetail({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
-  return (
-    <div className="logd">
-      <p className={open ? '' : 'line-clamp-2'}>{text}</p>
-      {text.length > 60 && (
-        <button type="button" className="btn quiet" aria-expanded={open} onClick={onToggle}>
-          {open ? '收起來' : '看全部'}
-        </button>
+                      {x.period && '　'}
+                      {x.period && <span className="whitespace-nowrap">{x.period}</span>}
+                      {x.detail && !open && <span className="more">{x.target && '　'}{x.detail}</span>}
+                    </span>
+                  </button>
+                  {/* 點開後的區塊：完整的說明，之後的按鍵也放這裡 */}
+                  {open && (
+                    <div className="log-x">
+                      {x.detail && <p>{x.detail}</p>}
+                      <p className="at">{stampText(x.raw[0], true)}</p>
+                    </div>
+                  )}
+                </li>
+              </Fragment>
+            )
+          })}
+        </ul>
       )}
     </div>
   )

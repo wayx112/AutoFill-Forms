@@ -16,11 +16,12 @@ export function fullDay(v: string): string {
   return m ? `${m[1]} 年 ${Number(m[2])} 月 ${Number(m[3])} 日` : v
 }
 
-/** 2026-12-22 09:15:03 → 12 月 22 日 09:15 */
-export function stampText(v?: string): string {
+/** 2026-12-22 09:15:03 → 12 月 22 日 09:15（full 連年份和秒都寫） */
+export function stampText(v?: string, full = false): string {
   const s = String(v || '')
-  const t = /[ T](\d\d:\d\d)/.exec(s)
-  return `${dayText(s)}${t ? ` ${t[1]}` : ''}`
+  const t = /[ T](\d\d:\d\d)(:\d\d)?/.exec(s)
+  const time = t ? ` ${t[1]}${(full && t[2]) || ''}` : ''
+  return `${full ? fullDay(s.slice(0, 10)) : dayText(s)}${time}`
 }
 
 export function weekdayText(v: string): string {
