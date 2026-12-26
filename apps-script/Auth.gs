@@ -354,7 +354,9 @@ function saveAccount(o) {
     checkNewRoles_(next, cur ? cur.roles : []);
     if (cur && cur.on && cur.roles.indexOf(TOP_ROLE) >= 0 && (o.on === false || !id || next.indexOf(TOP_ROLE) < 0) &&
         !list.some(function (a) { return a.row !== row && a.on && a.id && a.roles.indexOf(TOP_ROLE) >= 0; })) throw new Error('last_admin');
-    if (!row) row = newRow_(t.sh);
+    var made = !row;
+    if (made) row = newRow_(t.sh);
+    var before = rowNow_(t, row);
     var put = function (c, v) { if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue(v); };
     put('姓名', name);
     if (o.title != null) put('職稱', String(o.title).trim().slice(0, 30));
@@ -375,7 +377,10 @@ function saveAccount(o) {
       clearFirstCode_(t, row);
     }
     MEMO_.staff = null;
-    log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (given.join('、') || '（依建議）') + (pw ? '，重設密碼' : ''));
+    // 新增的人還原時不刪，只改成不在職
+    var after = rowNow_(t, row), d = { s: STAFF_SHEET, id: id, name: name, row: row, pw: !!pw, made: made, c: made ? {} : cellDiff_(before, after, STAFF_UNDO) };
+    if (made && o.on !== false) d.c['在職'] = ['否', cellSum_(after['在職'])];
+    log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (given.join('、') || '（依建議）') + (pw ? '，重設密碼' : ''), Object.keys(d.c).length ? { type: 'staff', data: d } : null);
     return listAccounts();
   });
 }
@@ -419,18 +424,20 @@ function saveDuty(o) {
     var t = staffTable_();
     var tc = dutyColOf_(t);
     if (!tc) { MEMO_['tbl_' + STAFF_SHEET] = null; t = table_(STAFF_SHEET, STAFF_COLS.concat(['對應總表職稱'])); tc = t.col['對應總表職稱']; }
-    var names = [];
+    var names = [], items = [];
     staff_().forEach(function (a) {
       if (hiddenAcct_(a)) return;                                 // 畫面上看不到的人不動
       var has = a.titles.indexOf(title) >= 0, on = want.indexOf(a.row) >= 0 && a.on;
       if (has === on) { if (on) names.push(a.name); return; }
       var list = on ? a.titles.concat([title]) : a.titles.filter(function (x) { return x !== title; });
+      var seen = watch_(t, a.row);
       t.sh.getRange(a.row, tc).setNumberFormat('@').setValue(list.join('、'));
+      items = items.concat(seen().items);
       if (on) names.push(a.name);
     });
     MEMO_.staff = null;
     Object.keys(MEMO_).forEach(function (k) { if (/^(as|rv)_/.test(k)) MEMO_[k] = null; });
-    log_('職務', title, '負責人：' + (names.join('、') || '（無）'));
+    log_('職務', title, '負責人：' + (names.join('、') || '（無）'), cellsUndo_('duties.manage', items));
     return listDuties();
   });
 }
@@ -455,7 +462,7 @@ function renameDuty(o) {
     return hit ? out.join('、') : null;
   };
   return withLock_(function () {
-    var nForms = 0, nStaff = 0;
+    var nForms = 0, nStaff = 0, items = [];
     MEMO_.staff = null;
     var ft = table_(FORMS_SHEET, ['序號', '負責單位', '督促協助單位']);
     rows_(ft).forEach(function (r) {
@@ -463,7 +470,9 @@ function renameDuty(o) {
       ['負責單位', '督促協助單位'].forEach(function (c) {
         var v = swap(r[c]);
         if (v == null) return;
+        var seen = watch_(ft, r._row);
         ft.sh.getRange(r._row, ft.col[c]).setNumberFormat('@').setValue(v);
+        items = items.concat(seen().items);
         nForms++;
       });
     });
@@ -474,11 +483,13 @@ function renameDuty(o) {
       if (a.titles.indexOf(from) < 0) return;
       var list = [];
       a.titles.forEach(function (x) { x = x === from ? to : x; if (list.indexOf(x) < 0) list.push(x); });
+      var seen = watch_(t, a.row);
       t.sh.getRange(a.row, tc).setNumberFormat('@').setValue(list.join('、'));
+      items = items.concat(seen().items);
       nStaff++;
     });
     MEMO_ = {};
-    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位');
+    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位', cellsUndo_('duties.manage', items));
     return listDuties();
   });
 }

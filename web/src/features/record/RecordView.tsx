@@ -34,6 +34,7 @@ import {
 } from './flow'
 import { keepTyped } from './keepTyped'
 import { DiffList, NoteAsk, RecordFlow } from './RecordFlow'
+import { ChangesAsk } from './Undo'
 
 export interface RecordQueryTarget {
   id?: string
@@ -57,7 +58,7 @@ interface RecordViewProps {
   onHold?: (hold: boolean) => void
 }
 
-type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | 'clash' | null
+type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | 'clash' | 'changes' | null
 interface Kept {
   data: RecordData
   at: number
@@ -321,8 +322,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
     toast.error(formatError(e))
   }
 
-  /** 重新讀取。填到一半的先留著，看過最新的內容再決定要不要放回來 */
-  async function reload() {
+  /** 重新讀取。填到一半的先留著，看過最新的內容再決定要不要放回來。undone＝剛剛還原了一次修改 */
+  async function reload(undone = false) {
     // 整份被刪掉了：照同一期重新開一份，原本存過的也要一起放回來
     const gone = clash?.code === 'no_rec'
     const kept =
@@ -341,6 +342,12 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       setDialog(null)
       refreshLists()
     } catch (e) {
+      // 還原的是「開新的一份」，整份就沒有了
+      if (undone && errorCode(e) === 'no_rec') {
+        storage.set(old, null)
+        refreshLists()
+        return embedded ? onReviewed?.() : onBack(listHash)
+      }
       toast.error(formatError(e))
     } finally {
       setBusy(false)
@@ -740,6 +747,14 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
             {status === '核可' && !r.reviewer && '　免審核'}
           </>
         )}
+        {boot.features?.undo && !!r.id && !editing && !marking && (
+          <>
+            <span className="gap"> </span>
+            <button type="button" className="btn sm" onClick={() => setDialog('changes')}>
+              修改紀錄
+            </button>
+          </>
+        )}
       </p>
       {embedded && <div className="acts">{tools}</div>}
     </div>
@@ -1008,9 +1023,21 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
           }
         >
           <p className="sub">
-            「{f.name}」{periodText(r.label)}。刪除後不能復原。
+            「{f.name}」{periodText(r.label)}。
+            {boot.features?.undo ? '刪除後要救回來，請系統管理員到「操作紀錄」還原。' : '刪除後不能復原。'}
           </p>
         </Ask>
+      )}
+
+      {dialog === 'changes' && r.id && (
+        <ChangesAsk
+          id={r.id}
+          onClose={() => setDialog(null)}
+          onUndone={() => {
+            setDialog(null)
+            void reload(true)
+          }}
+        />
       )}
 
       {dialog === 'export' && (

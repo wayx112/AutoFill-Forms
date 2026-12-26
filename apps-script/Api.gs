@@ -38,6 +38,7 @@ function apiTable_() { return {
   newRecord: { run: newRecord, p: ['no'], read: 1, perm: null },
   saveRecord: { run: saveRecord, perm: null },
   deleteRecord: { run: deleteRecord, p: ['id', 'rev'], perm: null },
+  recordChanges: { run: recordChanges, p: ['id'], read: 1, perm: null },
   uploadFile: { run: uploadFile, perm: null },
   exportRecord: { run: exportRecord, p: ['id', 'fmt'], perm: 'records.export' },
   exportMonth: { run: exportMonth, p: ['no', 'ym', 'fmt'], perm: 'records.export' },
@@ -70,6 +71,9 @@ function apiTable_() { return {
   parseTemplateSchema: { run: parseTemplateSchema, p: ['no'], perm: 'forms.manage' },
   // 管理 › 操作紀錄、系統設定
   getLog: { run: getLog, p: ['n'], read: 1, perm: 'logs.view' },
+  // 還原某一次修改：需要的權限和原本做那件事一樣，在 undoPlan_ 裡檢查
+  undoInfo: { run: undoInfo, p: ['id'], read: 1, perm: null },
+  undoChange: { run: undoChange, perm: null },
   getSettings: { run: getSettings, p: [], read: 1, perm: 'settings.manage' },
   saveSettings: { run: saveSettings, perm: 'settings.manage' },
   syncCalendar: { run: syncCalendar, p: [], perm: 'settings.manage' },
@@ -172,6 +176,14 @@ var ERRORS_ = {
   rule: '有內容不符規定：',
   need_comment: '請寫意見。',
   no_month: '這張表沒有月彙整。',
+  undo_old: '這次修改的內容沒有留下來（只保留 180 天），不能還原。',
+  undo_same: '現在的內容已經和這次修改之前一樣，不用還原。',
+  undo_gone: '這次改的項目已經不在了，不能還原。',
+  undo_rec_gone: '這份紀錄已經刪除了。請先從操作紀錄還原「刪除」那一筆。',
+  undo_newer: '這份之後又有人改過或審核過。請先還原比較新的那一筆。',
+  undo_period: '這一期已經有新的一份紀錄，不能再救回舊的。',
+  undo_taken: '這個序號的表單已經在清單裡，不用還原。',
+  undo_missing: '還原後必填欄位會變成空白，請先還原「送審」那一筆：',
   broken_rec: '這份紀錄的內容讀不出來，先不要退回，請通知系統管理員。',
   too_big: '檔案或內容太大（檔案上限 10 MB）。',
   bad_type: '只能上傳圖片或 PDF。',
@@ -234,7 +246,7 @@ function boot(withTodo) {
     // 主選單要不要顯示；細項看 perms
     can: { review: perms['review.do'] && !reviewOff_(), overview: perms['overview.view'], admin: admin },
     today: today_(),
-    features: { flow: true, perms: true, myRecords: true }      // 前端看這裡決定用新的還是舊的做法
+    features: { flow: true, perms: true, myRecords: true, undo: true }      // 前端看這裡決定用新的還是舊的做法
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
   forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });

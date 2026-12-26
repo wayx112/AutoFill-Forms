@@ -488,6 +488,7 @@ function openRecord(q) {
   guard_('openRecord');
   q = q || {};
   var r = q.id ? recOf_(q.id) : null;
+  if (q.id && !r && !q.no) throw new Error('no_rec');              // 連結還在，但那一份已經刪掉了
   var f = formOf_(r ? r.no : q.no);
   if (!canSee_(f)) throw new Error('forbidden');
   if (!f.schema) throw new Error('no_schema');
@@ -680,9 +681,10 @@ function saveRecord(o) {
     }
     if (back && !base) fields.base = JSON.stringify(dataOf_(r));             // 改版前退回的紀錄沒有留底
     if (submit && reviewOff_()) { fields.base = ''; fields['審核人'] = ''; fields['審核人帳號'] = ''; fields['審核時間'] = now; }
-    var id;
+    var id, undo = null;
     if (r) {
       id = r.id;
+      undo = recUndo_(f, r, rowNow_(recTable_(), r.row), fields, dataOf_(r), data);
       writeRec_(r.row, fields);
     } else {
       var t = recTable_();
@@ -690,9 +692,13 @@ function saveRecord(o) {
       var row = newRow_(t.sh);
       fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
       writeRec_(row, fields);
+      // 還原「存檔」＝刪掉這一份；直接送審的退回成草稿，內容留著
+      undo = submit ? { type: 'rec', rec: id, what: ST.draft + '→' + status, data: { id: id, no: f.no, was: {}, now: {}, cells: { '狀態': [ST.draft, status], '送審時間': ['', now] } } }
+        : { type: 'recNew', rec: id, what: '新的一份', data: { id: id, no: f.no, sum: dataSum_(data), st: status } };
+      if (submit && fields['審核時間']) undo.data.cells['審核時間'] = ['', now];
     }
     MEMO_.recs = null;
-    log_(isCoEdit ? '代修' : (submit ? '送審' : '存檔'), f.name + ' ' + label, isCoEdit ? (diffs.join('；') || '無欄位變更') : ('紀錄 ' + id));
+    log_(isCoEdit ? '代修' : (submit ? '送審' : '存檔'), f.name + ' ' + label, isCoEdit ? (diffs.join('；') || '無欄位變更') : ('紀錄 ' + id + ' ' + (undo ? undo.what.replace(/^[^，]*→[^，]*(，|$)/, '') : '內容沒有變')).trim(), undo);
     if (submit && !reviewOff_()) try { notifyReviewers_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
@@ -754,9 +760,10 @@ function reviewRecord(id, ok, comment, marks, rev) {
     fields['歷程'] = pushHistory_(r, entry);
     if (!ok) { fields.json = JSON.stringify(data); fields.base = fields.json; }   // json 一起寫：舊資料的列剛補上 _id
     else if (fields['狀態'] === ST.ok && baseOf_(r)) fields.base = '';
+    var undo = recUndo_(f, r, rowNow_(recTable_(), r.row), fields);
     writeRec_(r.row, fields);
     MEMO_.recs = null;
-    log_(act, f.name + ' ' + r.label, note);
+    log_(act, f.name + ' ' + r.label, note, undo);
     if (!ok) try { notifyReturned_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
   });
@@ -769,9 +776,7 @@ function deleteRecord(id, rev) {
     if (!r) throw new Error('no_rec');
     if (!canDelete_(r)) throw new Error('forbidden');
     checkRecRev_(rev, r);
-    recTable_().sh.deleteRow(r.row);
-    MEMO_.recs = null;
-    log_('刪除', r.name + ' ' + r.label, '紀錄 ' + id + '（' + r.status + '）');
+    log_('刪除', r.name + ' ' + r.label, '紀錄 ' + id + '（' + r.status + '）', dropRec_(r));
     return true;
   });
 }
@@ -858,6 +863,7 @@ function saveFormConfig(o) {
     var head = ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA);
     var f = formOf_(o.no), t = table_(FORMS_SHEET, head);
     checkRev_(o.rev, formRev_(f));
+    var seen = watch_(t, f.row), seenAs = null;
     if (o.name != null) {
       var nm0 = String(o.name).trim();
       if (!nm0) throw new Error('no_name');
@@ -893,9 +899,11 @@ function saveFormConfig(o) {
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
       var row = cur ? cur._row : newRow_(at.sh);
+      seenAs = watch_(at, row);
       at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, o.name ? String(o.name).trim() : f.name, String(o.fill || '').trim(), String(o.review || '').trim()]]);
     }
-    log_('表單設定', o.name ? String(o.name).trim() : f.name, JSON.stringify(o));
+    seen = seen(); seenAs = seenAs ? seenAs() : { items: [], lines: [] };
+    log_('表單設定', o.name ? String(o.name).trim() : f.name, seen.lines.concat(seenAs.lines).join('；') || '沒有改到東西', cellsUndo_('forms.manage', seen.items.concat(seenAs.items)));
     MEMO_ = {};
     return listFormConfig();
   });
@@ -927,7 +935,7 @@ function addFormItem(o) {
       var arow = newRow_(at.sh);
       at.sh.getRange(arow, 1, 1, 4).setNumberFormat('@').setValues([[no, name, fill, review]]);
     }
-    log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }));
+    log_('新增表單項次', name, JSON.stringify({ no: no, item: item, cycle: cycle }), { type: 'formAdd', data: { no: no } });
     MEMO_ = {};
     return listFormConfig();
   });
@@ -939,12 +947,7 @@ function deleteFormItem(o) {
   var f = formOf_(o.no);
   if (recRows_().some(function (r) { return r.no === f.no; })) throw new Error('has_records');
   return withLock_(function () {
-    var t = table_(FORMS_SHEET, FORM_EXTRA);
-    t.sh.deleteRow(f.row);
-    var a = assignRows_()[f.no];
-    if (a && a._row) table_(ASSIGN_SHEET, ASSIGN_HEAD).sh.deleteRow(a._row);
-    log_('刪除表單項次', f.name, JSON.stringify({ no: f.no }));
-    MEMO_ = {};
+    dropForm_(f);
     return listFormConfig();
   });
 }
@@ -1019,9 +1022,9 @@ function saveFieldRules(o) {
         touched++;
       });
     });
-    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    var t = table_(FORMS_SHEET, FORM_EXTRA), seen = watch_(t, f.row);
     t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(JSON.stringify(schema));
-    log_('填寫限制', f.name, touched + ' 個欄位');
+    log_('填寫限制', f.name, touched + ' 個欄位', cellsUndo_('forms.manage', seen().items));
     MEMO_ = {};
     return getFieldRules(o.no);
   });
@@ -1120,12 +1123,12 @@ function saveFormSchema(o) {
     var totalFields = validateSchema_(o.schema);
     var json = JSON.stringify(o.schema);
     if (json.length > CHUNK) throw new Error('bad_schema');
-    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    var t = table_(FORMS_SHEET, FORM_EXTRA), seen = watch_(t, f.row);
     t.sh.getRange(f.row, t.col['欄位設定']).setNumberFormat('@').setValue(json);
     if (o.enableReady === true) {
       t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
     }
-    log_('欄位設定', f.name, o.schema.sections.length + ' 區段／' + totalFields + ' 欄位' + (o.enableReady === true ? '（開放填寫）' : ''));
+    log_('欄位設定', f.name, o.schema.sections.length + ' 區段／' + totalFields + ' 欄位' + (o.enableReady === true ? '（開放填寫）' : ''), cellsUndo_('forms.manage', seen().items));
     MEMO_ = {};
     return getFormSchema(o.no);
   });
@@ -1832,7 +1835,7 @@ function uploadTemplate(o) {
   return withLock_(function () {
     MEMO_ = {};
     f = formOf_(f.no);                                             // 轉檔要好幾秒：中間有人刪了別的表單，列號會變
-    var t = table_(FORMS_SHEET, FORM_EXTRA);
+    var t = table_(FORMS_SHEET, FORM_EXTRA), seen = watch_(t, f.row);
     setTpl_(t, f.row, id, name, typeOfMime_(mime));
     var wrote = !f.schema && parsed && parsedCount > 0;
     if (wrote) {
@@ -1840,7 +1843,7 @@ function uploadTemplate(o) {
       t.sh.getRange(f.row, t.col['啟用填寫']).setValue('');
     }
     if (typeof CAPTURE_ !== 'undefined' && CAPTURE_) CAPTURE_.grid[FORMS_SHEET] = 1;
-    log_('上傳範本', f.name, name + (wrote ? '（自動對應 ' + parsedCount + ' 欄位）' : ''));
+    log_('上傳範本', f.name, name + (wrote ? '（自動對應 ' + parsedCount + ' 欄位）' : ''), cellsUndo_('forms.manage', seen().items));
     MEMO_ = {};
     return listFormConfig();
   });

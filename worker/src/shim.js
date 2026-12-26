@@ -8,7 +8,11 @@ export const FULL = ['員工', '表單清單', '指派', '設定', '系統職位
 export const REC = '填寫紀錄';
 // 新的欄位只能加在後面：D1 的 big 照這個順序存
 export const BIG = ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
-export const APPEND = ['修改紀錄', '提醒紀錄', '日曆事件'];
+// 還原用的「修改前內容」（apps-script/Undo.gs）：只留在 D1，不抄到試算表。最後一欄（內容）放 big，k2＝紀錄ID
+export const UNDO = '還原資料';
+export const UNDO_HEAD = ['編號', '時間', '帳號', '姓名', '動作', '對象', '類型', '紀錄ID', '改了什麼', '還原自', '內容'];
+const undoSql = v => ({ v: JSON.stringify(v.slice(0, -1)), big: v[v.length - 1], k2: String(v[7] == null ? '' : v[7]) });
+export const APPEND = ['修改紀錄', '提醒紀錄', '日曆事件', UNDO];
 const enc = v => (v instanceof Date ? { $d: v.getTime() } : v === undefined ? '' : v);
 const dec = v => (v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v == null ? '' : v);
 const norm = h => String(h).replace(/\s+/g, '');
@@ -121,13 +125,17 @@ export class Sheet {
   exists() { return this.rows.length > 0; }
 }
 
+/** 清掉太舊的還原資料。 */
+export const pruneUndo = (db, before) => db.prepare("DELETE FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[1]') < ?").bind(UNDO, before).run();
+
 export const pendOf = ch => JSON.stringify({ at: Date.now(), grid: [...ch.grid], rec: [...ch.recKeys], del: ch.recDel });
 
 /** 一次呼叫用到的資料。 */
 export class Book {
   constructor(db) { this.db = db; this.sheets = new Map(); this.kv = new Map(); this.kvSet = new Map(); this.mails = []; this.created = new Set(); this.again = { rec: [], grid: [] }; this.miss = { rec: false, big: new Set() }; }
-  /** withRec＝false：填寫紀錄只讀標題列（用不到紀錄的功能，不必每次把全部紀錄讀一遍）。 */
-  async load(fullExtra, withRec = true) {
+  /** withRec＝false：填寫紀錄只讀標題列（用不到紀錄的功能，不必每次把全部紀錄讀一遍）。
+   *  undo：要用到哪些還原資料，{id}＝這一筆（含內容）、{rec}＝這份紀錄最近的幾筆（不含內容）。 */
+  async load(fullExtra, withRec = true, undo = null) {
     const db = this.db, full = FULL.concat(withRec ? [REC] : [], fullExtra || []);
     const heads = APPEND.concat(REC).filter(n => full.indexOf(n) < 0);
     const q = (a) => a.map(() => '?').join(',');
@@ -148,6 +156,12 @@ export class Book {
       sh.loaded = Math.max(sh.loaded, x.r);
     });
     kv.results.forEach(x => this.kv.set(x.k, x.v));
+    if (undo && this.sheets.get(UNDO).exists()) {
+      const got = undo.id
+        ? await db.prepare("SELECT r, v, big FROM rows WHERE sheet = ? AND r > 1 AND json_extract(v, '$[0]') = ?").bind(UNDO, String(undo.id)).all()
+        : await db.prepare('SELECT r, v, NULL AS big FROM rows WHERE sheet = ? AND k2 = ? AND r > 1 ORDER BY r DESC LIMIT 60').bind(UNDO, String(undo.rec)).all();
+      got.results.sort((a, b) => a.r - b.r).forEach(x => this.sheets.get(UNDO).rows.push(new Row(x.r, parseRow(x.v).concat([x.big || '']), x.v)));
+    }
     // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
     if (withRec && rec.rows[0] && [0, 1, 2, 3].some(i => !(rec.bigIdx()[i] >= 0))) {
       rec.repaired = true;
@@ -274,6 +288,7 @@ export class Book {
 
   // ---------- 寫回 D1 ----------
   rowSql(sh, row) {
+    if (sh.name === UNDO && row !== sh.rows[0]) return undoSql(row.vals);
     const idx = sh.bigIdx(), v = row.vals.map(enc);
     // 標題列不拆：「內容」這幾個欄名清掉的話，下次就認不出內容欄，讀出來會是空白
     if (sh.name !== REC || !idx.length || row === sh.rows[0]) return { v: JSON.stringify(v), big: null, k2: null };
@@ -312,7 +327,7 @@ export class Book {
       const isRec = sh.name === REC, isApp = APPEND.indexOf(sh.name) >= 0;
       sh.rows.forEach(row => {
         if (!row.dirty || !row.vals.some(x => x !== '' && x != null)) return;
-        if (row.vals.some(v => typeof v === 'string' && v.length > 50000)) throw new Error('too_big');      // 試算表一格的上限：存了也抄不過去
+        if (sh.name !== UNDO && row.vals.some(v => typeof v === 'string' && v.length > 50000)) throw new Error('too_big');      // 試算表一格的上限：存了也抄不過去
         const x = this.rowSql(sh, row);
         if (row.orig) {
           if (isRec && row.orig > 1) {
@@ -320,6 +335,7 @@ export class Book {
             else st.push(db.prepare('UPDATE rows SET v = ?, k2 = ? WHERE sheet = ? AND r = ?').bind(x.v, x.k2, sh.name, row.orig));
           } else st.push(db.prepare('UPDATE rows SET v = ?, big = NULL WHERE sheet = ? AND r = ?').bind(x.v, sh.name, row.orig));
         }
+        if (sh.name === UNDO) return;
         if (isRec && row !== sh.rows[0] && row.vals[0]) ch.recKeys.add(String(row.vals[0]));
         else if (isApp && row !== sh.rows[0]) { if (!row.orig) (ch.append[sh.name] = ch.append[sh.name] || []).push(row.vals.map(enc)); }
         else if (isRec && !sh.repaired) ch.recKeys.add('_head');     // 只是多了欄位：送標題就好，整張表晚到會蓋掉剛抄過去的新內容
@@ -338,6 +354,7 @@ export class Book {
           .bind(sh.name, x.v, x.big, x.k2, sh.name));
       });
     }
+    ch.grid.forEach(n => delete ch.append[n]);                     // 剛補了標題欄的紀錄表會整張抄，新的那幾列已經在裡面
     for (const [k, v] of this.kvSet) {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
       else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
@@ -546,7 +563,12 @@ export async function applyOps(db, ops) {
     } else if (op.t === 'kv' && op.k === 'sessSecret' && op.v) {
       await db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('sessSecret', String(op.v)).run();
     } else if (op.t === 'append') {
-      const st = (op.rows || []).map(r => db.prepare('INSERT INTO rows (sheet, r, v) SELECT ?, COALESCE(MAX(r), 0) + 1, ? FROM rows WHERE sheet = ?').bind(sheet, JSON.stringify(r), sheet));
+      const st = (op.rows || []).map(r => {
+        const x = sheet === UNDO ? undoSql(r) : { v: JSON.stringify(r), big: null, k2: null };
+        return db.prepare('INSERT INTO rows (sheet, r, v, big, k2) SELECT ?, COALESCE(MAX(r), 0) + 1, ?, ?, ? FROM rows WHERE sheet = ?').bind(sheet, x.v, x.big, x.k2, sheet);
+      });
+      // Google 端先送來、網站還沒存過：補標題列
+      if (sheet === UNDO && st.length) st.unshift(db.prepare('INSERT OR IGNORE INTO rows (sheet, r, v) VALUES (?, 1, ?)').bind(sheet, JSON.stringify(UNDO_HEAD)));
       if (st.length) await db.batch(st);
     }
   }

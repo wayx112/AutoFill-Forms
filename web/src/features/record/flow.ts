@@ -25,6 +25,7 @@ const WHAT: Record<string, [IcName, string, string?]> = {
   '代審（待複核）': ['ok', '代審通過，等待複核', 'ok'],
   複核核可: ['ok', '複核通過', 'ok'],
   留言: ['chat', '留言'],
+  還原: ['undo', '還原'],
 }
 export const whatOf = (act = ''): [IcName, string, string?] => WHAT[act] || ['clock', act]
 
@@ -32,14 +33,34 @@ const isSend = (h: RecordHistoryItem) => !!h.act?.endsWith('送審')
 const isBack = (h: RecordHistoryItem) => !!h.act?.endsWith('退回')
 const isPass = (h: RecordHistoryItem) => /核可$|待複核）$/.test(h.act || '')
 
-export const lastSend = (hist: RecordHistoryItem[]) => [...hist].reverse().find(isSend)
+/** 送審、退回、核可裡還算數的：被還原的拿掉，還原又改回來的再放回去 */
+function standing(hist: RecordHistoryItem[]): RecordHistoryItem[] {
+  const on: RecordHistoryItem[] = []
+  const off: RecordHistoryItem[] = []
+  const gives = (h: RecordHistoryItem) => (isSend(h) ? /送審|核可/ : isBack(h) ? /退回/ : /核可|待複核/)
+  for (const h of hist) {
+    if (isSend(h) || isBack(h) || isPass(h)) {
+      on.push(h)
+      off.length = 0
+    } else if (h.act === '還原') {
+      const to = (h.diffs || []).map(parseDiff).find((d) => typeof d !== 'string' && d.label === '狀態') as Diff | undefined
+      if (!to) continue
+      const last = off[off.length - 1]
+      if (last && gives(last).test(to.to)) on.push(off.pop()!)
+      else if (on.length) off.push(on.pop()!)
+    }
+  }
+  return on
+}
+
+export const lastSend = (hist: RecordHistoryItem[]) => standing(hist).reverse().find(isSend)
 export const sendTimes = (hist: RecordHistoryItem[] = []) => hist.filter(isSend).length
 /** 第幾次送審；第一次不用說「重新」 */
 export const isResend = (hist: RecordHistoryItem[], h: RecordHistoryItem) =>
   h.act === '送審' && hist.indexOf(h) > hist.findIndex(isSend)
 /** 退回後還沒重新送審：回傳那一次退回。後端存草稿後狀態會變「草稿」，所以看歷程不看狀態 */
 export function pendingBack(hist: RecordHistoryItem[]): RecordHistoryItem | undefined {
-  const last = [...hist].reverse().find((h) => isSend(h) || isBack(h) || isPass(h))
+  const last = standing(hist).pop()
   return last && isBack(last) ? last : undefined
 }
 
@@ -125,6 +146,8 @@ export interface Diff {
   label: string
   from: string
   to: string
+  /** 要特別提醒的一句話 */
+  note?: string
 }
 
 /** 附件換成同名的另一個檔案也算改過，所以比代號或網址 */

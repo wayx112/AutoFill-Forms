@@ -5,13 +5,18 @@ import { stampText } from '@/lib/format'
 import type { FormSchema, RecordData } from '@/schemas/formSchema'
 import { diffCount, isGone, isResend, lastSend, markLabel, parseDiff, pendingBack, posOf, whatOf, type Diff } from './flow'
 
-function DiffItem({ d, onJump }: { d: Diff | string; onJump?: (pos: string) => void }) {
+function DiffItem({ d, words, onJump }: { d: Diff | string; words: [string, string]; onJump?: (pos: string) => void }) {
   if (typeof d === 'string') return <div className="item">{d}</div>
   const inner = (
     <>
       <b>{d.label}</b>
-      <span className="was">原本：{d.from}</span>
-      <span>改成：{d.to}</span>
+      <span className="was">
+        {words[0]}：{d.from}
+      </span>
+      <span>
+        {words[1]}：{d.to}
+      </span>
+      {d.note && <span className="st bad">{d.note}</span>}
     </>
   )
   if (!onJump || !d.pos) return <div className="item">{inner}</div>
@@ -26,10 +31,18 @@ function DiffItem({ d, onJump }: { d: Diff | string; onJump?: (pos: string) => v
 }
 
 /** 改了哪些地方：先列三處，其他收起來 */
-export function DiffList({ list, onJump }: { list: (Diff | string)[]; onJump?: (pos: string) => void }) {
+export function DiffList({
+  list,
+  words = ['原本', '改成'],
+  onJump,
+}: {
+  list: (Diff | string)[]
+  words?: [string, string]
+  onJump?: (pos: string) => void
+}) {
   const li = (d: Diff | string, i: number) => (
     <li key={i}>
-      <DiffItem d={d} onJump={onJump} />
+      <DiffItem d={d} words={words} onJump={onJump} />
     </li>
   )
   return (

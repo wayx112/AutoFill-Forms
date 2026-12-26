@@ -82,6 +82,26 @@ test('重新送審後審核的人有沒有代為修改', { skip: skipAll }, asyn
   assert.strictEqual(fixedAfterSend(h('代修')), false);
 });
 
+test('還原過的送審、退回不算數，再改回來又算', { skip: skipAll }, async () => {
+  const { pendingBack, lastSend, whatOf } = await flow();
+  const undo = (a, b) => ({ act: '還原', diffs: [`狀態：「${a}」→「${b}」`, '日期：「1」→「2」'] });
+  const send = { act: '送審' }, back = { act: '退回' }, again = { act: '送審', msg: '第二次' }, ok = { act: '核可' };
+  // 重新送審被還原：又變成等填寫的人修改
+  assert.strictEqual(pendingBack([send, back, again, undo('送審', '退回')]), back);
+  assert.strictEqual(lastSend([send, back, again, undo('送審', '退回')]), send);
+  // 退回被還原：回到待審核
+  assert.strictEqual(pendingBack([send, back, undo('退回', '送審')]), undefined);
+  // 還原又被還原
+  assert.strictEqual(pendingBack([send, back, undo('退回', '送審'), undo('送審', '退回')]), back);
+  assert.strictEqual(lastSend([send, back, again, undo('送審', '退回'), undo('退回', '送審')]), again);
+  // 核可被還原，再還原送審
+  assert.strictEqual(lastSend([send, ok, undo('核可', '送審')]), send);
+  assert.strictEqual(lastSend([send, ok, undo('核可', '送審'), undo('送審', '草稿')]), undefined);
+  // 只改回內容的不影響
+  assert.strictEqual(pendingBack([send, back, { act: '還原', diffs: ['日期：「1」→「2」'] }]), back);
+  assert.strictEqual(whatOf('還原')[1], '還原');
+});
+
 test('標記的列或欄位不在了：用退回當時的名稱', { skip: skipAll }, async () => {
   const { markLabel, isGone, posOf } = await flow();
   const s = schema(table, check), data = { rows: [{ what: '甲', _id: 'r1' }] };

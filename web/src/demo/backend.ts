@@ -279,6 +279,119 @@ function openRecord(q: { id?: string; no?: string; cycle?: string; label?: strin
   }
 }
 
+/* ---------- 操作紀錄和還原：還原時整份換回那一次之前的樣子（正式的後端只換有改到的格子） ---------- */
+interface Change {
+  id: string
+  at: string
+  by: string
+  byId: string
+  act: string
+  target: string
+  what: string
+  rec?: string
+  /** 還原的是哪一筆 */
+  of?: string
+  plan: () => { lines: string[]; go: () => void }
+}
+const changes: Change[] = []
+/** 正在還原哪一筆 */
+let undoing: Change | null = null
+const track = (act: string, target: string, what: string, plan: Change['plan'], rec?: string) =>
+  changes.unshift({
+    id: `u${++seq}`,
+    at: stamp(),
+    by: me.name,
+    byId: me.id,
+    act: undoing ? '還原' : act,
+    target,
+    what: undoing ? `改回 ${undoing.by} ${undoing.at.slice(0, 16)} 的「${undoing.act}」${what ? `：${what}` : ''}` : what,
+    rec,
+    of: undoing?.id,
+    plan,
+  })
+
+const recNow = (id: string) => clone(recs.find((r) => r.id === id) ?? null) as Rec | null
+/** 記下一份紀錄改之前的樣子；was 是 null＝原本沒有這一份 */
+function trackRec(act: string, id: string, was: Rec | null) {
+  const now = recNow(id)
+  const r = (now || was)!
+  const what = !was ? '新的一份' : !now ? '刪除整份' : was.status !== now.status ? `${was.status}→${now.status}` : '改了內容'
+  track(act, `${FORMS[r.no].name} ${r.label}`, what, () => {
+    const cur = recNow(id)
+    if (!cur && was)
+      return { lines: ['整份紀錄：「已刪除」→「救回來」'], go: () => { recs.unshift(clone(was)); trackRec('存檔', id, null) } }
+    if (!cur) return { lines: [], go: () => undefined }
+    if (!was) return { lines: ['整份紀錄：「有」→「刪掉」'], go: () => { recs = recs.filter((x) => x.id !== id); trackRec('刪除', id, cur) } }
+    const lines = [
+      ...(cur.status !== was.status ? [`狀態：「${cur.status}」→「${was.status}」`] : []),
+      ...diffText(FORMS[r.no].schema, cur.data, was.data),
+    ]
+    return {
+      lines,
+      go: () => {
+        const x = find(id)
+        const { history: _h, ...old } = clone(was)
+        Object.assign(x, old, { base: old.base })
+        x.history.push({ at: stamp(), by: me.name, role: me.title, act: '還原', msg: `改回 ${undoing!.by} ${undoing!.at.slice(0, 16)} 的「${undoing!.act}」`, diffs: lines })
+        bump(x)
+        trackRec('存檔', id, cur)
+      },
+    }
+  }, id)
+}
+const settings: Record<string, string> = { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否' }
+function trackSetting(k: string, was: string) {
+  const now = settings[k]
+  track('設定', '', `${k}：「${was}」→「${now}」`, () => ({
+    lines: settings[k] === was ? [] : [`${k}：「${settings[k]}」→「${was}」`],
+    go: () => {
+      const old = settings[k]
+      settings[k] = was
+      trackSetting(k, old)
+    },
+  }))
+}
+// 放一筆現成的，打開操作紀錄就能試
+trackSetting('提前提醒天數', '7')
+changes[0].at = '2026-12-21 17:05:20'
+function trackPerms(was: Grant) {
+  const diff = (a: Grant, b: Grant) =>
+    Object.keys(was).flatMap((role) =>
+      perms.items
+        .filter((x) => a[role].includes(x.key) !== b[role].includes(x.key))
+        .map((x) => `${role}：${x.label}：「${a[role].includes(x.key) ? '開' : '關'}」→「${b[role].includes(x.key) ? '開' : '關'}」`),
+    )
+  track('職位權限', '', diff(was, clone(perms.grant)).join('；'), () => ({
+    lines: diff(perms.grant, was),
+    go: () => {
+      const old = clone(perms.grant)
+      Object.assign(perms.grant, clone(was))
+      perms.rev = `p${++seq}`
+      trackPerms(old)
+    },
+  }))
+}
+const doneIds = () => {
+  const off = new Set<string>()
+  changes.forEach((c) => c.of && !off.has(c.id) && off.add(c.of))
+  return off
+}
+function undoInfo(id: string) {
+  const c = changes.find((x) => x.id === id) || fail('undo_old')
+  const { lines } = c.plan()
+  return { id, at: c.at, by: c.by, act: c.act, target: c.target, lines: lines.map((text) => ({ text, later: false })), more: 0, notes: [], why: lines.length ? '' : '現在的內容已經和這次修改之前一樣，不用還原。', rev: JSON.stringify(lines) }
+}
+function undoChange({ id, rev }: { id: string; rev: string }) {
+  if (undoInfo(id).rev !== rev) fail('conflict')
+  undoing = changes.find((x) => x.id === id)!
+  try {
+    undoing.plan().go()
+  } finally {
+    undoing = null
+  }
+  return { ok: true, retime: false }
+}
+
 const blank = (v: string) => (v === '沒有填' ? '（空）' : v)
 const diffText = (schema: FormSchema, a: RecordData, b: RecordData) =>
   diffData(schema, a, b).map((d) => `${d.label}：「${blank(d.from)}」→「${blank(d.to)}」`)
@@ -304,6 +417,7 @@ function saveRecord(o: SaveIn) {
     }),
   )
   let r = o.id ? find(o.id) : undefined
+  const was = r ? recNow(r.id) : null
   // 新的一份：別人已經先開了同一期也算衝突
   const taken = r || (EVENT.has(META[o.no][0]) ? undefined : recs.find((x) => x.no === o.no && x.label === o.label))
   if (taken) fresh(taken, o.rev)
@@ -325,11 +439,13 @@ function saveRecord(o: SaveIn) {
   } else if (o.action === 'coedit') add('代修', diffText(schema, old, data))
   r.data = data
   bump(r)
+  trackRec(submit ? '送審' : o.action === 'coedit' ? '代修' : '存檔', r.id, was)
   return openRecord({ id: r.id })
 }
 
 function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: Mark[] = [], rev?: string) {
   const r = find(id)
+  const was = recNow(id)
   if (ok !== 'comment') fresh(r, rev)
   if (ok !== 'comment') {
     if (!canReview(r)) fail('forbidden')
@@ -340,7 +456,10 @@ function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: 
     if (!ok) r.base = clone(r.data)
   }
   r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks: marks.map((m) => ({ ...m, label: labelAt(FORMS[r.no].schema, posOf(m), r.data) })) })
-  if (ok !== 'comment') bump(r)
+  if (ok !== 'comment') {
+    bump(r)
+    trackRec(ok ? '核可' : '退回', id, was)
+  }
   return openRecord({ id })
 }
 
@@ -439,16 +558,17 @@ const ADMIN: Record<string, (...a: never[]) => unknown> = {
     fields: FORMS[no].schema.sections.flatMap((s) => s.fields.map((fd) => ({ k: fd.k, label: fd.label, section: s.title, type: fd.type || 'text', rules: { req: fd.req } }))),
   }),
   getSettings: () => ({
-    values: { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否' },
+    values: { ...settings },
     notes: {},
     quota: 100,
     trigger: true,
   }),
   getLog: () => [
+    ...changes.map((c) => [c.at, c.byId, c.by, c.act, c.target, c.what, c.id, doneIds().has(c.id) ? '1' : '']),
     [`${TODAY} 09:20:11`, 'lee', '李小華', '送審', '提供感官刺激及認知功能訓練紀錄 2026-12-22', ''],
     ['2026-12-21 16:40:02', 'lee', '李小華', '送審', '住民危險物品保管定期檢查表 2026-12', ''],
     ['2026-12-21 09:15:33', 'chen', '陳主任', '退回', '常用電器設備及瓦斯管路定期檢查表 2026-12', ''],
-  ],
+  ].sort((a, b) => (a[0] < b[0] ? 1 : -1)),
 }
 
 const API: Record<string, (...a: never[]) => unknown> = {
@@ -464,7 +584,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     today: TODAY,
     aliases: {},
     todo: myTodo(),
-    features: { flow: true, perms: true, myRecords: true },
+    features: { flow: true, perms: true, myRecords: true, undo: true },
     perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
   }),
   myTodo,
@@ -479,8 +599,16 @@ const API: Record<string, (...a: never[]) => unknown> = {
   myRecords: () => recs.filter((r) => r.by === me.id && r.status !== '草稿').map(meta),
   deleteRecord: (id: string, rev?: string) => {
     fresh(find(id), rev)
+    const was = recNow(id)
     recs = recs.filter((r) => r.id !== id)
+    trackRec('刪除', id, was)
   },
+  undoInfo,
+  undoChange,
+  recordChanges: (id: string) =>
+    changes
+      .filter((c) => c.rec === id)
+      .map((c) => ({ id: c.id, at: c.at, by: c.by, act: c.act, what: c.what, done: doneIds().has(c.id), can: me.level >= 5 || !c.what.includes('→') })),
   uploadFile: ({ name }: { name: string }) => ({ id: `f${++seq}`, name, url: '#demo-file' }),
   exportRecord: () => fail('rule_bad:示範版不會真的輸出檔案。'),
   getPerms: () => perms,
@@ -489,8 +617,10 @@ const API: Record<string, (...a: never[]) => unknown> = {
     perms.items.forEach((x) => {
       if (x.needs && Object.values(grant).some((l) => l.includes(x.key) && !l.includes(x.needs!))) fail('perm_needs')
     })
+    const was = clone(perms.grant)
     Object.assign(perms.grant, grant)
     perms.rev = `p${++seq}`
+    trackPerms(was)
     return perms
   },
 }

@@ -109,7 +109,7 @@ var CACHE_ON_ = false;
 var CACHE_TTL = 600;
 var CACHE_PIECE = 30000;              // 每段字數（快取單筆上限 100KB）
 var CACHE_MAX_PIECES = 30;
-var CACHE_SKIP = { '修改紀錄': 1, '提醒紀錄': 1, '日曆事件': 1 };
+var CACHE_SKIP = { '修改紀錄': 1, '還原資料': 1, '提醒紀錄': 1, '日曆事件': 1 };
 var CACHE_LAZY = { '填寫紀錄': ['內容', '內容2', '內容3', '內容4', '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'] };   // 這些欄太大，不放快取，要用時再讀
 function cache_() { return MEMO_.cache || (MEMO_.cache = CacheService.getScriptCache()); }
 function cacheVer_() {
@@ -234,20 +234,28 @@ function saveSetting_(k, v) {
 
 // ---------- 修改紀錄 ----------
 var LOG_SHEET = '修改紀錄';
-function log_(action, target, detail) {
+var LOG_HEAD = ['時間', '帳號', '姓名', '動作', '對象', '說明', '還原編號', '還原自'];
+/** undo＝修改前的內容（見 Undo.gs），有給的話這一筆就能還原。 */
+function log_(action, target, detail, undo) {
   try {
-    var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+    var t = table_(LOG_SHEET, LOG_HEAD);
     // 姓名、對象、說明都是人輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，試算表才不會執行
     var text = function (v, n) { v = String(v || '').slice(0, n); return /^['=+-]/.test(v) ? "'" + v : v; };
-    t.sh.appendRow([now_(), text(SESSION_ ? SESSION_.id : '(系統)', 100), text(SESSION_ ? SESSION_.name : '', 100), action, text(target, 300), text(detail, 2000)]);
+    if (UNDO_) { action = '還原'; detail = UNDO_.text + (detail ? '：' + detail : ''); }
+    var id = '';
+    if (undo) try { id = putUndo_(action, target, undo, text); } catch (e) {}
+    t.sh.appendRow([now_(), text(SESSION_ ? SESSION_.id : '(系統)', 100), text(SESSION_ ? SESSION_.name : '', 100), action, text(target, 300), text(detail, 2000), id, UNDO_ ? UNDO_.id : '']);
   } catch (e) {}
 }
+/** 最近的在前：[時間, 帳號, 姓名, 動作, 對象, 說明, 還原編號（空的＝不能還原）, '1'＝已經還原過]。 */
 function getLog(n) {
   guard_('getLog');
-  var t = table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+  var t = table_(LOG_SHEET, LOG_HEAD);
   var last = t.sh.getLastRow();
   n = Math.min(Number(n) || 200, 1000);
   if (last < 2) return [];
   var from = Math.max(2, last - n + 1);
-  return t.sh.getRange(from, 1, last - from + 1, 6).getValues().reverse().map(function (r) { return r.map(str_); });
+  var list = t.sh.getRange(from, 1, last - from + 1, LOG_HEAD.length).getValues().reverse().map(function (r) { return r.map(str_); });
+  var off = undone_(list.map(function (r) { return [r[6], r[7]]; }));
+  return list.map(function (r) { return r.slice(0, 7).concat(r[6] && off[r[6]] ? '1' : ''); });
 }
