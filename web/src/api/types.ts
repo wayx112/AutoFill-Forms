@@ -282,10 +282,14 @@ export interface DutyItem {
   respSys?: number
   sup: number
   people: number[]
+  /** 加到職位權限的才有：勾了哪些權限 */
+  perm?: string[]
 }
 
 export interface DutiesPageData {
   duties: DutyItem[]
+  /** 能不能把職務加到職位權限（只有系統管理員） */
+  perms?: boolean
   staff: StaffMember[]
 }
 

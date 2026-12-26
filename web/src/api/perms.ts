@@ -12,8 +12,11 @@ export interface Perm {
 }
 
 export interface Role {
+  /** 存檔用的代號；職務前面有「職務：」 */
   name: string
-  /** 1 填寫者、2 副主任、3 主任、4 管理員、5 系統管理員 */
+  /** 是職務的話，這裡是職務名稱 */
+  duty?: string
+  /** 1 填寫者、2 副主任、3 主任、4 管理員、5 系統管理員、0 職務 */
   level: number
   people?: number
   /** 固定全開，避免把自己鎖在外面 */

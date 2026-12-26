@@ -121,9 +121,9 @@
 | | `issueFirstCode(ref)`，`ref`＝列號（數字）或帳號（文字） | `staff.edit` |
 | | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw`、`id` 或 `email` 改別人已經在用的帳號 | `staff.password` |
 | 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
-| | `saveDuty(title, rows[])`、`renameDuty(from, to)` | `duties.manage` |
-| | `addDuty(title, rows[])`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
-| | `deleteDuty(title)`：人員的職務一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
+| | `saveDuty(title, rows[], perm)`、`renameDuty(from, to)` | `duties.manage`；`perm` 另外要 `perms.manage` |
+| | `addDuty(title, rows[], perm)`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
+| | `deleteDuty(title)`：人員的職務和它的權限一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
 | 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |
@@ -139,6 +139,7 @@
 - 改別人已經在用的帳號（`id`）或 `email`，和重設密碼一樣要 `staff.password`，因為填了誰的 Email，誰就能用 Google 登入這個帳號。「已經在用」是設過密碼或登入過；沒設密碼但登入過的人，`issueFirstCode` 也要 `staff.password`。有 `staff.password` 的人等於能登入比自己低的帳號，也就能看到那個人職務負責的表。
 - `roles` 送空陣列不是「沒有職位」，而是照員工表的「建議系統職位」欄。要停用帳號請用 `on: false`。
 - 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
+- 職務帶有自己沒有的權限時（見「職務的權限」），系統管理員以外的人不能換它的人、改名、移除，也不能在人員頁加上或拿掉它，回 `duty_perm`。
 
 表單頁需要人員名單時用 `listDuties` 的 `staff`：`row, name, title, dept, campus, titles`（職務，用「、」隔開）、`canReview`（有沒有審核權，預覽審核人時用）。只含在職、可以指派的人。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
 
@@ -177,6 +178,17 @@
 - `needs` 是上層權限：打開子項目時請一起打開上層，關掉上層時請一起關掉子項目，否則回 `perm_needs`。
 - 「還原預設」就是把 `defaults` 送回來。
 - 存檔後，對方的下一次呼叫就生效；選單要等對方重新載入 `boot` 才會變。
+
+### 職務的權限
+
+職務也可以有權限，存在同一份設定裡，代號是「職務：名稱」，不會和同名的系統職位混在一起。
+
+- 要先把職務加進來：`addDuty` 或 `saveDuty` 帶 `perm: true`。帶 `perm: false` 是拿掉，勾好的權限一起沒了；不帶就不變。
+- 加進來之後，`getPerms` 的 `roles` 會多一筆 `{ "name": "職務：護理長", "duty": "護理長", "level": 0, "people": 2, "locked": false }`，`savePerms` 用同一個 `name` 存。沒加進來的回 `bad_role`。
+- 職務預設什麼都沒有。負責的人在自己職位的權限之外，再加上職務勾的；`needs` 要在同一個職務裡先開。`perms.manage` 不能給。
+- 改名時權限跟著走；併入已經有的職務時，權限照那個職務原本的；移除職務就一起刪掉。都可以從操作紀錄還原。
+- 有 `perms.manage` 的人，`listDuties` 會多 `perms: true`，加進來的職務有 `perm: ["查看總覽", …]`（勾了哪些）。
+- 能不能動別人的帳號還是看系統職位高低：職務給了「新增、修改人員」，也只能改職位比自己低的人。
 
 ### 預設值
 

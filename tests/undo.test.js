@@ -187,6 +187,59 @@ test('還原人員也守同樣的規則：不能把別人升到比自己高，�
   h.run('1');
 });
 
+test('還原職務的權限：新增、改名、移除、從職位權限拿掉都改得回來，只動那一個職務', () => {
+  const { api, last, undo } = setup();
+  const grant = () => api('admin', 'getPerms').grant, KEY = '職務：稽核';
+  const row = n => api('admin', 'listDuties').staff.find(s => s.name === n).row;
+  const tick = (key, list) => api('admin', 'savePerms', { rev: api('admin', 'getPerms').rev, grant: { [key]: list } });
+  api('admin', 'addDuty', { title: '稽核', rows: [row('李小華')], perm: true });
+  const add = last('新增職務');
+  assert.match(add[5], /加到職位權限/);
+  tick(KEY, ['logs.view']);
+  const ticked = last('職位權限')[6];
+  assert.deepStrictEqual(texts(api('admin', 'undoInfo', ticked)), ['職務：稽核：查看操作紀錄：「開」→「關」']);
+  api('admin', 'renameDuty', { from: '稽核', to: '內稽' });
+  assert.match(api('admin', 'undoInfo', ticked).why, /已經和這次修改之前一樣/, '職務改名後，舊名稱的那次勾選不能還原');
+  tick('主任', grant()['主任'].filter(k => k !== 'overview.view'));            // 之後別的職位又改過
+  undo(last('職務改名')[6]);
+  assert.deepStrictEqual(grant()[KEY], ['logs.view']);
+  assert.ok(!('職務：內稽' in grant()) && !grant()['主任'].includes('overview.view'), '別的職位後來改的不動');
+  api('admin', 'saveDuty', { title: '稽核', rows: [row('李小華')], perm: false });
+  assert.ok(!(KEY in grant()));
+  const off = last('職務')[6];
+  assert.deepStrictEqual(texts(api('admin', 'undoInfo', off)), ['職務：稽核的權限：「沒有加到職位權限」→「查看操作紀錄」']);
+  undo(off);
+  api('admin', 'deleteDuty', { title: '稽核' });
+  undo(last('移除職務')[6]);
+  assert.deepStrictEqual(grant()[KEY], ['logs.view']);
+  assert.ok(api('admin', 'listDuties').duties.find(d => d.title === '稽核').people.length);
+  const p = api('admin', 'undoInfo', add[6]);
+  assert.ok(p.lines.some(x => x.later && /職務：稽核的權限/.test(x.text)), '之後勾過權限要提醒');
+  undo(add[6]);
+  assert.ok(!(KEY in grant()));
+  assert.ok(!api('admin', 'listDuties').duties.some(d => d.title === '稽核'));
+});
+
+test('能管職務的人不能用還原拿到自己沒有的權限', () => {
+  const { api, last } = setup();
+  const row = n => api('admin', 'listDuties').staff.find(s => s.name === n).row;
+  const tick = (key, more) => { const p = api('admin', 'getPerms'); return api('admin', 'savePerms', { rev: p.rev, grant: { [key]: p.grant[key].concat(more) } }); };
+  tick('管理員', ['duties.manage', 'logs.view']);
+  api('admin', 'addDuty', { title: '稽核', rows: [row('林大同')] });
+  api('lin', 'saveDuty', { title: '稽核', rows: [] });
+  const out = last('職務')[6];
+  assert.ok(!api('lin', 'undoInfo', out).why, '這時稽核還沒有權限');
+  api('admin', 'saveDuty', { title: '稽核', rows: [], perm: true });
+  err(() => api('lin', 'undoInfo', last('職務')[6]), /forbidden/);
+  tick('職務：稽核', ['settings.manage']);
+  const p = api('lin', 'undoInfo', out);
+  assert.match(p.why, /你沒有的權限/);
+  err(() => api('lin', 'undoChange', { id: out, rev: p.rev }), /./);
+  api('admin', 'deleteDuty', { title: '稽核' });
+  assert.match(api('lin', 'undoInfo', last('移除職務')[6]).why, /你沒有的權限/);
+  assert.ok(!api('lin', 'boot').perms['settings.manage']);
+});
+
 test('還原職位權限、系統設定', () => {
   const { api, last, undo, h, cell } = setup();
   const p0 = api('admin', 'getPerms');

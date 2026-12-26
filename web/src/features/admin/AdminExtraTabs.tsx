@@ -32,7 +32,8 @@ const DUTY_COLS: Record<DutyCol, [head: string, down: boolean]> = {
 }
 const DUTY_SORT = 'rf_dutysort'
 
-export function AdminDutiesTab() {
+/** onPerms＝到「職位權限」頁勾這個職務的權限 */
+export function AdminDutiesTab({ onPerms }: { onPerms: (title: string) => void }) {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [onlyEmpty, setOnlyEmpty] = useState(false)
@@ -177,6 +178,8 @@ export function AdminDutiesTab() {
         <DutyEditModal
           duty={editing === 'new' ? null : editing}
           staff={pg.staff}
+          canPerm={!!pg.perms}
+          onPerms={onPerms}
           onClose={() => setEditing(null)}
           onSaved={(next, added) => {
             if (added) {
@@ -186,7 +189,7 @@ export function AdminDutiesTab() {
             }
             qc.setQueryData(['listDuties'], next)
             // 改名會連表單的負責單位和人員的職務一起改，換人會影響誰要填
-            ;['listStaffPage', 'listFormConfig', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
+            ;['listStaffPage', 'listFormConfig', 'listForms', 'openForm', 'overview', 'myTodo', 'perms'].forEach(
               (k) => void qc.invalidateQueries({ queryKey: [k] }),
             )
             setEditing(null)
@@ -200,12 +203,17 @@ export function AdminDutiesTab() {
 function DutyEditModal({
   duty,
   staff,
+  canPerm,
+  onPerms,
   onClose,
   onSaved,
 }: {
   /** 沒有就是新增 */
   duty: DutyItem | null
   staff: DutiesPageData['staff']
+  /** 能不能加到職位權限 */
+  canPerm: boolean
+  onPerms: (title: string) => void
   onClose: () => void
   /** added＝剛新增的名稱 */
   onSaved: (next: DutiesPageData, added?: string) => void
@@ -215,6 +223,8 @@ function DutyEditModal({
   const [sel, setSel] = useState<Set<number>>(() => new Set(duty?.people))
   /** 上次存好的名單，用來看出這次勾選或取消了誰 */
   const was = useRef(duty?.people || [])
+  const listed = !!duty?.perm
+  const [perm, setPerm] = useState(listed)
   const [busy, setBusy] = useState(false)
   const [delAsk, setDelAsk] = useState(false)
   const [err, setErr] = useState('')
@@ -244,10 +254,13 @@ function DutyEditModal({
     if (!duty && !nm) return setErr('請填職務名稱。')
     setBusy(true)
     setErr('')
+    /** 剛加到職位權限的，直接帶去勾 */
+    const go = (title: string) =>
+      perm && !listed ? { label: '去勾權限', run: () => onPerms(title) } : undefined
     try {
       if (!duty) {
-        const next = await apiCall<DutiesPageData>('addDuty', { title: nm, rows: [...sel] })
-        toast.success(`已新增職務「${nm}」`)
+        const next = await apiCall<DutiesPageData>('addDuty', { title: nm, rows: [...sel], ...(perm && { perm }) })
+        toast.success(`已新增職務「${nm}」`, go(nm))
         return onSaved(next, nm)
       }
       // 名單可能在別的地方改過：以最新的為準，只套用這次勾選或取消的人
@@ -262,13 +275,14 @@ function DutyEditModal({
       let next = await apiCall<DutiesPageData>('saveDuty', {
         title: duty.title,
         rows: [...rows],
+        ...(perm !== listed && { perm }),
       })
       was.current = [...rows]
       setSel(rows)
       if (nm && nm !== duty.title) {
         next = await apiCall<DutiesPageData>('renameDuty', { from: duty.title, to: nm })
       }
-      toast.success('已儲存職務負責人')
+      toast.success('已儲存職務負責人', go(nm || duty.title))
       onSaved(next)
     } catch (er) {
       setErr(formatError(er))
@@ -319,10 +333,37 @@ function DutyEditModal({
           />
           {duty && (
             <span className="text-[0.875rem] text-[var(--mute)]">
-              改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
+              改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入
+              {listed ? '，權限照那個職務原本的。' : '。'}
             </span>
           )}
         </label>
+        {canPerm && (
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[0.9375rem] font-semibold">也加到職位權限</div>
+              <div className="text-[0.875rem] text-[var(--mute)]">
+                {!duty?.perm
+                  ? '選「是」，這個職務就會出現在「職位權限」頁，可以勾它能看什麼、做什麼。'
+                  : !duty.perm.length
+                    ? '現在還沒有勾權限，到「職位權限」頁可以勾。'
+                    : perm
+                      ? `現在勾了 ${duty.perm.length} 項，到「職位權限」頁可以改。`
+                      : `儲存後，勾好的 ${duty.perm.length} 項權限會一起拿掉：${duty.perm.join('、')}。`}
+              </div>
+            </div>
+            <Seg
+              small
+              label="也加到職位權限"
+              value={perm ? '是' : '否'}
+              options={[
+                ['是', '是'],
+                ['否', '否'],
+              ]}
+              onChange={(v) => setPerm(v === '是')}
+            />
+          </div>
+        )}
         {!duty && <span className="-mb-2 text-[0.9375rem] font-semibold">由誰負責（可以之後再選）</span>}
         <AdaptiveInput
           size="md"
@@ -332,7 +373,7 @@ function DutyEditModal({
           onValueChange={setSearch}
           clearLabel="清除搜尋"
         />
-        <div className="max-h-72 overflow-y-auto rounded-2xl border border-[var(--line)] p-3">
+        <div className="max-h-[clamp(11rem,calc(90dvh-36.5rem),18rem)] overflow-y-auto rounded-2xl border border-[var(--line)] p-3 sm:max-h-[clamp(11rem,calc(90dvh-31.5rem),18rem)]">
           {groups.length ? (
             groups.map(([g, people]) => (
               <div key={g} className="mb-3 last:mb-0">

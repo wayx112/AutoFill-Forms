@@ -47,6 +47,7 @@ export const ERR_MESSAGES: Record<string, string> = {
   bad_title: '職務名稱不能空白，也不能有空格、頓號、逗號、斜線、括號或問號，最多 30 個字。',
   dup_title: '已經有這個職務了。',
   no_duty: '找不到這個職務，可能已經改名或移除，請重新整理。',
+  duty_perm: '這個職務有你沒有的權限，請找系統管理員改。',
   duty_used: '還有表單的負責單位或督促單位是這個職務，不能移除。請先到「表單設定」改掉。',
   bad_tpl_type: '範本只能是 Word、Excel、PDF 或圖片。',
   sync_failed: '同步到 Cloudflare 失敗，請確認網址和金鑰。',

@@ -384,7 +384,11 @@ function saveAccount(o) {
     // 職務決定能填、能審哪些表，所以要有「管理職務負責人」才能改（不然可以改自己的職務拿到別的表）
     var titles = o.titles == null ? null : splitTitles_(o.titles).join('、');
     if (titles === (cur ? cur.titles.join('、') : '')) titles = null;
-    if (titles != null) need_('duties.manage');
+    if (titles != null) {
+      need_('duties.manage');
+      var had = cur ? cur.titles : [], got = splitTitles_(titles);
+      checkDuty_(had.concat(got).filter(function (x) { return had.indexOf(x) < 0 || got.indexOf(x) < 0; }));
+    }
     if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
     var next = given.length ? given : cur ? cur.suggest : [];      // 職位留空＝照「建議系統職位」
     checkNewRoles_(next, cur ? cur.roles : []);
@@ -447,7 +451,8 @@ function putDutyList_(list) {
   return [{ s: SETTINGS_SHEET, k: DUTY_LIST, name: '', c: { '值': [was, cellSum_(v)] } }];
 }
 
-/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」裡的，以及目前對應到誰。 */
+/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」和職位權限裡的，以及目前對應到誰。
+ *  能改職位權限的人才看得到 perms 和每個職務的 perm（勾了哪些；沒有這個欄位＝沒有加到職位權限）。 */
 function listDuties() {
   guard_('listDuties');
   var map = {};
@@ -459,22 +464,24 @@ function listDuties() {
     splitTitles_(f.resp).forEach(function (t) { add(t, f, 'resp'); });
     splitTitles_(f.sup).forEach(function (t) { if (splitTitles_(f.resp).indexOf(t) < 0) add(t, f, 'sup'); });
   });
-  var staff = pickable_(), all = staff_();
-  all.reduce(function (l, a) { return l.concat(a.titles); }, splitTitles_(setting_(DUTY_LIST)))
+  var staff = pickable_(), all = staff_(), over = permOverrides_(), g = grants_(), top = can_('perms.manage');
+  var listed = Object.keys(over).filter(function (k) { return k.indexOf(DUTY_) === 0; }).map(function (k) { return k.slice(DUTY_.length); });
+  all.reduce(function (l, a) { return l.concat(a.titles); }, splitTitles_(setting_(DUTY_LIST)).concat(listed))
     .forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; });
   var duties = Object.keys(map).map(function (k) {
     var d = map[k];
     d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
+    if (top && listed.indexOf(k) >= 0) d.perm = PERMS_.filter(function (p) { return g[dutyKey_(k)][p.key]; }).map(function (p) { return p.label; });
     return d;
   }).sort(function (x, y) { return y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
   return {
-    duties: duties,
+    duties: duties, perms: top,
     staff: staff.map(function (a) {
-      return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), canReview: permits_(a.roles, 'review.do') };
+      return { row: a.row, name: a.name, title: a.title, dept: a.dept, campus: a.campus, titles: a.titles.join('、'), canReview: permits_(keysOf_(a), 'review.do') };
     })
   };
 }
-/** 設定某個職稱由哪些人負責（o.title、o.rows＝員工列號）。只改「對應總表職稱」欄。 */
+/** 設定某個職稱由哪些人負責（o.title、o.rows＝員工列號）。只改「對應總表職稱」欄。o.perm＝要不要列在職位權限頁，沒給就不變。 */
 function saveDuty(o) {
   guard_('saveDuty');
   o = o || {};
@@ -483,15 +490,15 @@ function saveDuty(o) {
   if (o.rows != null && !Array.isArray(o.rows)) throw new Error('bad_request');
   var want = (o.rows || []).map(Number);
   return withLock_(function () {
-    MEMO_.staff = null;                                           // 等鎖的時候別人可能改過
-    var r = putDuty_(title, want);
-    MEMO_.staff = null;
-    Object.keys(MEMO_).forEach(function (k) { if (/^(as|rv)_/.test(k)) MEMO_[k] = null; });
-    log_('職務', title, '負責人：' + (r.names.join('、') || '（無）'), cellsUndo_('duties.manage', r.items));
+    MEMO_ = {};                                                   // 等鎖的時候別人可能改過
+    checkDuty_([title]);
+    var gr = listDutyPerm_(title, o.perm), r = putDuty_(title, want);
+    MEMO_ = {};
+    log_('職務', title, '負責人：' + (r.names.join('、') || '（無）') + (gr ? o.perm ? '；加到職位權限' : '；從職位權限拿掉' : ''), cellsUndo_(gr ? 'perms.manage' : 'duties.manage', r.items, gr));
     return listDuties();
   });
 }
-/** 新增職務（o.title，o.rows＝負責的人，可以不給）。名稱會寫進表單的「負責單位」和員工的職務，兩邊都用「、」分隔，所以不能有分隔符號。 */
+/** 新增職務（o.title，o.rows＝負責的人，可以不給；o.perm＝true 就列在職位權限頁）。名稱會寫進表單的「負責單位」和員工的職務，兩邊都用「、」分隔，所以不能有分隔符號。 */
 function addDuty(o) {
   guard_('addDuty');
   o = o || {};
@@ -501,13 +508,14 @@ function addDuty(o) {
   return withLock_(function () {
     MEMO_ = {};                                                   // 等鎖的時候別人可能改過
     if (listDuties().duties.some(function (d) { return d.title === title; })) throw new Error('dup_title');
+    var gr = listDutyPerm_(title, o.perm);
     var list = putDutyList_(splitTitles_(setting_(DUTY_LIST)).concat([title])), r = putDuty_(title, (o.rows || []).map(Number));
     MEMO_ = {};
-    log_('新增職務', title, '負責人：' + (r.names.join('、') || '（無）'), cellsUndo_('duties.manage', list.concat(r.items)));
+    log_('新增職務', title, '負責人：' + (r.names.join('、') || '（無）') + (gr ? '；加到職位權限' : ''), cellsUndo_(gr ? 'perms.manage' : 'duties.manage', list.concat(r.items), gr));
     return listDuties();
   });
 }
-/** 移除職務（o.title）：還有表單的負責單位或督促單位是它就不行。人員的職務一起拿掉。 */
+/** 移除職務（o.title）：還有表單的負責單位或督促單位是它就不行。人員的職務和它的權限一起拿掉。 */
 function deleteDuty(o) {
   guard_('deleteDuty');
   var title = cleanTitle_((o || {}).title);
@@ -516,15 +524,18 @@ function deleteDuty(o) {
     var d = listDuties().duties.filter(function (x) { return x.title === title; })[0];
     if (!d) throw new Error('no_duty');
     if (d.resp || d.sup) throw new Error('duty_used');
+    checkDuty_([title]);
+    var none = {}; none[dutyKey_(title)] = null;
+    var gr = putDutyPerms_(none);
     var list = putDutyList_(splitTitles_(setting_(DUTY_LIST)).filter(function (x) { return x !== title; })), r = putDuty_(title, [], true);
     MEMO_ = {};
-    log_('移除職務', title, '', cellsUndo_('duties.manage', list.concat(r.items)));
+    log_('移除職務', title, '', cellsUndo_('duties.manage', list.concat(r.items), gr));
     return listDuties();
   });
 }
 
 /** 改職務名稱（o.from → o.to）：表單清單的「負責單位」「督促協助單位」與員工的「對應總表職稱」一起改。
- *  新增職務留下的「職務清單」也一起改。新名稱已經存在就併入（同一張表、同一個人不會重複）。例：社工行政 → 社工。 */
+ *  新增職務留下的「職務清單」和職務的權限也一起改。新名稱已經存在就併入（同一張表、同一個人不會重複，權限照新名稱原本的）。例：社工行政 → 社工。 */
 function renameDuty(o) {
   guard_('renameDuty');
   o = o || {};
@@ -543,8 +554,10 @@ function renameDuty(o) {
     return hit ? out.join('、') : null;
   };
   return withLock_(function () {
-    var nForms = 0, nStaff = 0, items = [];
-    MEMO_.staff = null;
+    MEMO_ = {};
+    checkDuty_([from, to]);
+    var nForms = 0, nStaff = 0, items = [], mine = own_(permOverrides_(), dutyKey_(from)), move = {}, gr = null;
+    var joined = listDuties().duties.some(function (d) { return d.title === to; });
     var ft = table_(FORMS_SHEET, ['序號', '負責單位', '督促協助單位']);
     rows_(ft).forEach(function (r) {
       if (!str_(r['序號'])) return;
@@ -571,8 +584,13 @@ function renameDuty(o) {
     });
     var kept = swap(setting_(DUTY_LIST));
     if (kept != null) items = items.concat(putDutyList_(kept.split('、')));
+    if (mine) {
+      move[dutyKey_(from)] = null;
+      if (!joined) move[dutyKey_(to)] = mine;
+      gr = putDutyPerms_(move);
+    }
     MEMO_ = {};
-    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位', cellsUndo_('duties.manage', items));
+    log_('職務改名', from, '改為「' + to + '」：表單 ' + nForms + ' 格、人員 ' + nStaff + ' 位' + (mine && joined ? '，權限照「' + to + '」原本的' : ''), cellsUndo_('duties.manage', items, gr));
     return listDuties();
   });
 }

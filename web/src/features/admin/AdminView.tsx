@@ -12,13 +12,15 @@ import { adminSub, adminSubs } from './subs'
 interface AdminViewProps {
   boot: BootData
   sub?: string
+  /** 職位權限要直接看哪個職務 */
+  duty?: string
   onNavigate: (hash: string) => void
   onBack: (fallback: string) => void
   onReplace: (hash: string) => void
   onOptsChanged: () => void
 }
 
-export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
+export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
   const [adding, setAdding] = useState(false)
   const has = (key: string) => !boot.perms || !!boot.perms[key]
   const subs = adminSubs(boot.perms)
@@ -57,7 +59,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
         )}
       </BackBar>
       {cur.id === 'perm' ? (
-        <PermsView boot={boot} />
+        <PermsView boot={boot} duty={duty} onDuties={() => onNavigate('admin/duties')} />
       ) : (
         <>
           <div className="head">
@@ -73,7 +75,9 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
                 onAdded={() => setAdding(false)}
               />
             )}
-            {cur.id === 'duties' && <AdminDutiesTab />}
+            {cur.id === 'duties' && (
+              <AdminDutiesTab onPerms={(title) => onNavigate(`admin/perm/${encodeURIComponent(title)}`)} />
+            )}
             {cur.id === 'forms' && (
               <AdminFormsTab
                 today={boot.today}
