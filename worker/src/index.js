@@ -3,13 +3,14 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
+import { googleUser } from './google.js';
 import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, pruneUndo, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 // 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
-const NO_REC = new Set(['login', 'firstLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
+const NO_REC = new Set(['login', 'firstLogin', 'googleLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
   'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', 'saveLoginLook', ...GAS_FNS]);
 
 function cors(env, req) {
@@ -144,9 +145,16 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   };
   await open(!NO_REC.has(fn), []);
   if (!book.sheets.get('員工').exists()) return passThrough(env, ctx, q, h);
-  args = gas.argsOf(fn, q);
+  const google = fn === 'googleLogin';
+  if (!google) args = gas.argsOf(fn, q);
   let res, err = null, viaGas = false;
-  if (gas.isPublic(fn)) {
+  if (google) {
+    if (!use.google) {                                            // 因 STALE 重做時不用再驗一次
+      await checkIp(env.DB, 'tryip:' + ip);
+      use.google = await googleUser(q.params, env.GOOGLE_CLIENT_ID);
+    }
+    try { res = await run(() => gas.googleLogin(use.google)); } catch (e) { err = e; }      // 對不到人也要往下把修改紀錄寫回
+  } else if (gas.isPublic(fn)) {
     args[0] = cleanId(args[0]);
     if (!use.counted) {                                           // 因 STALE 重做時不重複計次
       use.counted = true;
@@ -186,7 +194,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   let ch = NO_CHANGE();
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
   // 登入成功只差「最後登入」時間：同一個帳號同時登入時不用重做，也不能因此登不進去
-  try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || (fn === 'login' && !err && !book.changedBeyond('員工', '最後登入'))))) throw e; }
+  try { ch = await book.commit(); } catch (e) { if (!(isStale(e) && (viaGas || ((fn === 'login' || google) && !err && !book.changedBeyond('員工', '最後登入'))))) throw e; }
   if (!ch.pend) { book.again.rec.forEach(k => ch.recKeys.add(k)); book.again.grid.forEach(n => ch.grid.add(n)); }      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
