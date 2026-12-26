@@ -109,8 +109,8 @@ function reviewers_(f) {
   var key = 'rv_' + f.no;
   if (MEMO_[key]) return MEMO_[key];
   var a = assignRows_()[f.no], list = a && str_(a['審核人']) ? peopleFrom_(a['審核人']) : byTitles_(f.sup);
-  list = list.filter(function (p) { return permits_(p.roles, 'review.do'); });
-  if (!list.length) list = pickable_().filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(p.roles, 'review.do'); });
+  list = list.filter(function (p) { return permits_(keysOf_(p), 'review.do'); });
+  if (!list.length) list = pickable_().filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(keysOf_(p), 'review.do'); });
   return (MEMO_[key] = list);
 }
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
@@ -424,7 +424,8 @@ function fixersOf_(f, r) {
   return a && a.on && canFillAs_(f, a) ? [a] : [];
 }
 function canFillAs_(f, a) {
-  return f.ready && (permits_(a.roles, 'forms.fillAll') || permits_(a.roles, 'forms.fill') && (has_(assignees_(f), a.id) || has_(reviewers_(f), a.id)));
+  var k = keysOf_(a);
+  return f.ready && (permits_(k, 'forms.fillAll') || permits_(k, 'forms.fill') && (has_(assignees_(f), a.id) || has_(reviewers_(f), a.id)));
 }
 /** 最近一次退回的那筆歷程。 */
 function lastBack_(r) { return r.history.filter(function (h) { return /退回/.test(h.act || ''); }).pop() || null; }

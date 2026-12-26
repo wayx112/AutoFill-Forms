@@ -73,7 +73,13 @@ export function Toaster() {
     >
       {item.text}
       {item.act && (
-        <button type="button" onClick={item.act.run}>
+        <button
+          type="button"
+          onClick={() => {
+            toast.hide()
+            item.act!.run()
+          }}
+        >
           {item.act.label}
         </button>
       )}

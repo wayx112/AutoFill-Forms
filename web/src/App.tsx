@@ -162,6 +162,7 @@ export default function App() {
         <AdminView
           boot={b}
           sub={parts[1]}
+          duty={parts[2]}
           onNavigate={navigate}
           onBack={(to) => goBack(to, true)}
           onReplace={replace}

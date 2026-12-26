@@ -55,8 +55,13 @@ function watch_(t, row) {
     return out;
   };
 }
-/** 幾個格子的修改 → log_() 的最後一個參數。perm＝還原時需要的權限。沒有改到東西回 null。 */
-function cellsUndo_(perm, items) { return items.length ? { type: 'cells', data: { perm: perm, items: items } } : null; }
+/** 幾個格子的修改 → log_() 的最後一個參數。perm＝還原時需要的權限；grants＝職務的權限跟著變了什麼（putDutyPerms_）。沒有改到東西回 null。 */
+function cellsUndo_(perm, items, grants) {
+  if (!items.length && !grants) return null;
+  var d = { perm: perm, items: items };
+  if (grants) d.grants = grants;
+  return { type: 'cells', data: d };
+}
 var UNDO_KEY = { '表單清單': '序號', '指派': '表單序號', '設定': '項目' };
 function itemOf_(sheet, row, now, c) {
   return sheet === STAFF_SHEET ? { s: sheet, id: nid_(cellText_(now['帳號'])), name: cellText_(now['姓名']), row: row, c: c }
@@ -201,8 +206,13 @@ function undoPlan_(u) {
   if (!p.why && !p.lines.length) p.why = 'undo_same';
   return p;
 }
+/** 一個職務在職位權限頁上的樣子。 */
+function permText_(o) {
+  if (!o) return '沒有加到職位權限';
+  return PERMS_.filter(function (x) { return o[x.key] === true; }).map(function (x) { return x.label; }).join('、') || '還沒有勾';
+}
 function planCells_(p, u, items) {
-  var todo = [], many = items.length > 1 && items.some(function (it) { return it.name && it.name !== items[0].name; });
+  var titles = [], grants = {}, over = permOverrides_(), todo = [], many = items.length > 1 && items.some(function (it) { return it.name && it.name !== items[0].name; });
   items.forEach(function (it) {
     var t = table_(it.s, []), row = findItem_(t, it);
     if (!row) { p.notes.push('「' + (it.name || it.k) + '」已經不在了，這部分不會改回。'); return; }
@@ -214,6 +224,10 @@ function planCells_(p, u, items) {
         return;
       }
       back[h] = it.c[h][0];
+      if (it.s === STAFF_SHEET) {                                                              // 換掉的職務可能帶有權限
+        var a = splitTitles_(cellText_(now[h])), b = splitTitles_(cellText_(back[h]));
+        titles = titles.concat(a.concat(b).filter(function (x) { return a.indexOf(x) < 0 || b.indexOf(x) < 0; }));
+      }
     });
     Object.keys(back).forEach(function (h) {
       var later = cellSum_(now[h]) !== it.c[h][1];
@@ -223,16 +237,26 @@ function planCells_(p, u, items) {
     if (Object.keys(back).length) todo.push([t, row, back]);
     if (it.s === SETTINGS_SHEET && it.k === '每日提醒時間' && Object.keys(back).length) p.retime = true;
   });
-  if (!todo.length && p.notes.length) p.why = 'undo_gone';
+  Object.keys(u.d.grants || {}).forEach(function (k) {
+    var now = own_(over, k), to = u.d.grants[k][0];
+    if (JSON.stringify(now) === JSON.stringify(to)) return;
+    grants[k] = to;
+    p.lines.push({ text: diffLine_(k + '的權限', permText_(now), permText_(to)), later: revOf_(now) !== u.d.grants[k][1] });
+    p.state += revOf_(now);
+    if (!isTop_() && PERMS_.some(function (x) { return (now && now[x.key] === true || to && to[x.key] === true) && !can_(x.key); })) p.why = 'duty_perm';
+  });
+  var gr = Object.keys(grants).length;
+  if (!isTop_() && hasMore_(titles.map(dutyKey_))) p.why = 'duty_perm';
+  if (!todo.length && !gr && p.notes.length) p.why = 'undo_gone';
   p.go = function () {
-    var done = [];
+    var done = [], was = gr ? putDutyPerms_(grants) : null;
     todo.forEach(function (x) {
       var w = watch_(x[0], x[1]);
       Object.keys(x[2]).forEach(function (h) { x[0].sh.getRange(x[1], x[0].col[h]).setNumberFormat('@').setValue(dec_(x[2][h])); });
       done = done.concat(w().items);
     });
     MEMO_ = {};
-    log_(u.act, u.target, p.lines.map(function (x) { return x.text; }).join('；'), cellsUndo_(u.d.perm, done));
+    log_(u.act, u.target, p.lines.map(function (x) { return x.text; }).join('；'), cellsUndo_(u.d.perm, done, was));
   };
 }
 var STAFF_UNDO = ['姓名', '職稱', '部門', '院區', '帳號', '系統職位', 'Email', '在職', '對應總表職稱', '對應總表職稱（建議）'];
@@ -260,7 +284,7 @@ function planStaff_(p, u, d) {
 function planPerms_(p, roles) {
   var g = grants_(), grant = {};
   Object.keys(roles).forEach(function (role) {
-    if (!isRole_(role)) return;
+    if (!own_(g, role)) return;                       // 職務之後可能改名或移除了
     var on = {}, touched = false;
     PERMS_.forEach(function (x) {
       if (x.locked) return;

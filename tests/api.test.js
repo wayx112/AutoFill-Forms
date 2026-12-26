@@ -89,6 +89,105 @@ test('職位權限：系統管理員固定、不能分出權限管理、要先�
   assert.strictEqual(save({ '主任': [] }), 'conflict');
 });
 
+/** 替一個職務勾權限（要先加到職位權限）。 */
+const dutyPerms = (s, title, list) => s.call('admin', 'savePerms', { rev: s.ok('admin', 'getPerms').rev, grant: { ['職務：' + title]: list } });
+
+test('職務也可以有權限：加到職位權限後才勾得到，負責的人馬上多出這些權限', () => {
+  const s = setup(), row = n => s.ok('admin', 'listDuties', {}).staff.find(a => a.name === n).row;
+  assert.strictEqual(dutyPerms(s, '護理師', []).code, 'bad_role', '還沒加到職位權限');
+  const d = s.ok('admin', 'addDuty', { title: '志工隊長', rows: [row('李小華')], perm: true });
+  assert.strictEqual(d.perms, true);
+  assert.deepStrictEqual(d.duties.find(x => x.title === '志工隊長').perm, []);
+  assert.ok(!('perm' in d.duties.find(x => x.title === '護理師')), '沒選的職務不會出現');
+  const p = s.ok('admin', 'getPerms'), key = '職務：志工隊長';
+  assert.deepStrictEqual(p.roles[p.roles.length - 1], { name: key, level: 0, people: 1, locked: false, duty: '志工隊長' });
+  assert.deepStrictEqual([p.grant[key], p.defaults[key]], [[], []]);
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden');
+  assert.strictEqual(dutyPerms(s, '志工隊長', ['forms.fillAll']).code, 'perm_needs');
+  assert.strictEqual(dutyPerms(s, '志工隊長', ['perms.manage']).code, 'perm_locked');
+  const saved = dutyPerms(s, '志工隊長', ['overview.view', 'forms.viewAll', 'review.do']).res;
+  assert.deepStrictEqual(saved.grant[key], ['forms.viewAll', 'review.do', 'overview.view']);
+  assert.ok(!s.call('lee', 'overview', {}).err, '馬上生效');
+  const perms = s.ok('lee', 'boot', {}).perms;
+  assert.ok(perms['forms.fill'] && perms['overview.view'] && !perms['perms.manage'], '自己職位的權限還在，再加上職務的');
+  assert.ok(s.ok('admin', 'listDuties', {}).staff.find(a => a.name === '李小華').canReview);
+  assert.strictEqual(s.call('wang', 'overview', {}).code, 'forbidden', '沒有這個職務的人不變');
+  // 督促單位是這個職務的表，他就是審核人
+  const f = s.ok('admin', 'listFormConfig', {}).find(x => x.no === '65');
+  s.ok('admin', 'saveFormConfig', { no: '65', rev: f.rev, sup: '志工隊長' });
+  assert.deepStrictEqual(s.ok('admin', 'listFormConfig', {}).find(x => x.no === '65').reviewers, ['李小華']);
+  s.ok('admin', 'saveFormConfig', { no: '65', rev: s.ok('admin', 'listFormConfig', {}).find(x => x.no === '65').rev, sup: '主任' });
+  // 全部取消，還是列在職位權限頁
+  assert.deepStrictEqual(dutyPerms(s, '志工隊長', []).res.grant[key], []);
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden');
+  dutyPerms(s, '志工隊長', ['overview.view']);
+  // 換人、改名、併入、移除：權限跟著走
+  const save = o => s.ok('admin', 'saveDuty', Object.assign({ title: '志工隊長', rows: [row('李小華')] }, o));
+  save({ rows: [row('吳小玲')] });
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden', '不負責了就沒有');
+  save({});
+  s.ok('admin', 'renameDuty', { from: '志工隊長', to: '志工組長' });
+  assert.ok(!s.call('lee', 'overview', {}).err);
+  assert.deepStrictEqual(Object.keys(s.ok('admin', 'getPerms').grant).slice(5), ['職務：志工組長']);
+  s.ok('admin', 'renameDuty', { from: '志工組長', to: '護理師' });
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden', '併入的話照原本那個職務的權限');
+  assert.strictEqual(Object.keys(s.ok('admin', 'getPerms').grant).length, 5);
+  s.ok('admin', 'saveDuty', { title: '護理師', rows: [row('李小華')], perm: true });
+  dutyPerms(s, '護理師', ['overview.view']);
+  s.ok('admin', 'saveDuty', { title: '護理師', rows: [row('李小華')] });
+  assert.ok(!s.call('lee', 'overview', {}).err, '沒送 perm 就不變');
+  s.ok('admin', 'saveDuty', { title: '護理師', rows: [row('李小華')], perm: false });
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden');
+  s.ok('admin', 'addDuty', { title: '司機', rows: [row('李小華')], perm: true });
+  dutyPerms(s, '司機', ['overview.view']);
+  s.ok('admin', 'deleteDuty', { title: '司機' });
+  s.ok('admin', 'addDuty', { title: '司機', rows: [row('李小華')] });
+  assert.strictEqual(s.call('lee', 'overview', {}).code, 'forbidden', '同名的新職務不會撿到以前的權限');
+});
+
+test('職務和系統職位同名不會混在一起；只剩權限的職務還是列得出來', () => {
+  const s = setup();
+  const list = s.ok('admin', 'listDuties', {}), rows = t => list.duties.find(d => d.title === t).people;
+  s.ok('admin', 'saveDuty', { title: '副主任', rows: rows('副主任'), perm: true });
+  dutyPerms(s, '副主任', ['logs.view']);
+  const g = s.ok('admin', 'getPerms').grant;
+  assert.ok(!g['副主任'].includes('logs.view') && g['職務：副主任'].includes('logs.view'));
+  assert.ok(!s.call('wang', 'getLog', {}).err);
+  s.ok('admin', 'saveDuty', { title: '夜班', rows: rows('護理師'), perm: true });
+  s.ok('admin', 'saveDuty', { title: '夜班', rows: [] });
+  assert.ok(s.ok('admin', 'listDuties', {}).duties.some(d => d.title === '夜班' && d.perm), '沒有人、沒有表單，權限還在就要看得到');
+});
+
+test('能管職務、能改人員的人，不能靠職務拿到自己沒有的權限', () => {
+  const s = setup();
+  const list = s.ok('admin', 'listDuties', {}), row = n => list.staff.find(a => a.name === n).row;
+  s.ok('admin', 'addDuty', { title: '稽核', perm: true });
+  s.ok('admin', 'addDuty', { title: '接待', perm: true });
+  dutyPerms(s, '稽核', ['settings.manage']);
+  dutyPerms(s, '接待', ['overview.view']);
+  setPerms(s, '管理員', ['duties.manage', 'staff.view', 'staff.edit', 'staff.password', 'logs.view']);
+  const boss = (fn, o) => s.call('boss', fn, o).code;
+  const seen = s.ok('boss', 'listDuties', {});
+  assert.ok(!seen.perms && seen.duties.every(d => !('perm' in d)), '不能改職位權限的人看不到');
+  assert.strictEqual(boss('saveDuty', { title: '稽核', rows: [row('林大同')] }), 'duty_perm', '把自己加進去');
+  assert.strictEqual(boss('renameDuty', { from: '稽核', to: '接待' }), 'duty_perm');
+  assert.strictEqual(boss('renameDuty', { from: '執行長', to: '稽核' }), 'duty_perm', '把自己的職務改名成它');
+  assert.strictEqual(boss('deleteDuty', { title: '稽核' }), 'duty_perm');
+  assert.strictEqual(boss('saveDuty', { title: '接待', rows: [], perm: false }), 'forbidden', '加到職位權限只有系統管理員能改');
+  assert.strictEqual(boss('addDuty', { title: '新職務', perm: true }), 'forbidden');
+  assert.ok(!s.ok('admin', 'listDuties', {}).duties.some(d => d.title === '新職務'), '擋下來的時候什麼都沒寫');
+  const me = () => s.ok('boss', 'listAccounts', {}).find(a => a.id === 'boss'), lee = () => s.ok('boss', 'listAccounts', {}).find(a => a.id === 'lee');
+  const edit = (a, o) => boss('saveAccount', Object.assign({}, a, o));
+  assert.strictEqual(edit(me(), { titles: me().titles + '、稽核' }), 'duty_perm', '從人員頁加也一樣');
+  assert.strictEqual(edit(lee(), { titles: '接待' }), undefined, '權限沒超過自己的職務可以');
+  s.ok('admin', 'saveDuty', { title: '稽核', rows: [row('李小華')] });
+  assert.strictEqual(edit(lee(), { titles: '接待' }), 'forbidden', '帶有稽核的人，權限已經比他多');
+  assert.strictEqual(boss('resetToFirstLogin', { ref: 'lee' }), 'forbidden', '重設他的密碼就能用他的權限');
+  assert.strictEqual(boss('saveDuty', { title: '接待', rows: [row('林大同')] }), undefined);
+  assert.deepStrictEqual(s.ok('admin', 'getPerms').grant['職務：接待'], ['overview.view']);
+  assert.ok(!s.ok('boss', 'boot', {}).perms['settings.manage']);
+});
+
 test('有「修改人員」權限的人不能幫自己升級、不能動上級、沒有密碼權限不能重設密碼', () => {
   const s = setup();
   setPerms(s, '管理員', ['staff.view', 'staff.edit']);
