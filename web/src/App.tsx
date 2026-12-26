@@ -1,6 +1,6 @@
-import { startTransition, useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame, storage } from '@/api/client'
+import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame, sessionDead, storage } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
 import { Shell } from '@/components/layout/Shell'
 import { Fail, Loading, useFocusPage, type NavName } from '@/components/ui/kit'
@@ -14,7 +14,7 @@ import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
 import { swapPage } from '@/lib/motion'
-import { isMain, useRoute, useWide } from '@/lib/useRoute'
+import { isDoc, isInner, isMain, useRoute, useWide } from '@/lib/useRoute'
 
 const NAV_OF: Record<string, NavName> = {
   forms: 'forms',
@@ -26,28 +26,36 @@ const NAV_OF: Record<string, NavName> = {
   overview: 'overview',
   admin: 'admin',
 }
+const HEADS = ['todo', ...Object.keys(NAV_OF)]
+/** 登入畫面的網址是 #login */
+const LOGIN = 'login'
 
 export default function App() {
   const qc = useQueryClient()
-  const [session, setSessionState] = useState<SessionInfo | null>(() => getSession())
-  /** 被強制登出的人和當時的頁面；同一個人重新登入就回到那一頁 */
-  const [kicked, setKicked] = useState<{ id?: string; route: string } | null>(null)
-  const { route, navigate, goBack, replace } = useRoute()
+  const { route, from, navigate, goBack, replace } = useRoute()
+  /** 打開網站時這台裝置上留著的登入 */
+  const [kept] = useState(() => getSession())
+  const [session, setSessionState] = useState<SessionInfo | null>(() => (kept && !sessionDead(kept) ? kept : null))
+  /** 用到一半被登出，登入畫面要說明 */
+  const [kicked, setKicked] = useState(() => !!kept && !session && isInner(route) && isDoc(route))
+  /** 登入後都到首頁；只有登入前正在填、或從連結打開的那一張，登入後才回到那裡。有 id 的只給同一個人 */
+  const [want, setWant] = useState<{ id?: string; route: string } | null>(() =>
+    !session && isDoc(route) ? { id: kept?.id, route } : null,
+  )
   const [reviewCount, setReviewCount] = useState(0)
   /** 手指正要滑過去的主頁面，先畫在旁邊 */
   const [peek, setPeek] = useState<string | null>(null)
   const wide = useWide()
   const [offline, setOffline] = useState(() => !navigator.onLine)
-  /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
-  const from = useRef<NavName>('home')
 
   useEffect(() => {
     registerForcedLogout(() => {
       if (!session) return
-      setKicked({ id: session.id, route })
+      setKicked(true)
+      setWant(isDoc(route) ? { id: session.id, route } : null)
       setSessionState(null)
       qc.clear()
-      replace('todo')
+      replace(LOGIN)
     })
   }, [session, route, qc, replace])
 
@@ -89,33 +97,41 @@ export default function App() {
     if (boot.opts?.login) storage.set('rf_look', boot.opts.login)
     if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
   }, [boot])
+  // 沒登入只有登入畫面；登入後，登入畫面、打錯的網址、沒有權限的頁面都到首頁
+  const [head, item] = route.split('/')
+  const lost =
+    !HEADS.includes(head) ||
+    (isInner(route) && !item) ||
+    (!!boot && ((head === 'review' && !boot.can.review) || (head === 'overview' && !boot.can.overview) || (head === 'admin' && !boot.can.admin)))
+  useLayoutEffect(() => {
+    if (!session ? route !== LOGIN : lost) replace(session ? 'todo' : LOGIN)
+  }, [session, route, lost, replace])
   // 直接打開填寫頁時，手機的底部選單一開始就收起來，不會先出現又不見
   useFocusPage(!!session && !boot && ['fill', 'new', 'rec'].includes(route.split('/')[0]))
 
   if (!session) {
+    // 這裡不放 Toaster：登出的原因寫在畫面上，浮出來的訊息會蓋住登入鍵
     return (
-      <>
-        <LoginView
-          kicked={!!kicked}
-          onSuccess={(s) =>
-            swapPage('login', () => {
-              qc.clear()
-              if (kicked && kicked.id === s.id) replace(kicked.route)
-              setKicked(null)
-              setSessionState(s)
-            })
-          }
-        />
-        <Toaster />
-      </>
+      <LoginView
+        kicked={kicked}
+        onSuccess={(s) =>
+          swapPage('login', () => {
+            qc.clear()
+            setWant(null)
+            setKicked(false)
+            setSessionState(s)
+            // 要放最後：還沒登入就換網址，會被導回登入畫面
+            replace(want && (!want.id || want.id === s.id) ? want.route : 'todo')
+          })
+        }
+      />
     )
   }
 
   const parts = route.split('/')
-  const head = parts[0] || 'todo'
-  const inner = ['form', 'fill', 'rec', 'new'].includes(head)
-  if (!inner) from.current = NAV_OF[head] || 'home'
-  const current = inner ? from.current : NAV_OF[head] || 'home'
+  const inner = isInner(route)
+  // 填寫、單筆紀錄頁：從哪個主選單進來就停在那裡；直接打開的算表單中心
+  const current = (inner && from ? NAV_OF[from.split('/')[0]] : NAV_OF[head]) || 'home'
 
   function page(b: BootData, parts: string[]) {
     const head = parts[0] || 'todo'
@@ -163,6 +179,7 @@ export default function App() {
     <>
       <Shell
         boot={boot || getFrame(session)}
+        unsure={!boot && session === kept}
         current={current}
         sub={head === 'admin' ? parts[1] : undefined}
         reviewCount={reviewCount}
@@ -173,6 +190,7 @@ export default function App() {
         onLogout={() => {
           qc.clear()
           setSessionState(null)
+          replace(LOGIN)
         }}
       >
         {shown.map((r) => {
@@ -191,7 +209,7 @@ export default function App() {
               ) : (
                 <>
                   {(inner || (current === 'admin' && parts[1])) && (
-                    <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
+                    <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from || 'forms' : 'admin', !inner)} />
                   )}
                   <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
                 </>

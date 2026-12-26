@@ -55,32 +55,47 @@ export function fadeTheme(update: () => void) {
 }
 
 type Spot = { x: number; y: number }
+/** 每一頁左上角的返回 */
+const BACK = '.fillbar > .btn'
 const near = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y) < 24
 
 /** 滑動的那半秒瀏覽器不收點擊：點了就直接跳到滑完，再把這一下交給手指下面的按鍵 */
 function passTaps() {
-  let want: Spot | null = null
+  let want: (Spot & { again: boolean }) | null = null
   let down: Spot = { x: 0, y: 0 }
   /** 上一次算數的點擊；sent 是剛剛補過的那一下 */
   let last: Spot = { x: -99, y: -99 }
   let sent = -Infinity
+  /** 上一次按的是不是返回 */
+  let back = false
+  const isBack = (el: Element | null) => !!el?.closest(BACK)
   /** 同一個地方連點兩下，第一下已經換頁了，第二下不要按到新頁剛好在那裡的按鍵 */
-  const twice = (at: Spot) => performance.now() - swapped < 400 && near(at, last)
+  const twice = (at: Spot) => performance.now() - swapped < (back ? 600 : 400) && near(at, last)
+  /** 只有連按兩次「返回」是真的要退兩頁；手機上兩頁的返回高度不同，所以直接找新頁的返回鍵 */
+  const backAgain = () => {
+    const el = document.querySelector<HTMLElement>(BACK)
+    if (back && el?.offsetParent) el.click()
+  }
   const pass = () => {
     if (!want) return
-    last = want
+    const { again, ...at } = want
     want = null
-    document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('button, a, label, input')?.click()
     sent = performance.now()
+    if (again) return backAgain()
+    const el = document.elementFromPoint(at.x, at.y)
+    last = at
+    back = isBack(el)
+    el?.closest<HTMLElement>('button, a, label, input')?.click()
   }
   document.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }), true)
   document.addEventListener(
     'pointerup',
     (e) => {
       const at = { x: e.clientX, y: e.clientY }
-      if (!live || !near(at, down) || twice(at)) return
+      const again = twice(at)
+      if (!live || !near(at, down) || (again && !back)) return
       live.skipTransition()
-      want = at
+      want = { ...at, again }
       // 有的瀏覽器這時不會再送 click，等一下自己補
       setTimeout(pass, 120)
     },
@@ -93,13 +108,17 @@ function passTaps() {
       if (!e.detail) return
       const at = { x: e.clientX, y: e.clientY }
       // 補完之後瀏覽器自己的 click 才到，同一下也不要算兩次
-      if (twice(at) || (performance.now() - sent < 300 && near(at, last))) {
+      const done = performance.now() - sent < 300 && near(at, last)
+      if (done || twice(at)) {
+        want = null
         e.preventDefault()
         e.stopPropagation()
+        if (!done) backAgain()
       } else if (e.target === document.documentElement) pass()
       else {
         want = null
         last = at
+        back = isBack(e.target as Element)
       }
     },
     true,
