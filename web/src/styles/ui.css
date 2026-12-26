@@ -441,6 +441,9 @@ div.item { background: none; padding: 0; }
 .login .acct .pw .in { padding-right: 5rem; }
 .login .acct .pw .btn { right: 6px; min-height: 2.75rem; padding: 0 12px; background: none; color: var(--mute); }
 .login .btn.go { min-height: 3.25rem; }
+/* Google 規定：白底（深色時深底）、有框、標誌用原本的顏色 */
+.login .goog { gap: 10px; min-height: 3.25rem; margin-top: 12px; border: 1px solid var(--border); background: var(--surface); }
+.login .goog svg { width: 1.25rem; height: 1.25rem; }
 /* 這兩個按鍵本來就夠高，可以點的範圍不用再往外加，才不會蓋到彼此 */
 .login .btn.big::after { inset: -2px; }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */

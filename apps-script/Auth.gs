@@ -121,8 +121,42 @@ function login(id, pw) {
   if (!a.level) throw new Error('no_role');
   c.remove(fk);
   try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); bumpCache_(); } catch (e) {}
-  var exp = Date.now() + SESS_HOURS * 3600e3, body = [id, exp, a.salt.slice(0, 8)].join('|');
+  return ticket_(a, stamp_(a));
+}
+/** 發登入憑證（12 小時有效）：帳號|到期|stamp|簽章。 */
+function ticket_(a, stamp) {
+  var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, stamp].join('|');
   return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
+}
+/** 憑證裡的記號，和現在的不同就失效：用密碼登入的看密碼有沒有重設過；用 Google 登入的（g: 開頭）再加上 Email 有沒有換過。 */
+function stamp_(a, google) { return google ? 'g:' + revOf_([mailKey_(a.email), a.salt]) : a.salt.slice(0, 8); }
+
+/** 比對用的 Email：不分大小寫；Gmail 也不看點（a.b@gmail.com 和 ab@gmail.com 是同一個信箱）。不是 Email 就回空字串。 */
+function mailKey_(x) {
+  var m = String(x || '').trim().toLowerCase().split('@');
+  if (m.length !== 2 || !m[0] || !m[1]) return '';
+  return /^(gmail|googlemail)\.com$/.test(m[1]) ? m[0].replace(/\./g, '') + '@gmail.com' : m.join('@');
+}
+/**
+ * 用 Google 帳號登入。只能由 worker/src/index.js 驗證過 Google 的權杖之後呼叫，不可以登記到 Api.gs：
+ * 這裡直接相信傳進來的 Email，登記了就等於任何人報一個 Email 就能登入。
+ * u＝{email, own}（見 worker/src/google.js）。在職的人裡剛好只有一位填這個 Email 才放行；
+ * 對外一律回 google_denied，真正原因只寫入修改紀錄。
+ */
+function googleLogin_(u) {
+  closed_();
+  var key = mailKey_(u.email), hit = function () { return staff_().filter(function (x) { return x.on && key && mailKey_(x.email) === key; }); };
+  var list = hit();
+  if (list.length === 1 && list[0].plain) { hashPlain_(); list = hit(); }
+  var a = list[0], why = !u.own ? 'Google 不能保證這個信箱是本人的（不是 Gmail，也不是機構的 Google 帳號）'
+    : !a ? '在職人員裡沒有這個 Email' : list.length > 1 ? '有 ' + list.length + ' 位在職人員填同一個 Email：' + list.map(function (x) { return x.name; }).join('、')
+    : !a.id ? a.name + ' 還沒有帳號' : !a.level ? a.name + ' 還沒有職位' : '';
+  if (why) {
+    log_('登入失敗', u.email, 'Google 登入：' + why);
+    throw new Error('google_denied');
+  }
+  try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); bumpCache_(); } catch (e) {}
+  return ticket_(a, stamp_(a, true));
 }
 function parseTs_(s) {
   var m = String(s || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
@@ -152,6 +186,7 @@ function issueFirstCode(rowOrId) {
     if (!a.on) throw new Error('off_duty');
     if (!a.level) throw new Error('no_role');
     if (a.hash || a.plain) throw new Error('has_pw');
+    if (used_(a)) need_('staff.password');                        // 已經用 Google 登入過的人：拿代碼設密碼就能用他的帳號
     return issueCode_(a);
   });
 }
@@ -261,16 +296,15 @@ function firstLogin(id, code, newPw) {
     bumpCache_();
     c.remove(fk);
     log_('首次設密碼', cur.id, '');
-    var exp = Date.now() + SESS_HOURS * 3600e3, body = [cur.id, exp, salt.slice(0, 8)].join('|');
-    return { token: body + '|' + sign_(body), id: cur.id, name: cur.name, role: cur.role, exp: exp };
+    return ticket_(cur, stamp_({ salt: salt }));
   });
 }
-/** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過。 */
+/** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過（用 Google 登入的，Email 也沒換過）。 */
 function session_(tok) {
   var p = String(tok || '').split('|');
   if (p.length !== 4 || Number(p[1]) < Date.now() || sign_(p.slice(0, 3).join('|')) !== p[3]) return null;
   var a = acctOf_(p[0]);
-  if (!a || !a.on || !a.level || a.salt.slice(0, 8) !== p[2]) return null;
+  if (!a || !a.on || !a.level || stamp_(a, p[2].indexOf('g:') === 0) !== p[2]) return null;
   return sessionOf_(a);
 }
 function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, email: a.email }; }
@@ -288,11 +322,12 @@ function changePassword(oldPw, newPw) {
     t.sh.getRange(a.row, t.col['鹽']).setNumberFormat('@').setValue(salt);
     MEMO_.staff = null;
     log_('改密碼', a.id, '');
-    var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, salt.slice(0, 8)].join('|');
-    return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
+    return ticket_(a, stamp_({ salt: salt }));
   });
 }
 
+/** 這個帳號已經有人在用：設過密碼，或登入過（可能只用 Google 登入，沒有密碼）。 */
+function used_(a) { return !!(a.hash || a.plain || a.last); }
 /** 一位人員的版本代號（最後登入、代碼這些系統自己寫的不算）。 */
 function accountRev_(a) { return revOf_([a.row, a.id, a.name, a.title, a.dept, a.campus, a.titles, a.roles, a.email, a.on, !!(a.hash || a.plain)]); }
 /** 人員管理：列出全部員工（不含密碼雜湊）。 */
@@ -337,8 +372,9 @@ function saveAccount(o) {
     if (cur) {
       needRank_(cur);
       checkRev_(o.rev, accountRev_(cur));
-      // 改帳號等於讓對方登不進來，還能用空出來的帳號另開一個，所以和重設密碼一樣要「重設別人的密碼」
-      if ((pw || id !== cur.id) && (cur.hash || cur.plain)) need_('staff.password');
+      // 改帳號等於讓對方登不進來，還能用空出來的帳號另開一個；換 Email 等於換成另一個 Google 帳號能登入。
+      // 所以都和重設密碼一樣要「重設別人的密碼」
+      if ((pw || id !== cur.id || email.toLowerCase() !== cur.email.toLowerCase()) && used_(cur)) need_('staff.password');
       // 舊版前端只認得一個職位：職位沒改時，保留原本的全部職位
       if (!Array.isArray(o.roles) && given.length === 1 && given[0] === cur.role) given = cur.roles;
     } else if (row) {                                             // 原本那一列已經不在了，不要變成新增

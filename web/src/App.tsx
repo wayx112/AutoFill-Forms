@@ -13,6 +13,7 @@ import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/R
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
+import { googleWant, type Want } from '@/lib/google'
 import { swapPage } from '@/lib/motion'
 import { isDoc, isInner, isMain, useRoute, useWide } from '@/lib/useRoute'
 
@@ -39,9 +40,7 @@ export default function App() {
   /** 用到一半被登出，登入畫面要說明 */
   const [kicked, setKicked] = useState(() => !!kept && !session && isInner(route) && isDoc(route))
   /** 登入後都到首頁；只有登入前正在填、或從連結打開的那一張，登入後才回到那裡。有 id 的只給同一個人 */
-  const [want, setWant] = useState<{ id?: string; route: string } | null>(() =>
-    !session && isDoc(route) ? { id: kept?.id, route } : null,
-  )
+  const [want, setWant] = useState<Want>(() => (!session && isDoc(route) ? { id: kept?.id, route } : googleWant()))
   const [reviewCount, setReviewCount] = useState(0)
   /** 手指正要滑過去的主頁面，先畫在旁邊 */
   const [peek, setPeek] = useState<string | null>(null)
@@ -114,6 +113,7 @@ export default function App() {
     return (
       <LoginView
         kicked={kicked}
+        want={want}
         onSuccess={(s) =>
           swapPage('login', () => {
             qc.clear()

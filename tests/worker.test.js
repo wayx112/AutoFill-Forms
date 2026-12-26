@@ -834,3 +834,120 @@ test('Worker：登入畫面不用登入就讀得到，換的時候不經過 Goog
   assert.ok(sent.some(q => q.fn === '_mirror' && q.ops.some(o => o.sheet === '設定' && o.grid.some(r => r[0] === '登入畫面' && r[1] === '簡潔'))), '有抄回試算表');
   assert.deepStrictEqual(Object.keys(await open()).sort(), ['app', 'backend', 'login', 'ok'], '公開的只有這些');
 });
+
+// ---------- 用 Google 帳號登入 ----------
+const crypto = require('node:crypto');
+const KEYS = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), BADKEYS = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const NONCE = 'n'.repeat(43), CLIENT = 'test-client.apps.googleusercontent.com';
+const b64 = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
+/** 假的 Google 權杖。o 改內容，h 改標頭，key 換簽章的鑰匙。 */
+function idToken(email, o, h, key) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = b64(Object.assign({ alg: 'RS256', kid: 'k1', typ: 'JWT' }, h)) + '.' + b64(Object.assign({ iss: 'https://accounts.google.com', aud: CLIENT, sub: '1', email, email_verified: true,
+    nonce: crypto.createHash('sha256').update(NONCE).digest('hex'), iat: now, exp: now + 3600 }, o));
+  return body + '.' + crypto.sign('sha256', Buffer.from(body), key || KEYS.privateKey).toString('base64url');
+}
+/** 有設用戶端 ID 的 Worker；emails＝{帳號: Email}，直接寫進員工。 */
+async function startGoogle(t, emails) {
+  const w = await startWorker(), certs = { n: 0 };
+  w.env.GOOGLE_CLIENT_ID = CLIENT;
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.strictEqual(String(url), 'https://www.googleapis.com/oauth2/v3/certs');
+    certs.n++;
+    return new Response(JSON.stringify({ keys: [Object.assign({ kid: 'k1', alg: 'RS256', use: 'sig' }, KEYS.publicKey.export({ format: 'jwk' }))] }), { headers: { 'Cache-Control': 'public, max-age=20000' } });
+  });
+  const tok = (await w.post('login', ['admin', 'pass1234'])).res.token;
+  const save = async (name, o) => {
+    const a = (await w.post('listAccounts', [], tok)).res.find(x => x.name === name);
+    const r = await w.post('saveAccount', [Object.assign({}, a, o)], tok);
+    assert.ok(r.res, r.err);
+  };
+  for (const [name, email] of Object.entries(emails || {})) await save(name, { email });
+  const google = (credential, nonce) => w.post({ fn: 'googleLogin', params: { credential, nonce: nonce || NONCE } });
+  const why = async () => (await w.post('getLog', [50], tok)).res.filter(r => r[3] === '登入失敗').map(r => r[4] + ' ' + r[5]);
+  return Object.assign(w, { tok, save, google, why, certs });
+}
+
+test('Google 登入：在職而且 Email 對得上就能進來，沒設過密碼也可以；權限和用密碼登入一樣', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 陳小美: 'Chen.Mei@gmail.com', 王小明: 'wang@org.example' });
+  const chen = await w.google(idToken('chenmei@gmail.com'));
+  assert.deepStrictEqual([chen.res.id, chen.res.name, chen.res.role], ['chen', '陳小美', '主任'], 'Gmail 不分大小寫、不看點');
+  const byPw = (await w.post('login', ['chen', 'pass1234'])).res;
+  assert.deepStrictEqual((await w.post('boot', [], chen.res.token)).res, (await w.post('boot', [], byPw.token)).res);
+  const wang = await w.google(idToken('wang@org.example', { hd: 'org.example' }));
+  assert.strictEqual(wang.res.id, 'wang', '沒有密碼的帳號');
+  assert.strictEqual((await w.post('boot', [], wang.res.token)).res.who.id, 'wang');
+  assert.ok((await w.post('listAccounts', [], w.tok)).res.find(a => a.id === 'wang').last, '有記下最後登入');
+  assert.ok(w.certs.n <= 1, 'Google 的公鑰只拿一次');
+  await w.settle();
+});
+
+test('Google 登入：對不到人、離職、同一個 Email 有兩位、不是 Google 保證的信箱，都不放行，外面看不出原因', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 陳小美: 'same@gmail.com', 王小明: 'sa.me@gmail.com', 李小華: 'lee@gmail.com', 張大明: 'zhang@yahoo.example' });
+  const seen = [];
+  const deny = async (email, o) => { const r = await w.google(idToken(email, o)); seen.push(JSON.stringify(r)); assert.strictEqual(r.err, 'google_denied', email); };
+  await deny('nobody@gmail.com');
+  await deny('same@gmail.com');
+  await deny('lee@gmail.com');                                       // 沒有帳號
+  await deny('zhang@yahoo.example');                                 // 有帳號，但不是 Gmail，也沒有 hd
+  await w.save('李小華', { id: 'lee' });
+  assert.strictEqual((await w.google(idToken('lee@gmail.com'))).res.id, 'lee');
+  await w.save('李小華', { on: false });
+  await deny('lee@gmail.com');
+  assert.strictEqual(new Set(seen).size, 1, '每一種看到的都一樣');
+  const why = await w.why();
+  assert.strictEqual(why.length, 5);
+  assert.ok(why.some(x => /^same@gmail\.com .*2 位.*陳小美、王小明/.test(x)), why.join('\n'));
+  // 其中一位離職後，另一位就能用
+  await w.save('王小明', { on: false });
+  assert.strictEqual((await w.google(idToken('same@gmail.com'))).res.id, 'chen');
+  // 沒填 Email 的人不會對到空白
+  assert.strictEqual((await w.google(idToken(''))).err, 'google_failed');
+  await w.settle();
+});
+
+test('Google 登入：假的、過期的、發給別的網站的、不是這次登入的權杖都不收', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 陳小美: 'chen@gmail.com' }), me = 'chen@gmail.com', now = Math.floor(Date.now() / 1000);
+  const good = idToken(me), [h, p, s] = good.split('.');
+  const bad = {
+    沒簽章: [h, p, ''].join('.'), 別人簽的: idToken(me, {}, {}, BADKEYS.privateKey), 內容被改: [h, b64(Object.assign(JSON.parse(Buffer.from(p, 'base64url')), { email: 'x@gmail.com' })), s].join('.'),
+    不用簽章: [b64({ alg: 'none', kid: 'k1' }), p, ''].join('.'), 換演算法: idToken(me, {}, { alg: 'HS256' }), 沒看過的鑰匙: idToken(me, {}, { kid: 'k9' }),
+    過期: idToken(me, { exp: now - 1 }), 沒有期限: idToken(me, { exp: undefined }), 別的網站: idToken(me, { aud: 'other.apps.googleusercontent.com' }), 不是Google發的: idToken(me, { iss: 'https://evil.example' }),
+    Email沒確認: idToken(me, { email_verified: false }), 沒有Email: idToken(me, { email: undefined }), 沒有nonce: idToken(me, { nonce: undefined }), nonce沒雜湊: idToken(me, { nonce: NONCE }),
+    亂碼: 'a.b.c', 不是文字: { a: 1 }, 空的: '', 太長: 'a'.repeat(9000)
+  };
+  for (const [k, x] of Object.entries(bad)) assert.strictEqual((await w.google(x)).err, 'google_failed', k);
+  assert.strictEqual((await w.google(good, 'x'.repeat(43))).err, 'google_failed', '撿到權杖但不知道亂數原文');
+  assert.strictEqual((await w.google(good, 'short')).err, 'google_failed');
+  // 直接報 Email、用舊的位置參數、當成別的功能呼叫都不行
+  for (const q of [{ params: { email: me, own: true } }, { args: [{ email: me, own: true }] }, { args: [me] }, {}]) assert.strictEqual((await w.post(Object.assign({ fn: 'googleLogin' }, q))).err, 'google_failed');
+  for (const fn of ['googleLogin_', 'loginByGoogle', 'stamp_']) assert.strictEqual((await w.post({ fn, params: { email: me, own: true }, tok: w.tok })).err, 'bad_fn');
+  assert.ok((await w.google(good)).res, '對的還是能用');
+  assert.ok((await w.google(idToken(me, { iss: 'accounts.google.com', email_verified: 'true' }))).res);
+  w.env.GOOGLE_CLIENT_ID = '';
+  assert.strictEqual((await w.google(good)).err, 'google_off', '沒設用戶端 ID＝關閉');
+  await w.settle();
+});
+
+test('Google 登入：Email 換掉、密碼重設、離職，原本的登入就失效；有人同時登入不受影響', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 陳小美: 'chen@gmail.com' }), alive = async x => !(await w.post('boot', [], x.res.token)).err;
+  const go = () => w.google(idToken('chen@gmail.com'));
+  let one = await go();
+  await w.save('陳小美', { title: '護理長' });
+  assert.ok(await alive(one), '改別的資料不影響');
+  await w.save('陳小美', { email: 'other@gmail.com' });
+  assert.ok(!await alive(one), 'Email 換掉');
+  assert.strictEqual((await go()).err, 'google_denied');
+  await w.save('陳小美', { email: 'chen@gmail.com' });
+  one = await go();
+  await w.save('陳小美', { pw: 'newpass1' });
+  assert.ok(!await alive(one), '密碼重設');
+  one = await go();
+  await w.save('陳小美', { on: false });
+  assert.ok(!await alive(one), '離職');
+  await w.save('陳小美', { on: true });
+  const many = await Promise.all(Array.from({ length: 30 }, go));
+  assert.deepStrictEqual(count(many), { ok: 30 });
+  for (const x of many) assert.ok(await alive(x));
+  await w.settle();
+});
