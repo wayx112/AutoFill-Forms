@@ -4,6 +4,8 @@ declare global {
   interface Window {
     API_URL?: string
     APP_VERSION?: string
+    /** 用 Google 帳號登入的用戶端 ID；空的＝沒有開放 */
+    GOOGLE_ID?: string
   }
 }
 
@@ -14,6 +16,8 @@ export const ERR_MESSAGES: Record<string, string> = {
   forbidden: '沒有權限做這件事。',
   bad_login: '帳號或密碼不正確。',
   off_duty: '這個帳號不是在職，不能登入。',
+  google_failed: 'Google 登入沒有完成，請再試一次。',
+  google_app: '請用 Safari 或 Chrome 打開再登入。',
   wrong_code: '帳號或代碼不正確。',
   expired_code: '代碼過期或錯太多次，要重新產生。',
   has_pw: '這個帳號已經設定過密碼了。',
@@ -229,6 +233,13 @@ export async function rpcFirstLogin(id: string, code: string, pw: string): Promi
   const sess = withId(await postRpc<SessionInfo>({ fn: 'firstLogin', args: [id, code, pw] }))
   setSession(sess)
   storage.set('rf_lastid', id)
+  return sess
+}
+
+/** credential＝Google 給的登入權杖，nonce＝這次登入的亂數原文 */
+export async function rpcGoogleLogin(credential: string, nonce: string): Promise<SessionInfo> {
+  const sess = withId(await postRpc<SessionInfo>({ fn: 'googleLogin', params: { credential, nonce } }))
+  setSession(sess)
   return sess
 }
 

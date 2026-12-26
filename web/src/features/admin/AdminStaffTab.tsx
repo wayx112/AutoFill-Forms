@@ -279,6 +279,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
       {member && (
         <StaffEditModal
           member={member}
+          list={list}
           can={can}
           campuses={camps}
           deptsAll={deptsAll}
@@ -345,8 +346,15 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
   )
 }
 
+/** 和後端比對 Google 帳號的規則一樣：不分大小寫，Gmail 不看點 */
+const mailKey = (x: string) => {
+  const [name, host = ''] = x.trim().toLowerCase().split('@')
+  return /^(gmail|googlemail)\.com$/.test(host) ? `${name.replace(/\./g, '')}@gmail.com` : `${name}@${host}`
+}
+
 function StaffEditModal({
   member,
+  list,
   can,
   campuses,
   deptsAll,
@@ -355,6 +363,7 @@ function StaffEditModal({
   onSaved,
 }: {
   member: Partial<StaffMember>
+  list: StaffMember[]
   can: StaffCan
   campuses: string[]
   deptsAll: string[]
@@ -392,8 +401,10 @@ function StaffEditModal({
     [(m) => m.on !== false, on, setOn],
   ])
 
-  /** 改別人已經在用的帳號，和重設密碼一樣要有權限 */
-  const idLocked = !!member.hasPw && !can.pw
+  /** 改別人已經在用的帳號或 Email（可以用 Google 登入），和重設密碼一樣要有權限 */
+  const used = !!(member.hasPw || member.last)
+  const idLocked = used && !can.pw
+  const twin = email.includes('@') && on ? list.find((a) => a.on && a.row !== member.row && mailKey(a.email || '') === mailKey(email)) : undefined
   const idNow = idLocked ? member.id || '' : id
 
   async function commitSave(overridePw?: string) {
@@ -510,7 +521,9 @@ function StaffEditModal({
                   : '已設密碼，還沒登入過'
                 : member.hasCode
                   ? '已發首次代碼，還沒設密碼'
-                  : '還沒設密碼，不能登入'}
+                  : member.last
+                    ? `最後登入 ${stampText(member.last)}，沒有設密碼`
+                    : '還沒設密碼'}
             </p>
           )}
           <fieldset disabled={!can.edit} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
@@ -586,8 +599,14 @@ function StaffEditModal({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">Email</span>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="af-input" />
-              <span className="text-[0.875rem] text-[var(--mute)]">日曆與逾期提醒會寄到這裡</span>
+              <input type="email" value={email} disabled={idLocked} onChange={(e) => setEmail(e.target.value)} className="af-input" />
+              {window.GOOGLE_ID && twin ? (
+                <span className="text-[0.875rem] font-semibold text-[var(--coral)]">和{twin.name}的 Email 一樣，兩人都不能用 Google 登入</span>
+              ) : (
+                <span className="text-[0.875rem] text-[var(--mute)]">
+                  提醒會寄到這裡{window.GOOGLE_ID ? '；填 Gmail 就能用 Google 登入' : ''}
+                </span>
+              )}
             </label>
           </div>
 
@@ -612,7 +631,7 @@ function StaffEditModal({
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
           <Foot>
-            {member.row && member.id && member.role && member.on && (member.hasPw ? can.pw : can.edit) && (
+            {member.row && member.id && member.role && member.on && (used ? can.pw : can.edit) && (
               <button
                 type="button"
                 className="btn big"

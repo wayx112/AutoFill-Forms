@@ -14,6 +14,8 @@ function readTrim(rel: string): string {
 const appVersion = readTrim('VERSION') || '0.0.0'
 const workerUrl = readTrim('scripts/.worker-url').replace(/\/+$/, '')
 const deploymentId = readTrim('scripts/.deployment-id')
+/** 用 Google 帳號登入的用戶端 ID，和後端用同一份設定；空白就不顯示那顆按鍵 */
+const googleId = /^GOOGLE_CLIENT_ID\s*=\s*"([^"]*)"/m.exec(readTrim('worker/wrangler.toml'))?.[1] || ''
 const defaultApiUrl = workerUrl || (deploymentId ? `https://script.google.com/macros/s/${deploymentId}/exec` : '')
 
 /**
@@ -67,7 +69,7 @@ export default defineConfig(({ command, mode }) => ({
           .replace('<!--__PRECONNECT__-->', preconnect)
           .replace(
             '<!--__RUNTIME_CONFIG__-->',
-            `<script>window.API_URL=${JSON.stringify(apiUrl)};window.APP_VERSION=${JSON.stringify(appVersion)};</script>`,
+            `<script>window.API_URL=${JSON.stringify(apiUrl)};window.APP_VERSION=${JSON.stringify(appVersion)};window.GOOGLE_ID=${JSON.stringify(googleId)};</script>`,
           )
       },
     },
