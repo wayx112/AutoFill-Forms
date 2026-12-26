@@ -341,10 +341,25 @@ div.item { background: none; padding: 0; }
 .levels dt { font-weight: 600; }
 .levels dt span { display: inline-block; min-width: 3.25rem; font-weight: 500; color: var(--mute); }
 .levels dd { margin: 0; color: var(--mute); }
-/* 操作紀錄的細節 */
-.logd { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 12px; font-size: 1rem; color: var(--mute); overflow-wrap: anywhere; }
-.logd p { flex: 1; min-width: 0; margin: 0; }
-.logd .btn { flex: none; }
+/* 操作紀錄：一筆一行，放不下的字收成 …，點一下看全部。手機把日期放在每天的標題，留寬度給內容 */
+.log { display: grid; grid-template-columns: max-content fit-content(5.5rem) minmax(0, 1fr); column-gap: .625rem; }
+.log > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.log-r { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.log-r > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-r b { font-weight: 600; }
+.log .at { font-size: 1rem; color: var(--mute); font-variant-numeric: tabular-nums; }
+.log .at .d, .log > .log-h, .log .doing, .log-r[aria-expanded=true] .doing-in { display: none; }
+.log-r[aria-expanded=true] .doing { display: block; }
+.log > .log-day { display: block; padding: 12px 1rem 2px; font-size: 1rem; font-weight: 600; color: var(--mute); }
+.log > .log-day + li { border-top: 0; }
+.log > li:nth-child(2) { border-top: 0; }
+.log > li:last-child > .log-r:last-child { border-radius: 0 0 var(--r) var(--r); }
+.log .more, .log .doing-in { color: var(--mute); }
+.log-r[aria-expanded=true] { row-gap: 3px; padding-block: 10px 0; }
+.log-r[aria-expanded=true] .what { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+.log-x { grid-column: 1 / -1; padding: 0 1rem 12px; font-size: 1rem; line-height: 1.5; color: var(--mute); overflow-wrap: anywhere; }
+.log-x p { margin: 0; }
+@media (hover: hover) { .log-r[aria-expanded=false]:hover { background: var(--hover); } }
 /* 只看不點的長清單：列高縮小，一頁看得到更多筆 */
 .dense .lrow { align-items: baseline; gap: 0 12px; padding: 7px 14px 7px 16px; line-height: 1.4; }
 .dense .lrow b { display: flex; flex-wrap: wrap; gap: 0 .625em; line-height: 1.4; }
@@ -502,7 +517,17 @@ div.item { background: none; padding: 0; }
   .dt tr.still b { font-weight: 600; }
   .dt td > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
   .dt td.q { color: var(--mute); font-size: 1rem; }
-  .dt.dense th, .dt.dense td { padding: 5px 16px; line-height: 1.4; }
+  .log { grid-template-columns: max-content fit-content(5.5rem) fit-content(5rem) minmax(0, 1fr); column-gap: 1.5rem; }
+  .log .at .d { display: inline; }
+  .log .doing { display: block; }
+  .log .doing-in { display: none; }
+  .log > .log-day { display: none; }
+  .log > .log-h { display: grid; padding: 6px 1rem; font-size: 1rem; font-weight: 600; color: var(--mute); }
+  .log > .log-day + li { border-top: 1px solid var(--line); }
+  .log-r { min-height: 36px; }
+  .log-r[aria-expanded=true] { padding-block: 6px 0; align-items: baseline; }
+  .log-r[aria-expanded=true] .what { grid-column: 4; }
+  .log-x { grid-column: 4; padding: 0 1rem 8px 0; }
   .dt .nw { white-space: nowrap; }
   .m-only { display: none !important; }
   .mx thead th { position: sticky; top: 0; z-index: 1; padding: 14px 8px; background: var(--card); font-weight: 700; border-bottom: 1px solid var(--line); }
