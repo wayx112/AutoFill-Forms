@@ -46,6 +46,12 @@ export function periodText(v?: string): string {
   return s
 }
 
+/** 操作紀錄的對象：「表單名稱 2026-12」→［表單名稱, 12 月份］ */
+export function splitTarget(raw: string): [string, string] {
+  const m = /^(.+) (\d{4}(?:-\S+)?)$/.exec(raw || '')
+  return m ? [m[1], periodText(m[2])] : [raw || '', '']
+}
+
 export function nowHM(): string {
   const d = new Date()
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`

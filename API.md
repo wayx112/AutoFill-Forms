@@ -50,7 +50,7 @@
   "perms": { "forms.fill": true, "overview.view": true, "staff.view": false },
   "can": { "review": true, "overview": true, "admin": false },
   "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" },
-  "features": { "flow": true, "perms": true, "myRecords": true }
+  "features": { "flow": true, "perms": true, "myRecords": true, "undo": true }
 }
 ```
 
@@ -72,6 +72,7 @@
 | `exportMonth` | `no, ym, fmt` | `records.export` |
 | `reviewQueue`、`reviewHistory` | 無 | 沒有 `review.do` 時回空陣列 |
 | `reviewRecord` | `id, ok, comment, marks, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人；留言另外開放給填寫人 |
+| `recordChanges` | `id` | 看得到這張表。這一份每次改了什麼，見「還原」 |
 | `overview` | 無 | `overview.view` |
 
 ## 退回處理過程
@@ -115,6 +116,7 @@
 | 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |
+| | `undoInfo(id)`、`undoChange(id, rev)`，見「還原」 | 和原本做那件事一樣 |
 | 系統設定 | `getSettings`、`saveSettings(rev, …)`、`syncCalendar`、`installTriggers` | `settings.manage` |
 | 職位權限 | `getPerms`、`savePerms(rev, grant)` | `perms.manage`（只有系統管理員） |
 | 資料庫連線 | `connectWorker({ url, key })` | `perms.manage` |
@@ -127,6 +129,20 @@
 - 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
 
 表單頁需要人員名單時用 `listDuties` 的 `staff`：`row, name, title, dept, campus, titles`（職務，用「、」隔開）、`canReview`（有沒有審核權，預覽審核人時用）。只含在職、可以指派的人。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到。
+
+## 還原
+
+`boot.features.undo` 是 `true` 才有。程式在 `apps-script/Undo.gs`。
+
+`getLog` 每一列是 `[時間, 帳號, 姓名, 動作, 對象, 說明, 還原編號, 已還原]`：還原編號是空字串就不能還原，已還原是 `'1'` 或空字串。`recordChanges(id)` 回傳 `[{ id, at, by, act, what, done, can }]`，新的在前，最多 50 筆。
+
+1. `undoInfo(id)` 先看會改回什麼：`{ id, at, by, act, target, lines: [{ text, later }], more, notes, why, rev }`。`text` 是「項目：「現在」→「改回」」；`later` 是 `true` 表示那一格之後又被改過，還原會蓋掉。`why` 有字就不能還原，直接顯示。
+2. `undoChange({ id, rev })` 真的改。看過之後又有人改就回 `conflict`，重新叫 `undoInfo` 給使用者再看一次。回傳 `retime: true` 時，要再叫一次 `installTriggers`。
+
+- 只改回那一次改到的格子，別的地方之後的修改會留著。還原也會留下紀錄，可以再還原。
+- 送審、核可、退回造成的狀態改變要 `records.editAny` 才能改回；救回刪掉的紀錄要 `records.deleteAny`。
+- 密碼、寄出的信、輸出的檔案不會還原。新增的人員只會改成不在職，不會刪掉。
+- 修改前的內容只存在 Cloudflare 的 `還原資料`，保留 180 天，不會寫到 Google 試算表。這個功能上線前的修改沒有留下來，不能還原。
 
 ## 職位權限頁
 

@@ -137,7 +137,7 @@ function savePerms(o) {
     checkRev_(o.rev, permsRev_());
     var grant = o.grant;
     if (!grant || typeof grant !== 'object' || Array.isArray(grant)) throw new Error('bad_request');
-    var before = grants_(), over = permOverrides_(), log = [], label = {}, known = {};
+    var before = grants_(), over = permOverrides_(), log = [], label = {}, known = {}, was = {};
     PERMS_.forEach(function (p) { label[p.key] = p.label; known[p.key] = p; });
     Object.keys(grant).forEach(function (role) {
       if (!isRole_(role)) throw new Error('bad_role');
@@ -155,7 +155,7 @@ function savePerms(o) {
         if (p.locked) return;
         var want = list.indexOf(p.key) >= 0;
         if (want !== (LV[role] >= p.lv)) diff[p.key] = want;
-        if (want !== before[role][p.key]) (want ? on : off).push(p.label);
+        if (want !== before[role][p.key]) { (want ? on : off).push(p.label); (was[role] = was[role] || {})[p.key] = !want; }
       });
       if (Object.keys(diff).length) over[role] = diff; else delete over[role];
       if (on.length) log.push(role + ' 開啟：' + on.join('、'));
@@ -163,7 +163,7 @@ function savePerms(o) {
     });
     saveSetting_(PERM_SETTING, JSON.stringify(over));
     MEMO_ = {};
-    if (log.length) log_('職位權限', '', log.join('；'));
+    if (log.length) log_('職位權限', '', log.join('；'), { type: 'perms', data: { roles: was } });
     return getPerms();
   });
 }

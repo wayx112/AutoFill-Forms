@@ -302,9 +302,11 @@ function saveSettings(o) {
   o = Object.assign({}, o);
   var rev = o.rev;
   delete o.rev;
+  var items = [], lines = [];
   withLock_(function () {
     MEMO_.settings = null;
     checkRev_(rev, settingsRev_());
+    var was = Object.assign({}, settings_());
     SETTING_EDITABLE.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
@@ -313,9 +315,12 @@ function saveSettings(o) {
       if (/天數|時間/.test(k) && !/^\d{1,2}$/.test(v)) throw new Error('bad_setting');
       if (k === '啟用日期' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_setting');
       saveSetting_(k, v);
+      if ((was[k] || '') === v) return;
+      items.push({ s: SETTINGS_SHEET, k: k, name: '', c: { '值': [was[k] || '', cellSum_(v)] } });
+      lines.push(diffLine_(k, was[k], v));
     });
   });
-  log_('設定', '', JSON.stringify(o));
+  log_('設定', '', lines.join('；') || '沒有改到東西', cellsUndo_('settings.manage', items));
   if (o['每日提醒時間'] != null) installTriggers_();
   return getSettings();
 }
@@ -333,7 +338,7 @@ function setup() {
   forms_();
   table_(ASSIGN_SHEET, ASSIGN_HEAD);
   recTable_();
-  table_(LOG_SHEET, ['時間', '帳號', '姓名', '動作', '對象', '說明']);
+  table_(LOG_SHEET, LOG_HEAD);
   hashPlain_();
   installTriggers_();
   Logger.log('完成：工作表已建立，每日排程已安裝。');

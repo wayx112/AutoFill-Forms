@@ -48,6 +48,8 @@ export interface Features {
   perms?: boolean
   /** 有 myRecords（我送出過的紀錄） */
   myRecords?: boolean
+  /** 修改可以還原（undoInfo、undoChange、recordChanges） */
+  undo?: boolean
 }
 
 /** 退回時標的位置：欄位、檢查表的一項，或表格的一列（固定列用列號，可加列的用那一列的 _id） */

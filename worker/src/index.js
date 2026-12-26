@@ -3,7 +3,7 @@
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
-import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, STALE } from './shim.js';
+import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, pruneUndo, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
   'getSettings', 'saveSettings', 'connectWorker']);
@@ -95,6 +95,7 @@ async function passThrough(env, ctx, q, h) {
 }
 const NO_CHANGE = () => ({ grid: new Set(), recKeys: new Set(), recDel: [], append: {} });
 const isStale = e => !!e && e.message === STALE;
+const UNDO_DAYS = 180;                                               // 和 apps-script/Undo.gs 的 UNDO_DAYS 一樣
 const TRIES = 5;
 const TRY_MS = 600000, TRY_MAX = 10, TRY_MAX_IP = 300, CODE_MS = 8 * 86400e3, CODE_MAX = 5;
 /** 帳號的固定寫法，當計次的鍵：再整理一次也不會變，同一個帳號不能換寫法（例如「chen @x」）多試。 */
@@ -119,8 +120,10 @@ const clearTry = (db, id) => db.prepare('DELETE FROM kv WHERE k = ?').bind('try:
 /** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
 async function runOnce(q, fn, env, ctx, h, use, ip) {
   let book, gas, args = [];
+  const first = q.params != null ? (Array.isArray(q.params) ? q.params[0] : q.params) : (q.args || [])[0], key = first && typeof first === 'object' ? first.id : first;
+  const undo = key && (fn === 'undoInfo' || fn === 'undoChange') ? { id: key } : key && fn === 'recordChanges' ? { rec: key } : null;
   const open = async (withRec, big) => {
-    book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec);
+    book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec, undo);
     gas = makeGas(book.globals(env));
     use.fail = gas.fail;
     const want = (BIG_FNS.has(fn) ? book.guess(gas.argsOf(fn, q), gas) : []).concat(big);
@@ -220,6 +223,10 @@ export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []));
     ctx.waitUntil(env.DB.prepare('DELETE FROM kv WHERE exp <= ?').bind(Date.now()).run());
+    const at = new Date(ev.scheduledTime || Date.now());
+    if (at.getUTCHours() === 18 && at.getUTCMinutes() < 10) {        // 每天凌晨 2 點：還原資料只留 UNDO_DAYS 天
+      ctx.waitUntil(pruneUndo(env.DB, new Date(at.getTime() - UNDO_DAYS * 86400e3 + 8 * 3600e3).toISOString().slice(0, 10)));
+    }
   },
   async fetch(req, env, ctx) {
     const h = cors(env, req), url = new URL(req.url);

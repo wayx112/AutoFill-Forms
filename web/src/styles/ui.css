@@ -59,6 +59,9 @@ button.who { cursor: pointer; }
 .head { margin: 4px 0 16px; }
 .head .sub { margin-top: 4px; }
 .head > .acts { margin-top: 12px; }
+/* 接在一行字後面的小按鍵：用空格隔開，換行時才會靠左對齊 */
+.head .sub .gap { word-spacing: .375em; }
+.head .sub .btn.sm { margin: 2px 0; }
 .ib { display: inline-block; }
 .link { color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
 
@@ -71,6 +74,10 @@ button.who { cursor: pointer; }
 .btn.quiet { padding-inline: .875rem; }
 .btn.quiet:has(> .u-svg:first-child) { padding-left: .625rem; gap: 3px; }
 .btn.warn { color: var(--coral); }
+/* 放在一行字旁邊、密集清單每一列的小按鍵：看起來小，可以點的高度一樣 44px */
+.btn.sm { --h: 1.75rem; min-height: var(--h); padding: 0 .75rem; font-size: .9375rem; gap: 3px; }
+.btn.sm .u-svg { width: 1rem; height: 1rem; }
+.btn.sm::after { inset: min(0px, (var(--h) - 44px) / 2) -4px; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn, .pill, .tick, .opt span, .who, .sum button, .panel li button, .tabbar button, .side nav button, .side .me { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .15s; }
 .btn:active:not(:disabled), .pill:active, .tick:active, .opt:active span, button.who:active, .sum button:active, .tabbar button:active { transform: scale(.96); }
@@ -364,6 +371,18 @@ div.item { background: none; padding: 0; }
 .dense .lrow { align-items: baseline; gap: 0 12px; padding: 7px 14px 7px 16px; line-height: 1.4; }
 .dense .lrow b { display: flex; flex-wrap: wrap; gap: 0 .625em; line-height: 1.4; }
 .dense .job { margin: 0; }
+/* 「還原」：操作紀錄放在點開後的時間右邊，填寫頁的修改紀錄放在每一筆的時間下面，不多佔一行 */
+.redo { color: var(--mute); font-size: .9375rem; white-space: nowrap; }
+.btn.redo { color: var(--ink); }
+.log-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 1.75rem; margin-top: 4px; }
+.turns { margin: 0 -8px; }
+.turns .lrow:has(.redo) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.turns .lrow:has(.redo) .when { grid-column: 2 / 4; justify-self: end; }
+.turns .lrow:has(.redo) .info { grid-column: 1 / 3; }
+.turns .redo { grid-column: 3; grid-row: 2; justify-self: end; align-self: center; }
+.turns .btn.redo { --h: 1.5rem; margin: -1px 0; }
+.turns .btn.redo .u-svg { display: none; }
+.turns .lrow { padding-inline: 8px; }
 .lst { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
 /* ---------- 登入 ---------- */

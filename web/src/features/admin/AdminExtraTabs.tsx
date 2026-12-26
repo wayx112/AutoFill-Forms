@@ -18,7 +18,8 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
-import { dayText, names, periodText, stampText, weekdayText } from '@/lib/format'
+import { UndoAsk, UndoBtn } from '@/features/record/Undo'
+import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
 export function AdminDutiesTab() {
@@ -757,20 +758,18 @@ function humanLogDetail(raw: string): string {
   return String(raw || '').replace(/紀錄 [0-9a-f]{32}/g, '').trim()
 }
 
-/** 「表單名稱 2026-12」→［表單名稱, 12 月份］ */
-function logTarget(raw: string): [string, string] {
-  const m = /^(.+) (\d{4}(?:-\S+)?)$/.exec(raw || '')
-  return m ? [m[1], periodText(m[2])] : [raw || '', '']
-}
-
 export function AdminLogTab() {
+  const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [act, setAct] = useState('')
   const [expanded, setExpanded] = useState<number | null>(null)
+  const [undo, setUndo] = useState('')
 
   const { data: logs, error, refetch } = useQuery({
     queryKey: ['getLog'],
     queryFn: () => apiCall<string[][]>('getLog', 300),
+    // 剛在別頁改的也要馬上看得到
+    staleTime: 0,
   })
 
   if (!logs) return error ? <Fail error={error} onRetry={() => void refetch()} /> : <Loading />
@@ -787,7 +786,7 @@ export function AdminLogTab() {
   const kw = q.trim().toLowerCase()
   const lines = logs
     .map((r, i) => {
-      const [target, period] = logTarget(r[4])
+      const [target, period] = splitTarget(r[4])
       return { i, raw: r, day: String(r[0]).slice(0, 10), time: String(r[0]).slice(11, 16), who: r[2] || r[1], target, period, detail: humanLogDetail(r[5] || '') }
     })
     .filter(({ raw: r }) => (!act || r[3] === act) && (!kw || r.join(' ').toLowerCase().includes(kw)))
@@ -841,11 +840,20 @@ export function AdminLogTab() {
                       {x.detail && !open && <span className="more">{x.target && '　'}{x.detail}</span>}
                     </span>
                   </button>
-                  {/* 點開後的區塊：完整的說明，之後的按鍵也放這裡 */}
+                  {/* 點開後的區塊：完整的說明和「還原」。raw[6]＝還原編號，raw[7]＝已經還原過 */}
                   {open && (
                     <div className="log-x">
                       {x.detail && <p>{x.detail}</p>}
-                      <p className="at">{stampText(x.raw[0], true)}</p>
+                      <div className="log-f">
+                        <p className="at">{stampText(x.raw[0], true)}</p>
+                        {x.raw[6] && (
+                          <UndoBtn
+                            done={x.raw[7] === '1'}
+                            label={[x.who, x.raw[3], x.target].filter(Boolean).join(' ')}
+                            onClick={() => setUndo(x.raw[6])}
+                          />
+                        )}
+                      </div>
                     </div>
                   )}
                 </li>
@@ -853,6 +861,18 @@ export function AdminLogTab() {
             )
           })}
         </ul>
+      )}
+      {undo && (
+        <UndoAsk
+          id={undo}
+          onClose={() => setUndo('')}
+          onDone={() => {
+            setUndo('')
+            setExpanded(null)
+            // 改回來的可能是任何一頁的資料，全部重讀
+            void qc.invalidateQueries()
+          }}
+        />
       )}
     </div>
   )

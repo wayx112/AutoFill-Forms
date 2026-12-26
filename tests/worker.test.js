@@ -297,7 +297,7 @@ test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄�
   for (const id of ['wang', 'chen']) tok[id] = (await post({ fn: 'login', params: { id, pw: 'pass1234' } })).res.token;
   const go = async (who, fn, params) => { const x = await post({ fn, tok: tok[who], params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
   const boot = await go('wang', 'boot', {});
-  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true });
+  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true, undo: true });
   const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
   assert.ok(schema);
   let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
