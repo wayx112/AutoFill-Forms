@@ -176,7 +176,8 @@ export function useSlide<T extends HTMLElement>(fit?: (box: T) => void) {
   const went = useRef(-1e4)
   const put = useCallback((move: boolean) => {
     const box = ref.current
-    if (!box) return
+    // 手指正在拖，位置由手指決定
+    if (!box || 'drag' in box.dataset) return
     fit?.(box)
     const on = box.querySelector<HTMLElement>('[aria-current=page], [aria-pressed=true]')
     // 沒有顯示（例如手機上的左選單）就先不畫，等顯示時直接出現在正確位置

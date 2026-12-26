@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
@@ -13,7 +13,7 @@ import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/R
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
-import { useRoute } from '@/lib/useRoute'
+import { isMain, useRoute, useWide } from '@/lib/useRoute'
 
 const NAV_OF: Record<string, NavName> = {
   forms: 'forms',
@@ -33,6 +33,9 @@ export default function App() {
   const [kicked, setKicked] = useState<{ id?: string; route: string } | null>(null)
   const { route, navigate, goBack, replace } = useRoute()
   const [reviewCount, setReviewCount] = useState(0)
+  /** 手指正要滑過去的主頁面，先畫在旁邊 */
+  const [peek, setPeek] = useState<string | null>(null)
+  const wide = useWide()
   const [offline, setOffline] = useState(() => !navigator.onLine)
   /** 填寫、單筆紀錄頁是從哪個主選單進來的，選單就停在那裡 */
   const from = useRef<NavName>('home')
@@ -110,7 +113,8 @@ export default function App() {
   if (!inner) from.current = NAV_OF[head] || 'home'
   const current = inner ? from.current : NAV_OF[head] || 'home'
 
-  function page(b: BootData) {
+  function page(b: BootData, parts: string[]) {
+    const head = parts[0] || 'todo'
     if (head === 'forms') return <FormsView boot={b} sub={parts[1]} onNavigate={navigate} />
     if (head === 'form' && parts[1]) {
       return <FormDetailView boot={b} formNo={parts[1]} onNavigate={navigate} onBack={goBack} />
@@ -147,6 +151,10 @@ export default function App() {
     return <TodoView boot={b} initialTodo={b.todo} onNavigate={navigate} onReviewCount={setReviewCount} />
   }
 
+  const canSwipe = !!boot && !wide && !inner && isMain(route)
+  /** 旁邊那一頁滑進來之後 key 不變，同一個畫面直接變成現在這一頁，不用重畫 */
+  const shown = canSwipe && peek && peek !== head ? [route, peek] : [route]
+
   return (
     <>
       <Shell
@@ -155,26 +163,38 @@ export default function App() {
         sub={head === 'admin' ? parts[1] : undefined}
         reviewCount={reviewCount}
         offline={offline}
+        swipe={canSwipe}
+        onPeek={(to) => (to ? startTransition(() => setPeek(to)) : setPeek(null))}
         onNavigate={navigate}
         onLogout={() => {
           qc.clear()
           setSessionState(null)
         }}
       >
-        <div key={['review', 'forms'].includes(head) ? head : route} className="af-enter wrap">
-          {boot ? (
-            page(boot)
-          ) : bootQuery.error ? (
-            <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
-          ) : (
-            <>
-              {(inner || (current === 'admin' && parts[1])) && (
-                <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
+        {shown.map((r) => {
+          const [first] = r.split('/')
+          const aside = r !== route
+          return (
+            <div
+              key={['review', 'forms'].includes(first) ? first : r}
+              className={aside ? 'wrap peek' : 'af-enter wrap'}
+              inert={aside}
+            >
+              {boot ? (
+                page(boot, r.split('/'))
+              ) : bootQuery.error ? (
+                <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
+              ) : (
+                <>
+                  {(inner || (current === 'admin' && parts[1])) && (
+                    <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from.current : 'admin', !inner)} />
+                  )}
+                  <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
+                </>
               )}
-              <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
-            </>
-          )}
-        </div>
+            </div>
+          )
+        })}
       </Shell>
 
       <Toaster />
