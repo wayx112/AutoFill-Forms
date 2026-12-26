@@ -812,7 +812,7 @@ export function AdminLogTab() {
         <Empty title={kw ? `找不到「${q.trim()}」` : '沒有這類紀錄'}>換個關鍵字，或看所有動作。</Empty>
       ) : (
         <>
-          <ul className="rows card narrow">
+          <ul className="rows card narrow dense">
             {lines.map((x) => (
               <Row
                 key={x.i}
@@ -835,7 +835,7 @@ export function AdminLogTab() {
             ))}
           </ul>
           <div className="card">
-            <table className="dt">
+            <table className="dt dense">
               <thead>
                 <tr>
                   <th>時間</th>
@@ -854,7 +854,8 @@ export function AdminLogTab() {
                     <td className="nw">{x.act}</td>
                     <td>
                       {x.target}
-                      {x.period && <span className="text-[var(--mute)]">{`　${x.period}`}</span>}
+                      {x.period && '　'}
+                      {x.period && <span className="nw text-[var(--mute)]">{x.period}</span>}
                       {x.detail && <LogDetail text={x.detail} open={expanded === x.i} onToggle={() => toggle(x.i)} />}
                     </td>
                   </tr>

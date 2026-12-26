@@ -342,9 +342,13 @@ div.item { background: none; padding: 0; }
 .levels dt span { display: inline-block; min-width: 3.25rem; font-weight: 500; color: var(--mute); }
 .levels dd { margin: 0; color: var(--mute); }
 /* 操作紀錄的細節 */
-.logd { grid-column: 1 / -1; margin-top: 2px; font-size: 1rem; color: var(--mute); overflow-wrap: anywhere; }
-.logd p { margin: 0; }
-.logd .btn { margin-top: 6px; }
+.logd { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 12px; font-size: 1rem; color: var(--mute); overflow-wrap: anywhere; }
+.logd p { flex: 1; min-width: 0; margin: 0; }
+.logd .btn { flex: none; }
+/* 只看不點的長清單：列高縮小，一頁看得到更多筆 */
+.dense .lrow { align-items: baseline; gap: 0 12px; padding: 7px 14px 7px 16px; line-height: 1.4; }
+.dense .lrow b { display: flex; flex-wrap: wrap; gap: 0 .625em; line-height: 1.4; }
+.dense .job { margin: 0; }
 .lst { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
 /* ---------- 登入 ---------- */
@@ -498,6 +502,7 @@ div.item { background: none; padding: 0; }
   .dt tr.still b { font-weight: 600; }
   .dt td > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
   .dt td.q { color: var(--mute); font-size: 1rem; }
+  .dt.dense th, .dt.dense td { padding: 5px 16px; line-height: 1.4; }
   .dt .nw { white-space: nowrap; }
   .m-only { display: none !important; }
   .mx thead th { position: sticky; top: 0; z-index: 1; padding: 14px 8px; background: var(--card); font-weight: 700; border-bottom: 1px solid var(--line); }
