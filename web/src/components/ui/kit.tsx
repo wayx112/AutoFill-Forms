@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { formatError } from '@/api/client'
+import { UNSAVED } from '@/lib/drafts'
 import { fadeAway, fadeNext } from '@/lib/motion'
 import { useBodyScrollLock } from './Adaptive'
 
@@ -98,6 +99,7 @@ const STATUS_LOOK: Record<string, [string, IcName?]> = {
   退回: ['bad', 'undo'],
   逾期: ['bad', 'clock'],
   草稿: ['now', 'pen'],
+  [UNSAVED]: ['now', 'pen'],
   待審核: ['now', 'clock'],
   待複核: ['now', 'clock'],
   已核可: ['ok', 'ok'],

@@ -7,6 +7,20 @@ type Obj = Record<string, unknown>
 const none = (v: unknown) => v == null || v === ''
 export const same = (a: unknown, b: unknown) => (none(a) && none(b)) || JSON.stringify(a) === JSON.stringify(b)
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
+/** 空的格子、空的列不算內容 */
+function solid(v: unknown): unknown {
+  if (Array.isArray(v)) {
+    const list = v.map(solid).filter((x) => x !== undefined)
+    return list.length ? list : undefined
+  }
+  if (!isObj(v)) return none(v) ? undefined : v
+  const list = Object.keys(v)
+    .sort()
+    .flatMap((k) => (solid(v[k]) === undefined ? [] : [[k, solid(v[k])]]))
+  return list.length ? Object.fromEntries(list) : undefined
+}
+/** 填的內容一不一樣：打了字又清掉，和沒打過一樣 */
+export const sameData = (a: unknown, b: unknown) => JSON.stringify(solid(a)) === JSON.stringify(solid(b))
 const isRows = (v: unknown): v is Obj[] => Array.isArray(v) && v.every(isObj)
 /** 表格的列認 _id，附件認 id */
 const idOf = (r: Obj) => r._id ?? r.id

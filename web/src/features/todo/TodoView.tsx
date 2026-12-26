@@ -5,6 +5,7 @@ import type { BootData, ReviewItem, TodoCardItem, TodoData } from '@/api/types'
 import { Empty, Fail, Group, Ic, Loading, Pills, Row, St } from '@/components/ui/kit'
 import { NEWCOMER, ON_DEMAND, pickForms } from '@/features/forms/FormsView'
 import { sendTimes } from '@/features/record/flow'
+import { localDrafts, UNSAVED } from '@/lib/drafts'
 import { dayText, periodText, weekdayText } from '@/lib/format'
 
 interface TodoViewProps {
@@ -66,6 +67,10 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
     onNavigate('forms')
   }
 
+  const drafts = localDrafts(boot.who.name)
+  /** 這台裝置有沒有填到一半、還沒存的；好幾天合成一列的，看整張表 */
+  const started = (c: TodoCardItem) => (c.group ? drafts.ofForm(c.no) : !!drafts.of(c))
+
   const hrefOf = (c: TodoCardItem) =>
     c.group
       ? `form/${aliasOf(c.no)}`
@@ -85,7 +90,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           <span>{c.cycle}</span>
           <span>{Array.isArray(c.group) ? `${dayText(c.group.at(-1))}起` : periodText(c.label)}</span>
           {c.summary && <span>{c.summary}</span>}
-          {c.status === '草稿' && <St s="草稿" />}
+          {started(c) ? <St s={UNSAVED} /> : c.status === '草稿' && <St s="草稿" />}
           {Array.isArray(c.group) ? (
             <span className="st bad">
               <Ic n="warn" />
@@ -185,7 +190,17 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           {t.events.length > 0 && (
             <Group title="你負責的，有需要時填" n={t.events.length}>
               {(allEvents ? t.events : few(t.events)).map((e) => (
-                <Row key={e.no} title={e.name} info={e.cycle} onClick={() => onNavigate(`new/${aliasOf(e.no)}`)} />
+                <Row
+                  key={e.no}
+                  title={e.name}
+                  info={
+                    <>
+                      <span>{e.cycle}</span>
+                      {drafts.of({ no: e.no, cycle: e.cycle, label: '' }) && <St s={UNSAVED} />}
+                    </>
+                  }
+                  onClick={() => onNavigate(`new/${aliasOf(e.no)}`)}
+                />
               ))}
               {!allEvents && t.events.length > FEW + 1 && (
                 <Row title={`看全部 ${t.events.length} 張`} onClick={() => setAllEvents(true)} />

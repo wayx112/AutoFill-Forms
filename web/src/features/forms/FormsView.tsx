@@ -4,6 +4,7 @@ import { apiCall, storage } from '@/api/client'
 import { myRecords } from '@/api/flow'
 import type { BootData, FormListItem } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
+import { localDrafts, UNSAVED } from '@/lib/drafts'
 import { names, periodText } from '@/lib/format'
 
 interface FormsViewProps {
@@ -49,8 +50,11 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   )
 }
 
-const NotFound = ({ q }: { q: string }) => (
-  <Empty title={q ? `找不到「${q}」` : '這一類沒有表單'}>{q ? '換個關鍵字，或改看「全部」。' : '點「全部」看其他表單。'}</Empty>
+/** more＝改看「全部」就找得到 */
+const NotFound = ({ q, more }: { q: string; more?: boolean }) => (
+  <Empty title={q ? `找不到「${q}」` : '這一類沒有表單'}>
+    {!q ? '點「全部」看其他表單。' : more ? '換個關鍵字，或改看「全部」。' : '換個關鍵字試試。'}
+  </Empty>
 )
 
 function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate: (hash: string) => void }) {
@@ -81,6 +85,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     .filter((o) => o.v !== CLOSED || o.n || pick === CLOSED)
   const cur = kinds[pick] ? pick : '全部'
   const rows = list.filter((f) => kinds[cur](f) && hit(f))
+  const drafts = localDrafts(boot.who.name)
   const open = (f: FormListItem) => onNavigate(`form/${boot.aliases?.[f.no] || f.no}`)
   const who = (f: FormListItem) => names(f.assignees, f.resp || '—')
   const nameOf = (f: FormListItem) => `${f.name}${f.sys === false ? '（凱琳已有）' : ''}`
@@ -89,7 +94,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     <>
       <Pills label="篩選表單" value={cur} options={options} onChange={setPick} />
       {!rows.length ? (
-        <NotFound q={q.trim()} />
+        <NotFound q={q.trim()} more={list.some((f) => kinds['全部'](f) && hit(f))} />
       ) : (
         <>
           <ul className="rows card narrow">
@@ -103,6 +108,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                     <span>{f.cycles.join('、')}</span>
                     {f.item && <span>項次 {f.item}</span>}
                     {!f.ready && <span>{CLOSED}</span>}
+                    {drafts.ofForm(f.no) && <St s={UNSAVED} />}
                   </>
                 }
               />
@@ -124,6 +130,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                     <td className="q nw">{f.item || '—'}</td>
                     <td>
                       <button type="button">{nameOf(f)}</button>
+                      {drafts.ofForm(f.no) && <St s={UNSAVED} />}
                     </td>
                     <td className="q nw">{f.cycles.join('、')}</td>
                     <td className="q" title={f.assignees.join('、')}>

@@ -4,6 +4,7 @@ import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useDrag, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { adminSub, adminSubs } from '@/features/admin/subs'
+import { localDrafts, UNSAVED } from '@/lib/drafts'
 import { useSwipe } from '@/lib/useSwipe'
 import { usePrefs, type FontScalePref, type SkinPref, type ThemePref } from '@/stores/prefs'
 
@@ -33,8 +34,8 @@ const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'r
 
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
 export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe, onPeek, onNavigate, onLogout, children }: ShellProps) {
-  /** 個人選單打開時，記住是從哪個按鍵打開的 */
-  const [dialog, setDialog] = useState<HTMLElement | 'pw' | null>(null)
+  /** 個人選單打開時，記住是從哪個按鍵打開的。out＝登出前先問 */
+  const [dialog, setDialog] = useState<HTMLElement | 'pw' | 'out' | null>(null)
   /** 電腦版左邊的「管理」有沒有展開。進到管理時自動展開，之後照使用者按的 */
   const [open, setOpen] = useState(current === 'admin')
   const [was, setWas] = useState(current)
@@ -57,6 +58,12 @@ export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe,
     'aria-expanded': dialog instanceof HTMLElement,
     disabled: unsure,
     onClick: (e: MouseEvent<HTMLElement>) => setDialog(e.currentTarget),
+  }
+  const logout = () => {
+    clearDrafts()
+    storage.set('rf_frame', null)
+    setSession(null)
+    onLogout()
   }
   const seen = nav.filter((x) => x[2])
   /** 手機底部選單可以按著膠囊拖到別的項目 */
@@ -157,19 +164,32 @@ export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe,
         {items}
       </nav>
 
-      {dialog && dialog !== 'pw' && (
+      {dialog instanceof HTMLElement && (
         <Me
           boot={boot}
           at={dialog}
           onClose={() => setDialog(null)}
           onPw={() => setDialog('pw')}
-          onLogout={() => {
-            clearDrafts()
-            storage.set('rf_frame', null)
-            setSession(null)
-            onLogout()
-          }}
+          onLogout={() => (localDrafts(name).count ? setDialog('out') : logout())}
         />
+      )}
+      {dialog === 'out' && (
+        <Ask
+          title={`有 ${localDrafts(name).count} 份草稿還沒存`}
+          onClose={() => setDialog(null)}
+          foot={
+            <>
+              <button type="button" className="btn" onClick={() => setDialog(null)}>
+                先不要登出
+              </button>
+              <button type="button" className="btn warn" onClick={logout}>
+                不留，登出
+              </button>
+            </>
+          }
+        >
+          <p className="sub">登出會清掉這台裝置上還沒存的內容。要留著，請回到標著「{UNSAVED}」的表單按「存草稿」。</p>
+        </Ask>
       )}
       {dialog === 'pw' && <ChangePw boot={boot} onClose={() => setDialog(null)} />}
     </div>
@@ -204,9 +224,14 @@ function Me({
   ]
   return (
     <Menu label="個人選單" at={at} onClose={onClose}>
-      <p className="sub">
-        {boot.who.name}｜{boot.who.role}
-      </p>
+      <div className="id">
+        <p className="sub">
+          {boot.who.name}｜{boot.who.role}
+        </p>
+        <button type="button" className="btn sm" onClick={onPw}>
+          改密碼
+        </button>
+      </div>
       <div>
         <span className="lab">外觀</span>
         <Seg label="外觀" value={theme} options={looks} onChange={(v) => setTheme(v as ThemePref)} />
@@ -228,10 +253,7 @@ function Me({
         <Seg label="字體大小" value={effectiveFs} options={sizes} onChange={(v) => setFs(v as FontScalePref)} />
       </div>
       <div className="acts">
-        <button type="button" className="btn" onClick={onPw}>
-          改密碼
-        </button>
-        <button type="button" className="btn" onClick={onLogout}>
+        <button type="button" className="btn warn" onClick={onLogout}>
           登出
         </button>
         <span className="note">v{getAppVersion()}</span>

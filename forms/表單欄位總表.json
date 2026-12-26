@@ -762,6 +762,7 @@
        "label": "異常處理紀錄",
        "type": "textarea",
        "wide": true,
+       "req": true,
        "show": {
         "k": "result",
         "in": [
