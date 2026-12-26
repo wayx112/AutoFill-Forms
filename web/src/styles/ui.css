@@ -639,6 +639,14 @@ div.item { background: none; padding: 0; }
   .dt tbody tr.still { cursor: default; background: none; }
   .dt tr.still b { font-weight: 600; }
   .dt td > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  /* 可以排序的標題：每一欄都有小三角形，正在用的那一欄變深，再按一次就反過來 */
+  .dt th > .sort { display: flex; align-items: center; gap: 7px; margin: -12px -16px; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .dt th > .sort:focus-visible { outline-offset: -3px; }
+  .dt th > .sort::after { content: ""; border: solid transparent; border-width: 7px 5px 0; border-top-color: currentColor; opacity: .4; }
+  .dt th > .sort.up::after { rotate: 180deg; }
+  .dt th > .sort:hover::after { opacity: .8; }
+  .dt th[aria-sort$=ending] > .sort { color: var(--ink); }
+  .dt th[aria-sort$=ending] > .sort::after { opacity: 1; }
   .dt td.q { color: var(--mute); font-size: 1rem; }
   .log { grid-template-columns: max-content fit-content(5.5rem) fit-content(5rem) minmax(0, 1fr); column-gap: 1.5rem; }
   .log .at .d { display: inline; }

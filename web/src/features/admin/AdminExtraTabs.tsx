@@ -22,13 +22,15 @@ import { UndoAsk, UndoBtn } from '@/features/record/Undo'
 import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
-/** 清單的排法；一樣的照後端的順序（負責的表多的在前） */
-const DUTY_SORTS: Record<string, [string, (a: DutyItem, b: DutyItem) => number]> = {
-  resp: ['負責的表多的在前', () => 0],
-  sup: ['督促的表多的在前', (a, b) => b.sup - a.sup],
-  none: ['還沒有人的在前', (a, b) => Number(!b.people.length) - Number(!a.people.length)],
-  title: ['照職務名稱筆畫', (a, b) => a.title.localeCompare(b.title, 'zh-Hant')],
+type DutyCol = 'title' | 'who' | 'resp' | 'sup'
+/** 可以排序的欄位：標題、手機選單上的說明、第一次按是不是從大到小 */
+const DUTY_COLS: Record<DutyCol, [head: string, phone: string, down: boolean]> = {
+  title: ['職務', '照職務名稱筆畫', false],
+  who: ['由誰負責', '還沒有人的在前', false],
+  resp: ['負責的表', '負責的表多的在前', true],
+  sup: ['督促的表', '督促的表多的在前', true],
 }
+const DUTY_SORT = 'rf_dutysort'
 
 export function AdminDutiesTab() {
   const qc = useQueryClient()
@@ -38,9 +40,14 @@ export function AdminDutiesTab() {
   /** 剛新增的職務：還沒有表單會排在最下面，先放到最上面才看得到 */
   const [fresh, setFresh] = useState('')
   const [sort, setSort] = useState(() => {
-    const v = storage.get<string>('rf_dutysort') || ''
-    return v in DUTY_SORTS ? v : 'resp'
+    const v = storage.get<{ col: DutyCol; down: boolean }>(DUTY_SORT)
+    return v && v.col in DUTY_COLS ? v : { col: 'resp' as DutyCol, down: true }
   })
+  const sortBy = (col: DutyCol, down: boolean) => {
+    setSort({ col, down })
+    storage.set(DUTY_SORT, { col, down })
+    setFresh('')
+  }
 
   const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
@@ -56,8 +63,16 @@ export function AdminDutiesTab() {
   const found = pg.duties.filter(
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
+  const nameOf = (d: DutyItem) => staffMap.get(d.people[0])?.name || ''
+  const cmp: Record<DutyCol, (a: DutyItem, b: DutyItem) => number> = {
+    title: (a, b) => a.title.localeCompare(b.title, 'zh-Hant'),
+    who: (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'),
+    resp: (a, b) => a.resp - b.resp,
+    sup: (a, b) => a.sup - b.sup,
+  }
   const list = (onlyEmpty ? found.filter(alone) : [...found]).sort(
-    (a, b) => Number(b.title === fresh) - Number(a.title === fresh) || DUTY_SORTS[sort][1](a, b),
+    (a, b) =>
+      Number(b.title === fresh) - Number(a.title === fresh) || (sort.down ? -1 : 1) * cmp[sort.col](a, b),
   )
   /** 誰負責；手機只列前幾位 */
   const who = (d: DutyItem, short = false) => {
@@ -82,17 +97,13 @@ export function AdminDutiesTab() {
       <div className="bar">
         <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
         <select
-          className="in"
+          className="in m-only"
           aria-label="排序方法"
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value)
-            storage.set('rf_dutysort', e.target.value)
-            setFresh('')
-          }}
+          value={sort.col}
+          onChange={(e) => sortBy(e.target.value as DutyCol, DUTY_COLS[e.target.value as DutyCol][2])}
         >
-          {Object.entries(DUTY_SORTS).map(([v, [t]]) => (
-            <option key={v} value={v}>
+          {Object.entries(DUTY_COLS).map(([k, [, t]]) => (
+            <option key={k} value={k}>
               {t}
             </option>
           ))}
@@ -135,10 +146,21 @@ export function AdminDutiesTab() {
             <table className="dt">
               <thead>
                 <tr>
-                  <th>職務</th>
-                  <th>由誰負責</th>
-                  <th>負責的表</th>
-                  <th>督促的表</th>
+                  {(Object.keys(DUTY_COLS) as DutyCol[]).map((k) => {
+                    const on = sort.col === k
+                    const [head, , down] = DUTY_COLS[k]
+                    return (
+                      <th key={k} aria-sort={!on ? 'none' : sort.down ? 'descending' : 'ascending'}>
+                        <button
+                          type="button"
+                          className={`sort ${(on ? sort.down : down) ? '' : 'up'}`}
+                          onClick={() => sortBy(k, on ? !sort.down : down)}
+                        >
+                          {head}
+                        </button>
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody>
