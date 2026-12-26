@@ -88,7 +88,9 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
           {lily ? (
             <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
           ) : (
-            <img className="mark" src="./favicon.svg" alt="雙福寶" />
+            <div className="mark">
+              <img src="./logo.svg" alt="雙福寶" />
+            </div>
           )}
           <h1 className="t1">例行表單系統</h1>
           <p className="sub">{orgName || '雙福寶佛門老人長期照顧機構'}</p>

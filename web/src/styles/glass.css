@@ -66,10 +66,10 @@
 
 @media (min-width: 960px) {
   /* 左邊選單離開邊緣；裡面的項目往回收，字的位置和一般版一樣 */
-  [data-skin=glass] .side { top: 10px; height: calc(100dvh - 20px); margin: 10px 0 10px 10px; padding: 18px 6px 6px 4px; border-radius: 28px; background: color-mix(in srgb, var(--glass-solid) 55%, transparent); }
+  [data-skin=glass] .side { top: 10px; height: calc(100dvh - 20px); margin: 10px 0 10px 10px; padding: 18px 4px 6px; border-radius: 28px; background: color-mix(in srgb, var(--glass-solid) 55%, transparent); }
   [data-skin=glass] .side .me { border-radius: 24px; }
   /* 內容從選單右邊 40px 開始，動作列的按鍵對齊同一條線 */
-  [data-skin=glass] .act { inset: auto 28px 16px 264px; padding: 10px 12px; }
+  [data-skin=glass] .act { inset: auto 28px 16px calc(var(--side) + 28px); padding: 10px 12px; }
   [data-skin=glass] .split .detail .act { bottom: 16px; padding: 10px 12px 10px 24px; }
 }
 
