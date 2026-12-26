@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Ic, Opt } from '@/components/ui/kit'
+import { Flip, Ic, Opt } from '@/components/ui/kit'
 import { fullDay } from '@/lib/format'
 import {
   badOptionOf,
@@ -247,6 +247,7 @@ function Field(p: FieldProps) {
   }
 
   if (fd.type === 'radio') {
+    if (fd.options?.length === 2) return group(<Flip name={id} value={val} options={fd.options} onChange={set} />)
     return group(
       <div className="opts">
         {(fd.options || []).map((o) => (
@@ -469,6 +470,8 @@ function Checklist({
                 {x.v && (isBad || x.v === opts[0]) && <Ic n={isBad ? 'warn' : 'ok'} />}
                 {x.v || '沒有填'}
               </span>
+            ) : opts.length === 2 ? (
+              <Flip name={`f-${pos}`} value={x.v} options={opts} bad={bad} onChange={(v) => setItem(it.k, { v })} />
             ) : (
               <div className="opts">
                 {opts.map((o) => (
