@@ -20,7 +20,8 @@
   .main[data-swipe=rest] > .wrap { pointer-events: none; transition: translate .26s cubic-bezier(.32, .72, 0, 1); }
 }
 .side { display: none; }
-.tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; justify-content: center; background: var(--nav); backdrop-filter: var(--blur); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
+/* 左右留的距離和 Liquid Glass 的膠囊一樣，選到第一個或最後一個時才不會貼著邊緣 */
+.tabbar { position: fixed; inset: auto 0 0; z-index: 30; display: flex; justify-content: center; background: var(--nav); backdrop-filter: var(--blur); padding: 6px max(26px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); }
 .tabbar button { position: relative; flex: 1; min-width: 0; max-width: 9rem; display: grid; place-items: center; height: clamp(46px, 3.125rem, 58px); padding: 0; border: 0; border-radius: var(--pill); background: none; color: var(--mute); cursor: pointer; }
 /* 手機底部選單只看圖示；名稱留給螢幕報讀 */
 .tabbar .lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
