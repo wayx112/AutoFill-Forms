@@ -118,7 +118,16 @@ export function getSession(): SessionInfo | null {
 }
 
 export function setSession(sess: SessionInfo | null) {
-  storage.set('rf_sess', sess)
+  storage.set('rf_sess', sess && { ...sess, at: Date.now() })
+}
+
+/**
+ * 打開網站時，上次的登入是不是已經過期（憑證的第二段是到期時間）。過期就直接到登入畫面，不用先畫出上一個人的選單再問後端。
+ * 裝置時間不準、剛登入就看起來過期的，不在這裡擋，一樣由後端決定。
+ */
+export function sessionDead({ token, at = 0 }: SessionInfo): boolean {
+  const until = Number(token.split('|')[1])
+  return until > at && until < Date.now()
 }
 
 /** 上次看到的身分和選單：下次打開時左邊選單先出現，不用等後端回覆 */

@@ -48,7 +48,8 @@ export function Toaster() {
   const [item, setItem] = useState<ToastItem | null>(null)
 
   useEffect(() => {
-    const fn: Listener = (next) => setItem(next)
+    // 換到登入畫面再回來，之前那則訊息的收尾不要再閃一次
+    const fn: Listener = (next) => setItem((now) => (next?.leaving && now?.id !== next.id ? now : next))
     listeners.add(fn)
     const onRej = (e: PromiseRejectionEvent) => {
       const r = e.reason as { message?: string } | undefined
