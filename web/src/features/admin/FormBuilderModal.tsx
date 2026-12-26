@@ -11,7 +11,6 @@ import {
   Save,
   SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Trash2,
   Wand2,
   X,
@@ -415,19 +414,11 @@ export function FormBuilderModal({
       <div className="af-pop hidden h-[min(90dvh,880px)] w-full max-w-[min(96vw,1520px)] flex-col overflow-hidden rounded-[1.375rem] border border-[var(--popborder)] bg-[var(--surface)] shadow-2xl lg:flex">
         {/* 頂部 Studio 標題列 */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-5 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="size-2.5 rounded-full bg-[#ef6b64]" />
-              <span className="size-2.5 rounded-full bg-[#f5b942]" />
-              <span className="size-2.5 rounded-full bg-[#53c25f]" />
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <h2 className="m-0 truncate text-[1.125rem] font-bold text-[var(--ink)]">{formName}</h2>
+            <span className="shrink-0 text-[0.875rem] tabular-nums text-[var(--mute)]">
+              {schema.sections.length} 區段，{allFieldsFlat.length} 欄位
             </span>
-            <Sparkles className="size-4 shrink-0 text-[var(--accent)]" />
-            <div className="flex min-w-0 items-center gap-2.5">
-              <h2 className="m-0 truncate text-[1.125rem] font-bold text-[var(--ink)]">{formName}</h2>
-              <span className="shrink-0 rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-[0.875rem] font-semibold tabular-nums text-[var(--mute)]">
-                {schema.sections.length} 區段 · {allFieldsFlat.length} 欄位
-              </span>
-            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
@@ -445,7 +436,8 @@ export function FormBuilderModal({
                   }
                   e.target.value = ''
                 }}
-                className="af-select min-h-[2.375rem] w-auto max-w-[200px] py-1 text-[0.875rem]"
+                className="af-select"
+                style={{ width: 'auto', maxWidth: '16rem', minHeight: '2.5rem', paddingBlock: '.25rem', fontSize: '.9375rem' }}
               >
                 <option value="">複製既有表單結構…</option>
                 {payload.builtInPresets.map((p) => (

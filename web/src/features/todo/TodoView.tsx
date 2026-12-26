@@ -21,9 +21,15 @@ const KINDS = [
   ['之後', '之後到期'],
 ] as const
 type Kind = (typeof KINDS)[number][0]
+/** 還不急的清單先列幾張，其他的收起來，後面的內容才看得到 */
+const FEW = 5
+
+/** 只多一張就直接列出來，不用再點一次 */
+const few = <T,>(list: T[]) => (list.length > FEW + 1 ? list.slice(0, FEW) : list)
 
 export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoViewProps) {
   const [pick, setPick] = useState<string>('全部')
+  const [allEvents, setAllEvents] = useState(false)
   const aliasOf = (no: string) => boot.aliases?.[no] || no
 
   const { data: t, error, refetch } = useQuery({
@@ -77,10 +83,17 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
       info={
         <>
           <span>{c.cycle}</span>
-          <span>{Array.isArray(c.group) ? `${dayText(c.group.at(-1))}起，${c.group.length} 天沒填` : periodText(c.label)}</span>
+          <span>{Array.isArray(c.group) ? `${dayText(c.group.at(-1))}起` : periodText(c.label)}</span>
           {c.summary && <span>{c.summary}</span>}
           {c.status === '草稿' && <St s="草稿" />}
-          {k === '逾期' && !!c.days && <St s={`逾期 ${-c.days} 天`} />}
+          {Array.isArray(c.group) ? (
+            <span className="st bad">
+              <Ic n="warn" />
+              {c.group.length} 天沒填
+            </span>
+          ) : (
+            k === '逾期' && !!c.days && <St s={`逾期 ${-c.days} 天`} />
+          )}
           {k === '之後' && c.due && <span>{dayText(c.due)}到期</span>}
         </>
       }
@@ -122,7 +135,16 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
               />
               {shown.map(([k, title]) => (
                 <Group key={k} title={title} n={lists[k].length}>
-                  {lists[k].map((c) => card(c, k))}
+                  {(k === '之後' && pick === '全部' ? few(lists[k]) : lists[k]).map((c) => card(c, k))}
+                  {k === '之後' && pick === '全部' && lists[k].length > FEW + 1 && (
+                    <Row
+                      title={`看全部 ${lists[k].length} 張`}
+                      onClick={() => {
+                        setPick(k)
+                        window.scrollTo(0, 0)
+                      }}
+                    />
+                  )}
                 </Group>
               ))}
               {pick === '全部' && t.draft.length > 0 && (
@@ -161,10 +183,13 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
             </Group>
           )}
           {t.events.length > 0 && (
-            <Group title="你負責的，有需要時填">
-              {t.events.map((e) => (
+            <Group title="你負責的，有需要時填" n={t.events.length}>
+              {(allEvents ? t.events : few(t.events)).map((e) => (
                 <Row key={e.no} title={e.name} info={e.cycle} onClick={() => onNavigate(`new/${aliasOf(e.no)}`)} />
               ))}
+              {!allEvents && t.events.length > FEW + 1 && (
+                <Row title={`看全部 ${t.events.length} 張`} onClick={() => setAllEvents(true)} />
+              )}
             </Group>
           )}
         </aside>

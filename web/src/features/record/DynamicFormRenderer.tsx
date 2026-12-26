@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Ic, Opt } from '@/components/ui/kit'
 import { fullDay } from '@/lib/format'
@@ -66,12 +66,14 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
       {schema.sections.map((sec, si) => {
         const list = sec.fields.filter((fd) => isFieldShown(fd, data))
         if (!list.length) return null
+        // 只有一個欄位的區塊：欄位名稱和標題一樣就不再寫一次，不一樣的當成小字說明
+        const solo = list.length > 1 ? undefined : list[0].label.trim() === sec.title.trim() ? 'twin' : 'one'
         return (
-          <section key={`${sec.title}-${si}`} id={`sec-${si}`} className={`sec ${flat ? '' : 'card'}`}>
+          <section key={`${sec.title}-${si}`} id={`sec-${si}`} className={`sec ${flat ? '' : 'card'} ${solo ? `solo ${solo}` : ''}`}>
             <h2 className="t2">{sec.title}</h2>
             <div className="fields">
               {list.map((fd) => (
-                <Field key={fd.k} {...props} fd={fd} />
+                <Field key={fd.k} {...props} fd={fd} solo={solo} />
               ))}
             </div>
           </section>
@@ -81,7 +83,11 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
   )
 }
 
-type FieldProps = DynamicFormRendererProps & { fd: FieldDef }
+type FieldProps = DynamicFormRendererProps & { fd: FieldDef; solo?: 'twin' | 'one' }
+
+/** 選項又少又短（是／否、男／女）就不用佔一整行 */
+const shortOpts = (options: string[] = []) =>
+  options.length <= 3 && options.reduce((n, o) => n + o.length * 1.0625 + 2.75, 0) <= 15
 
 /* ---------- 每一格旁邊的東西：錯誤、退回意見、這次改過、要改這裡 ---------- */
 function ErrLine({ id, msg }: { id?: string; msg?: string }) {
@@ -167,12 +173,19 @@ function Field(p: FieldProps) {
   const errId = msg ? `e-${fd.k}` : undefined
   const wide =
     fd.wide ||
-    ['textarea', 'files', 'note', 'checks', 'radio'].includes(fd.type || 'text') ||
+    ['textarea', 'files', 'note', 'checks'].includes(fd.type || 'text') ||
+    (fd.type === 'radio' && !shortOpts(fd.options)) ||
     (fd.type === 'staff' && fd.multi)
-  const cls = `f ${wide ? 'wide' : ''} ${msg ? 'has-err' : ''} ${selectedFieldKey === fd.k ? 'sel' : ''}`
+  const cls = `f ${wide ? 'wide' : fd.type === 'radio' ? 'mid' : ''} ${msg ? 'has-err' : ''} ${selectedFieldKey === fd.k ? 'sel' : ''}`
   const at = { 'data-field-key': fd.k, 'data-pos': fd.k }
   const tag = isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>
-  const hint = fd.hint && !readOnly && <p className="hint">{fd.hint}</p>
+  const hintId = fd.hint && !readOnly ? `h-${fd.k}` : undefined
+  const hint = hintId && (
+    <p className="hint" id={hintId}>
+      {fd.hint}
+    </p>
+  )
+  const descId = [hintId, errId].filter(Boolean).join(' ') || undefined
   const note = !readOnly && <Note n={notes?.get(fd.k)} />
 
   if (fd.type === 'note') {
@@ -190,7 +203,7 @@ function Field(p: FieldProps) {
     return (
       <div className={cls} {...at}>
         <div className="note">
-          {fd.label}
+          <span className="name">{fd.label}</span>
           <Changed on={changed?.has(fd.k)} />
         </div>
         {fd.type === 'files' && !isEmptyVal(val) ? (
@@ -204,14 +217,14 @@ function Field(p: FieldProps) {
   }
 
   const group = (inner: ReactNode) => (
-    <fieldset className={cls} aria-describedby={errId} {...at}>
+    <fieldset className={cls} aria-describedby={descId} {...at}>
       <legend className="lab">
-        {fd.label}
+        <span className="name">{fd.label}</span>
         {tag}
       </legend>
-      {hint}
       {note}
       {inner}
+      {hint}
       <ErrLine id={errId} msg={msg} />
     </fieldset>
   )
@@ -266,14 +279,12 @@ function Field(p: FieldProps) {
             />
           </label>
         )}
-        <p className="hint" style={{ margin: '8px 0 0' }}>
-          每個檔案 10 MB 以內
-        </p>
+        <p className="hint">每個檔案 10 MB 以內</p>
       </>,
     )
   }
 
-  const a11y = { id, 'aria-invalid': !!msg, 'aria-describedby': errId }
+  const a11y = { id, 'aria-invalid': !!msg, 'aria-describedby': descId }
   let control: ReactNode
   if (fd.type === 'textarea') {
     control = (
@@ -328,10 +339,9 @@ function Field(p: FieldProps) {
   return (
     <div className={cls} {...at}>
       <label className="lab" htmlFor={id}>
-        {fd.label}
+        <span className="name">{fd.label}</span>
         {tag}
       </label>
-      {hint}
       {note}
       {fd.unit ? (
         <div className="unit">
@@ -341,6 +351,7 @@ function Field(p: FieldProps) {
       ) : (
         control
       )}
+      {hint}
       <ErrLine id={errId} msg={msg} />
     </div>
   )
@@ -386,6 +397,8 @@ function Checklist({
   const items = fd.items || []
   const setItem = (k: string, patch: Entry) => onChange({ ...data, [fd.k]: { ...map, [k]: { ...map[k], ...patch } } })
   const left = items.some((it) => !map[it.k]?.v)
+  // 好幾項連著同一個分類，分類只在最上面寫一次
+  const grouped = items.some((it, i) => it.g && it.g === items[i + 1]?.g)
 
   return (
     <div
@@ -396,8 +409,8 @@ function Checklist({
       aria-label={fd.label}
     >
       <div className="ckhead">
-        <p className="lab" style={{ margin: 0 }}>
-          {fd.label}
+        <p className="lab">
+          <span className="name">{fd.label}</span>
           {isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>}
         </p>
         {!readOnly && tickAllEnabled && left && (
@@ -418,8 +431,8 @@ function Checklist({
           </button>
         )}
       </div>
-      {fd.hint && !readOnly && <p className="hint">{fd.hint}</p>}
-      {items.map((it) => {
+      {fd.hint && !readOnly && <p className="hint lead">{fd.hint}</p>}
+      {items.map((it, i) => {
         const pos = posId(fd.k, it.k)
         const x = map[it.k] || {}
         const isBad = x.v === bad
@@ -427,7 +440,7 @@ function Checklist({
         const n = readOnly ? undefined : notes?.get(pos)
         const name = [it.g, it.label].filter(Boolean).join(' ')
         const askNote = !readOnly && (isBad || !!x.note)
-        return (
+        const item = (
           <div
             key={it.k}
             className={`ck ${msg ? 'has-err' : ''}`}
@@ -436,7 +449,7 @@ function Checklist({
             aria-label={readOnly ? undefined : name}
           >
             <div>
-              {it.g ? (
+              {it.g && !grouped ? (
                 <>
                   <b>
                     {it.g}
@@ -507,6 +520,15 @@ function Checklist({
             )}
           </div>
         )
+        if (!grouped || !it.g || it.g === items[i - 1]?.g) return item
+        return (
+          <Fragment key={it.k}>
+            <p className="ckg" aria-hidden="true">
+              {it.g}
+            </p>
+            {item}
+          </Fragment>
+        )
       })}
     </div>
   )
@@ -516,6 +538,29 @@ function Checklist({
 const NO_MARK = /^[×✕✗Xx]$/
 const YES_MARK = /^[✓✔Vv]$/
 const markIcon = (v: string) => (YES_MARK.test(v) ? <Ic n="ok" /> : NO_MARK.test(v) ? <Ic n="x" /> : v)
+
+/** 手機的卡片一行分成 6 份：每一欄要佔幾份 */
+function phoneSpans(cols: TableCol[], allNum: boolean): number[] {
+  const kind = (c: TableCol) => {
+    if (isTapCol(c) || allNum) return 'tap'
+    return c.type === 'number' || c.type === 'time' ? 'short' : 'long'
+  }
+  const out: number[] = []
+  for (let i = 0; i < cols.length; ) {
+    const k = kind(cols[i])
+    let n = 1
+    while (i + n < cols.length && kind(cols[i + n]) === k) n++
+    for (let x = 0; x < n; x++) {
+      if (k === 'tap') out.push(n === 1 ? 6 : n === 2 || n === 4 ? 3 : 2)
+      else out.push(k === 'short' && n % 2 === 0 ? 3 : 6)
+    }
+    i += n
+  }
+  return out
+}
+
+/** 寬螢幕的卡片一行放幾格：行數最少，最後一行也盡量排滿 */
+const perLine = (n: number, max: number) => Math.ceil(n / Math.ceil(n / max))
 
 /** 放不下就改成一列一張卡：先估寬度，畫出來還是太寬就換 */
 function useCards(need: number, force: boolean) {
@@ -562,6 +607,13 @@ function TableField({
     fixed ? 90 : 160,
   )
   const { ref, cards } = useCards(need, !!marking)
+  const spans = phoneSpans(cols, allNum)
+  const hasDate = cols.some((c) => c.type === 'date')
+  const n = cols.length
+  const [c1, c2, c3] = (allNum ? [4, 5, 6] : [hasDate ? 2 : 3, 3, 4]).map((max) => perLine(n, max))
+  /** 最後一格是文字（多半是備註）就把那一行剩下的位置補滿 */
+  const fill = (c: number) => c - ((n - 1) % c)
+  const grid = { '--n': n, '--c1': c1, '--c2': c2, '--c3': c3, '--e1': fill(c1), '--e2': fill(c2), '--e3': fill(c3) } as CSSProperties
 
   const val = data[fd.k]
   const real = tableRows(fd, val)
@@ -581,7 +633,8 @@ function TableField({
   const canFill = !readOnly && fixed && tickAllEnabled && syms.length > 0
   const msg = errs?.get(fd.k)
 
-  const cell = (c: TableCol, i: number, name: string, row: TableRow) => {
+  const cell = (c: TableCol, ci: number, i: number, name: string, row: TableRow) => {
+    const span = { '--s': spans[ci] } as CSSProperties
     const v = row[c.k] == null ? '' : String(row[c.k])
     const label = `${name}，${c.label}`
     const put = (nv: unknown) => setRow(i, { ...row, [c.k]: nv })
@@ -592,7 +645,7 @@ function TableField({
       const tone = at < 0 && !v ? '' : sym && (NO_MARK.test(v) || at > 0) ? 'n' : 'y'
       if (readOnly) {
         return (
-          <td key={c.k}>
+          <td key={c.k} className="tap" style={span}>
             <span className={`tick ${tone === 'n' ? 'n' : ''}`}>
               <span className="cl">{c.label}</span>
               {v ? markIcon(v) : '—'}
@@ -602,7 +655,7 @@ function TableField({
         )
       }
       return (
-        <td key={c.k}>
+        <td key={c.k} className="tap" style={span}>
           <button
             type="button"
             className={`tick ${tone}`}
@@ -615,7 +668,9 @@ function TableField({
         </td>
       )
     }
-    const cls = allNum ? '' : 'wide'
+    const cls = allNum
+      ? 'num'
+      : `wide ${c.type === 'date' ? 'day' : ''} ${ci === n - 1 && (c.type || 'text') === 'text' ? 'last' : ''}`
     const cl = (
       <span className="cl" aria-hidden="true">
         {c.label}
@@ -623,14 +678,14 @@ function TableField({
     )
     if (readOnly) {
       return (
-        <td key={c.k} className={`${cls} ${v ? '' : 'blank'}`}>
+        <td key={c.k} className={`${cls} ${v ? '' : 'blank'}`} style={span}>
           {v && cl}
           {c.type === 'date' ? fullDay(v) : v}
         </td>
       )
     }
     return (
-      <td key={c.k} className={cls}>
+      <td key={c.k} className={cls} style={span}>
         {cl}
         {c.type === 'select' ? (
           <select className="in" aria-label={label} value={v} onChange={(e) => put(e.target.value)}>
@@ -670,8 +725,8 @@ function TableField({
       aria-label={fd.label}
     >
       <div className="ckhead">
-        <p className="lab" style={{ margin: 0 }}>
-          {fd.label}
+        <p className="lab">
+          <span className="name">{fd.label}</span>
           <Changed on={changed?.has(fd.k)} />
           {isFieldRequired(fd, allReq) && !readOnly && <small>必填</small>}
         </p>
@@ -688,7 +743,7 @@ function TableField({
         )}
       </div>
       {!readOnly && (taps.length > 0 || fd.hint) && (
-        <p className="hint" style={{ margin: '-4px 0 12px' }}>
+        <p className="hint lead">
           {fd.hint}
           {syms.length > 0 &&
             (twoWay ? '點一下是 ✓，再點一下是 ×，第三下清掉。' : `點一下打 ${first}，再點一下清掉。`)}
@@ -706,7 +761,7 @@ function TableField({
       {rows.length === 0 ? (
         <p className="val">沒有填</p>
       ) : (
-        <table className="tbl" ref={ref}>
+        <table className="tbl" ref={ref} style={grid}>
           <thead>
             <tr>
               <th className="l">
@@ -745,9 +800,9 @@ function TableField({
                       </button>
                     )}
                   </th>
-                  {cols.map((c) => cell(c, i, r.name, r.row))}
+                  {cols.map((c, ci) => cell(c, ci, i, r.name, r.row))}
                   {!fixed && !readOnly && (
-                    <td className="wide rm">
+                    <td className="del">
                       {(rows.length > 1 || !isBlankRow(fd, r.row)) && (
                         <button
                           type="button"
@@ -761,7 +816,7 @@ function TableField({
                     </td>
                   )}
                   {marking && (
-                    <td className="wide rm">
+                    <td className="rm">
                       <MarkHere marking={marking} pos={pos} label={r.name} />
                     </td>
                   )}

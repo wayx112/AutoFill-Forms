@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Eye,
-  Plus,
-  Search,
-} from 'lucide-react'
 import { apiCall, errorCode, formatError } from '@/api/client'
 import type {
   DutiesPageData,
@@ -16,13 +11,10 @@ import type {
 } from '@/api/types'
 import {
   ActionBtn,
-  AdaptiveInput,
   PageSkeleton,
-  SegmentedTabs,
 } from '@/components/ui/Adaptive'
-import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Fail, Foot, Ic, Loading } from '@/components/ui/kit'
+import { Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { merge } from '@/lib/merge'
@@ -390,12 +382,12 @@ export function AdminFormsTab({
       .join(' ')
       .toLowerCase()
       .includes(kw)
-  const rows = scope.filter((f) => found(f) && (!tplFilter || (tplFilter === 'yes') === !!f.tpl))
+  const hits = scope.filter(found)
+  const rows = hits.filter((f) => !tplFilter || (tplFilter === 'yes') === !!f.tpl)
   const closeAdd = () => {
     setAddOpen(false)
     onAdded()
   }
-  const upCount = scope.filter((f) => f.tpl).length
 
   /** 這張表的版本變了：開著的表單設定換成最新的，自己改過的欄位會留著 */
   async function renew(no: string) {
@@ -470,53 +462,29 @@ export function AdminFormsTab({
       </div>
 
       <div className="w-only flex flex-col gap-4">
-        <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
+        <p className="note">
           「未對應」表示負責單位對不到任何同仁；點任一列可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
         </p>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ActionPill>
-            <ActionPillBtn
-              variant="primary"
-              defaultOpen
-              icon={<Plus className="size-4" />}
-              label="新增項次"
-              onClick={() => setAddOpen(true)}
-            />
-            <ActionPillBtn
-              pressed={cov}
-              icon={<Eye className="size-4" />}
-              label={cov ? '隱藏凱琳表單' : '看凱琳的表單'}
-              onClick={() => setCov((v) => !v)}
-            />
-          </ActionPill>
-
-          <AdaptiveInput
-            size="md"
-            className="w-full sm:w-64"
-            start={<Search className="size-4 opacity-60" />}
-            placeholder="搜尋表單、人員、項次"
-            value={q}
-            onValueChange={setQ}
-            clearLabel="清除搜尋"
-          />
-
-          <SegmentedTabs
-            ariaLabel="範本篩選"
-            size="sm"
-            value={tplFilter || 'all'}
-            onChange={(v) => setTplFilter(v === 'all' ? '' : v)}
+        <div className="bar" style={{ margin: 0 }}>
+          <Find value={q} label="搜尋表單、人員、項次" onChange={setQ} />
+          <Pills
+            label="範本篩選"
+            value={tplFilter}
             options={[
-              { value: 'all', label: '全部範本' },
-              { value: 'yes', label: '已上傳' },
-              { value: 'no', label: '未上傳' },
+              { v: '', t: '全部範本', n: hits.length },
+              { v: 'yes', t: '已上傳', n: hits.filter((f) => f.tpl).length },
+              { v: 'no', t: '未上傳', n: hits.filter((f) => !f.tpl).length },
             ]}
+            onChange={setTplFilter}
           />
-
-          <span className="ml-auto text-[0.875rem] text-[var(--mute)]">
-            範本已上傳 {upCount} ／ 共 {scope.length} 張
-            {rows.length !== scope.length ? `（目前顯示 ${rows.length} 張）` : ''}
-          </span>
+          <button type="button" className="btn big" aria-pressed={cov} onClick={() => setCov((v) => !v)}>
+            {cov ? '隱藏凱琳表單' : '看凱琳的表單'}
+          </button>
+          <button type="button" className="btn go big" onClick={() => setAddOpen(true)}>
+            <Ic n="plus" />
+            新增項次
+          </button>
         </div>
 
         {(wide || printing) && (
@@ -1082,7 +1050,7 @@ function FieldRulesModal({
 
   return (
     <ModalShell title={`填寫限制：${data?.name || formName}`} wide onClose={onClose}>
-      <p className="mt-0 text-[0.875rem] text-[var(--mute)]">
+      <p className="mt-0 mb-4 text-[0.875rem] text-[var(--mute)]">
         設定之後，填寫時會即時提示，送審時會擋下。沒設定的欄位就不限制。
       </p>
 
@@ -1337,7 +1305,7 @@ function AddFormItemModal({
 
   return (
     <ModalShell title="新增項次" wide onClose={onClose}>
-      <p className="mt-0 text-[0.875rem] text-[var(--mute)]">
+      <p className="mt-0 mb-4 text-[0.875rem] text-[var(--mute)]">
         新增後會出現在表單列表，接著即可上傳範本或在電腦上開啟「編輯欄位」建立填寫頁。
       </p>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">

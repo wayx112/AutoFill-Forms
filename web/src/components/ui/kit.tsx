@@ -171,12 +171,13 @@ export function Group({ title, n, children }: { title: string; n?: number; child
 }
 
 /** 選中的膠囊：量出選中那一格離四邊多遠，交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
-export function useSlide<T extends HTMLElement>() {
+export function useSlide<T extends HTMLElement>(fit?: (box: T) => void) {
   const ref = useRef<T>(null)
   const went = useRef(-1e4)
   const put = useCallback((move: boolean) => {
     const box = ref.current
     if (!box) return
+    fit?.(box)
     const on = box.querySelector<HTMLElement>('[aria-current=page], [aria-pressed=true]')
     // 沒有顯示（例如手機上的左選單）就先不畫，等顯示時直接出現在正確位置
     box.toggleAttribute('data-on', !!on?.offsetWidth)
@@ -196,7 +197,7 @@ export function useSlide<T extends HTMLElement>() {
     box.style.setProperty('--w', `${on.offsetWidth}px`)
     box.style.setProperty('--r', `${box.clientWidth - l - on.offsetWidth}px`)
     box.style.setProperty('--b', `${box.clientHeight - t - on.offsetHeight}px`)
-  }, [])
+  }, [fit])
   useLayoutEffect(() => put(true))
   useEffect(() => {
     const ro = new ResizeObserver(() => put(false))
@@ -305,6 +306,13 @@ export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: numb
 }
 
 /** 篩選或切換用的一整條膠囊 */
+/** 一行放不下時先收起張數，文字才不會擠到邊緣或要左右捲才看得到 */
+function hideCounts(box: HTMLElement) {
+  box.removeAttribute('data-tight')
+  const end = box.lastElementChild as HTMLElement | null
+  box.toggleAttribute('data-tight', !!end && end.offsetLeft + end.offsetWidth > box.clientWidth)
+}
+
 export function Pills({
   label,
   value,
@@ -316,7 +324,7 @@ export function Pills({
   options: { v: string; t?: string; n?: number }[]
   onChange: (v: string) => void
 }) {
-  const ref = useSlide<HTMLDivElement>()
+  const ref = useSlide<HTMLDivElement>(hideCounts)
   return (
     <div ref={ref} className="pills slide" role="group" aria-label={label}>
       {options.map((o) => (

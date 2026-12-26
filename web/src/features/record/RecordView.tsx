@@ -542,7 +542,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const progress = (
     <>
       {steps.length ? `必填 ${doneN}／${steps.length}` : '沒有必填'}
-      <Meter done={doneN} total={steps.length} />
+      {steps.length > 0 && <Meter done={doneN} total={steps.length} />}
     </>
   )
 
@@ -732,7 +732,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
         {f.name}
       </h1>
       <p className="sub">
-        {sub.join('，')}
+        {[...sub, filling && saved].filter(Boolean).join('，')}
         {!filling && !!r.id && (
           <>
             {'　'}
@@ -777,7 +777,6 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
           </button>
         </div>
       )}
-      {filling && saved && <p className="note m-saved">{saved}</p>}
 
       {filling && !embedded ? (
         <div className="two">
