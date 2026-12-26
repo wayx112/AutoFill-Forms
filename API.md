@@ -50,7 +50,7 @@
   "perms": { "forms.fill": true, "overview.view": true, "staff.view": false },
   "can": { "review": true, "overview": true, "admin": false },
   "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" },
-  "features": { "flow": true, "perms": true, "myRecords": true, "undo": true }
+  "features": { "flow": true, "perms": true, "myRecords": true, "undo": true, "back": true }
 }
 ```
 
@@ -117,6 +117,7 @@
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |
 | | `undoInfo(id)`、`undoChange(id, rev)`，見「還原」 | 和原本做那件事一樣 |
+| | `lastChange(area)`，見「還原」 | 那一頁的權限 |
 | 系統設定 | `getSettings`、`saveSettings(rev, …)`、`syncCalendar`、`installTriggers` | `settings.manage` |
 | 職位權限 | `getPerms`、`savePerms(rev, grant)` | `perms.manage`（只有系統管理員） |
 | 資料庫連線 | `connectWorker({ url, key })` | `perms.manage` |
@@ -139,10 +140,13 @@
 1. `undoInfo(id)` 先看會改回什麼：`{ id, at, by, act, target, lines: [{ text, later }], more, notes, why, rev }`。`text` 是「項目：「現在」→「改回」」；`later` 是 `true` 表示那一格之後又被改過，還原會蓋掉。`why` 有字就不能還原，直接顯示。
 2. `undoChange({ id, rev })` 真的改。看過之後又有人改就回 `conflict`，重新叫 `undoInfo` 給使用者再看一次。回傳 `retime: true` 時，要再叫一次 `installTriggers`。
 
+管理頁的「上一步」（`boot.features.back` 是 `true` 才有）：`lastChange(area)` 回傳那一頁最近一次還沒還原的修改 `{ id, skip }`，再用 `undoInfo` 給使用者確認。`area` 是 `staff`、`duties`、`forms`、`settings`、`perm`。`id` 是空字串就是沒有可以改回的；`skip` 是比它新、但沒有留下修改前內容的那一次 `{ at, act }`，沒有就是 `null`。填寫頁的「上一步」只在畫面上，不叫後端（`web/src/lib/steps.ts`）。
+
 - 只改回那一次改到的格子，別的地方之後的修改會留著。還原也會留下紀錄，可以再還原。
 - 送審、核可、退回造成的狀態改變要 `records.editAny` 才能改回；救回刪掉的紀錄要 `records.deleteAny`。
 - 密碼、寄出的信、輸出的檔案不會還原。新增的人員只會改成不在職，不會刪掉。
 - 修改前的內容只存在 Cloudflare 的 `還原資料`，保留 180 天，不會寫到 Google 試算表。這個功能上線前的修改沒有留下來，不能還原。
+- 系統設定和範本由 Google 端執行。Google 端還是舊版程式（沒按一鍵更新）時，由 Worker 比對前後內容補上還原資料（`fillUndo_`）。
 
 ## 職位權限頁
 

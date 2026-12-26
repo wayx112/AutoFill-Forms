@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCall, errorCode, formatError } from '@/api/client'
-import { recordChanges, undoChange, undoInfo } from '@/api/undo'
+import { lastChange, recordChanges, undoChange, undoInfo, type LastChange } from '@/api/undo'
 import { Ask, Err, Ic, Row } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { splitTarget, stampText } from '@/lib/format'
@@ -20,7 +20,19 @@ export function UndoBtn({ done, label, onClick }: { done?: boolean; label: strin
 }
 
 /** 還原一次修改：先看會改回什麼，按了才真的改。操作紀錄和填寫頁共用 */
-export function UndoAsk({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+export function UndoAsk({
+  id,
+  note,
+  onClose,
+  onDone,
+}: {
+  id: string
+  /** 另外要先讓人知道的 */
+  note?: string
+  onClose: () => void
+  /** 改好之後：重新讀取畫面上的資料，讀完才算好 */
+  onDone: () => void | Promise<unknown>
+}) {
   const [busy, setBusy] = useState(false)
   const [moved, setMoved] = useState(false)
   const { data: u, error, isFetching, refetch } = useQuery({
@@ -36,9 +48,9 @@ export function UndoAsk({ id, onClose, onDone }: { id: string; onClose: () => vo
       const { retime } = await undoChange(id, u!.rev)
       // 提醒時間改回來了，Google 的排程也要跟著換
       const kept = retime ? await apiCall('installTriggers').then(() => true, () => false) : true
+      await onDone()
       if (kept) toast.success('已還原')
       else toast.error('已還原，但每日提醒的時間還沒換過來。請到「系統設定」的「每日排程」按「重新安裝」')
-      onDone()
     } catch (e) {
       // 看的時候又有人改了：換成最新的，請他再看一次
       if (errorCode(e) === 'conflict') {
@@ -79,6 +91,11 @@ export function UndoAsk({ id, onClose, onDone }: { id: string; onClose: () => vo
         </p>
       )}
       {!u && !error && <p className="sub">讀取中…</p>}
+      {u && note && (
+        <p className="sub" style={{ marginTop: 10 }}>
+          {note}
+        </p>
+      )}
       {error && <Err>{formatError(error)}</Err>}
       {u?.why && <Err>{u.why}</Err>}
       {moved && ok && <Err>剛剛又有人改過，請再看一次。</Err>}
@@ -96,6 +113,66 @@ export function UndoAsk({ id, onClose, onDone }: { id: string; onClose: () => vo
         </>
       )}
     </Ask>
+  )
+}
+
+/**
+ * 管理頁的「上一步」：改回這一頁最近一次的修改，一直按就一次一次往前。
+ * local＝這一頁還沒儲存的修改，先退這些；有退到就回傳 true
+ */
+export function StepBtn({ area, local }: { area: string; local?: () => boolean }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [last, setLast] = useState<LastChange | null>(null)
+
+  async function open() {
+    if (local?.()) return
+    setBusy(true)
+    try {
+      setLast(await lastChange(area))
+    } catch (e) {
+      toast.error(formatError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const close = () => setLast(null)
+  const lost = last?.skip && `${stampText(last.skip.at)}的「${last.skip.act}」沒有留下修改前的內容，不能改回`
+  return (
+    <>
+      <button type="button" className="btn step" disabled={busy} title="改回這一頁最近一次的修改" onClick={() => void open()}>
+        <Ic n="undo" />
+        上一步
+      </button>
+      {last?.id && (
+        <UndoAsk
+          key={last.id}
+          id={last.id}
+          note={lost ? `${lost}。下面是再前一次的修改。` : undefined}
+          onClose={close}
+          onDone={async () => {
+            await qc.invalidateQueries()
+            close()
+          }}
+        />
+      )}
+      {last && !last.id && (
+        <Ask
+          title="還沒有可以改回的修改"
+          onClose={close}
+          foot={
+            <button type="button" className="btn" onClick={close}>
+              關閉
+            </button>
+          }
+        >
+          <p className="sub">
+            {lost && `${lost}。`}之後在這一頁儲存的修改，都可以按「上一步」改回來。
+          </p>
+        </Ask>
+      )}
+    </>
   )
 }
 

@@ -218,3 +218,34 @@ test('職位權限：換成最新的一份時，還沒存的勾選留著，上�
   const to2 = samplePerms(); to2.grant = flip(to2, to2.grant, '副主任', 'review.check', true);
   assert.ok(!has(rebaseGrant(from, off, to2), '副主任', 'review.check'));
 });
+
+test('上一步：同一格連續打字算一步，選字到一半不斷開，點選各算一步；退錯了可以重做', { skip: !ts }, async () => {
+  const { Steps } = await import('../web/src/lib/steps.ts');
+  const s = new Steps(), a = { field: 'a', word: 0 };
+  let cur = {}, t = 0;
+  const type = (patch, by, wait = 100) => { t += wait; const next = { ...cur, ...patch }; s.add(cur, next, by, t); cur = next; };
+  type({ a: '一' }, a); type({ a: '一二' }, a); type({ a: '一二三' }, a);
+  type({ a: '一二三四' }, a, 5000);
+  type({ a: '一二三四ㄨ' }, { field: 'a', word: 1 }, 5000); type({ a: '一二三四五' }, { field: 'a', word: 1 }, 9000);
+  type({ a: '一二三四五ㄌ' }, { field: 'a', word: 2 }, 5000); type({ a: '一二三四五六' }, { field: 'a', word: 2 }, 9000);
+  type({ b: '是' }, null); type({ b: '否' }, null);
+  type({ c: 'x' }, { field: 'c', word: 0 }); type({ c: '' }, { field: 'c', word: 0 });
+  const seen = [];
+  for (let out; (out = s.back(cur)); cur = out) seen.push(out);
+  assert.deepStrictEqual(seen, [{ a: '一二三四五六', b: '是', c: '' }, { a: '一二三四五六', c: '' }, { a: '一二三四五', c: '' }, { a: '一二三四', c: '' }, { a: '一二三', c: '' }, { c: '' }]);
+  assert.strictEqual(s.size, 0);
+  assert.strictEqual(s.more, 6);
+  cur = s.again(cur);
+  assert.strictEqual(cur.a, '一二三');
+  type({ a: '一二三!' }, a, 1);
+  assert.deepStrictEqual([s.more, s.size], [0, 2], '又打了新的就不能重做；重做之後打的字是新的一步');
+});
+
+test('上一步：中間存過草稿，只改回那一步的格子，後端補的列代號和別的格子留著', { skip: !ts }, async () => {
+  const { Steps } = await import('../web/src/lib/steps.ts');
+  const s = new Steps(), rows = [{ _id: 'r1', x: '甲' }];
+  s.add({ rows }, { rows: [...rows, { x: '乙' }] });
+  s.add({ rows: [...rows, { x: '乙' }] }, { rows: [...rows, { x: '丙' }] });
+  const saved = { rows: [...rows, { _id: 'r2', x: '丙' }], note: '後端補的' };
+  assert.deepStrictEqual(s.back(saved), { rows: [...rows, { _id: 'r2', x: '乙' }], note: '後端補的' });
+});

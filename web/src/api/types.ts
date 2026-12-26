@@ -50,6 +50,8 @@ export interface Features {
   myRecords?: boolean
   /** 修改可以還原（undoInfo、undoChange、recordChanges） */
   undo?: boolean
+  /** 管理頁有「上一步」（lastChange） */
+  back?: boolean
 }
 
 /** 退回時標的位置：欄位、檢查表的一項，或表格的一列（固定列用列號，可加列的用那一列的 _id） */

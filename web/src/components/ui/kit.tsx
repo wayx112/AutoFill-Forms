@@ -662,6 +662,14 @@ export function useFocusPage(on = true) {
   }, [on])
 }
 
+/** 不在畫面上才捲過去；不點進欄位，手機才不會跳出鍵盤 */
+export function showAt(pos: string) {
+  const el = document.querySelector<HTMLElement>(`[data-pos="${CSS.escape(pos)}"]`)
+  if (!el) return
+  const { top, bottom } = el.getBoundingClientRect()
+  if (top < 0 || bottom > window.innerHeight - 90) el.scrollIntoView({ block: 'center' })
+}
+
 /** 捲到某個欄位並把游標放進去；readOnly 時只把焦點放在那一格 */
 export function jumpTo(pos: string, readOnly = false) {
   const el = document.querySelector<HTMLElement>(`[data-pos="${CSS.escape(pos)}"]`)

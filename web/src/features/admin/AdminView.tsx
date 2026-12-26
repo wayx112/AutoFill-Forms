@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import type { BootData } from '@/api/types'
 import { Ic, Row } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
+import { StepBtn } from '@/features/record/Undo'
 import { useWide } from '@/lib/useRoute'
 import { AdminDutiesTab, AdminLogTab, AdminSettingsTab } from './AdminExtraTabs'
 import { AdminFormsTab } from './AdminFormsTab'
@@ -60,6 +61,7 @@ export function AdminView({ boot, sub, onNavigate, onBack, onReplace, onOptsChan
         <PermsView boot={boot} />
       ) : (
         <>
+          {boot.features?.back && cur.id !== 'log' && (cur.id !== 'staff' || has('staff.edit')) && <StepBtn area={cur.id} />}
           <div className="head">
             <h1 className="t1" tabIndex={-1}>
               {cur.label}

@@ -170,11 +170,15 @@
   padding: 0.75rem 1.5rem;
   border-radius: 1.5rem;
   z-index: 95;
+  /* 蓋住的按鍵還是點得到 */
+  pointer-events: none;
   font-size: 1rem;
   font-weight: 600;
   box-shadow: 0 6px 18px rgb(0 0 0 / .22);
   animation: afToastIn .22s var(--ease-out);
 }
+.af-toast:has(button) { display: flex; align-items: center; gap: .25rem; text-align: left; }
+.af-toast button { pointer-events: auto; flex: none; margin: -.5rem -.75rem -.5rem 0; min-height: 44px; padding: 0 .75rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .af-toast.err { background: var(--coral); color: #fff; }
 .af-toast.out { animation: afToastOut .2s ease-in forwards; }
 @keyframes afToastIn { from { opacity: 0; transform: translate(-50%, 8px); } }

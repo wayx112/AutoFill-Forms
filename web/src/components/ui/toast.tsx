@@ -2,10 +2,17 @@ import { useEffect, useState } from 'react'
 
 export type ToastKind = 'ok' | 'err' | 'info'
 
+/** 訊息後面的按鍵 */
+interface ToastAct {
+  label: string
+  run: () => void
+}
+
 interface ToastItem {
   id: number
   text: string
   kind: ToastKind
+  act?: ToastAct
   leaving?: boolean
 }
 
@@ -16,12 +23,12 @@ const listeners = new Set<Listener>()
 let hideTimer: number | null = null
 let removeTimer: number | null = null
 
-function emit(text: string, kind: ToastKind) {
-  const item: ToastItem = { id: seq++, text: String(text ?? ''), kind }
+function emit(text: string, kind: ToastKind, act?: ToastAct) {
+  const item: ToastItem = { id: seq++, text: String(text ?? ''), kind, act }
   if (hideTimer) window.clearTimeout(hideTimer)
   if (removeTimer) window.clearTimeout(removeTimer)
   listeners.forEach((fn) => fn(item))
-  const dur = kind === 'err' ? 4500 : 2600
+  const dur = act ? 5000 : kind === 'err' ? 4500 : 2600
   hideTimer = window.setTimeout(() => {
     listeners.forEach((fn) => fn({ ...item, leaving: true }))
     removeTimer = window.setTimeout(() => {
@@ -31,9 +38,10 @@ function emit(text: string, kind: ToastKind) {
 }
 
 export const toast = {
-  success: (msg: string) => emit(msg, 'ok'),
+  success: (msg: string, act?: ToastAct) => emit(msg, 'ok', act),
   error: (msg: string) => emit(msg, 'err'),
   info: (msg: string) => emit(msg, 'info'),
+  hide: () => listeners.forEach((fn) => fn(null)),
 }
 
 export function Toaster() {
@@ -63,6 +71,11 @@ export function Toaster() {
       className={`af-toast${item.kind === 'err' ? ' err' : ''}${item.leaving ? ' out' : ''}`}
     >
       {item.text}
+      {item.act && (
+        <button type="button" onClick={item.act.run}>
+          {item.act.label}
+        </button>
+      )}
     </div>
   )
 }

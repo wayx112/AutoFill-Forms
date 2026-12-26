@@ -375,6 +375,24 @@ function undoChange(o) {
     return { ok: true, retime: !!p.retime };         // retime：提醒時間改了，要再叫一次 installTriggers
   });
 }
+/** 管理頁的「上一步」：每一頁要看哪些動作、需要什麼權限。密碼、代碼這些不能還原的動作不算一步。 */
+var STEP_ACTS = {
+  staff: ['staff.edit', /^人員$/], duties: ['duties.manage', /^職務(改名)?$/], settings: ['settings.manage', /^設定$/], perm: ['perms.manage', /^職位權限$/],
+  forms: ['forms.manage', /^(表單設定|新增表單項次|刪除表單項次|填寫限制|欄位設定|上傳範本)$/]
+};
+/** 這一頁最近一次還沒還原的修改：{id, skip}。id 空的＝沒有可以改回的；skip＝比它新、但沒有留下修改前內容的那一次 {at, act}。 */
+function lastChange(area) {
+  guard_('lastChange');
+  var a = own_(STEP_ACTS, area), skip = null;
+  if (!a) throw new Error('bad_request');
+  need_(a[0]);
+  var hit = logRows_(1000).filter(function (r) {
+    if (!a[1].test(r[3]) || r[7] || r[5] === '沒有改到東西') return false;
+    if (!r[6]) skip = skip || { at: r[0], act: r[3] };
+    return !!r[6];
+  })[0];
+  return { id: hit ? hit[6] : '', skip: skip && (!hit || skip.at > hit[0]) ? skip : null };
+}
 /** 填寫頁的「修改紀錄」：這一份每次改了什麼，最近的在前。 */
 function recordChanges(id) {
   guard_('recordChanges');
@@ -396,6 +414,40 @@ function undone_(list) {
   var off = {};
   list.forEach(function (x) { if (x[1] && !off[x[0] || '-']) off[x[1]] = 1; });
   return off;
+}
+
+// ---------- Google 端的程式比較舊時 ----------
+var FILL_ACT = { saveSettings: '設定', uploadTemplate: '上傳範本', saveFormConfig: '表單設定' };
+/**
+ * 系統設定和範本由 Google 端執行，那邊的程式要按「一鍵更新」才會換新；還沒換的不會帶回還原資料。
+ * Cloudflare 比對前後的內容自己補上。was、now＝{工作表: 整張表}；ops＝Google 送回的操作紀錄。
+ */
+function fillUndo_(fn, o, was, now, ops) {
+  var log = ((ops[0] || {}).rows || []).filter(function (r) { return r[3] === FILL_ACT[fn]; })[0];
+  if (!log || log[6] || !o) return ops;
+  var items = [], lines = [];
+  var row = function (grid, id) {
+    var out = {}, hit = (grid || []).filter(function (r, i) { return i && cellText_(r[0]) === String(id); })[0];
+    if (hit) grid[0].forEach(function (h, i) { h = String(h).replace(/\s+/g, ''); if (h && !(h in out)) out[h] = hit[i] == null ? '' : hit[i]; });
+    return out;
+  };
+  var add = function (sheet, id, only) {
+    var a = row(was[sheet], id), b = row(now[sheet], id), c = cellDiff_(a, b, only);
+    if (!Object.keys(c).length) return;
+    items.push(itemOf_(sheet, 0, b, c));
+    Object.keys(c).forEach(function (h) { lines = lines.concat(cellLines_(sheet, sheet === SETTINGS_SHEET ? id : h, c[h][0], b[h], c, firstLine_(cellText_(b['表單名稱'])))); });
+  };
+  // 只看這次送出的項目：等 Google 回應的幾秒裡，別人改的不能算進來
+  if (fn === 'saveSettings') SETTING_EDITABLE.forEach(function (k) { if (o[k] != null) add(SETTINGS_SHEET, k, ['值']); });
+  else add(FORMS_SHEET, o.no, fn === 'uploadTemplate' ? ['範本檔ID', '範本檔名', '範本類型', '欄位設定', '啟用填寫'] : null);
+  if (fn === 'saveFormConfig') add(ASSIGN_SHEET, o.no, ['填寫人', '審核人']);
+  if (fn !== 'uploadTemplate') log[5] = lines.join('；').slice(0, 2000) || '沒有改到東西';
+  var undo = cellsUndo_(fn === 'saveSettings' ? 'settings.manage' : 'forms.manage', items);
+  if (!undo) return ops;
+  CAPTURE_ = { append: [] };
+  try { log[6] = putUndo_(log[3], log[4], undo, function (v, n) { return String(v || '').slice(0, n); }); log[7] = ''; }
+  finally { var got = CAPTURE_.append; CAPTURE_ = null; }
+  return ops.concat(got.map(function (x) { return { t: 'append', sheet: x.sheet, rows: [[x.row[0], log[0], log[1], log[2]].concat(x.row.slice(4))] }; }));
 }
 
 // ---------- 表單項次 ----------

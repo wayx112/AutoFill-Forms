@@ -5,6 +5,8 @@ import { loadPerms, menusOf, rebaseGrant, savePerms, togglePerm, type Grant, typ
 import type { BootData } from '@/api/types'
 import { Ask, DemoNote, Fail, Ic, Loading } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { StepBtn } from '@/features/record/Undo'
+import { Steps } from '@/lib/steps'
 
 /** 職位權限：電腦看整張對照表，手機一次看一個職位 */
 export function PermsView({ boot }: { boot: BootData }) {
@@ -20,18 +22,32 @@ export function PermsView({ boot }: { boot: BootData }) {
   const [busy, setBusy] = useState(false)
   /** 畫面上的勾選是從哪一份開始改的。網路恢復後會自動重讀，還沒存的勾選要留著 */
   const [from, setFrom] = useState<PermsPage | null>(null)
+  /** 還沒儲存的勾選，「上一步」一次退一個 */
+  const [steps] = useState(() => new Steps<Grant>())
   if (data && data !== from) {
     setGrant(from && grant ? rebaseGrant(from, grant, data) : data.grant)
     setFrom(data)
   }
 
+  const stepBack = () => {
+    const was = grant && steps.back(grant)
+    if (was) setGrant(was)
+    return !!was
+  }
+  const put = (next: Grant) => {
+    steps.add(grant!, next)
+    setGrant(next)
+  }
   const head = (
-    <div className="head">
-      <h1 className="t1" tabIndex={-1}>
-        職位權限
-      </h1>
-      <p className="sub">勾選每個職位能看什麼、做什麼。一個人有兩個職位時，兩邊的權限都有。</p>
-    </div>
+    <>
+      {boot.features?.back && <StepBtn area="perm" local={stepBack} />}
+      <div className="head">
+        <h1 className="t1" tabIndex={-1}>
+          職位權限
+        </h1>
+        <p className="sub">勾選每個職位能看什麼、做什麼。一個人有兩個職位時，兩邊的權限都有。</p>
+      </div>
+    </>
   )
   if (error && !data) {
     return (
@@ -61,14 +77,14 @@ export function PermsView({ boot }: { boot: BootData }) {
 
   const set = (r: string, p: Perm, on: boolean) => {
     const { next, also } = togglePerm(items, listOf(grant, r), p.key, on)
-    setGrant({ ...grant, [r]: next })
+    put({ ...grant, [r]: next })
     if (also.length) toast.info(`一起${on ? '開啟' : '關閉'}了「${also.join('」「')}」`)
   }
   const reset = (r: string) => {
     const next = listOf(data.defaults, r)
     const now = listOf(saved, r)
     const diff = next.length !== now.length || next.some((k) => !now.includes(k))
-    setGrant({ ...grant, [r]: next })
+    put({ ...grant, [r]: next })
     toast.info(diff ? `${r}已換回預設，記得儲存` : `${r}已經是預設值`)
   }
   const box = (r: string, p: Perm, label?: string) => (
@@ -86,6 +102,7 @@ export function PermsView({ boot }: { boot: BootData }) {
     try {
       const u = await savePerms(data!, grant!)
       setGrant(u.grant)
+      steps.clear()
       setFrom(u)
       qc.setQueryData(['perms', connected], u)
       setAsking(false)
@@ -246,7 +263,7 @@ export function PermsView({ boot }: { boot: BootData }) {
           <div style={{ height: '5rem' }} />
           <div className="act up">
             <span className="grow">改了 {changes.length} 項，還沒儲存</span>
-            <button type="button" className="btn" onClick={() => setGrant(saved)}>
+            <button type="button" className="btn" onClick={() => put(saved)}>
               取消
             </button>
             <button type="button" className="btn go" onClick={() => setAsking(true)}>
