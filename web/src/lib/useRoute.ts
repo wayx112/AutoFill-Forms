@@ -14,6 +14,9 @@ function level(route: string): number {
   return head === 'form' || (head === 'admin' && sub && !isWide()) ? 1 : 0
 }
 
+/** 底部選單的那幾頁，手機可以左右滑 */
+export const isMain = (route: string) => level(route) === 0
+
 /** 從 a 換到 b 要用哪一種換頁；同一頁裡切換（表單和我的紀錄、審核的兩份之間）不用 */
 /** 有左邊選單的寬度，和 ui.css 的 960px 一致 */
 const SIDE = '(min-width: 960px)'
@@ -112,13 +115,14 @@ export function useRoute() {
   }, [run, show, stamp])
 
   const navigate = useCallback(
-    (hash: string) => {
+    /** swiped＝手指已經把新的那一頁滑進來了，不要再放一次換頁動畫 */
+    (hash: string, swiped?: boolean) => {
       const next = pageOf(hash)
       if (next === shown.current) return
       const t = trail.current
       t.list = [...t.list.slice(0, t.at + 1), next]
       t.at++
-      show(next)
+      show(next, swiped)
       window.location.hash = hash
       stamp()
     },

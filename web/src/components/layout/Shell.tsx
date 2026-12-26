@@ -1,9 +1,10 @@
-import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { apiCall, clearDrafts, formatError, getAppVersion, setSession, storage } from '@/api/client'
 import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useDrag, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { adminSub, adminSubs } from '@/features/admin/subs'
+import { useSwipe } from '@/lib/useSwipe'
 import { usePrefs, type FontScalePref, type SkinPref, type ThemePref } from '@/stores/prefs'
 
 /** 外框只需要身分和看得到哪些選單，後端還沒回覆時也能先畫 */
@@ -17,7 +18,11 @@ interface ShellProps {
   sub?: string
   reviewCount: number
   offline: boolean
-  onNavigate: (hash: string) => void
+  /** 手機左右滑可不可以換頁：只有底部選單的那幾頁 */
+  swipe: boolean
+  /** 手指正要滑過去的那一頁，先畫在旁邊 */
+  onPeek: (hash: string | null) => void
+  onNavigate: (hash: string, swiped?: boolean) => void
   onLogout: () => void
   children: ReactNode
 }
@@ -25,7 +30,7 @@ interface ShellProps {
 const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'review', overview: 'overview', admin: 'admin' }
 
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
-export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, onLogout, children }: ShellProps) {
+export function Shell({ boot, current, sub, reviewCount, offline, swipe, onPeek, onNavigate, onLogout, children }: ShellProps) {
   /** 個人選單打開時，記住是從哪個按鍵打開的 */
   const [dialog, setDialog] = useState<HTMLElement | 'pw' | null>(null)
   /** 電腦版左邊的「管理」有沒有展開。進到管理時自動展開，之後照使用者按的 */
@@ -54,6 +59,17 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
   /** 手機底部選單可以按著膠囊拖到別的項目 */
   const drag = useDrag(tabRef, (i) => {
     if (seen[i][0] !== current) onNavigate(HASH[seen[i][0]])
+  })
+  const shellRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  useSwipe({
+    shell: shellRef,
+    main: mainRef,
+    bar: tabRef,
+    at: swipe ? seen.findIndex((x) => x[0] === current) : -1,
+    count: seen.length,
+    onPeek: (i) => onPeek(i === null ? null : HASH[seen[i][0]]),
+    onPick: (i) => onNavigate(HASH[seen[i][0]], true),
   })
   const items = seen.map(([k, label]) => (
       <button key={k} type="button" aria-current={k === current ? 'page' : undefined} onClick={() => onNavigate(HASH[k])}>
@@ -107,7 +123,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
   )
 
   return (
-    <div className="shell">
+    <div ref={shellRef} className="shell">
       {offline && (
         <div className="offline" role="status">
           <Ic n="warn" />
@@ -133,7 +149,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, onNavigate, on
           {name[0]}
         </button>
       </div>
-      <main className="main">{children}</main>
+      <main ref={mainRef} className="main">{children}</main>
       <nav ref={tabRef} className="tabbar slide" aria-label="主選單" {...drag}>
         {items}
       </nav>
