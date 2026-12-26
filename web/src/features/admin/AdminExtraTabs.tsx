@@ -26,7 +26,9 @@ export function AdminDutiesTab() {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [onlyEmpty, setOnlyEmpty] = useState(false)
-  const [editing, setEditing] = useState<DutyItem | null>(null)
+  const [editing, setEditing] = useState<DutyItem | 'new' | null>(null)
+  /** 剛新增的職務：還沒有表單會排在最下面，先放到最上面才看得到 */
+  const [fresh, setFresh] = useState('')
 
   const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
@@ -42,7 +44,9 @@ export function AdminDutiesTab() {
   const found = pg.duties.filter(
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
-  const list = onlyEmpty ? found.filter(alone) : found
+  const list = (onlyEmpty ? found.filter(alone) : [...found]).sort(
+    (a, b) => Number(b.title === fresh) - Number(a.title === fresh),
+  )
   /** 誰負責；手機只列前幾位 */
   const who = (d: DutyItem, short = false) => {
     const people = d.people.map((r) => staffMap.get(r)?.name).filter((x): x is string => !!x)
@@ -63,7 +67,13 @@ export function AdminDutiesTab() {
       <p className="note w-only" style={{ marginBottom: 16 }}>
         {about}
       </p>
-      <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+      <div className="bar">
+        <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+        <button type="button" className="btn go big" onClick={() => setEditing('new')}>
+          <Ic n="plus" />
+          新增職務
+        </button>
+      </div>
       <Pills
         label="看哪些職務"
         value={onlyEmpty ? 'none' : ''}
@@ -127,10 +137,15 @@ export function AdminDutiesTab() {
 
       {editing && (
         <DutyEditModal
-          duty={editing}
+          duty={editing === 'new' ? null : editing}
           staff={pg.staff}
           onClose={() => setEditing(null)}
-          onSaved={(next) => {
+          onSaved={(next, added) => {
+            if (added) {
+              setFresh(added)
+              setQ('')
+              setOnlyEmpty(false)
+            }
             qc.setQueryData(['listDuties'], next)
             // 改名會連表單的負責單位和人員的職務一起改，換人會影響誰要填
             ;['listStaffPage', 'listFormConfig', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
@@ -150,17 +165,20 @@ function DutyEditModal({
   onClose,
   onSaved,
 }: {
-  duty: DutyItem
+  /** 沒有就是新增 */
+  duty: DutyItem | null
   staff: DutiesPageData['staff']
   onClose: () => void
-  onSaved: (next: DutiesPageData) => void
+  /** added＝剛新增的名稱 */
+  onSaved: (next: DutiesPageData, added?: string) => void
 }) {
-  const [name, setName] = useState(duty.title)
+  const [name, setName] = useState(duty?.title || '')
   const [search, setSearch] = useState('')
-  const [sel, setSel] = useState<Set<number>>(() => new Set(duty.people))
+  const [sel, setSel] = useState<Set<number>>(() => new Set(duty?.people))
   /** 上次存好的名單，用來看出這次勾選或取消了誰 */
-  const was = useRef(duty.people)
+  const was = useRef(duty?.people || [])
   const [busy, setBusy] = useState(false)
+  const [delAsk, setDelAsk] = useState(false)
   const [err, setErr] = useState('')
 
   const groups = useMemo(() => {
@@ -184,9 +202,16 @@ function DutyEditModal({
   }
 
   async function handleSave() {
+    const nm = name.trim()
+    if (!duty && !nm) return setErr('請填職務名稱。')
     setBusy(true)
     setErr('')
     try {
+      if (!duty) {
+        const next = await apiCall<DutiesPageData>('addDuty', { title: nm, rows: [...sel] })
+        toast.success(`已新增職務「${nm}」`)
+        return onSaved(next, nm)
+      }
       // 名單可能在別的地方改過：以最新的為準，只套用這次勾選或取消的人
       const now = (await apiCall<DutiesPageData>('listDuties')).duties.find((d) => d.title === duty.title)
       if (!now) return setErr('這個職務剛剛被改名或移除了。請關掉這個視窗，重新整理後再改。')
@@ -202,7 +227,6 @@ function DutyEditModal({
       })
       was.current = [...rows]
       setSel(rows)
-      const nm = name.trim()
       if (nm && nm !== duty.title) {
         next = await apiCall<DutiesPageData>('renameDuty', { from: duty.title, to: nm })
       }
@@ -215,22 +239,53 @@ function DutyEditModal({
     }
   }
 
+  async function handleDelete() {
+    if (!duty) return
+    if (!delAsk) return setDelAsk(true)
+    setBusy(true)
+    setErr('')
+    try {
+      const next = await apiCall<DutiesPageData>('deleteDuty', { title: duty.title })
+      toast.success(`已移除職務「${duty.title}」`)
+      onSaved(next)
+    } catch (er) {
+      setErr(formatError(er))
+      setDelAsk(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <ModalShell title={duty.title} wide onClose={onClose}>
+    <ModalShell title={duty?.title || '新增職務'} wide onClose={onClose}>
       <div className="flex flex-col gap-3.5">
         <p className="m-0 text-[0.875rem] text-[var(--mute)]">
-          勾選負責這個職務的人，可以選多位。
-          {duty.resp
+          {!duty
+            ? '新增後，到「表單設定」把表單的填寫人或審核人加上這個職務，負責的人才會看到那些表。'
+            : '勾選負責這個職務的人，可以選多位。'}
+          {duty?.resp
             ? `他們會在「我的待辦」看到 ${duty.resp} 張「負責單位」是${duty.title}的表，也會收到提醒。`
             : ''}
         </p>
         <label className="flex flex-col gap-1">
           <span className="text-[0.9375rem] font-semibold">職務名稱</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
-          <span className="text-[0.875rem] text-[var(--mute)]">
-            改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
-          </span>
+          <input
+            value={name}
+            maxLength={30}
+            placeholder={duty ? undefined : '例：志工隊長'}
+            onChange={(e) => {
+              setName(e.target.value)
+              setErr('')
+            }}
+            className="af-input"
+          />
+          {duty && (
+            <span className="text-[0.875rem] text-[var(--mute)]">
+              改名會同步更新全機構表單與人員職稱；改成既有職務將自動併入。
+            </span>
+          )}
         </label>
+        {!duty && <span className="-mb-2 text-[0.9375rem] font-semibold">由誰負責（可以之後再選）</span>}
         <AdaptiveInput
           size="md"
           start={<Search className="size-4 opacity-60" />}
@@ -267,11 +322,16 @@ function DutyEditModal({
         </div>
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
         <Foot>
+          {duty && !duty.resp && !duty.sup && (
+            <button type="button" className="btn warn big" disabled={busy} onClick={() => void handleDelete()}>
+              {delAsk ? '再按一次移除' : '移除職務'}
+            </button>
+          )}
           <button type="button" className="btn big" onClick={onClose}>
             取消
           </button>
           <button type="button" className="btn go big" disabled={busy} onClick={() => void handleSave()}>
-            {busy ? '儲存中…' : '儲存'}
+            {!duty ? (busy ? '新增中…' : '新增') : busy ? '儲存中…' : '儲存'}
           </button>
         </Foot>
       </div>
