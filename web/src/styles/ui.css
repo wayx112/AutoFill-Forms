@@ -450,12 +450,12 @@ div.item { background: none; padding: 0; }
 /* 這兩個按鍵本來就夠高，可以點的範圍不用再往外加，才不會蓋到彼此 */
 .login .btn.big::after { inset: -2px; }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
-.login .btn.alt { flex: none; min-height: 44px; margin: 10px auto 0; padding: 0; background: none; font-weight: 600; text-underline-offset: .3em; }
+.login .btn.alt { flex: none; min-height: 44px; margin: 10px 0 0; padding: 0; background: none; font-weight: 600; text-underline-offset: .3em; transform-origin: left; }
 .login .btn.alt::after { inset: -2px -12px; }
 .login .btn.alt:focus-visible { outline: none; text-decoration: underline 2px; }
 @media (hover: hover) { .login .btn.alt:hover:not(:disabled) { background: none; text-decoration: underline 2px; } }
-/* 說明都收在「第一次登入」下面同一行，和上面的按鍵一樣置中；放不下時整句換行 */
-.login .note { flex: 0 0 100%; margin: 0; text-align: center; }
+/* 說明都收在「第一次登入」下面同一行，靠左對齊欄位；放不下時整句換行 */
+.login .note { flex: 0 0 100%; margin: 0; }
 .login .note span { display: inline-block; }
 .login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; }
 .login .say span { display: block; }
