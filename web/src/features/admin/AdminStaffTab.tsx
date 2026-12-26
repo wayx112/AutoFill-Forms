@@ -14,6 +14,8 @@ import { StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
+/** 職稱選單裡的「自己打」 */
+const OWN = '__own__'
 const STALE = '別人剛剛也改了這位同仁的資料。你沒動的欄位已換成最新的，你改的還在，看過再按一次儲存。'
 
 /** 這個人能不能新增修改人員、重設別人的密碼、改職務 */
@@ -248,7 +250,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
                                   )}
                                   {a.titles && (
                                     <span
-                                      title={`對應總表職稱：${a.titles}`}
+                                      title={`負責的職務：${a.titles}`}
                                       className="max-w-full truncate rounded-full bg-[var(--soft)] px-2 py-0.5 text-[0.875rem] text-[var(--mute)]"
                                     >
                                       負責：{a.titles}
@@ -283,6 +285,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
           can={can}
           campuses={camps}
           deptsAll={deptsAll}
+          duties={pg.duties || []}
           onClose={closeEdit}
           onStale={async () => {
             const next = await qc.fetchQuery({
@@ -358,6 +361,7 @@ function StaffEditModal({
   can,
   campuses,
   deptsAll,
+  duties,
   onClose,
   onStale,
   onSaved,
@@ -367,6 +371,8 @@ function StaffEditModal({
   can: StaffCan
   campuses: string[]
   deptsAll: string[]
+  /** 全部職務，由高到低 */
+  duties: string[]
   onClose: () => void
   /** 別人先改過：把 member 換成最新的 */
   onStale: () => Promise<void>
@@ -382,6 +388,8 @@ function StaffEditModal({
   const [email, setEmail] = useState(member.email || '')
   const [titles, setTitles] = useState(member.titles || '')
   const [on, setOn] = useState(member.on !== false)
+  /** 職稱要自己打，不從職務清單選 */
+  const [own, setOwn] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetStep, setResetStep] = useState<'none' | 'choose' | 'admin' | 'self'>('none')
@@ -400,6 +408,16 @@ function StaffEditModal({
     [(m) => m.titles || '', titles, setTitles],
     [(m) => m.on !== false, on, setOn],
   ])
+
+  const typing = own || (!!title && !duties.includes(title))
+  const mine = titles.split('、').filter(Boolean)
+  /** 職稱選了職務，負責的職務跟著換；自己打的職稱不會動到 */
+  const pickTitle = (next: string) => {
+    setOwn(next === OWN)
+    if (next === OWN) return
+    setTitle(next)
+    setTitles([next, ...mine.filter((t) => t !== next && t !== title)].filter(Boolean).join('、'))
+  }
 
   /** 改別人已經在用的帳號或 Email（可以用 Google 登入），和重設密碼一樣要有權限 */
   const used = !!(member.hasPw || member.last)
@@ -532,10 +550,78 @@ function StaffEditModal({
               <span className="text-[0.9375rem] font-semibold">姓名</span>
               <input required value={name} onChange={(e) => setName(e.target.value)} className="af-input" />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[0.9375rem] font-semibold">職稱</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="af-input" />
-            </label>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="staff-title" className="text-[0.9375rem] font-semibold">
+                職稱
+              </label>
+              <select
+                id="staff-title"
+                value={typing ? OWN : title}
+                onChange={(e) => pickTitle(e.target.value)}
+                className="af-select"
+              >
+                <option value="">（未填）</option>
+                {duties.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+                <option value={OWN}>自己打…</option>
+              </select>
+              {typing && (
+                <input
+                  value={title}
+                  aria-label="自己打職稱"
+                  placeholder="例如：兼職社工"
+                  onChange={(e) => {
+                    setOwn(true)
+                    setTitle(e.target.value)
+                  }}
+                  // 打的剛好是清單裡的職務，就當作選了它
+                  onBlur={() => duties.includes(title) && title !== member.title && pickTitle(title)}
+                  className="af-input"
+                />
+              )}
+            </div>
+            {can.titles && (
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <span className="text-[0.9375rem] font-semibold">負責的職務</span>
+                {mine.length > 0 && (
+                  <div className="chips">
+                    {mine.map((t) => (
+                      <span key={t} className="chip">
+                        {t}
+                        <button
+                          type="button"
+                          aria-label={`拿掉 ${t}`}
+                          onClick={() => setTitles(mine.filter((x) => x !== t).join('、'))}
+                        >
+                          <Ic n="x" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <select
+                  value=""
+                  aria-label="加上負責的職務"
+                  onChange={(e) => setTitles([...mine, e.target.value].join('、'))}
+                  className="af-select"
+                >
+                  <option value="">＋ 加上職務…</option>
+                  {duties
+                    .filter((d) => !mine.includes(d))
+                    .map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                </select>
+                <span className="text-[0.875rem] text-[var(--mute)]">
+                  決定要填哪些表，和「職務負責人」是同一份。清單裡沒有的，先到「職務負責人」新增。
+                </span>
+              </div>
+            )}
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">院區</span>
               <select value={campus} onChange={(e) => setCampus(e.target.value)} className="af-select">
@@ -609,13 +695,6 @@ function StaffEditModal({
               )}
             </label>
           </div>
-
-          {can.titles && (
-            <label className="flex flex-col gap-1">
-              <span className="text-[0.9375rem] font-semibold">對應總表職稱（決定負責哪些表，多位用「、」分隔）</span>
-              <input value={titles} onChange={(e) => setTitles(e.target.value)} className="af-input" />
-            </label>
-          )}
 
           <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">
             <input

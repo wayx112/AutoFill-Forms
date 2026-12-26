@@ -266,6 +266,8 @@ export interface StaffPageData {
   list: StaffMember[]
   campuses: string[]
   org?: string
+  /** 全部職務的名稱，由高到低 */
+  duties?: string[]
 }
 
 export interface FirstCodeResult {

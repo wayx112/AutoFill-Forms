@@ -541,11 +541,12 @@ const config = () => [
     ['202', 'B3', '示範：凱琳已經有的表', false],
   ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '' })),
 ]
+const DUTIES = { 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }
 const ADMIN: Record<string, (...a: never[]) => unknown> = {
   listAccounts: staffList,
-  listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構' }),
+  listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構', duties: Object.keys(DUTIES) }),
   listDuties: () => ({
-    duties: Object.entries({ 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
+    duties: Object.entries(DUTIES).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
     // 帳號、職位、Email 刻意不給，和新版後端一樣
     staff: staffList()
       .filter((s) => s.on)
