@@ -6,6 +6,8 @@ export interface SessionInfo {
   name: string
   role: string
   level?: number
+  /** 這台裝置是什麼時候登入的 */
+  at?: number
 }
 
 export interface BootOpts {

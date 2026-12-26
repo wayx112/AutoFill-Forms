@@ -12,6 +12,8 @@ type Frame = Pick<BootData, 'who' | 'can' | 'perms'>
 
 interface ShellProps {
   boot: Frame
+  /** 後端還沒確認這個登入有效：先不要顯示名字，共用的電腦上可能是上一個人 */
+  unsure?: boolean
   /** 目前在哪個主選單 */
   current: NavName
   /** 在管理的哪個項目 */
@@ -30,7 +32,7 @@ interface ShellProps {
 const HASH: Record<NavName, string> = { home: 'todo', forms: 'forms', review: 'review', overview: 'overview', admin: 'admin' }
 
 /** 外框：電腦是左邊選單，手機是頁首加底部選單 */
-export function Shell({ boot, current, sub, reviewCount, offline, swipe, onPeek, onNavigate, onLogout, children }: ShellProps) {
+export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe, onPeek, onNavigate, onLogout, children }: ShellProps) {
   /** 個人選單打開時，記住是從哪個按鍵打開的 */
   const [dialog, setDialog] = useState<HTMLElement | 'pw' | null>(null)
   /** 電腦版左邊的「管理」有沒有展開。進到管理時自動展開，之後照使用者按的 */
@@ -49,10 +51,11 @@ export function Shell({ boot, current, sub, reviewCount, offline, swipe, onPeek,
     ['overview', '總覽', boot.can.overview],
     ['admin', '管理', boot.can.admin],
   ]
-  const { name, role, titles } = boot.who
+  const { name, role, titles } = unsure ? { name: '', role: '' } : boot.who
   const opener = {
     'aria-haspopup': 'dialog' as const,
     'aria-expanded': dialog instanceof HTMLElement,
+    disabled: unsure,
     onClick: (e: MouseEvent<HTMLElement>) => setDialog(e.currentTarget),
   }
   const seen = nav.filter((x) => x[2])
@@ -145,7 +148,7 @@ export function Shell({ boot, current, sub, reviewCount, offline, swipe, onPeek,
       </div>
       <div className="top">
         {logo}
-        <button type="button" className="who" aria-label={`${name}，個人選單`} {...opener}>
+        <button type="button" className="who" aria-label={name ? `${name}，個人選單` : '個人選單'} {...opener}>
           {name[0]}
         </button>
       </div>

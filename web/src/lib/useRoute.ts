@@ -14,6 +14,12 @@ function level(route: string): number {
   return head === 'form' || (head === 'admin' && sub && !isWide()) ? 1 : 0
 }
 
+const INNER = ['form', 'fill', 'rec', 'new']
+/** 要從清單點進去的那一種頁面（一張表單、一筆紀錄），不在主選單上 */
+export const isInner = (route: string) => INNER.includes(route.split('/')[0])
+/** 網址指到某一張表單、某一份紀錄 */
+export const isDoc = (route: string) => (isInner(route) && !!route.split('/')[1]) || /^review\/(?!hist$)./.test(route)
+
 /** 底部選單的那幾頁，手機可以左右滑 */
 export const isMain = (route: string) => level(route) === 0
 
@@ -52,7 +58,8 @@ const readHash = () => pageOf(window.location.hash)
 export function useRoute() {
   const [route, setRoute] = useState(readHash)
   const [run] = useState(() => Math.random().toString(36).slice(2))
-  const trail = useRef({ list: [route], at: 0 })
+  /** cut＝最近一次直接打開網址（不是在系統裡點過去）是第幾頁 */
+  const trail = useRef({ list: [route], at: 0, cut: 0 })
   const shown = useRef(route)
   /** 每一頁離開時捲到哪裡，返回時回到同一個位置 */
   const spots = useRef(new Map<string, number>())
@@ -99,7 +106,7 @@ export function useRoute() {
       } else {
         // 網址被直接改掉，接在後面；重新整理以前的頁面，從這裡重新記
         t.list = s ? [next] : [...t.list.slice(0, t.at + 1), next]
-        t.at = t.list.length - 1
+        t.at = t.cut = t.list.length - 1
         stamp()
       }
       show(next, auto)
@@ -160,5 +167,10 @@ export function useRoute() {
     [show, stamp],
   )
 
-  return { route, navigate, goBack, replace }
+  /** 這一頁是從哪個主頁面點進來的；直接打開網址的就沒有 */
+  const t = trail.current
+  let from: string | undefined
+  for (let i = t.at; i >= (t.cut <= t.at ? t.cut : 0) && !from; i--) if (!isInner(t.list[i])) from = t.list[i]
+
+  return { route, from, navigate, goBack, replace }
 }
