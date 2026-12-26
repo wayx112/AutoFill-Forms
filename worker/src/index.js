@@ -10,7 +10,7 @@ const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTem
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 // 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
 const NO_REC = new Set(['login', 'firstLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
-  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'lastChange', 'getPerms', 'savePerms', ...GAS_FNS]);
+  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', ...GAS_FNS]);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -123,7 +123,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   const first = q.params != null ? (Array.isArray(q.params) ? q.params[0] : q.params) : (q.args || [])[0], key = first && typeof first === 'object' ? first.id : first;
   const undo = key && (fn === 'undoInfo' || fn === 'undoChange') ? { id: key } : key && fn === 'recordChanges' ? { rec: key } : null;
   const open = async (withRec, big) => {
-    book = await new Book(env.DB).load(fn === 'getLog' || fn === 'lastChange' ? ['修改紀錄'] : [], withRec, undo);
+    book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec, undo);
     gas = makeGas(book.globals(env));
     use.fail = gas.fail;
     const want = (BIG_FNS.has(fn) ? book.guess(gas.argsOf(fn, q), gas) : []).concat(big);

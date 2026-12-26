@@ -171,9 +171,6 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .findbar .search { flex: 1; min-width: 0; margin: 0; }
 .findbar .in { padding-right: .75rem; }
 /* 清單上面的工具列：搜尋佔滿剩下的寬度，選單和按鍵照內容的寬度排在右邊 */
-/* 管理頁的「上一步」：在標題右邊，往下捲時浮在右上角，改到哪裡都按得到 */
-.wrap > .step { float: right; position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5; margin: 0 0 0 12px; background-color: color-mix(in srgb, var(--ink) 8%, var(--bg)); outline: 4px solid var(--bg); }
-.wrap > .step + .head .sub { clear: right; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
 .bar .search { flex: 1 1 13rem; min-width: 0; margin: 0; }
 .bar select.in { flex: none; width: auto; max-width: 100%; }
@@ -557,8 +554,6 @@ div.item { background: none; padding: 0; }
   .log-x { grid-column: 4; padding: 0 1rem 8px 0; }
   .dt .nw { white-space: nowrap; }
   .m-only { display: none !important; }
-  /* 整張權限表的職位名稱會黏在最上面，不能蓋住 */
-  .wrap > .step:has(~ .card > .mx) { position: static; }
   .mx thead th { position: sticky; top: 0; z-index: 1; padding: 14px 8px; background: var(--card); font-weight: 700; border-bottom: 1px solid var(--line); }
   .mx thead th:first-child { border-radius: var(--r) 0 0 0; }
   .mx thead th:last-child { border-radius: 0 var(--r) 0 0; }
@@ -617,7 +612,7 @@ div.item { background: none; padding: 0; }
   .sk { animation: none; }
 }
 @media print {
-  .side, .top, .tabbar, .act, .fillbar, .step, .head > .acts { display: none !important; }
+  .side, .top, .tabbar, .act, .fillbar, .head > .acts { display: none !important; }
   .shell { display: block; }
 }
 

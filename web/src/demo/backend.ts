@@ -584,7 +584,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     today: TODAY,
     aliases: {},
     todo: myTodo(),
-    features: { flow: true, perms: true, myRecords: true, undo: true, back: true },
+    features: { flow: true, perms: true, myRecords: true, undo: true },
     perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
   }),
   myTodo,
@@ -605,10 +605,6 @@ const API: Record<string, (...a: never[]) => unknown> = {
   },
   undoInfo,
   undoChange,
-  lastChange: (area: string) => {
-    const acts: Record<string, string> = { settings: '設定', perm: '職位權限' }
-    return { id: changes.find((c) => c.act === acts[area] && !doneIds().has(c.id))?.id || '', skip: null }
-  },
   recordChanges: (id: string) =>
     changes
       .filter((c) => c.rec === id)

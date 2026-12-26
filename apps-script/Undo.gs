@@ -375,24 +375,6 @@ function undoChange(o) {
     return { ok: true, retime: !!p.retime };         // retime：提醒時間改了，要再叫一次 installTriggers
   });
 }
-/** 管理頁的「上一步」：每一頁要看哪些動作、需要什麼權限。密碼、代碼這些不能還原的動作不算一步。 */
-var STEP_ACTS = {
-  staff: ['staff.edit', /^人員$/], duties: ['duties.manage', /^職務(改名)?$/], settings: ['settings.manage', /^設定$/], perm: ['perms.manage', /^職位權限$/],
-  forms: ['forms.manage', /^(表單設定|新增表單項次|刪除表單項次|填寫限制|欄位設定|上傳範本)$/]
-};
-/** 這一頁最近一次還沒還原的修改：{id, skip}。id 空的＝沒有可以改回的；skip＝比它新、但沒有留下修改前內容的那一次 {at, act}。 */
-function lastChange(area) {
-  guard_('lastChange');
-  var a = own_(STEP_ACTS, area), skip = null;
-  if (!a) throw new Error('bad_request');
-  need_(a[0]);
-  var hit = logRows_(1000).filter(function (r) {
-    if (!a[1].test(r[3]) || r[7] || r[5] === '沒有改到東西') return false;
-    if (!r[6]) skip = skip || { at: r[0], act: r[3] };
-    return !!r[6];
-  })[0];
-  return { id: hit ? hit[6] : '', skip: skip && (!hit || skip.at > hit[0]) ? skip : null };
-}
 /** 填寫頁的「修改紀錄」：這一份每次改了什麼，最近的在前。 */
 function recordChanges(id) {
   guard_('recordChanges');

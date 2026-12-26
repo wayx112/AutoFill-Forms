@@ -36,11 +36,4 @@ export const undoInfo = (id: string) => apiCall<UndoInfo>('undoInfo', id)
 /** retime＝每日提醒的時間被改回來了，排程要另外換 */
 export const undoChange = (id: string, rev: string) => apiCall<{ retime?: boolean }>('undoChange', { id, rev })
 
-/** 管理頁最近一次還沒還原的修改。id 空的＝沒有；skip＝比它新、但沒有留下修改前內容的那一次 */
-export interface LastChange {
-  id: string
-  skip: { at: string; act: string } | null
-}
-export const lastChange = (area: string) => apiCall<LastChange>('lastChange', area)
-
 export const recordChanges = (recId: string) => apiCall<RecordChange[]>('recordChanges', recId)

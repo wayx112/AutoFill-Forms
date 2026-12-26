@@ -319,34 +319,6 @@ test('沒有留下修改前內容的（改版前的、太久的、登入失敗�
   err(() => api('admin', 'undoInfo', 'nothing'), /undo_old/);
 });
 
-test('管理頁的「上一步」：一次一次往前；沒改到東西的、已還原的跳過；要有那一頁的權限', () => {
-  const { h, api, undo, cell } = setup();
-  const step = (area, who = 'admin') => api(who, 'lastChange', area);
-  assert.deepStrictEqual(step('forms'), { id: '', skip: null });
-  api('admin', 'saveFormConfig', { no: '65', resp: 'A職' });
-  api('admin', 'saveFormConfig', { no: '65', resp: 'B職' });
-  api('admin', 'saveFormConfig', { no: '65', resp: 'B職' });
-  api('admin', 'saveSettings', { 全部欄位必填: '是' });
-  undo(step('forms').id);
-  assert.strictEqual(cell('表單清單', '65', '負責單位'), 'A職');
-  undo(step('forms').id);
-  assert.strictEqual(cell('表單清單', '65', '負責單位'), '護理師、副主任');
-  assert.strictEqual(step('forms').id, '', '都退完了');
-  undo(step('settings').id);
-  assert.strictEqual(cell('設定', '全部欄位必填', '值'), '否');
-  // 上線前的紀錄沒有還原編號：說清楚是哪一次，再給前一次的
-  const log = h.sheets['修改紀錄'];
-  log.appendRow(['2000-01-01 00:00:00', 'admin', '張大明', '職務', '護理師', '', '', '']);
-  assert.deepStrictEqual(step('duties'), { id: '', skip: { at: '2000-01-01 00:00:00', act: '職務' } });
-  api('admin', 'saveFormConfig', { no: '65', resp: 'C職' });
-  log.appendRow(['2099-01-01 00:00:00', 'admin', '張大明', '上傳範本', '', '', '', '']);
-  const p = step('forms');
-  assert.ok(p.id);
-  assert.strictEqual(p.skip.act, '上傳範本');
-  err(() => step('settings', 'wang'), /forbidden/);
-  err(() => step('nope'), /bad_request/);
-});
-
 // ---------- Worker＋D1 ----------
 let DatabaseSync = null;
 try { ({ DatabaseSync } = require('node:sqlite')); } catch (e) {}
@@ -442,7 +414,7 @@ test('Google 端代為執行時：還原資料跟著回應送回，不寫進試�
   assert.ok(!h.sheets['還原資料']);
 });
 
-test('Worker：Google 端還是舊版程式時，系統設定和範本一樣可以「上一步」', { skip: !DatabaseSync }, async () => {
+test('Worker：Google 端還是舊版程式時，系統設定和範本一樣可以還原', { skip: !DatabaseSync }, async () => {
   const w = await startWorker();
   const stub = globalThis.fetch;
   try {
@@ -452,12 +424,13 @@ test('Worker：Google 端還是舊版程式時，系統設定和範本一樣可�
     let reply;
     globalThis.fetch = async (u, o) => { const q = JSON.parse(o.body); return q.fn === '_call' ? new Response(JSON.stringify({ res: {}, ops: reply })) : stub(u, o); };
     const log = (act, target, text) => ({ t: 'append', sheet: '修改紀錄', rows: [['2026-12-26 16:00:00', 'admin', '張大明', act, target, text]] });
-    const undo = async area => { const { id } = await w.post('admin', 'lastChange', { area }); const p = await w.post('admin', 'undoInfo', { id }); await w.post('admin', 'undoChange', { id, rev: p.rev }); return p; };
+    const last = async act => (await w.post('admin', 'getLog', { n: 9 })).find(r => r[3] === act);
+    const undo = async act => { const id = (await last(act))[6]; const p = await w.post('admin', 'undoInfo', { id }); await w.post('admin', 'undoChange', { id, rev: p.rev }); return p; };
     reply = [{ t: 'grid', sheet: '設定', grid: [set[0], ['全部欄位必填', '是', ''], ['提前提醒天數', '9', ''], ['日曆ID', 'cal', '']] }, log('設定', '', '{"全部欄位必填":"是"}')];
     await w.post('admin', 'saveSettings', [{ 全部欄位必填: '是' }]);
-    const row = (await w.post('admin', 'getLog', { n: 5 })).find(r => r[3] === '設定');
+    const row = await last('設定');
     assert.strictEqual(row[5], '全部欄位必填：「否」→「是」', '別人同時改的提前提醒天數不算這一次的');
-    const p = await undo('settings');
+    const p = await undo('設定');
     assert.deepStrictEqual([texts(p), p.by, p.at], [['全部欄位必填：「是」→「否」'], '張大明', '2026-12-26 16:00:00']);
     const val = k => JSON.parse(w.db.prepare("SELECT v FROM rows WHERE sheet = '設定' AND json_extract(v, '$[0]') = ?").get(k).v)[1];
     assert.deepStrictEqual([val('全部欄位必填'), val('提前提醒天數')], ['否', '9']);
@@ -469,11 +442,11 @@ test('Worker：Google 端還是舊版程式時，系統設定和範本一樣可�
     await w.post('admin', 'uploadTemplate', [{ no: '65', name: '新範本.docx', b64: 'eA==' }]);
     const cfg = async () => (await w.post('admin', 'listFormConfig')).find(f => f.no === '65');
     assert.strictEqual((await cfg()).tplName, '新範本.docx');
-    assert.deepStrictEqual(texts(await undo('forms')), ['範本：「新範本.docx」→「（空）」']);
+    assert.deepStrictEqual(texts(await undo('上傳範本')), ['範本：「新範本.docx」→「（空）」']);
     assert.strictEqual((await cfg()).tplName, '');
     // 新版自己帶了還原編號：不重複補
     reply = [{ t: 'grid', sheet: '設定', grid: [set[0], ['全部欄位必填', '是', '']] }, { t: 'append', sheet: '修改紀錄', rows: [['2026-12-26 17:00:00', 'admin', '張大明', '設定', '', 'x', 'given', '']] }];
     await w.post('admin', 'saveSettings', [{ 全部欄位必填: '是' }]);
-    assert.strictEqual((await w.post('admin', 'lastChange', { area: 'settings' })).id, 'given');
+    assert.strictEqual((await last('設定'))[6], 'given');
   } finally { globalThis.fetch = stub; w.stop(); }
 });

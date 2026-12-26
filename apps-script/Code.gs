@@ -250,11 +250,9 @@ function log_(action, target, detail, undo) {
 /** 最近的在前：[時間, 帳號, 姓名, 動作, 對象, 說明, 還原編號（空的＝不能還原）, '1'＝已經還原過]。 */
 function getLog(n) {
   guard_('getLog');
-  return logRows_(Math.min(Number(n) || 200, 1000));
-}
-function logRows_(n) {
   var t = table_(LOG_SHEET, LOG_HEAD);
   var last = t.sh.getLastRow();
+  n = Math.min(Number(n) || 200, 1000);
   if (last < 2) return [];
   var from = Math.max(2, last - n + 1);
   var list = t.sh.getRange(from, 1, last - from + 1, LOG_HEAD.length).getValues().reverse().map(function (r) { return r.map(str_); });
