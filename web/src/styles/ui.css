@@ -511,6 +511,10 @@ div.item { background: none; padding: 0; }
 .menu > div { display: grid; gap: 16px; padding: min(18px, 5vw); }
 .menu .pills { display: flex; width: auto; margin: 0; }
 .menu .acts { align-items: center; margin-top: 4px; }
+/* 「改密碼」跟著名字放最上面，「登出」在最下面，兩個不會按錯 */
+.menu .id { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.menu .id .sub { margin: 0; min-width: 0; }
+.menu .id .btn { flex: none; }
 .menu .note { margin: 0 0 0 auto; }
 
 @media (max-width: 959.98px) { .w-only { display: none !important; } }
@@ -614,6 +618,8 @@ div.item { background: none; padding: 0; }
   .dt tr.still b { font-weight: 600; }
   .dt td > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
   .dt td.q { color: var(--mute); font-size: 1rem; }
+  .dt td > button + .st { margin-left: 10px; }
+  .dt .sts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .log { grid-template-columns: max-content fit-content(5.5rem) fit-content(5rem) minmax(0, 1fr); column-gap: 1.5rem; }
   .log .at .d { display: inline; }
   .log .doing { display: block; }

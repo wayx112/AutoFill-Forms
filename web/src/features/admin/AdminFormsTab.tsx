@@ -14,7 +14,7 @@ import {
   PageSkeleton,
 } from '@/components/ui/Adaptive'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
+import { Empty, Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { merge } from '@/lib/merge'
@@ -487,14 +487,20 @@ export function AdminFormsTab({
           </button>
         </div>
 
-        {(wide || printing) && (
-          <FormsTable
-            rows={rows}
-            all={printing}
-            onOpen={setEditing}
-            onBuild={setBuilderTarget}
-            onUpload={handleUploadTemplate}
-          />
+        {!rows.length ? (
+          <Empty title={kw ? `找不到「${q.trim()}」` : '沒有符合的表單'}>
+            {!tplFilter ? '換個關鍵字試試。' : kw ? '換個關鍵字，或看全部範本。' : '點「全部範本」看其他表單。'}
+          </Empty>
+        ) : (
+          (wide || printing) && (
+            <FormsTable
+              rows={rows}
+              all={printing}
+              onOpen={setEditing}
+              onBuild={setBuilderTarget}
+              onUpload={handleUploadTemplate}
+            />
+          )
         )}
       </div>
 

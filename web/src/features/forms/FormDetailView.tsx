@@ -5,6 +5,7 @@ import type { BootData, ExportFileItem, OpenFormData } from '@/api/types'
 import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
+import { localDrafts, UNSAVED } from '@/lib/drafts'
 import { dayText, names, periodText } from '@/lib/format'
 
 interface FormDetailViewProps {
@@ -37,20 +38,31 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
 
   const f = x.form
   const alias = boot.aliases?.[f.no] || f.no
+  const drafts = localDrafts(boot.who.name)
+  /** 已核可的不能再改，就算這台裝置還有也不用提醒；原本就是「草稿」的只留後面這個，不要兩個草稿並排 */
+  const states = (state: string | undefined, r: { id?: string; cycle?: string; label: string }) =>
+    drafts.of({ ...r, no: f.no }) && state !== '核可' ? [state === '草稿' ? '' : state, UNSAVED].filter(Boolean) : [state]
+  /** 還沒存過的那一筆，後端不知道，要從這台裝置找 */
+  const started = f.event && x.canFill && drafts.of({ no: f.no, cycle: f.cycles[0] || '', label: '' })
   const rows = f.event
-    ? x.records.map((r) => ({
-        key: r.id,
-        title: r.summary || periodText(r.label),
-        info: r.summary ? periodText(r.label) : '',
-        state: r.status,
-        by: r.byName,
-        go: `rec/${r.id}`,
-      }))
+    ? [
+        ...(started
+          ? [{ key: 'new', title: '填到一半的一筆', info: '', states: [UNSAVED], by: boot.who.name, go: `new/${alias}` }]
+          : []),
+        ...x.records.map((r) => ({
+          key: r.id,
+          title: r.summary || periodText(r.label),
+          info: r.summary ? periodText(r.label) : '',
+          states: states(r.status, r),
+          by: r.byName,
+          go: `rec/${r.id}`,
+        })),
+      ]
     : x.periods.map((p) => ({
         key: `${p.cycle}-${p.label}`,
         title: periodText(p.label),
         info: `${dayText(p.due)}到期`,
-        state: p.late && !p.status ? '逾期' : p.status,
+        states: states(p.late && !p.status ? '逾期' : p.status, p),
         by: p.by,
         go: p.id ? `rec/${p.id}` : `fill/${alias}/${p.pa || `${p.cycle}/${p.label}`}`,
       }))
@@ -125,7 +137,9 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
                   <>
                     {r.info && <span>{r.info}</span>}
                     {r.by && <span>{r.by}</span>}
-                    <St s={r.state} />
+                    {r.states.map((s) => (
+                      <St key={s || ''} s={s} />
+                    ))}
                   </>
                 }
               />
@@ -149,7 +163,11 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
                     </td>
                     <td className="q nw">{r.info.replace('到期', '') || '—'}</td>
                     <td className="nw">
-                      <St s={r.state} />
+                      <span className="sts">
+                        {r.states.map((s) => (
+                          <St key={s || ''} s={s} />
+                        ))}
+                      </span>
                     </td>
                     <td className="q">{r.by || '—'}</td>
                   </tr>

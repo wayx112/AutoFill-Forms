@@ -59,9 +59,9 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   }
   const cur = kinds[pick] ? pick : '全部'
   const kw = q.trim().toLowerCase()
-  const rows = kinds[cur].filter(
-    (r) => !kw || [r.name, r.item, ...r.cycles, ...r.assignees].join(' ').toLowerCase().includes(kw),
-  )
+  const hit = (r: OvRow) =>
+    !kw || [r.name, r.item, ...r.cycles, ...r.assignees].join(' ').toLowerCase().includes(kw)
+  const rows = kinds[cur].filter(hit)
   const go = (r: OvRow) => onNavigate(`form/${boot.aliases?.[r.no] || r.no}`)
   const period = (r: OvRow) => (r.event ? r.cycles.join('、') : r.cur.map((c) => periodText(c.label)).join('、'))
   const state = (r: OvRow) => (
@@ -96,7 +96,9 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       />
       <Search value={q} label="搜尋表單、項次或負責的人" onChange={setQ} />
       {!rows.length ? (
-        <Empty title={kw ? `找不到「${q.trim()}」` : '這一類沒有表單'}>點「全部」看其他表單。</Empty>
+        <Empty title={kw ? `找不到「${q.trim()}」` : '這一類沒有表單'}>
+          {!kw ? '點「全部」看其他表單。' : all.some(hit) ? '換個關鍵字，或改看「全部」。' : '換個關鍵字試試。'}
+        </Empty>
       ) : (
         <>
           <ul className="rows card narrow">

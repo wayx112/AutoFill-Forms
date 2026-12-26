@@ -842,7 +842,9 @@ export function AdminLogTab() {
         </select>
       </div>
       {!lines.length ? (
-        <Empty title={kw ? `找不到「${q.trim()}」` : '沒有這類紀錄'}>換個關鍵字，或看所有動作。</Empty>
+        <Empty title={kw ? `找不到「${q.trim()}」` : '沒有這類紀錄'}>
+          {act ? '換個關鍵字，或看所有動作。' : '換個關鍵字試試。'}
+        </Empty>
       ) : (
         <ul className="rows card log">
           <li className="log-h" aria-hidden="true">

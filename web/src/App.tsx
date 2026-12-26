@@ -13,6 +13,7 @@ import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/R
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
 import { AdminView } from '@/features/admin/AdminView'
+import { leaveTo } from '@/lib/leave'
 import { swapPage } from '@/lib/motion'
 import { isDoc, isInner, isMain, useRoute, useWide } from '@/lib/useRoute'
 
@@ -186,7 +187,7 @@ export default function App() {
         offline={offline}
         swipe={canSwipe}
         onPeek={(to) => (to ? startTransition(() => setPeek(to)) : setPeek(null))}
-        onNavigate={navigate}
+        onNavigate={(hash, swiped) => leaveTo(() => navigate(hash, swiped))}
         onLogout={() => {
           qc.clear()
           setSessionState(null)
