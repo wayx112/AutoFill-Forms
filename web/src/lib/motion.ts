@@ -4,8 +4,8 @@ import { flushSync } from 'react-dom'
 export const still = (): boolean =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** in 往裡面走、out 返回、tab 換主選單 */
-export type Swap = 'in' | 'out' | 'tab'
+/** in 往裡面走、out 返回、tab 換主選單、login 從登入畫面進到系統 */
+export type Swap = 'in' | 'out' | 'tab' | 'login'
 
 let turn = 0
 let live: ViewTransition | null = null
@@ -15,7 +15,7 @@ let swapped = -Infinity
  * 換頁。換主選單只淡入；往裡面走和返回時，瀏覽器先拍下舊頁，和新頁一起滑動（不支援的瀏覽器也是淡入）。
  * after 在新頁排好之後才做，捲動位置要等新頁的高度出來才對。
  */
-export function swapPage(kind: Swap | null, change: () => void, after: () => void) {
+export function swapPage(kind: Swap | null, change: () => void, after: () => void = () => {}) {
   const update = () => {
     flushSync(change)
     after()

@@ -78,15 +78,15 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
 
   return (
     <main className={lily ? 'login lily' : 'login'}>
+      {lily && (
+        <div className="sky">
+          <GlassLotus />
+        </div>
+      )}
       <div className={first ? 'door first' : 'door'}>
         <div className="brand">
           {lily ? (
-            <>
-              <div className="sky">
-                <GlassLotus />
-              </div>
-              <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
-            </>
+            <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
           ) : (
             <img className="mark" src="./favicon.svg" alt="雙福寶" />
           )}
@@ -102,12 +102,17 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
             }}
           >
             {first && (
-              <div>
+              <div className="lead">
                 <h2 className="t2">第一次登入</h2>
                 <p className="sub">用管理員給你的 4 位數代碼，設定自己的密碼。</p>
               </div>
             )}
-            {kicked && !first && <p className="say">你已被登出，請重新登入。填到一半的表單暫存在這台裝置，重新登入後可以接著填。</p>}
+            {kicked && !first && (
+              <p className="say">
+                <span>你已被登出，請重新登入。</span>
+                <span>填到一半的表單還在這台裝置裡。</span>
+              </p>
+            )}
             <div className="acct">
               <div>
                 <label className="lab" htmlFor="lid">
@@ -119,6 +124,7 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
+                  placeholder=" "
                   value={id}
                   onChange={(e) => setId(e.target.value)}
                 />
@@ -134,11 +140,12 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
                       className="in"
                       inputMode="numeric"
                       autoComplete="one-time-code"
+                      placeholder=" "
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                     />
                   </div>
-                  <PwInput id="lp1" label="新密碼（至少 6 個字）" value={p1} auto="new-password" onChange={setP1} />
+                  <PwInput id="lp1" label="新密碼（至少 6 字）" value={p1} auto="new-password" onChange={setP1} />
                   <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
                 </>
               ) : (
@@ -166,15 +173,8 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
               {first ? '回到登入' : '第一次登入'}
             </button>
           </form>
-          <p className="note">
-            {first ? (
-              '代碼過期或忘記時，請系統管理員重新產生。'
-            ) : (
-              <>
-                忘記密碼請找系統管理員。<span className="w-only">共用的電腦用完請登出。</span>
-              </>
-            )}
-          </p>
+          <p className="note">{first ? '代碼忘記或過期，請找系統管理員。' : '忘記密碼請找系統管理員。'}</p>
+          {!first && <p className="note w-only">共用的電腦用完請登出。</p>}
         </div>
       </div>
     </main>

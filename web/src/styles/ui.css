@@ -406,7 +406,9 @@ div.item { background: none; padding: 0; }
    一個小標誌、帳號密碼合成一塊、一個主要按鍵。兩種樣子在「系統設定」換，手機和電腦一起換：
    .lily 滿版蓮花（蓮花放大當背景，往欄位那邊淡掉）；沒有 .lily 是簡潔 */
 .login { --sky: var(--bg); position: relative; isolation: isolate; min-height: 100dvh; background: var(--bg); }
-.login .door { display: flex; flex-direction: column; justify-content: center; min-height: 100dvh; padding: calc(20px + env(safe-area-inset-top)) max(24px, (100% - 440px) / 2) max(24px, env(safe-area-inset-bottom) + 12px); }
+.login .door { --pb: max(48px, env(safe-area-inset-bottom) + 30px); display: flex; flex-direction: column; justify-content: center; min-height: 100dvh; padding: calc(20px + env(safe-area-inset-top)) max(24px, (100% - 400px) / 2) var(--pb); }
+/* 出現錯誤訊息時（高 12px + 1.6rem）從下面的留白扣掉，整個畫面才不會往上跳 */
+.login .door:has(.err) { padding-bottom: calc(var(--pb) - 12px - 1.6rem); }
 .login .brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .login .brand .t1 { font-size: 1.625rem; line-height: 1.3; }
 .login .brand .sub { margin-top: 4px; }
@@ -418,9 +420,15 @@ div.item { background: none; padding: 0; }
 .login .err { margin-top: 12px; }
 .login .acct { border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
 .login .acct > div { position: relative; }
+.login .acct > div:focus-within { z-index: 1; }
 .login .acct > div + div { border-top: 1px solid var(--line); }
 .login .acct .lab { position: absolute; inset: 9px 18px auto; margin: 0; font-size: .875rem; font-weight: 500; line-height: 1.4; color: var(--mute); pointer-events: none; }
-.login .acct .in { height: 3.75rem; padding: 1.625rem 18px .375rem; border: 0; border-radius: 19px; background: none; }
+/* 還沒填的欄位，名稱放在正中間；按進去或填了才縮到上面 */
+.login .acct > div:has(.in:placeholder-shown:not(:focus, :autofill)) .lab { translate: 0 calc(1.175rem - 9px); font-size: 1rem; }
+.login .acct .in { height: 3.75rem; padding: 1.625rem 18px .375rem; border: 0; border-radius: 0; background: none; }
+/* 選到的框跟著這一塊的圓角走，中間那幾格是直角 */
+.login .acct > div:first-child .in { border-radius: 19px 19px 0 0; }
+.login .acct > div:last-child .in { border-radius: 0 0 19px 19px; }
 .login .acct .pw .in { padding-right: 5rem; }
 .login .acct .pw .btn { right: 6px; min-height: 2.75rem; padding: 0 12px; background: none; color: var(--mute); }
 .login .btn.go { min-height: 3.25rem; }
@@ -428,13 +436,20 @@ div.item { background: none; padding: 0; }
 .login .btn.big::after { inset: -2px; }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
 .login .alt { flex: none; min-height: 44px; margin: 10px 0 0 -12px; padding: 0 12px; background: none; font-weight: 600; }
-.login .note { margin: 10px 0 0; font-size: .9375rem; text-wrap: pretty; }
-.login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
+.login .note { margin: 10px 0 0; text-wrap: balance; }
+.login .note.w-only { flex: 0 0 100%; margin-top: 0; }
+.login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; }
+.login .say span { display: block; }
 /* 稍微偏上，看起來才在正中間 */
-.login:not(.lily) .door:not(.first) { padding-bottom: 12dvh; }
-.login .first .brand .sub { display: none; }
-.login:not(.lily) .first .mark { width: 56px; height: 56px; margin-bottom: 8px; }
-.login:not(.lily) .first .t1 { font-size: 1.25rem; }
+.login:not(.lily) .door:not(.first) { --pb: 12dvh; }
+/* 第一次登入：標題換成「第一次登入」，不要兩個標題疊在一起 */
+.login .first :is(.t1, .brand .sub) { display: none; }
+.login .lead .t2 { font-size: 1.625rem; line-height: 1.3; }
+.login .lead .sub { margin-top: 4px; }
+.login .lead + .acct { margin-top: 24px; }
+.login:not(.lily) .first .mark { width: 56px; height: 56px; margin-bottom: 0; }
+.login:not(.lily) .first .box { margin-top: 12px; }
+.login:not(.lily) .lead { text-align: center; }
 
 .login.lily { --sky: #f8e8dc; }
 [data-theme=dark] .login.lily { --sky: #2c2421; }
@@ -444,7 +459,6 @@ div.item { background: none; padding: 0; }
 .lily .sky { --to: bottom; --a: 38%; --b: 96%; position: absolute; z-index: -1; inset: 0 0 auto; height: 58dvh; overflow: hidden; background: var(--sky); -webkit-mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); }
 .lotus { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: -10px; width: max(154vw, 76dvh); }
 /* 第一次登入的欄位多，蓮花只留最上面一小段 */
-.lily .first .t1 { display: none; }
 .lily .first .brand { max-height: 20dvh; }
 .lily .first { justify-content: flex-start; }
 .lily:has(.first) .sky { height: 32dvh; }
@@ -461,7 +475,7 @@ div.item { background: none; padding: 0; }
 /* 電腦：蓮花從左下角長出來，欄位在右邊 */
 @media (min-width: 960px) {
   .login.lily { --gap: max(7vw, (100vw - 1320px) / 2); }
-  .lily .door { width: 400px; margin: 0 var(--gap) 0 auto; padding: 32px 0; justify-content: center; }
+  .lily .door { width: 400px; --pb: 70px; margin: 0 var(--gap) 0 auto; padding: 32px 0 var(--pb); justify-content: center; }
   .lily .brand, .lily .first .brand { flex: none; max-height: none; }
   .lily .logo { position: absolute; top: 36px; left: 40px; width: 168px; margin: 0; }
   .lily .sky, .lily:has(.first) .sky { --to: right; --a: 34%; --b: calc(100% - 380px - var(--gap)); inset: 0; height: auto; }

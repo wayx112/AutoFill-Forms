@@ -27,6 +27,21 @@
   html:is([data-nav=in], [data-nav=out])::view-transition-old(root),
   html:is([data-nav=in], [data-nav=out])::view-transition-new(root) { mix-blend-mode: normal; }
   html[data-nav=in]::view-transition-new(root), html[data-nav=out]::view-transition-old(root) { box-shadow: 0 0 28px rgb(47 42 39 / .16); }
+  /* 登入之後：標誌留著、移到系統裡的位置，蓮花往前散開，內容從下面接上來 */
+  html[data-nav=login] {
+    & .logo, & .login .mark { view-transition-name: logo; }
+    & .login .sky { view-transition-name: sky; }
+    & .login .door { view-transition-name: door; }
+    &::view-transition-group(logo) { z-index: 1; animation-duration: .42s; animation-timing-function: var(--ios); }
+    /* 「簡潔」的小標誌和系統裡的標誌比例不同，照高度縮放才不會被拉寬 */
+    &::view-transition-old(logo), &::view-transition-new(logo) { width: auto; height: 100%; animation-duration: .28s; }
+    &::view-transition-old(door) { animation: m-lift .18s var(--ease) both; }
+    &::view-transition-old(sky) { transform-origin: 50% 80%; animation: m-bloom .42s var(--ease) both; }
+    &::view-transition-old(root) { animation: m-out .28s var(--ease) both; }
+    &::view-transition-new(root) { animation: m-rise .42s .08s var(--ios) both; }
+    &::view-transition-new(side) { --dx: -24px; animation: m-near .36s .16s var(--ios) both; }
+  }
+  .login .acct .lab { transition: translate .16s var(--ease), font-size .16s var(--ease); }
   /* 內容慢一點才讀到時，淡入接上 */
   .wrap [role=status] { animation: af-fade .3s .2s var(--ease) backwards; }
   .wrap[data-fresh] > *, .wrap[data-fresh] .detail > * { transition: opacity .28s var(--ease); }
@@ -113,6 +128,8 @@
 @keyframes m-near { from { opacity: 0; transform: translateX(var(--dx, -6px)); } }
 @keyframes m-down { to { transform: translateY(100%); } }
 @keyframes m-up { from { transform: translateY(100%); } }
+@keyframes m-lift { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes m-bloom { to { opacity: 0; transform: scale(1.12); } }
 @keyframes m-out { to { opacity: 0; } }
 @keyframes m-check { from { opacity: 0; transform: scale(.7); } }
 @keyframes m-cross { from { opacity: 0; transform: scale(.7); } }
