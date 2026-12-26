@@ -170,6 +170,9 @@ export function Group({ title, n, children }: { title: string; n?: number; child
   )
 }
 
+/** 選中的那一格 */
+const PICKED = '[aria-current=page], [aria-pressed=true], .opt:has(:checked)'
+
 /** 選中的膠囊：量出選中那一格離四邊多遠，交給 CSS（ui.css 的 .slide），換選項時才能滑過去 */
 export function useSlide<T extends HTMLElement>(fit?: (box: T) => void) {
   const ref = useRef<T>(null)
@@ -179,7 +182,7 @@ export function useSlide<T extends HTMLElement>(fit?: (box: T) => void) {
     // 手指正在拖，位置由手指決定
     if (!box || 'drag' in box.dataset) return
     fit?.(box)
-    const on = box.querySelector<HTMLElement>('[aria-current=page], [aria-pressed=true]')
+    const on = box.querySelector<HTMLElement>(PICKED)
     // 沒有顯示（例如手機上的左選單）就先不畫，等顯示時直接出現在正確位置
     box.toggleAttribute('data-on', !!on?.offsetWidth)
     if (!on?.offsetWidth) return
@@ -266,7 +269,7 @@ export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: numb
     cancelAnimationFrame(g.raf)
     if (g.to < 0 || !box) return
     const cells = [...box.children] as HTMLElement[]
-    const was = cells.findIndex((c) => c.matches('[aria-current=page], [aria-pressed=true]'))
+    const was = cells.findIndex((c) => c.matches(PICKED))
     // 放開前還在滑的話，往那個方向多算一點，最多不到半格
     const half = cells[0].offsetWidth * 0.45
     const flick = e.timeStamp - g.t < 60 ? Math.min(Math.max(g.v * 70, -half), half) : 0
@@ -301,7 +304,9 @@ export function useDrag(ref: RefObject<HTMLElement | null>, onPick: (index: numb
     onPointerUp: (e: ReactPointerEvent) => drop(e, true),
     onPointerCancel: (e: ReactPointerEvent) => drop(e, false),
     onClickCapture: (e: ReactMouseEvent) => {
-      if (dragged.current) e.stopPropagation()
+      if (!dragged.current) return
+      e.stopPropagation()
+      e.preventDefault()
     },
   }
 }
@@ -424,6 +429,35 @@ export function Opt({
         {value}
       </span>
     </label>
+  )
+}
+
+/**
+ * 填表的開關：只有兩個選項的題目，膠囊滑到選的那一邊，點或左右拖都可以。
+ * 還沒選的時候沒有膠囊，不會被當成已經選了「否」。bad＝「異常」那一邊
+ */
+export function Flip({
+  name,
+  value,
+  options,
+  bad,
+  onChange,
+}: {
+  name: string
+  value: unknown
+  options: string[]
+  bad?: string
+  onChange: (v: string) => void
+}) {
+  const ref = useSlide<HTMLDivElement>()
+  const drag = useDrag(ref, (i) => onChange(options[i]))
+  const set = options.includes(value as string)
+  return (
+    <div ref={ref} className={`flip slide seg${set && value === bad ? ' no' : ''}`} {...(set && drag)}>
+      {options.map((o) => (
+        <Opt key={o} type="radio" name={name} value={o} checked={value === o} onChange={() => onChange(o)} />
+      ))}
+    </div>
   )
 }
 

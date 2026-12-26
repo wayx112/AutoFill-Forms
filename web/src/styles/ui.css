@@ -232,6 +232,17 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .opt :checked + span { background: var(--accent); color: var(--onaccent); font-weight: 600; }
 .opt :checked + span .u-svg { width: 1.0625rem; margin-right: 0; opacity: 1; }
 .opt :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 只有兩個選項的開關：選的那一邊有膠囊，還沒選就兩邊都沒有 */
+.flip { display: inline-grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; padding: 3px; max-width: 100%; border-radius: 1.5rem; background: var(--fill); justify-self: start; }
+.flip.slide::after { border-radius: 1.3125rem; background: var(--accent); }
+.flip.no.slide::after { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--coral); }
+.flip .opt span, .flip .opt :checked + span { width: 100%; min-width: 4.75rem; min-height: 2.375rem; padding-inline: .875rem; background: none; text-align: center; }
+.flip .opt .u-svg { display: none; }
+.flip:not([data-drag]) .opt :checked + span, .flip[data-drag] .opt[data-near] span { color: var(--onaccent); }
+.flip.no:not([data-drag]) .opt :checked + span { color: var(--coral); font-weight: 700; }
+.flip.no[data-drag]::after { background: var(--accent); box-shadow: none; }
+.flip[data-drag] .opt:not([data-near]) span { color: var(--ink); }
+.flip .opt :focus-visible + span { outline-offset: -2px; outline-width: 2px; }
 /* 檢查表：每一項右邊一條膠囊，正常／異常二選一 */
 .ck { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); scroll-margin: 80px; }
 .ck:last-child { padding-bottom: 0; }
@@ -239,9 +250,9 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .ckg + .ck { border-top: 0; padding-top: 8px; }
 .ck b { display: block; font-weight: 700; }
 .ck .opts { display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; border-radius: 1.5rem; background: var(--fill); justify-self: start; max-width: 100%; }
-.ck .opt span { min-height: 2.375rem; min-width: 5.25rem; justify-content: center; background: none; padding-inline: .875rem; }
-.ck .opt :checked + span { background: var(--accent); }
-.ck .opt.no :checked + span { background: var(--surface); color: var(--coral); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--coral); }
+.ck .opts .opt span { min-height: 2.375rem; min-width: 5.25rem; justify-content: center; background: none; padding-inline: .875rem; }
+.ck .opts .opt :checked + span { background: var(--accent); }
+.ck .opts .opt.no :checked + span { background: var(--surface); color: var(--coral); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--coral); }
 .ckhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .ckhead .lab { margin: 0; }
 /* 打勾格 */

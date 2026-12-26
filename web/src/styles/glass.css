@@ -58,7 +58,7 @@
 [data-skin=glass] .act { inset: auto var(--edge) var(--edge-b); padding: 9px 10px 9px 16px; border-radius: 30px; }
 
 /* ---------- 膠囊按鍵：只有上緣一道光，不做模糊 ---------- */
-[data-skin=glass] :is(.btn, .who, .pills, .opt span) { box-shadow: var(--rim-btn); }
+[data-skin=glass] :is(.btn, .who, .pills, .flip, .opts .opt span) { box-shadow: var(--rim-btn); }
 [data-skin=glass] .btn.go { box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .14), 0 1px 3px rgb(47 42 39 / .18); }
 [data-skin=glass] .pills.slide::after { box-shadow: var(--rim-btn), 0 1px 5px rgb(47 42 39 / .18); }
 [data-skin=glass] .card { box-shadow: inset 0 1px 0 rgb(255 255 255 / .7); }
