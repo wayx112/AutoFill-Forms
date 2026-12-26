@@ -351,19 +351,6 @@ test('職務改名：表單與人員一起改；改成已存在的名稱就併�
   assert.throws(() => h.api(wang, 'renameDuty', { from: '護理師', to: '社工' }), /forbidden/);
 });
 
-test('職務照高低排：執行長、副執行長、總監、主任、副主任在上面，新增的也排得進去', () => {
-  const h = load({ '表單清單': FORMS, '員工': STAFF });
-  const sh = h.sheets['員工'];
-  h.run('staffTable_()');
-  const col = n => sh.d[0].indexOf(n) + 1, r = sh.d.findIndex(x => x[0] === '張大明') + 1;
-  sh.set(r, col('帳號'), 'admin'); sh.set(r, col('密碼'), 'pass1234');
-  const admin = h.login('admin', 'pass1234').token;
-  ['司機', '照服員', '開發總監', '副執行長', '志工隊長', '花藝'].forEach(title => h.api(admin, 'addDuty', { title, perm: title !== '花藝' }));
-  const list = h.api(admin, 'listDuties').duties.map(d => d.title);
-  assert.deepStrictEqual(list, ['負責人', '執行長', '副執行長', '開發總監', '主任', '副主任', '護理長', '志工隊長', '防火管理人', '護理師', '社工行政', '會計', '照服員', '司機', '花藝']);
-  assert.deepStrictEqual(h.api(admin, 'getPerms').roles.slice(5).map(x => x.duty), ['副執行長', '開發總監', '志工隊長', '照服員', '司機']);
-});
-
 test('新增職務：還沒有人、還沒有表單也會留著；改名、選人、移除都跟著動', () => {
   const h = setup();
   const admin = h.login('admin', 'pass1234').token, wang = h.login('wang', 'pass1234').token;

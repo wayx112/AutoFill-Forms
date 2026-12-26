@@ -425,13 +425,6 @@ function saveAccount(o) {
   });
 }
 
-/** 職務的高低，由上到下；用字比對，之後新增的「照服組長」「副院長」這些也排得進去。沒列到的排最後。 */
-var DUTY_RANK = [/負責人|董事長|理事長/, /執行長/, /總監/, /院長/, /主任/, /護理長/, /督導|長$/, /管理人/, /護理師/, /藥劑?師/, /營養師/, /治療師/, /社工/, /會計/, /行政|人事/, /照服員|照顧/, /司機/, /廚/, /清潔/];
-/** 數字小的在上面。「副○○」緊接在「○○」後面。 */
-function dutyRank_(t) {
-  for (var i = 0; i < DUTY_RANK.length; i++) if (DUTY_RANK[i].test(t)) return i * 2 + (/^副/.test(t) ? 1 : 0);
-  return DUTY_RANK.length * 2;
-}
 /** 設定裡的「職務清單」：在網站上新增的職務，還沒有表單、還沒有人負責也留得住。 */
 var DUTY_LIST = '職務清單';
 /** 設定某個職稱由哪些人負責，回傳 {names: 負責的人, items: 還原用}。all＝連選人名單上看不到的人也一起改。 */
@@ -458,7 +451,7 @@ function putDutyList_(list) {
   return [{ s: SETTINGS_SHEET, k: DUTY_LIST, name: '', c: { '值': [was, cellSum_(v)] } }];
 }
 
-/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」和職位權限裡的，以及目前對應到誰。照職務高低排，一樣高的負責的表多的在前。
+/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」和職位權限裡的，以及目前對應到誰。
  *  能改職位權限的人才看得到 perms 和每個職務的 perm（勾了哪些；沒有這個欄位＝沒有加到職位權限）。 */
 function listDuties() {
   guard_('listDuties');
@@ -480,7 +473,7 @@ function listDuties() {
     d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
     if (top && listed.indexOf(k) >= 0) d.perm = PERMS_.filter(function (p) { return g[dutyKey_(k)][p.key]; }).map(function (p) { return p.label; });
     return d;
-  }).sort(function (x, y) { return dutyRank_(x.title) - dutyRank_(y.title) || y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
+  }).sort(function (x, y) { return y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
   return {
     duties: duties, perms: top,
     staff: staff.map(function (a) {

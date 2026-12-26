@@ -25,12 +25,12 @@ import { dayText, names, periodText, splitTarget, stampText, weekdayText } from 
 type DutyCol = 'title' | 'who' | 'resp' | 'sup'
 /** 可以排序的欄位：標題、第一次按是不是從大到小 */
 const DUTY_COLS: Record<DutyCol, [head: string, down: boolean]> = {
-  title: ['職務', true],
+  title: ['職務', false],
   who: ['由誰負責', false],
   resp: ['負責的表', true],
   sup: ['督促的表', true],
 }
-const DUTY_SORT = 'rf_dutyorder'
+const DUTY_SORT = 'rf_dutysort'
 
 /** onPerms＝到「職位權限」頁勾這個職務的權限 */
 export function AdminDutiesTab({ onPerms }: { onPerms: (title: string) => void }) {
@@ -42,7 +42,7 @@ export function AdminDutiesTab({ onPerms }: { onPerms: (title: string) => void }
   const [fresh, setFresh] = useState('')
   const [sort, setSort] = useState(() => {
     const v = storage.get<{ col: DutyCol; down: boolean }>(DUTY_SORT)
-    return v && v.col in DUTY_COLS ? v : { col: 'title' as DutyCol, down: true }
+    return v && v.col in DUTY_COLS ? v : { col: 'resp' as DutyCol, down: true }
   })
   const sortBy = (col: DutyCol, down: boolean) => {
     setSort({ col, down })
@@ -65,9 +65,8 @@ export function AdminDutiesTab({ onPerms }: { onPerms: (title: string) => void }
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
   const nameOf = (d: DutyItem) => staffMap.get(d.people[0])?.name || ''
-  /** 後端已經照職務高低排好 */
   const cmp: Record<DutyCol, (a: DutyItem, b: DutyItem) => number> = {
-    title: (a, b) => pg.duties.indexOf(b) - pg.duties.indexOf(a),
+    title: (a, b) => a.title.localeCompare(b.title, 'zh-Hant'),
     who: (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'),
     resp: (a, b) => a.resp - b.resp,
     sup: (a, b) => a.sup - b.sup,
