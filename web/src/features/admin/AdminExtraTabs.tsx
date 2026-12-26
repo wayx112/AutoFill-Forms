@@ -22,6 +22,14 @@ import { UndoAsk, UndoBtn } from '@/features/record/Undo'
 import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
 
 /* ==================== 職務負責人 ==================== */
+/** 清單的排法；一樣的照後端的順序（負責的表多的在前） */
+const DUTY_SORTS: Record<string, [string, (a: DutyItem, b: DutyItem) => number]> = {
+  resp: ['負責的表多的在前', () => 0],
+  sup: ['督促的表多的在前', (a, b) => b.sup - a.sup],
+  none: ['還沒有人的在前', (a, b) => Number(!b.people.length) - Number(!a.people.length)],
+  title: ['照職務名稱筆畫', (a, b) => a.title.localeCompare(b.title, 'zh-Hant')],
+}
+
 export function AdminDutiesTab() {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
@@ -29,6 +37,10 @@ export function AdminDutiesTab() {
   const [editing, setEditing] = useState<DutyItem | 'new' | null>(null)
   /** 剛新增的職務：還沒有表單會排在最下面，先放到最上面才看得到 */
   const [fresh, setFresh] = useState('')
+  const [sort, setSort] = useState(() => {
+    const v = storage.get<string>('rf_dutysort') || ''
+    return v in DUTY_SORTS ? v : 'resp'
+  })
 
   const { data: pg, error, refetch } = useQuery({
     queryKey: ['listDuties'],
@@ -45,7 +57,7 @@ export function AdminDutiesTab() {
     (d) => !kw || d.title.includes(kw) || d.people.some((r) => staffMap.get(r)?.name.includes(kw)),
   )
   const list = (onlyEmpty ? found.filter(alone) : [...found]).sort(
-    (a, b) => Number(b.title === fresh) - Number(a.title === fresh),
+    (a, b) => Number(b.title === fresh) - Number(a.title === fresh) || DUTY_SORTS[sort][1](a, b),
   )
   /** 誰負責；手機只列前幾位 */
   const who = (d: DutyItem, short = false) => {
@@ -69,6 +81,22 @@ export function AdminDutiesTab() {
       </p>
       <div className="bar">
         <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
+        <select
+          className="in"
+          aria-label="排序方法"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value)
+            storage.set('rf_dutysort', e.target.value)
+            setFresh('')
+          }}
+        >
+          {Object.entries(DUTY_SORTS).map(([v, [t]]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
         <button type="button" className="btn go big" onClick={() => setEditing('new')}>
           <Ic n="plus" />
           新增職務

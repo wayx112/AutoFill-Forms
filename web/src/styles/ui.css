@@ -195,6 +195,11 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .bar .search { flex: 1 1 13rem; min-width: 0; margin: 0; }
 .bar select.in { flex: none; width: auto; max-width: 100%; }
 .bar .pills { margin: 0; }
+/* 手機：搜尋自己一行，選單和按鍵排第二行，選單補滿 */
+@media (max-width: 599.98px) {
+  .bar:has(select + .btn) .search { flex-basis: 100%; }
+  .bar:has(select + .btn) select.in { flex: 1 1 8rem; min-width: 0; }
+}
 .bar .btn[aria-pressed=true] { background: var(--fill2); }
 .unit { display: flex; align-items: center; gap: 10px; }
 .unit .in { max-width: 11rem; }
