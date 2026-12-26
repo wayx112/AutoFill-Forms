@@ -29,12 +29,11 @@
   html[data-nav=in]::view-transition-new(root), html[data-nav=out]::view-transition-old(root) { box-shadow: 0 0 28px rgb(47 42 39 / .16); }
   /* 登入之後：標誌留著、移到系統裡的位置，蓮花往前散開，內容從下面接上來 */
   html[data-nav=login] {
-    & .logo, & .login .mark { view-transition-name: logo; }
+    & .logo, & .login .mark img { view-transition-name: logo; }
     & .login .sky { view-transition-name: sky; }
     & .login .door { view-transition-name: door; }
     &::view-transition-group(logo) { z-index: 1; animation-duration: .42s; animation-timing-function: var(--ios); }
-    /* 「簡潔」的小標誌和系統裡的標誌比例不同，照高度縮放才不會被拉寬 */
-    &::view-transition-old(logo), &::view-transition-new(logo) { width: auto; height: 100%; animation-duration: .28s; }
+    &::view-transition-old(logo), &::view-transition-new(logo) { animation-duration: .28s; }
     &::view-transition-old(door) { animation: m-lift .18s var(--ease) both; }
     &::view-transition-old(sky) { transform-origin: 50% 80%; animation: m-bloom .42s var(--ease) both; }
     &::view-transition-old(root) { animation: m-out .28s var(--ease) both; }

@@ -6,7 +6,14 @@
 .shell { min-height: 100dvh; }
 .u-svg { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); }
-.logo { display: block; width: 124px; height: auto; }
+/* 標誌到處都一樣大：手機 132px、電腦 168px。--logo-x、--logo-y 是它在頁首或左選單裡的位置，登入畫面照著放，登入後才不會跳 */
+:root { --logo: 132px; --logo-x: 16px; --logo-y: max(10px, env(safe-area-inset-top)); }
+@media (min-width: 600px) { :root { --logo-x: 28px; } }
+@media (min-width: 960px) {
+  :root { --side: 212px; --logo: 168px; --logo-x: 22px; --logo-y: 24px; }
+  [data-skin=glass] { --logo-x: 26px; --logo-y: 28px; }
+}
+.logo { display: block; width: var(--logo); height: auto; }
 .top button.home, .side button.home { padding: 0; border: 0; background: none; cursor: pointer; min-height: 0; }
 .main { padding: 6px 16px calc(6.5rem + env(safe-area-inset-bottom, 0px)); min-width: 0; }
 /* 每一頁同一個寬度，換頁時內容才不會左右跳 */
@@ -412,7 +419,9 @@ div.item { background: none; padding: 0; }
 .login .brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .login .brand .t1 { font-size: 1.625rem; line-height: 1.3; }
 .login .brand .sub { margin-top: 4px; }
-.login .mark { width: 76px; height: 76px; margin-bottom: 14px; }
+/* 用整張標誌、只露出左邊的圖案：登入後標誌才能原樣移過去，和系統裡的疊在一起 */
+.login .mark { --w: 226px; width: calc(var(--w) * .335); height: calc(var(--w) * .29); margin-bottom: 20px; }
+.login .mark img { display: block; width: var(--w); max-width: none; clip-path: inset(0 66.4% 19% 0); }
 .login .box { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 24px; }
 .login form { display: contents; }
 .login form > * { flex: 0 0 100%; }
@@ -447,19 +456,21 @@ div.item { background: none; padding: 0; }
 .login .lead .t2 { font-size: 1.625rem; line-height: 1.3; }
 .login .lead .sub { margin-top: 4px; }
 .login .lead + .acct { margin-top: 24px; }
-.login:not(.lily) .first .mark { width: 56px; height: 56px; margin-bottom: 0; }
+.login:not(.lily) { overflow-x: clip; }
+.login:not(.lily) .first .mark { --w: 168px; margin-bottom: 5px; }
 .login:not(.lily) .first .box { margin-top: 12px; }
 .login:not(.lily) .lead { text-align: center; }
 
 .login.lily { --sky: #f8e8dc; }
 [data-theme=dark] .login.lily { --sky: #2c2421; }
-.lily .brand { flex: 1; align-items: flex-start; text-align: left; }
-.lily .logo { width: 132px; margin: 0 0 auto -4px; }
+.lily .door { padding-top: calc(max(10px, env(safe-area-inset-top)) + 58px); padding-inline: max(16px, (100% - 400px) / 2); }
+.lily .brand { flex: 1; align-items: flex-start; justify-content: flex-end; text-align: left; }
+.lily .logo { position: absolute; top: var(--logo-y); left: var(--logo-x); }
 .lily .brand .t1 { margin-top: 16px; font-size: 2rem; }
 .lily .sky { --to: bottom; --a: 38%; --b: 96%; position: absolute; z-index: -1; inset: 0 0 auto; height: 58dvh; overflow: hidden; background: var(--sky); -webkit-mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); }
 .lotus { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: -10px; width: max(154vw, 76dvh); }
 /* 第一次登入的欄位多，蓮花只留最上面一小段 */
-.lily .first .brand { max-height: 20dvh; }
+.lily .first .brand { max-height: calc(20dvh - 48px); }
 .lily .first { justify-content: flex-start; }
 .lily:has(.first) .sky { height: 32dvh; }
 /* 玻璃的亮面和邊緣光，深色淺色各一組 */
@@ -477,7 +488,6 @@ div.item { background: none; padding: 0; }
   .login.lily { --gap: max(7vw, (100vw - 1320px) / 2); }
   .lily .door { width: 400px; --pb: 70px; margin: 0 var(--gap) 0 auto; padding: 32px 0 var(--pb); justify-content: center; }
   .lily .brand, .lily .first .brand { flex: none; max-height: none; }
-  .lily .logo { position: absolute; top: 36px; left: 40px; width: 168px; margin: 0; }
   .lily .sky, .lily:has(.first) .sky { --to: right; --a: 34%; --b: calc(100% - 380px - var(--gap)); inset: 0; height: auto; }
   .lotus { top: 12dvh; left: -7vw; width: max(74vw, 118dvh); }
 }
@@ -562,16 +572,16 @@ div.item { background: none; padding: 0; }
   .cards .tbl td.last { grid-column: span var(--e3); }
 }
 @media (min-width: 960px) {
-  .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+  .shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
   .shell > .offline { grid-column: 1 / -1; }
   .top, .tabbar { display: none; }
-  .act { left: 236px; padding-inline: 40px; }
-  .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 24px 14px 14px; overflow: auto; background: var(--nav); backdrop-filter: var(--blur); }
+  .act { left: var(--side); padding-inline: 40px; }
+  .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 24px 10px 14px; overflow: auto; background: var(--nav); backdrop-filter: var(--blur); }
   .side > * { flex: none; }
   /* 標誌左右和下面的圖示、數字對齊；圖檔下方有約兩成空白，所以下邊距比較小 */
-  .side .logo { width: calc(100% - 28px); margin: 0 14px 6px; }
+  .side .logo { margin: 0 12px 6px; }
   .side nav { display: grid; gap: 4px; }
-  .side nav button, .side .me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: max(2.875rem, 44px); padding: 0 14px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); font: inherit; font-size: 1.0625rem; text-align: left; cursor: pointer; }
+  .side nav button, .side .me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: max(2.875rem, 44px); padding: 0 12px; border: 0; border-radius: var(--pill); background: none; color: var(--mute); font: inherit; font-size: 1.0625rem; text-align: left; cursor: pointer; }
   .side nav button:not([aria-current]):hover, .side .me:hover { background: var(--hover); }
   .side nav .n { margin-left: auto; font-size: 1rem; font-variant-numeric: tabular-nums; }
   /* 管理往下展開的項目：字和「管理」對齊，收起來時高度是 0 */
@@ -582,7 +592,7 @@ div.item { background: none; padding: 0; }
   .subs[data-open] { grid-template-rows: 1fr; }
   .subs > div { display: grid; gap: 2px; min-height: 0; overflow: hidden; }
   .subs > div::before { content: ""; height: 2px; }
-  .side .subs button { min-height: 44px; padding-left: calc(26px + 1.5rem); font-size: 1rem; }
+  .side .subs button { min-height: 44px; padding-left: calc(24px + 1.25rem); font-size: 1rem; }
   .side .subs button:focus-visible { outline-offset: -3px; }
   .side .me { margin-top: auto; padding-left: 6px; min-height: 3.5rem; color: var(--ink); line-height: 1.3; }
   .side .me small { display: block; font-size: .875rem; color: var(--mute); }
@@ -648,9 +658,9 @@ div.item { background: none; padding: 0; }
   .split .detail .fillbar:empty { display: none; }
   .split .detail .flow { background: var(--surface); }
   .split .detail .sec { padding: 0; margin: 22px 0 0; }
-  /* 退回／核可：永遠固定在畫面底部，左右和右邊那張卡片一樣寬（600 = 選單 236 + 邊距 40 + 名單 300 + 間隔 24） */
+  /* 退回／核可：永遠固定在畫面底部，左右和右邊那張卡片一樣寬（364 = 邊距 40 + 名單 300 + 間隔 24） */
   .split { padding-bottom: 4rem; }
-  .split .detail .act { inset: auto auto 0 600px; width: calc(min(1440px, 100% - 316px) - 324px); padding-inline: 24px; }
+  .split .detail .act { inset: auto auto 0 calc(var(--side) + 364px); width: calc(min(1440px, 100% - var(--side) - 80px) - 324px); padding-inline: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .pill, .tick, .opt span, .who, .item, .meter i, .tabbar button, .side button, .sum button, .panel button { transition: none !important; }
