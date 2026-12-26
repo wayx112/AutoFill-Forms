@@ -114,7 +114,7 @@ button.who { cursor: pointer; }
 .seg[data-drag] .pill { font-weight: 500; }
 /* 放在一行文字旁邊（系統設定的是／否）：看起來小，可以點的高度一樣 44px */
 .seg.sm { flex: none; margin: 0; overflow: visible; }
-.seg.sm .pill { flex: none; width: 3rem; min-height: 1.75rem; font-size: .9375rem; }
+.seg.sm .pill { flex: none; min-width: 3rem; padding-inline: .75rem; min-height: 1.75rem; font-size: .9375rem; }
 .seg.sm .pill::after { inset: min(0px, (1.75rem - 44px) / 2) 0; }
 .seg[data-drag] .pill[data-near] { font-weight: 700; }
 .pills[data-tight] .pill i { display: none; }
@@ -402,33 +402,70 @@ div.item { background: none; padding: 0; }
 .turns .lrow { padding-inline: 8px; }
 .lst { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
-/* ---------- 登入 ---------- */
-.login { display: grid; align-content: safe center; justify-items: center; min-height: 100dvh; padding: 32px 24px max(48px, 9dvh); background: var(--bg); }
-.login .door { display: grid; gap: 28px; width: 100%; max-width: 400px; }
-.login .brand { display: grid; justify-items: center; text-align: center; }
-.login .brand .logo { width: 200px; margin-bottom: 12px; }
-.login .brand .t1 { font-size: 1.75rem; line-height: 1.35; }
-.login form { display: grid; gap: 18px; }
-.login .lotus { display: none; }
-.login .in, .login .btn.big { min-height: max(3rem, 44px); }
-.login .btn.go { margin-top: 6px; }
+/* ---------- 登入 ----------
+   一個小標誌、帳號密碼合成一塊、一個主要按鍵。兩種樣子在「系統設定」換，手機和電腦一起換：
+   .lily 滿版蓮花（蓮花放大當背景，往欄位那邊淡掉）；沒有 .lily 是簡潔 */
+.login { --sky: var(--bg); position: relative; isolation: isolate; min-height: 100dvh; background: var(--bg); }
+.login .door { display: flex; flex-direction: column; justify-content: center; min-height: 100dvh; padding: calc(20px + env(safe-area-inset-top)) max(24px, (100% - 440px) / 2) max(24px, env(safe-area-inset-bottom) + 12px); }
+.login .brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.login .brand .t1 { font-size: 1.625rem; line-height: 1.3; }
+.login .brand .sub { margin-top: 4px; }
+.login .mark { width: 76px; height: 76px; margin-bottom: 14px; }
+.login .box { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 24px; }
+.login form { display: contents; }
+.login form > * { flex: 0 0 100%; }
+.login form > * + * { margin-top: 16px; }
+.login .err { margin-top: 12px; }
+.login .acct { border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
+.login .acct > div { position: relative; }
+.login .acct > div + div { border-top: 1px solid var(--line); }
+.login .acct .lab { position: absolute; inset: 9px 18px auto; margin: 0; font-size: .875rem; font-weight: 500; line-height: 1.4; color: var(--mute); pointer-events: none; }
+.login .acct .in { height: 3.75rem; padding: 1.625rem 18px .375rem; border: 0; border-radius: 19px; background: none; }
+.login .acct .pw .in { padding-right: 5rem; }
+.login .acct .pw .btn { right: 6px; min-height: 2.75rem; padding: 0 12px; background: none; color: var(--mute); }
+.login .btn.go { min-height: 3.25rem; }
 /* 這兩個按鍵本來就夠高，可以點的範圍不用再往外加，才不會蓋到彼此 */
 .login .btn.big::after { inset: -2px; }
 /* 主要按鍵只有「登入」；第一次登入才用得到的退成文字 */
-.login .alt { justify-self: center; margin-top: -10px; background: none; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 5px; }
+.login .alt { flex: none; min-height: 44px; margin: 10px 0 0 -12px; padding: 0 12px; background: none; font-weight: 600; }
+.login .note { margin: 10px 0 0; font-size: .9375rem; text-wrap: pretty; }
 .login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
-.login .note { margin-top: 10px; text-align: center; text-wrap: balance; }
-/* 欄位比較多，或視窗比較矮：上面收小，按鍵才不會被推出畫面 */
-.login .first { gap: 20px; }
-.login .first .brand .logo { width: 150px; margin-bottom: 4px; }
-.login .first .brand .t1 { font-size: 1.25rem; }
+/* 稍微偏上，看起來才在正中間 */
+.login:not(.lily) .door:not(.first) { padding-bottom: 12dvh; }
 .login .first .brand .sub { display: none; }
-@media (max-height: 760px) {
-  .login { padding-block: 24px; }
-  .login .door { gap: 18px; }
-  .login .brand .logo { width: 160px; margin-bottom: 6px; }
-  .login .brand .t1 { font-size: 1.375rem; }
-  .login form { gap: 14px; }
+.login:not(.lily) .first .mark { width: 56px; height: 56px; margin-bottom: 8px; }
+.login:not(.lily) .first .t1 { font-size: 1.25rem; }
+
+.login.lily { --sky: #f8e8dc; }
+[data-theme=dark] .login.lily { --sky: #2c2421; }
+.lily .brand { flex: 1; align-items: flex-start; text-align: left; }
+.lily .logo { width: 132px; margin: 0 0 auto -4px; }
+.lily .brand .t1 { margin-top: 16px; font-size: 2rem; }
+.lily .sky { --to: bottom; --a: 38%; --b: 96%; position: absolute; z-index: -1; inset: 0 0 auto; height: 58dvh; overflow: hidden; background: var(--sky); -webkit-mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); mask: linear-gradient(to var(--to), #000 var(--a), transparent var(--b)); }
+.lotus { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: -10px; width: max(154vw, 76dvh); }
+/* 第一次登入的欄位多，蓮花只留最上面一小段 */
+.lily .first .t1 { display: none; }
+.lily .first .brand { max-height: 20dvh; }
+.lily .first { justify-content: flex-start; }
+.lily:has(.first) .sky { height: 32dvh; }
+/* 玻璃的亮面和邊緣光，深色淺色各一組 */
+.lotus { --g1: .72; --g2: .16; --r1: 1; --r2: .5; --r3: .95; --e: .16; }
+[data-theme=dark] .lotus { --g1: .34; --g2: .05; --r1: .85; --r2: .18; --r3: .5; --e: 0; }
+.lotus stop[class] { stop-color: #fff; }
+.lotus .g1 { stop-opacity: var(--g1); }
+.lotus .g2 { stop-opacity: var(--g2); }
+.lotus .r1 { stop-opacity: var(--r1); }
+.lotus .r2 { stop-opacity: var(--r2); }
+.lotus .r3 { stop-opacity: var(--r3); }
+.lotus .edge { fill: none; stroke: var(--accent); stroke-width: 2.6; opacity: var(--e); }
+/* 電腦：蓮花從左下角長出來，欄位在右邊 */
+@media (min-width: 960px) {
+  .login.lily { --gap: max(7vw, (100vw - 1320px) / 2); }
+  .lily .door { width: 400px; margin: 0 var(--gap) 0 auto; padding: 32px 0; justify-content: center; }
+  .lily .brand, .lily .first .brand { flex: none; max-height: none; }
+  .lily .logo { position: absolute; top: 36px; left: 40px; width: 168px; margin: 0; }
+  .lily .sky, .lily:has(.first) .sky { --to: right; --a: 34%; --b: calc(100% - 380px - var(--gap)); inset: 0; height: auto; }
+  .lotus { top: 12dvh; left: -7vw; width: max(74vw, 118dvh); }
 }
 .pw { position: relative; }
 .pw .in { padding-right: 5.25rem; }
@@ -578,22 +615,6 @@ div.item { background: none; padding: 0; }
   .mx td.c label { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 12px; }
   .mx tfoot td, .mx tfoot th[scope=row] { vertical-align: top; padding: 14px 8px 18px; font-size: .9375rem; line-height: 1.5; color: var(--mute); }
   .mx tfoot th[scope=row] { padding-left: 20px; color: var(--ink); font-size: 1rem; }
-  .login .door, .login .door.first { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; max-width: 920px; min-height: min(540px, 100dvh - 48px); overflow: hidden; background: var(--card); border-radius: 28px; }
-  .login .door .brand { align-content: center; padding: 28px; background: var(--soft); }
-  .login .door .brand .logo { width: 200px; margin-bottom: 8px; }
-  .login .door .brand .t1 { font-size: 1.75rem; }
-  .login .door .brand .sub { display: block; }
-  .login .box { align-self: center; padding: 36px 40px 28px; }
-  /* 玻璃的亮面和邊緣光，深色淺色各一組 */
-  .login .lotus { --g1: .62; --g2: .1; --r1: 1; --r2: .5; --r3: .95; --e: .16; display: block; width: min(330px, 40dvh); margin-bottom: 20px; }
-  [data-theme=dark] .login .lotus { --g1: .34; --g2: .05; --r1: .85; --r2: .18; --r3: .5; --e: 0; }
-  .lotus stop[class] { stop-color: #fff; }
-  .lotus .g1 { stop-opacity: var(--g1); }
-  .lotus .g2 { stop-opacity: var(--g2); }
-  .lotus .r1 { stop-opacity: var(--r1); }
-  .lotus .r2 { stop-opacity: var(--r2); }
-  .lotus .r3 { stop-opacity: var(--r3); }
-  .lotus .edge { fill: none; stroke: var(--accent); stroke-width: 2.6; opacity: var(--e); }
 }
 @media (min-width: 1180px) {
   .act.m, .fillbar .m { display: none; }

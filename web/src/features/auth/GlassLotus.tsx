@@ -1,5 +1,5 @@
 /*
- * 登入畫面左半邊的玻璃蓮花，只有電腦版看得到。
+ * 登入畫面「滿版蓮花」的玻璃蓮花，放大當背景，會超出畫面。
  * 用向量圖畫：花瓣後面換成柔邊的光，看起來像隔著毛玻璃，不用 backdrop-filter，舊電腦也不會卡。
  */
 const CX = 230
@@ -40,11 +40,6 @@ export function GlassLotus() {
           <stop offset=".42" stopColor="#e58f6e" stopOpacity=".82" />
           <stop offset="1" stopColor="#e58f6e" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="lo-gold">
-          <stop stopColor="#e9a560" />
-          <stop offset=".4" stopColor="#e9a560" stopOpacity=".75" />
-          <stop offset="1" stopColor="#e9a560" stopOpacity="0" />
-        </radialGradient>
         <linearGradient id="lo-glass" x1=".2" y1="0" x2=".7" y2="1">
           <stop className="g1" />
           <stop className="g2" offset="1" />
@@ -63,11 +58,9 @@ export function GlassLotus() {
       {/* 花瓣外面看到的是清楚的圓，隔著花瓣看到的是散開的光 */}
       <g mask="url(#lo-out)" fill="url(#lo-sun)">
         <circle cx="296" cy="112" r="74" />
-        <circle cx="104" cy="178" r="38" />
       </g>
       <g clipPath="url(#lo-in)">
         <circle cx="292" cy="118" r="130" fill="url(#lo-rose)" />
-        <circle cx="110" cy="184" r="80" fill="url(#lo-gold)" />
       </g>
       <g className="edge">{shapes}</g>
       <g fill="url(#lo-glass)" stroke="url(#lo-rim)" strokeWidth="1.4">

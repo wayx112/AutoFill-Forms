@@ -49,7 +49,8 @@ async function startWorker(wangPw) {
     const req = new Request('https://api.example/', { method: 'POST', headers: { 'CF-Connecting-IP': ip || '1.1.1.1' }, body: JSON.stringify(q) });
     return (await worker.fetch(req, env, { waitUntil: p => pending.push(p) })).json();
   };
-  return { post, env, settle: async () => { while (pending.length) await pending.shift(); } };
+  const open = async () => (await worker.fetch(new Request('https://api.example/'), env, {})).json();
+  return { post, open, env, settle: async () => { while (pending.length) await pending.shift(); } };
 }
 const count = list => list.reduce((o, x) => { const k = x.err || 'ok'; o[k] = (o[k] || 0) + 1; return o; }, {});
 
@@ -816,4 +817,20 @@ test('Worker：上傳範本沒有自動對應出欄位時，不會把別人剛�
   await applyFromGas(env.DB, [{ t: 'grid', sheet: '表單清單', grid: sent }], { no: '211' }, 'uploadTemplate');
   const row = (await gridOf(env.DB, '表單清單'))[at];
   assert.deepStrictEqual([row[add('範本檔ID')], row[add('啟用填寫')]], ['T1', '否']);
+});
+
+test('Worker：登入畫面不用登入就讀得到，換的時候不經過 Google', { skip: !DatabaseSync }, async t => {
+  const { post, open, env, settle } = await startWorker(), tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  assert.strictEqual((await open()).login, '');
+  Object.assign(env, { SYNC_KEY: 'k'.repeat(32), GAS_URL: 'https://gas.example/exec' });
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (url, o) => { sent.push(JSON.parse(o.body)); return new Response('{"ok":true}'); });
+  assert.deepStrictEqual((await post('saveLoginLook', ['簡潔'], tok)).res, { look: '簡潔' });
+  assert.strictEqual((await open()).login, '簡潔');
+  assert.strictEqual((await post('boot', [], tok)).res.opts.login, '簡潔');
+  await settle();
+  assert.ok(!sent.some(q => q.fn === '_call'), '沒有叫 Google 執行');
+  assert.ok(sent.some(q => q.fn === '_mirror' && q.ops.some(o => o.sheet === '設定' && o.grid.some(r => r[0] === '登入畫面' && r[1] === '簡潔'))), '有抄回試算表');
+  assert.deepStrictEqual(Object.keys(await open()).sort(), ['app', 'backend', 'login', 'ok'], '公開的只有這些');
 });

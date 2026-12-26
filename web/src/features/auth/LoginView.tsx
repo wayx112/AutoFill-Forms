@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { formatError, rpcFirstLogin, rpcLogin, storage } from '@/api/client'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { fetchLoginLook, formatError, LOGIN_LOOKS, rpcFirstLogin, rpcLogin, storage, toLook, type LoginLook } from '@/api/client'
 import type { SessionInfo } from '@/api/types'
 import { PwInput } from '@/components/layout/Shell'
 import { Err } from '@/components/ui/kit'
@@ -12,7 +12,35 @@ interface LoginViewProps {
   onSuccess: (sess: SessionInfo) => void
 }
 
+/** 先用這台裝置上次看到的樣子，再問後端有沒有換過 */
+function useLook() {
+  const [look, setLook] = useState<LoginLook>(() => toLook(storage.get('rf_look')))
+  useEffect(() => {
+    void fetchLoginLook().then((now) => {
+      if (!now) return
+      storage.set('rf_look', now)
+      setLook(now)
+    })
+  }, [])
+  return look
+}
+
+/** 手機：狀態列的顏色跟著最上面那片底色，離開登入畫面再換回來 */
+function useTopColor(look: LoginLook) {
+  useLayoutEffect(() => {
+    if (!window.matchMedia('(max-width: 959.98px)').matches) return
+    const tags = [...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')]
+    const was = tags.map((t) => t.content)
+    const color = getComputedStyle(document.querySelector('.login')!).getPropertyValue('--sky').trim()
+    tags.forEach((t) => (t.content = color))
+    return () => tags.forEach((t, i) => (t.content = was[i]))
+  }, [look])
+}
+
 export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
+  const look = useLook()
+  const lily = look === LOGIN_LOOKS[0]
+  useTopColor(look)
   const [first, setFirst] = useState(false)
   const [id, setId] = useState(() => storage.get<string>('rf_lastid') || '')
   const [pw, setPw] = useState('')
@@ -49,11 +77,19 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
   }
 
   return (
-    <main className="login">
+    <main className={lily ? 'login lily' : 'login'}>
       <div className={first ? 'door first' : 'door'}>
         <div className="brand">
-          <GlassLotus />
-          <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
+          {lily ? (
+            <>
+              <div className="sky">
+                <GlassLotus />
+              </div>
+              <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
+            </>
+          ) : (
+            <img className="mark" src="./favicon.svg" alt="雙福寶" />
+          )}
           <h1 className="t1">例行表單系統</h1>
           <p className="sub">{orgName || '雙福寶佛門老人長期照顧機構'}</p>
         </div>
@@ -72,41 +108,43 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
               </div>
             )}
             {kicked && !first && <p className="say">你已被登出，請重新登入。填到一半的表單暫存在這台裝置，重新登入後可以接著填。</p>}
-            <div>
-              <label className="lab" htmlFor="lid">
-                帳號
-              </label>
-              <input
-                id="lid"
-                className="in"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={id}
-                onChange={(e) => setId(e.target.value)}
-              />
+            <div className="acct">
+              <div>
+                <label className="lab" htmlFor="lid">
+                  帳號
+                </label>
+                <input
+                  id="lid"
+                  className="in"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={id}
+                  onChange={(e) => setId(e.target.value)}
+                />
+              </div>
+              {first ? (
+                <>
+                  <div>
+                    <label className="lab" htmlFor="code">
+                      4 位數代碼
+                    </label>
+                    <input
+                      id="code"
+                      className="in"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                    />
+                  </div>
+                  <PwInput id="lp1" label="新密碼（至少 6 個字）" value={p1} auto="new-password" onChange={setP1} />
+                  <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
+                </>
+              ) : (
+                <PwInput id="lpw" label="密碼" value={pw} auto="current-password" onChange={setPw} />
+              )}
             </div>
-            {first ? (
-              <>
-                <div>
-                  <label className="lab" htmlFor="code">
-                    4 位數代碼
-                  </label>
-                  <input
-                    id="code"
-                    className="in"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </div>
-                <PwInput id="lp1" label="新密碼（至少 6 個字）" value={p1} auto="new-password" onChange={setP1} />
-                <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
-              </>
-            ) : (
-              <PwInput id="lpw" label="密碼" value={pw} auto="current-password" onChange={setPw} />
-            )}
             {err && <Err>{err}</Err>}
             <button type="submit" className="btn go big" disabled={busy}>
               {busy ? '登入中…' : first ? '設定密碼並登入' : '登入'}
@@ -125,11 +163,17 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
                 setFirst(!first)
               }}
             >
-              {first ? '回到登入' : '第一次登入，用代碼設定密碼'}
+              {first ? '回到登入' : '第一次登入'}
             </button>
           </form>
           <p className="note">
-            {first ? '代碼過期或忘記時，請系統管理員重新產生。' : '忘記密碼請找系統管理員。共用的電腦用完請登出。'}
+            {first ? (
+              '代碼過期或忘記時，請系統管理員重新產生。'
+            ) : (
+              <>
+                忘記密碼請找系統管理員。<span className="w-only">共用的電腦用完請登出。</span>
+              </>
+            )}
           </p>
         </div>
       </div>

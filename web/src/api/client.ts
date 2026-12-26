@@ -194,6 +194,22 @@ async function postRpc<T>(body: Record<string, unknown>): Promise<T> {
   return parsed.res as T
 }
 
+/** 登入畫面的兩種樣子，在「系統設定」換；第一個是預設 */
+export const LOGIN_LOOKS = ['滿版蓮花', '簡潔'] as const
+export type LoginLook = (typeof LOGIN_LOOKS)[number]
+export const toLook = (v: unknown): LoginLook => (v === LOGIN_LOOKS[1] ? v : LOGIN_LOOKS[0])
+
+/** 還沒登入時問後端現在用哪一種；連不上就用這台裝置上次看到的 */
+export async function fetchLoginLook(): Promise<LoginLook | null> {
+  try {
+    const r = await fetch(getApiUrl(), { signal: AbortSignal.timeout(8000) })
+    const { login } = (await r.json()) as { login?: string }
+    return login === undefined ? null : toLook(login)
+  } catch {
+    return null
+  }
+}
+
 export async function rpcLogin(id: string, pw: string): Promise<SessionInfo> {
   const sess = withId(await postRpc<SessionInfo>({ fn: 'login', args: [id, pw] }))
   setSession(sess)

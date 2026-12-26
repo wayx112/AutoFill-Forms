@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame } from '@/api/client'
+import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame, storage } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'
 import { Shell } from '@/components/layout/Shell'
 import { Fail, Loading, useFocusPage, type NavName } from '@/components/ui/kit'
@@ -85,6 +85,7 @@ export default function App() {
     if (!boot) return
     saveFrame(boot)
     document.body.classList.toggle('roomy', !!boot.opts?.roomy)
+    if (boot.opts?.login) storage.set('rf_look', boot.opts.login)
     if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
   }, [boot])
   // 直接打開填寫頁時，手機的底部選單一開始就收起來，不會先出現又不見

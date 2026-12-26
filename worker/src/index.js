@@ -10,7 +10,7 @@ const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTem
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 // 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
 const NO_REC = new Set(['login', 'firstLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty',
-  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', ...GAS_FNS]);
+  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', 'saveLoginLook', ...GAS_FNS]);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -244,7 +244,9 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       // 公開端點：只回傳必要資訊，不揭露人數、同步錯誤或金鑰設定狀態
       const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '員工'").first().catch(() => null);
-      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas' }, h);
+      // 登入畫面用哪一種：還沒登入就要知道
+      const look = await env.DB.prepare("SELECT json_extract(v, '$[1]') AS v FROM rows WHERE sheet = '設定' AND r > 1 AND json_extract(v, '$[0]') = '登入畫面'").first().catch(() => null);
+      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', login: (look && look.v) || '' }, h);
     }
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
     if (url.pathname === '/sync') return handleSync(req, env, h);

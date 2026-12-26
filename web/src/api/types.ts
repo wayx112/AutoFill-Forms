@@ -15,6 +15,8 @@ export interface BootOpts {
   calOn?: boolean
   remindSys?: boolean
   showSys?: boolean
+  /** 登入畫面用哪一種 */
+  login?: string
 }
 
 export interface BootData {
