@@ -346,7 +346,7 @@ function campusList_() {
 }
 function listStaffPage() {
   guard_('listStaffPage');
-  return { list: listAccounts(), campuses: campusList_(), org: setting_('機構名稱') };
+  return { list: listAccounts(), campuses: campusList_(), org: setting_('機構名稱'), duties: allDuties_().map(function (d) { return d.title; }) };
 }
 /** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效，且需要「重設別人的密碼」權限）。
  *  職位用 o.roles（陣列）；o.role（單一職位）是舊版前端用的。 */
@@ -458,10 +458,10 @@ function putDutyList_(list) {
   return [{ s: SETTINGS_SHEET, k: DUTY_LIST, name: '', c: { '值': [was, cellSum_(v)] } }];
 }
 
-/** 職務負責人頁：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」和職位權限裡的，以及目前對應到誰。照職務高低排，一樣高的負責的表多的在前。
- *  能改職位權限的人才看得到 perms 和每個職務的 perm（勾了哪些；沒有這個欄位＝沒有加到職位權限）。 */
-function listDuties() {
-  guard_('listDuties');
+/** 加到職位權限的職務。 */
+function permDuties_() { return Object.keys(permOverrides_()).filter(function (k) { return k.indexOf(DUTY_) === 0; }).map(function (k) { return k.slice(DUTY_.length); }); }
+/** 全部職務：表單清單「負責單位／督促協助單位」裡出現的每個職稱、「職務清單」、職位權限和人員身上的。照職務高低排，一樣高的負責的表多的在前。 */
+function allDuties_() {
   var map = {};
   var add = function (t, f, kind) {
     var d = map[t] || (map[t] = { title: t, resp: 0, respSys: 0, sup: 0 });
@@ -471,16 +471,20 @@ function listDuties() {
     splitTitles_(f.resp).forEach(function (t) { add(t, f, 'resp'); });
     splitTitles_(f.sup).forEach(function (t) { if (splitTitles_(f.resp).indexOf(t) < 0) add(t, f, 'sup'); });
   });
-  var staff = pickable_(), all = staff_(), over = permOverrides_(), g = grants_(), top = can_('perms.manage');
-  var listed = Object.keys(over).filter(function (k) { return k.indexOf(DUTY_) === 0; }).map(function (k) { return k.slice(DUTY_.length); });
-  all.reduce(function (l, a) { return l.concat(a.titles); }, splitTitles_(setting_(DUTY_LIST)).concat(listed))
+  staff_().reduce(function (l, a) { return l.concat(a.titles); }, splitTitles_(setting_(DUTY_LIST)).concat(permDuties_()))
     .forEach(function (t) { if (!map[t]) map[t] = { title: t, resp: 0, respSys: 0, sup: 0 }; });
-  var duties = Object.keys(map).map(function (k) {
-    var d = map[k];
-    d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(k) >= 0; }).map(function (a) { return a.row; });
-    if (top && listed.indexOf(k) >= 0) d.perm = PERMS_.filter(function (p) { return g[dutyKey_(k)][p.key]; }).map(function (p) { return p.label; });
-    return d;
-  }).sort(function (x, y) { return dutyRank_(x.title) - dutyRank_(y.title) || y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
+  return Object.keys(map).map(function (k) { return map[k]; })
+    .sort(function (x, y) { return dutyRank_(x.title) - dutyRank_(y.title) || y.respSys - x.respSys || y.resp - x.resp || y.sup - x.sup || x.title.localeCompare(y.title); });
+}
+/** 職務負責人頁：每個職務，以及目前對應到誰。
+ *  能改職位權限的人才看得到 perms 和每個職務的 perm（勾了哪些；沒有這個欄位＝沒有加到職位權限）。 */
+function listDuties() {
+  guard_('listDuties');
+  var staff = pickable_(), g = grants_(), top = can_('perms.manage'), listed = permDuties_(), duties = allDuties_();
+  duties.forEach(function (d) {
+    d.people = staff.filter(function (a) { return a.on && a.titles.indexOf(d.title) >= 0; }).map(function (a) { return a.row; });
+    if (top && listed.indexOf(d.title) >= 0) d.perm = PERMS_.filter(function (p) { return g[dutyKey_(d.title)][p.key]; }).map(function (p) { return p.label; });
+  });
   return {
     duties: duties, perms: top,
     staff: staff.map(function (a) {

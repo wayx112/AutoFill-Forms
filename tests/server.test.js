@@ -362,6 +362,7 @@ test('職務照高低排：執行長、副執行長、總監、主任、副主�
   const list = h.api(admin, 'listDuties').duties.map(d => d.title);
   assert.deepStrictEqual(list, ['負責人', '執行長', '副執行長', '開發總監', '主任', '副主任', '護理長', '志工隊長', '防火管理人', '護理師', '社工行政', '會計', '照服員', '司機', '花藝']);
   assert.deepStrictEqual(h.api(admin, 'getPerms').roles.slice(5).map(x => x.duty), ['副執行長', '開發總監', '志工隊長', '照服員', '司機']);
+  assert.deepStrictEqual(h.api(admin, 'listStaffPage').duties, list, '人員視窗選的是同一份、同一個順序');
 });
 
 test('新增職務：還沒有人、還沒有表單也會留著；改名、選人、移除都跟著動', () => {
