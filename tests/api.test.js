@@ -101,8 +101,16 @@ test('有「修改人員」權限的人不能幫自己升級、不能動上級�
   assert.strictEqual(edit('lee', { id: 'lee_old' }), 'forbidden', '改掉別人的帳號，再用空出來的帳號另開一個');
   const fresh = list.find(a => !a.id && !a.hasPw && a.role === '填寫者');
   assert.ok(!s.call('boss', 'saveAccount', { row: fresh.row, rev: fresh.rev, id: 'fresh1', name: fresh.name, roles: fresh.roles, on: true }).code, '還沒有帳號的人可以幫他設帳號');
-  assert.strictEqual(edit('lee', { email: 'lee@example.com' }), undefined);
-  assert.strictEqual(edit('lee', { email: 'old@example.com' }), 'conflict', '用舊的 rev 再存一次');
+  assert.strictEqual(edit('lee', { email: 'mine@gmail.com' }), 'forbidden', '換成自己的 Email，就能用 Google 登入別人的帳號');
+  assert.strictEqual(edit('lee', { title: '護理長' }), undefined);
+  assert.strictEqual(edit('lee', { title: '護理師' }), 'conflict', '用舊的 rev 再存一次');
+  // 沒設密碼、只用 Google 登入過的人也一樣；沒登入過的還可以幫他填
+  const f1 = () => s.ok('boss', 'listAccounts', {}).find(a => a.id === 'fresh1'), mail = email => s.call('boss', 'saveAccount', Object.assign({}, f1(), { email })).code;
+  assert.strictEqual(mail('f1@gmail.com'), undefined);
+  s.ok('boss', 'issueFirstCode', { ref: 'fresh1' });
+  s.h.run('googleLogin_({ email: "f1@gmail.com", own: true })');
+  assert.strictEqual(mail('mine@gmail.com'), 'forbidden');
+  assert.strictEqual(s.call('boss', 'issueFirstCode', { ref: 'fresh1' }).code, 'forbidden');
 });
 
 test('有「修改人員」權限的人：不能改自己或別人的職務、不能動同級、不能拿到對方才有的權限', () => {

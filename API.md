@@ -38,9 +38,18 @@
 | --- | --- | --- |
 | `login` | `id, pw` | 不用 `tok`。回傳 `{ token, id, name, role, exp }` |
 | `firstLogin` | `id, code, pw` | 不用 `tok`。首次登入設定密碼 |
+| `googleLogin` | `credential, nonce` | 不用 `tok`。用 Google 帳號登入，回傳和 `login` 相同，見下面 |
 | `boot` | `withTodo` | 身分、`perms`、選單、設定；`withTodo: true` 順便帶首頁待辦 |
 | `myTodo` | 無 | 首頁待辦 |
 | `changePassword` | `oldPw, newPw` | 回傳新的 `token` |
+
+用 Google 帳號登入（只在 Cloudflare 上有，Apps Script 沒有這個功能）：
+
+1. `GET /` 的 `google` 是用戶端 ID；空字串表示還沒開放，不要顯示按鍵。
+2. 前端每次登入都產生一個新的亂數 `nonce`（32–128 個英數、`_`、`-`），把它的 SHA-256（小寫十六進位）當成 `nonce` 送給 Google，並要求每次都先選帳號。
+3. 拿到 Google 的權杖（ID token）後，送 `{ fn: 'googleLogin', params: { credential: 權杖, nonce: 亂數原文 } }`。
+
+後端會驗證簽章、發給誰、有沒有過期、`nonce`、Email 是不是 Google 確認過的，再到「員工」找填這個 Email 的在職人員。剛好一位才放行；沒有、有兩位以上、沒有帳號或職位，都回同一個 `google_denied`，原因寫在操作紀錄。只收 Gmail 和機構的 Google Workspace 信箱：別家信箱註冊的 Google 帳號，Google 不保證信箱現在還是本人的。Email 被改掉、密碼被重設或改成不在職，登入就失效。
 
 `boot` 回傳：
 
@@ -110,7 +119,7 @@
 | 人員 | `listStaffPage`、`listAccounts` | `staff.view` |
 | | `saveAccount(row, rev, id, name, title, dept, campus, titles, roles[], email, on, pw)` | `staff.edit`；改 `titles` 另外要 `duties.manage` |
 | | `issueFirstCode(ref)`，`ref`＝列號（數字）或帳號（文字） | `staff.edit` |
-| | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw` 改別人已設定的密碼 | `staff.password` |
+| | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw`、`id` 或 `email` 改別人已經在用的帳號 | `staff.password` |
 | 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
 | | `saveDuty(title, rows[])`、`renameDuty(from, to)` | `duties.manage` |
 | 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
@@ -125,7 +134,7 @@
 人員頁的規則：
 
 - 系統管理員可以改任何人。其他有 `staff.edit` 的人只能改自己，和職位比自己低、權限也不超過自己的人，否則回 `forbidden`；新給的職位也要比自己低，否則回 `role_too_high`。
-- 改別人已經在用的帳號（`id`），和重設密碼一樣要 `staff.password`。有 `staff.password` 的人等於能登入比自己低的帳號，也就能看到那個人職務負責的表。
+- 改別人已經在用的帳號（`id`）或 `email`，和重設密碼一樣要 `staff.password`，因為填了誰的 Email，誰就能用 Google 登入這個帳號。「已經在用」是設過密碼或登入過；沒設密碼但登入過的人，`issueFirstCode` 也要 `staff.password`。有 `staff.password` 的人等於能登入比自己低的帳號，也就能看到那個人職務負責的表。
 - `roles` 送空陣列不是「沒有職位」，而是照員工表的「建議系統職位」欄。要停用帳號請用 `on: false`。
 - 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
 

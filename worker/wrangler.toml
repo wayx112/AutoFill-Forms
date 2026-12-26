@@ -12,6 +12,8 @@ workers_dev = true
 GAS_URL = "https://script.google.com/macros/s/AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ/exec"
 APP_URL = "https://wayx112.github.io/AutoFill-Forms/"
 ALLOW_ORIGINS = "https://wayx112.github.io"
+# 用 Google 帳號登入的用戶端 ID（Google Cloud › Google Auth Platform › 用戶端）。這個 ID 本來就會公開在網頁上，不是密鑰；空白＝關閉
+GOOGLE_CLIENT_ID = ""
 
 [[d1_databases]]
 binding = "DB"
