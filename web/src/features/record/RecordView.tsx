@@ -559,9 +559,15 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   const sendWord = back ? '重新送審' : openStatus ? '送審' : '更新並送審'
 
   const stepBtn = (
-    <button type="button" className="btn step" disabled={busy || !moves.size} onClick={() => step()}>
+    <button
+      type="button"
+      className="btn step"
+      aria-label="上一步"
+      title="上一步"
+      disabled={busy || !moves.size}
+      onClick={() => step()}
+    >
       <Ic n="undo" />
-      上一步
     </button>
   )
   const fillActs = coedit ? (
@@ -580,7 +586,13 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
   )
   const progress = (
     <>
-      {steps.length ? `必填 ${doneN}／${steps.length}` : '沒有必填'}
+      {steps.length ? (
+        <>
+          必填 <span className="whitespace-nowrap">{`${doneN}／${steps.length}`}</span>
+        </>
+      ) : (
+        '沒有必填'
+      )}
       {steps.length > 0 && <Meter done={doneN} total={steps.length} />}
     </>
   )

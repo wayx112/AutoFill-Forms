@@ -78,6 +78,10 @@ button.who { cursor: pointer; }
 .btn.sm { --h: 1.75rem; min-height: var(--h); padding: 0 .75rem; font-size: .9375rem; gap: 3px; }
 .btn.sm .u-svg { width: 1rem; height: 1rem; }
 .btn.sm::after { inset: min(0px, (var(--h) - 44px) / 2) -4px; }
+/* 只有圖示的「上一步」：圓的，四邊都多 2px 可以點 */
+.btn.step { width: 2.5rem; padding: 0; }
+.btn.step::after { inset: -2px; }
+.btn.step .u-svg { width: 1.25rem; height: 1.25rem; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn, .pill, .tick, .opt span, .who, .sum button, .panel li button, .tabbar button, .side nav button, .side .me { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .15s; }
 .btn:active:not(:disabled), .pill:active, .tick:active, .opt:active span, button.who:active, .sum button:active, .tabbar button:active { transform: scale(.96); }
@@ -306,7 +310,6 @@ div.item { background: none; padding: 0; }
 .act:has(> .acts) { flex-wrap: wrap; row-gap: 8px; }
 .act:has(> .acts) .grow { flex: 1 1 5rem; }
 .act > .acts { flex: 1 0 auto; flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; }
-@media (max-width: 439px) { .act .step .u-svg { display: none; } }
 .meter { display: block; height: 5px; margin-top: 5px; max-width: 9rem; border-radius: 9px; background: var(--soft); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
 .meter.full { max-width: none; height: 8px; }
@@ -593,8 +596,7 @@ div.item { background: none; padding: 0; }
   .panel li button:hover { background: var(--soft); }
   .panel li .note { white-space: nowrap; }
   .panel .meter { max-width: none; height: 6px; }
-  .panel .acts .btn { flex: 1; }
-  .panel .acts .step { flex-basis: 100%; }
+  .panel .acts .btn:not(.step) { flex: 1; }
   .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
   .split > .rows { position: sticky; top: 32px; max-height: calc(100dvh - 64px); overflow: auto; }
   .split .detail { padding: 24px; min-width: 0; }
