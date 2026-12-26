@@ -45,9 +45,9 @@
 
 用 Google 帳號登入（只在 Cloudflare 上有，Apps Script 沒有這個功能）：
 
-1. `GET /` 的 `google` 是用戶端 ID；空字串表示還沒開放，不要顯示按鍵。
+1. 用戶端 ID 寫在 `worker/wrangler.toml` 的 `GOOGLE_CLIENT_ID`，後端和前端打包都讀這一份。空白表示關閉，前端不顯示按鍵。
 2. 前端每次登入都產生一個新的亂數 `nonce`（32–128 個英數、`_`、`-`），把它的 SHA-256（小寫十六進位）當成 `nonce` 送給 Google，並要求每次都先選帳號。
-3. 拿到 Google 的權杖（ID token）後，送 `{ fn: 'googleLogin', params: { credential: 權杖, nonce: 亂數原文 } }`。
+3. 用整頁跳轉（`web/src/lib/google.ts`），不用彈出視窗：iPhone 和加到主畫面的網站常常打不開彈出視窗。拿到 Google 的權杖（ID token）後，送 `{ fn: 'googleLogin', params: { credential: 權杖, nonce: 亂數原文 } }`。
 
 後端會驗證簽章、發給誰、有沒有過期、`nonce`、Email 是不是 Google 確認過的，再到「員工」找填這個 Email 的在職人員。剛好一位才放行；沒有、有兩位以上、沒有帳號或職位，都回同一個 `google_denied`，原因寫在操作紀錄。只收 Gmail 和機構的 Google Workspace 信箱：別家信箱註冊的 Google 帳號，Google 不保證信箱現在還是本人的。Email 被改掉、密碼被重設或改成不在職，登入就失效。
 

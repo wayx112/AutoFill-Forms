@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { fetchLoginLook, formatError, LOGIN_LOOKS, rpcFirstLogin, rpcLogin, storage, toLook, type LoginLook } from '@/api/client'
+import { fetchLoginLook, formatError, LOGIN_LOOKS, rpcFirstLogin, rpcGoogleLogin, rpcLogin, storage, toLook, type LoginLook } from '@/api/client'
 import type { SessionInfo } from '@/api/types'
 import { PwInput } from '@/components/layout/Shell'
 import { Err } from '@/components/ui/kit'
+import { goGoogle, googleReturn, type Want } from '@/lib/google'
 import { GlassLotus } from './GlassLotus'
 
 interface LoginViewProps {
   orgName?: string
   /** 用到一半被強制登出，不是自己按登出 */
   kicked?: boolean
+  /** 登入後要回去的那一頁，跳去 Google 之前要先記住 */
+  want?: Want
   onSuccess: (sess: SessionInfo) => void
 }
 
@@ -37,7 +40,7 @@ function useTopColor(look: LoginLook) {
   }, [look])
 }
 
-export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
+export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginViewProps) {
   const look = useLook()
   const lily = look === LOGIN_LOOKS[0]
   useTopColor(look)
@@ -48,7 +51,32 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
   const [p1, setP1] = useState('')
   const [p2, setP2] = useState('')
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  /** 正在登入的是哪一顆按鍵 */
+  const [busy, setBusy] = useState<'' | 'pw' | 'google'>('')
+
+  async function run(kind: 'pw' | 'google', login: () => Promise<SessionInfo | void>) {
+    setErr('')
+    setBusy(kind)
+    try {
+      const sess = await login()
+      if (sess) onSuccess(sess)
+    } catch (e) {
+      setErr(formatError(e))
+      setBusy('')
+    }
+  }
+
+  // 剛從 Google 選好帳號回來：接著登入
+  useEffect(() => {
+    const back = googleReturn()
+    if (back?.credential) void run('google', () => rpcGoogleLogin(back.credential, back.nonce))
+    else if (back) setErr(formatError('google_failed'))
+    // 到了 Google 又按瀏覽器的返回：畫面是原樣拿回來的，按鍵要能再按
+    const onShow = (e: PageTransitionEvent) => e.persisted && setBusy('')
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function go() {
     const who = id.trim()
@@ -66,14 +94,7 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
               ? '兩次輸入的密碼不一樣。'
               : ''
     setErr(bad)
-    if (bad) return
-    setBusy(true)
-    try {
-      onSuccess(first ? await rpcFirstLogin(who, code.trim(), p1) : await rpcLogin(who, pw))
-    } catch (e) {
-      setErr(formatError(e))
-      setBusy(false)
-    }
+    if (!bad) await run('pw', () => (first ? rpcFirstLogin(who, code.trim(), p1) : rpcLogin(who, pw)))
   }
 
   return (
@@ -155,13 +176,19 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
               )}
             </div>
             {err && <Err>{err}</Err>}
-            <button type="submit" className="btn go big" disabled={busy}>
-              {busy ? '登入中…' : first ? '設定密碼並登入' : '登入'}
+            <button type="submit" className="btn go big" disabled={!!busy}>
+              {busy === 'pw' ? '登入中…' : first ? '設定密碼並登入' : '登入'}
             </button>
+            {!!window.GOOGLE_ID && !first && (
+              <button type="button" className="btn big goog" disabled={!!busy} onClick={() => void run('google', () => goGoogle(want))}>
+                <GoogleMark />
+                {busy === 'google' ? '登入中…' : '使用 Google 帳號登入'}
+              </button>
+            )}
             <button
               type="button"
               className="btn big alt"
-              disabled={busy}
+              disabled={!!busy}
               onClick={() => {
                 // 共用的電腦：換畫面時不留著打到一半的密碼和代碼
                 setErr('')
@@ -180,5 +207,17 @@ export function LoginView({ orgName, kicked, onSuccess }: LoginViewProps) {
         </div>
       </div>
     </main>
+  )
+}
+
+/** Google 規定要用原本的四個顏色，不能改 */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   )
 }

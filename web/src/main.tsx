@@ -7,9 +7,11 @@ import './styles/motion.css'
 import './styles/glass.css'
 import { PrefsProvider } from '@/stores/prefs'
 import { initPillDropdown } from '@/components/ui/pillDropdown'
+import { takeGoogleReturn } from '@/lib/google'
 import { watchTaps } from '@/lib/motion'
 import App from './App'
 
+takeGoogleReturn()
 initPillDropdown()
 watchTaps()
 

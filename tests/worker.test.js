@@ -832,7 +832,7 @@ test('Worker：登入畫面不用登入就讀得到，換的時候不經過 Goog
   await settle();
   assert.ok(!sent.some(q => q.fn === '_call'), '沒有叫 Google 執行');
   assert.ok(sent.some(q => q.fn === '_mirror' && q.ops.some(o => o.sheet === '設定' && o.grid.some(r => r[0] === '登入畫面' && r[1] === '簡潔'))), '有抄回試算表');
-  assert.deepStrictEqual(Object.keys(await open()).sort(), ['app', 'backend', 'google', 'login', 'ok'], '公開的只有這些');
+  assert.deepStrictEqual(Object.keys(await open()).sort(), ['app', 'backend', 'login', 'ok'], '公開的只有這些');
 });
 
 // ---------- 用 Google 帳號登入 ----------
@@ -926,7 +926,6 @@ test('Google 登入：假的、過期的、發給別的網站的、不是這次�
   assert.ok((await w.google(idToken(me, { iss: 'accounts.google.com', email_verified: 'true' }))).res);
   w.env.GOOGLE_CLIENT_ID = '';
   assert.strictEqual((await w.google(good)).err, 'google_off', '沒設用戶端 ID＝關閉');
-  assert.strictEqual((await w.open()).google, '');
   await w.settle();
 });
 

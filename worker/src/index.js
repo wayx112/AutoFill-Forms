@@ -252,9 +252,9 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       // 公開端點：只回傳必要資訊，不揭露人數、同步錯誤或金鑰設定狀態
       const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM rows WHERE sheet = '員工'").first().catch(() => null);
-      // 登入畫面用哪一種、Google 登入的用戶端 ID（空白＝不顯示那顆按鍵）：還沒登入就要知道
+      // 登入畫面用哪一種：還沒登入就要知道
       const look = await env.DB.prepare("SELECT json_extract(v, '$[1]') AS v FROM rows WHERE sheet = '設定' AND r > 1 AND json_extract(v, '$[0]') = '登入畫面'").first().catch(() => null);
-      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', login: (look && look.v) || '', google: env.GOOGLE_CLIENT_ID || '' }, h);
+      return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', login: (look && look.v) || '' }, h);
     }
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
     if (url.pathname === '/sync') return handleSync(req, env, h);
