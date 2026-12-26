@@ -23,12 +23,12 @@ import { dayText, names, periodText, splitTarget, stampText, weekdayText } from 
 
 /* ==================== 職務負責人 ==================== */
 type DutyCol = 'title' | 'who' | 'resp' | 'sup'
-/** 可以排序的欄位：標題、手機選單上的說明、第一次按是不是從大到小 */
-const DUTY_COLS: Record<DutyCol, [head: string, phone: string, down: boolean]> = {
-  title: ['職務', '照職務名稱筆畫', false],
-  who: ['由誰負責', '還沒有人的在前', false],
-  resp: ['負責的表', '負責的表多的在前', true],
-  sup: ['督促的表', '督促的表多的在前', true],
+/** 可以排序的欄位：標題、第一次按是不是從大到小 */
+const DUTY_COLS: Record<DutyCol, [head: string, down: boolean]> = {
+  title: ['職務', false],
+  who: ['由誰負責', false],
+  resp: ['負責的表', true],
+  sup: ['督促的表', true],
 }
 const DUTY_SORT = 'rf_dutysort'
 
@@ -96,18 +96,6 @@ export function AdminDutiesTab() {
       </p>
       <div className="bar">
         <Find value={q} label="搜尋職務或姓名" onChange={setQ} />
-        <select
-          className="in m-only"
-          aria-label="排序方法"
-          value={sort.col}
-          onChange={(e) => sortBy(e.target.value as DutyCol, DUTY_COLS[e.target.value as DutyCol][2])}
-        >
-          {Object.entries(DUTY_COLS).map(([k, [, t]]) => (
-            <option key={k} value={k}>
-              {t}
-            </option>
-          ))}
-        </select>
         <button type="button" className="btn go big" onClick={() => setEditing('new')}>
           <Ic n="plus" />
           新增職務
@@ -148,7 +136,7 @@ export function AdminDutiesTab() {
                 <tr>
                   {(Object.keys(DUTY_COLS) as DutyCol[]).map((k) => {
                     const on = sort.col === k
-                    const [head, , down] = DUTY_COLS[k]
+                    const [head, down] = DUTY_COLS[k]
                     return (
                       <th key={k} aria-sort={!on ? 'none' : sort.down ? 'descending' : 'ascending'}>
                         <button
