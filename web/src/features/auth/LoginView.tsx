@@ -202,8 +202,10 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
               {first ? '回到登入' : '第一次登入'}
             </button>
           </form>
-          <p className="note">{first ? '代碼忘記或過期，請找系統管理員。' : '忘記密碼請找系統管理員。'}</p>
-          {!first && <p className="note w-only">共用的電腦用完請登出。</p>}
+          <p className="note">
+            <span>{first ? '代碼忘記或過期，請找系統管理員。' : '忘記密碼請找系統管理員。'}</span>
+            {!first && <span className="w-only">共用的電腦用完請登出。</span>}
+          </p>
         </div>
       </div>
     </main>

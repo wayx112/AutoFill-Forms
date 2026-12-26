@@ -454,8 +454,9 @@ div.item { background: none; padding: 0; }
 .login .btn.alt::after { inset: -2px -12px; }
 .login .btn.alt:focus-visible { outline: none; text-decoration: underline 2px; }
 @media (hover: hover) { .login .btn.alt:hover:not(:disabled) { background: none; text-decoration: underline 2px; } }
-.login .note { margin: 10px 0 0; text-wrap: balance; }
-.login .note.w-only { flex: 0 0 100%; margin-top: 0; }
+/* 說明都收在「第一次登入」下面同一行，靠左對齊欄位；放不下時整句換行 */
+.login .note { flex: 0 0 100%; margin: 0; }
+.login .note span { display: inline-block; }
 .login .say { margin: 0; padding: 12px 16px; border-radius: var(--r); background: var(--soft); font-size: 1rem; line-height: 1.55; }
 .login .say span { display: block; }
 /* 稍微偏上，看起來才在正中間 */
