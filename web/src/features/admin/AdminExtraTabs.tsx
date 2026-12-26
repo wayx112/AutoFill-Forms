@@ -10,7 +10,7 @@ import {
   Save,
   Search,
 } from 'lucide-react'
-import { apiCall, errorCode, formatError } from '@/api/client'
+import { apiCall, errorCode, formatError, LOGIN_LOOKS, storage, toLook } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
 import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
@@ -315,6 +315,7 @@ const LEVEL_ROWS = [
   ['Lv.5', '系統管理員', '全系統權限（人員、表單設定、系統設定、修改紀錄）'],
 ] as const
 
+const LOOK_KEY = '登入畫面'
 const SETTING_KEYS = [
   '機構名稱',
   '院區清單',
@@ -396,6 +397,25 @@ export function AdminSettingsTab({
     }
   }
 
+  /** 存在網站自己的資料庫，不經過 Google，所以和上面的選項分開存 */
+  async function pickLook(look: string) {
+    const was = s!.values[LOOK_KEY]
+    const show = (v: string) =>
+      qc.setQueryData<SettingsPageData>(['getSettings'], (p) => p && { ...p, values: { ...p.values, [LOOK_KEY]: v } })
+    show(look)
+    try {
+      const job = line.current.then(() => apiCall('saveLoginLook', look))
+      line.current = job.catch(() => {})
+      await job
+      storage.set('rf_look', look)
+      onOptsChanged()
+      toast.success('已儲存')
+    } catch (e) {
+      show(was)
+      toast.error(formatError(e))
+    }
+  }
+
   async function saveAllValues(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
@@ -463,6 +483,23 @@ export function AdminSettingsTab({
           </div>
         </section>
       ))}
+
+      <section className="rounded-[1.375rem] bg-[var(--card)] p-5">
+        <h3 className="m-0 mb-1 text-[1.1875rem] font-bold">畫面</h3>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <div>
+            <div className="text-[1rem] font-semibold text-[var(--ink)]">登入畫面</div>
+            <div className="text-[0.875rem] text-[var(--mute)]">所有人的手機和電腦都會換</div>
+          </div>
+          <Seg
+            small
+            label="登入畫面"
+            value={toLook(curVals[LOOK_KEY])}
+            options={LOGIN_LOOKS.map((x) => [x, x])}
+            onChange={(v) => void pickLook(v)}
+          />
+        </div>
+      </section>
 
       {/* 職位審核層級表 */}
       <section className="rounded-[1.375rem] bg-[var(--card)] p-5">

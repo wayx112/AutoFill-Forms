@@ -339,7 +339,7 @@ function trackRec(act: string, id: string, was: Rec | null) {
     }
   }, id)
 }
-const settings: Record<string, string> = { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否' }
+const settings: Record<string, string> = { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否', 登入畫面: '滿版蓮花' }
 function trackSetting(k: string, was: string) {
   const now = settings[k]
   track('設定', '', `${k}：「${was}」→「${now}」`, () => ({
@@ -579,7 +579,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
   boot: () => ({
     who: { id: me.id, name: me.name, role: me.role, level: me.level, titles: [me.title] },
     org: '雙福寶佛門老人長期照顧機構',
-    opts: { tickAll: true },
+    opts: { tickAll: true, login: settings.登入畫面 },
     can: { review: me.level >= 2, overview: me.level >= 3, admin: Object.values(ADMIN_PERMS).some((k) => perms.grant[me.role]?.includes(k)) },
     today: TODAY,
     aliases: {},
@@ -611,6 +611,12 @@ const API: Record<string, (...a: never[]) => unknown> = {
       .map((c) => ({ id: c.id, at: c.at, by: c.by, act: c.act, what: c.what, done: doneIds().has(c.id), can: me.level >= 5 || !c.what.includes('→') })),
   uploadFile: ({ name }: { name: string }) => ({ id: `f${++seq}`, name, url: '#demo-file' }),
   exportRecord: () => fail('rule_bad:示範版不會真的輸出檔案。'),
+  saveLoginLook: (look: string) => {
+    const was = settings.登入畫面
+    settings.登入畫面 = look
+    if (was !== look) trackSetting('登入畫面', was)
+    return { look }
+  },
   getPerms: () => perms,
   savePerms: ({ rev, grant }: { rev: string; grant: Grant }) => {
     if (rev !== perms.rev) fail('conflict')

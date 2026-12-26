@@ -325,6 +325,24 @@ function saveSettings(o) {
   return getSettings();
 }
 
+// 登入畫面的樣子，第一個是預設。不放進 SETTING_EDITABLE：saveSettings 在 Google 端執行，這個在 Worker 直接存，
+// 換一下就好，不用帶 rev。登入前就要知道，所以 Worker 的 GET / 也會給（worker/src/index.js）。
+var LOGIN_LOOK = '登入畫面';
+var LOGIN_LOOKS = ['滿版蓮花', '簡潔'];
+function loginLook_() { var v = setting_(LOGIN_LOOK); return LOGIN_LOOKS.indexOf(v) < 0 ? LOGIN_LOOKS[0] : v; }
+function saveLoginLook(look) {
+  guard_('saveLoginLook');
+  if (LOGIN_LOOKS.indexOf(look) < 0) throw new Error('bad_setting');
+  withLock_(function () {
+    MEMO_.settings = null;
+    var was = loginLook_();
+    if (was === look) return;
+    saveSetting_(LOGIN_LOOK, look);
+    log_('設定', '', diffLine_(LOGIN_LOOK, was, look), cellsUndo_('settings.manage', [{ s: SETTINGS_SHEET, k: LOGIN_LOOK, name: '', c: { '值': [was, cellSum_(look)] } }]));
+  });
+  return { look: loginLook_() };
+}
+
 /**
  * 第一次設定：在 Apps Script 編輯器選這個函式按「執行」，完成授權。
  * 會建立／補齊各工作表與欄位（員工表的帳號、密碼等欄），並安裝每日排程。

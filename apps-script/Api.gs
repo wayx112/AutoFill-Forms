@@ -76,6 +76,7 @@ function apiTable_() { return {
   undoChange: { run: undoChange, perm: null },
   getSettings: { run: getSettings, p: [], read: 1, perm: 'settings.manage' },
   saveSettings: { run: saveSettings, perm: 'settings.manage' },
+  saveLoginLook: { run: saveLoginLook, p: ['look'], perm: 'settings.manage' },
   syncCalendar: { run: syncCalendar, p: [], perm: 'settings.manage' },
   installTriggers: { run: installTriggers, p: [], perm: 'settings.manage' },
   // 管理 › 職位權限（只有系統管理員）。connectWorker 會把整份資料和登入密鑰送到指定網址，所以歸在這裡

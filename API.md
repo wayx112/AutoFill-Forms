@@ -118,6 +118,7 @@
 | 操作紀錄 | `getLog(n)` | `logs.view` |
 | | `undoInfo(id)`、`undoChange(id, rev)`，見「還原」 | 和原本做那件事一樣 |
 | 系統設定 | `getSettings`、`saveSettings(rev, …)`、`syncCalendar`、`installTriggers` | `settings.manage` |
+| | `saveLoginLook(look)`，`look`＝`滿版蓮花` 或 `簡潔`，回傳 `{ look }`。目前的值在 `boot` 的 `opts.login`；還沒登入時用 `GET /` 的 `login`（空白＝還沒選過，用滿版蓮花） | `settings.manage` |
 | 職位權限 | `getPerms`、`savePerms(rev, grant)` | `perms.manage`（只有系統管理員） |
 | 資料庫連線 | `connectWorker({ url, key })` | `perms.manage` |
 

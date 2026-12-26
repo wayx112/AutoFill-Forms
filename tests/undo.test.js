@@ -450,3 +450,18 @@ test('Worker：Google 端還是舊版程式時，系統設定和範本一樣可�
     assert.strictEqual((await last('設定'))[6], 'given');
   } finally { globalThis.fetch = stub; w.stop(); }
 });
+
+test('登入畫面：換一種會記下來、可以還原；沒有權限或亂填會擋', () => {
+  const { api, last, undo } = setup(), now = () => api('chen', 'boot').opts.login;
+  assert.strictEqual(now(), '滿版蓮花', '沒選過時用第一種');
+  assert.deepStrictEqual({ ...api('admin', 'saveLoginLook', '簡潔') }, { look: '簡潔' });
+  assert.strictEqual(now(), '簡潔');
+  const log = last('設定');
+  assert.strictEqual(log[5], '登入畫面：「滿版蓮花」→「簡潔」');
+  api('admin', 'saveLoginLook', '簡潔');
+  assert.strictEqual(last('設定')[6], log[6], '沒有改到就不多記一筆');
+  undo(log[6]);
+  assert.strictEqual(now(), '滿版蓮花');
+  err(() => api('chen', 'saveLoginLook', '簡潔'), /forbidden/);
+  err(() => api('admin', 'saveLoginLook', '<b>'), /bad_setting/);
+});
