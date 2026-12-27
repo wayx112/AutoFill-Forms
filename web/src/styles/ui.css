@@ -134,7 +134,7 @@ button.who { cursor: pointer; }
 .grp > .t2 { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 8px; }
 .grp > .t2 span { font-size: 1rem; font-weight: 500; color: var(--mute); font-variant-numeric: tabular-nums; }
 .rows { margin: 0; padding: 0; list-style: none; }
-.lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 13px 14px 13px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lrow { text-decoration: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 13px 14px 13px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rows > li + li { border-top: 1px solid var(--line); }
 .rows > li:first-child .lrow { border-radius: var(--r) var(--r) 0 0; }
 .rows > li:last-child .lrow { border-radius: 0 0 var(--r) var(--r); }
@@ -634,6 +634,9 @@ div.item { background: none; padding: 0; }
   .dt tbody tr:hover { background: var(--hover); }
   .dt tbody tr.still { cursor: default; background: none; }
   .dt tr.still b { font-weight: 600; }
+  .dt tr:has(td > a) { position: relative; }
+  .dt td > a { color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+  .dt td > a::after { content: ""; position: absolute; inset: 0; }
   .dt td > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
   /* 可以排序的標題：每一欄都有小三角形，正在用的那一欄變深，再按一次就反過來 */
   .dt th > .sort { display: flex; align-items: center; gap: 7px; margin: -12px -16px; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }

@@ -16,6 +16,7 @@ var PERMS_ = [
   { key: 'forms.fill', group: '表單與紀錄', label: '填寫自己負責的表單', lv: 1 },
   { key: 'records.export', group: '表單與紀錄', label: '輸出 PDF／Word', lv: 1 },
   { key: 'forms.viewAll', group: '表單與紀錄', label: '查看全部表單與紀錄', lv: 3 },
+  { key: 'records.old', group: '表單與紀錄', label: '查看以前的紀錄', lv: 3 },
   { key: 'forms.fillAll', group: '表單與紀錄', label: '填寫全部表單（代填）', lv: 3, needs: 'forms.viewAll' },
   { key: 'records.editAny', group: '表單與紀錄', label: '修改待複核、已核可的紀錄', lv: 5, needs: 'forms.viewAll' },
   { key: 'records.deleteAny', group: '表單與紀錄', label: '刪除別人未核可的紀錄', lv: 5, needs: 'forms.viewAll' },

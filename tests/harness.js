@@ -75,20 +75,23 @@ function load(seed) {
       getUuid: () => crypto.randomUUID(),
       formatDate: fmtDate,
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
-      computeDigest: (alg, s) => signed(crypto.createHash('sha256').update(String(s), 'utf8').digest()),
+      computeDigest: (alg, s) => signed(crypto.createHash('sha256').update(typeof s === 'string' ? s : bytesOf(s)).digest()),
       computeHmacSha256Signature: (s, k) => signed(crypto.createHmac('sha256', k).update(s).digest()),
       base64Encode: b => bytesOf(b).toString('base64'),
       base64EncodeWebSafe: b => bytesOf(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64Decode: s => signed(Buffer.from(s, 'base64')),
-      newBlob: (b, t, n) => ({ b, t, n, getBytes: () => Array.from(Buffer.from(String(b), 'utf8')) })
+      newBlob: (b, t, n) => ({ b, t, n, getBytes: () => (Array.isArray(b) ? b : Array.from(Buffer.from(String(b), 'utf8'))) })
     },
     MimeType: { GOOGLE_DOCS: 'application/vnd.google-apps.document', GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet' },
     DriveApp: (() => {
-      const files = {}; let n = 0;
-      const folder = id => ({ getId: () => id, createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t }; calls.push(['drive.create', blob.n]); return { getId: () => fid, getName: () => blob.n }; },
-        getFoldersByName: () => ({ hasNext: () => false }), createFolder: nm => folder('D_' + nm) });
+      const files = {}, dirs = {}; let n = 0;
+      const iter = l => ({ hasNext: () => l.length > 0, next: () => l.shift() });
+      const up = id => iter(dirs[id] ? [folder(dirs[id])] : []);
+      const folder = id => ({ getId: () => id, getParents: () => up(id),
+        createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t, blob }; dirs[fid] = id; calls.push(['drive.create', blob.n]); return { getId: () => fid, getName: () => blob.n }; },
+        getFoldersByName: nm => iter(dirs[id + '/' + nm] ? [folder(id + '/' + nm)] : []), createFolder: nm => { dirs[id + '/' + nm] = id; return folder(id + '/' + nm); } });
       return { _files: files, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
-        getFileById: id => { if (!files[id]) throw new Error('nf'); return { getName: () => files[id].name, getMimeType: () => files[id].mime, getParents: () => ({ hasNext: () => false }) }; } };
+        getFileById: id => { if (id === 'SS_ID') return { getParents: () => iter([]) }; if (!files[id]) throw new Error('nf'); return { getName: () => files[id].name, getMimeType: () => files[id].mime, getBlob: () => files[id].blob, getParents: () => up(id) }; } };
     })(),
     UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },

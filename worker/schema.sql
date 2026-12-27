@@ -11,3 +11,16 @@ CREATE TABLE IF NOT EXISTS rows (
 CREATE INDEX IF NOT EXISTS rows_k2 ON rows (sheet, k2);
 -- 指令碼屬性（登入簽章用的密鑰等）與暫存（登入失敗次數）
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, exp INTEGER);
+-- 以前的紀錄：網站啟用前就填好的檔案。內容在 Google 雲端硬碟，這裡只有清單；id＝內容的 SHA-256，file＝雲端硬碟的檔案代號
+CREATE TABLE IF NOT EXISTS old_files (
+  id TEXT PRIMARY KEY,
+  no TEXT NOT NULL,
+  name TEXT NOT NULL,
+  dir TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  file TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS old_files_no ON old_files (no);

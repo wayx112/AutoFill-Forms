@@ -298,7 +298,7 @@ test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄�
   for (const id of ['wang', 'chen']) tok[id] = (await post({ fn: 'login', params: { id, pw: 'pass1234' } })).res.token;
   const go = async (who, fn, params) => { const x = await post({ fn, tok: tok[who], params }); assert.ok(!x.err, fn + '：' + x.err); return x.res; };
   const boot = await go('wang', 'boot', {});
-  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true, undo: true });
+  assert.deepStrictEqual(boot.features, { flow: true, perms: true, myRecords: true, undo: true, old: false });
   const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
   assert.ok(schema);
   let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
@@ -1050,4 +1050,73 @@ test('第一次用 Google 登入：很多人輪流接上不會用掉別人的次
   const email = (await w.who('wang')).email, won = race.findIndex(r => r.res);
   assert.strictEqual(email, 'r' + 'abcd'[won] + '@gmail.com');
   await w.settle();
+});
+
+test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連結，連結改過或過期都打不開', { skip: !DatabaseSync }, async t => {
+  const crypto = require('node:crypto'), { pathToFileURL } = require('node:url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../worker/src/index.js')))).default;
+  const { post, env, settle } = await startWorker('pass1234');
+  const { gas, sent } = linkGas(t, env);
+  gas.run('0');
+  const tok = {};
+  for (const id of ['admin', 'chen', 'wang']) tok[id] = (await post('login', [id, 'pass1234'])).res.token;
+  await settle();
+  const call = (who, fn, params) => post({ fn, tok: tok[who], params });
+  const feat = async who => (await call(who, 'boot', {})).res.features.old;
+  assert.strictEqual(await feat('admin'), false, '還沒有檔案就不顯示');
+
+  const bytes = Buffer.from([0, 255, 128, 37, 80, 68, 70]), id = crypto.createHash('sha256').update(bytes).digest('hex');
+  const meta = { id, no: '211', name: "王's 紀錄(1).pdf", dir: '甲/乙', year: 2025, date: '2025-03-04', size: bytes.length, type: 'application/pdf' };
+  const add = async (m, body, key) => {
+    const r = await worker.fetch(new Request('https://api.example/old', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'X-Meta': encodeURIComponent(JSON.stringify(m)) }, body }), env, {});
+    return [r.status, await r.json()];
+  };
+  const b64 = bytes.toString('base64');
+  assert.deepStrictEqual(await add(meta, b64, 'the-key'), [403, { err: 'bad_key' }], '還沒有發鑰匙');
+  const key = exp => env.DB.prepare("INSERT OR REPLACE INTO kv (k, v, exp) VALUES ('oldkey', ?, ?)").bind(crypto.createHash('sha256').update('the-key').digest('hex'), exp).run();
+  await key(Date.now() - 1);
+  assert.strictEqual((await add(meta, b64, 'the-key'))[0], 403, '鑰匙過期');
+  await key(Date.now() + 60000);
+  assert.strictEqual((await add(meta, b64, 'other'))[0], 403);
+  assert.strictEqual((await add(meta, b64, ''))[0], 403);
+  for (const bad of [{ id: 'x' }, { no: 'a' }, { name: '' }, { size: 3 }, { type: 'text/html\r\nX: 1' }, { date: '' }]) assert.strictEqual((await add({ ...meta, ...bad }, b64, 'the-key'))[0], 400, JSON.stringify(bad));
+  assert.strictEqual((await add({ ...meta, size: 26 * 1024 * 1024 }, b64, 'the-key'))[1].err, 'too_big');
+  assert.strictEqual((await add({ ...meta, id: 'a'.repeat(64) }, b64, 'the-key'))[0], 502, '內容和雜湊對不起來就不存');
+  assert.deepStrictEqual(await add(meta, b64, 'the-key'), [200, { ok: true }]);
+  assert.deepStrictEqual(await add(meta, b64, 'the-key'), [200, { ok: true, had: true }], '再送一次不會重複');
+  assert.strictEqual(sent.filter(x => x.fn === '_oldPut').length, 2);
+  assert.strictEqual(Object.values(gas.ctx.DriveApp._files).length, 1);
+
+  assert.deepStrictEqual([await feat('admin'), await feat('chen'), await feat('wang')], [true, true, false]);
+  assert.strictEqual((await call('wang', 'oldForms', {})).err, 'forbidden');
+  assert.strictEqual((await call('wang', 'oldFiles', { no: '211' })).err, 'forbidden');
+  assert.strictEqual((await post({ fn: 'oldFiles', params: { no: '211' } })).err, 'need_login');
+  const forms = (await call('chen', 'oldForms', {})).res;
+  assert.deepStrictEqual(forms.map(f => [f.no, f.n, f.from, f.to]), [['211', 1, 2025, 2025]], '只列有檔案的表單');
+  const page = (await call('chen', 'oldFiles', { no: forms[0].alias })).res;
+  assert.strictEqual(page.files.length, 1);
+  assert.ok(!('id' in page.files[0]) && !('file' in page.files[0]));
+  const get = (url, more) => worker.fetch(new Request(url), Object.assign({}, env, more), {});
+  const r = await get(page.files[0].url);
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(Buffer.from(await r.arrayBuffer()), bytes);
+  assert.strictEqual(r.headers.get('Cache-Control'), 'private, no-store');
+  assert.match(r.headers.get('Content-Disposition'), /^inline; filename\*=UTF-8''%E7%8E%8B%27s%20/);
+  assert.strictEqual((await get(page.files[0].url.replace(/sig=./, 'sig=_'))).status, 403);
+  assert.strictEqual((await get(page.files[0].url.replace(/exp=\d+/, 'exp=9999999999999'))).status, 403);
+  assert.strictEqual((await get('https://api.example/old')).status, 403);
+  assert.strictEqual((await get(page.files[0].url, { SYNC_KEY: '' })).status, 403);
+  // 別的資料夾的檔案，就算清單裡的代號被換掉也拿不到
+  const other = gas.ctx.DriveApp.getRootFolder().createFile({ b: [1], t: 'image/png', n: 'x.png' }).getId();
+  await env.DB.prepare('UPDATE old_files SET file = ?').bind(other).run();
+  assert.strictEqual((await get(page.files[0].url)).status, 502);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 11 * 60000);
+  assert.strictEqual((await get(page.files[0].url)).status, 403, '十分鐘後失效');
+  // 會執行的格式一律下載
+  await env.DB.prepare("UPDATE old_files SET type = 'text/html'").run();
+  const again = (await call('chen', 'oldFiles', { no: '211' })).res.files[0].url;
+  await env.DB.prepare('UPDATE old_files SET file = ?').bind('F1').run();
+  assert.match((await get(again)).headers.get('Content-Disposition'), /^attachment/);
+  await settle();
 });

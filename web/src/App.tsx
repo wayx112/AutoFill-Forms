@@ -9,6 +9,7 @@ import { LoginView } from '@/features/auth/LoginView'
 import { TodoView } from '@/features/todo/TodoView'
 import { FormsView } from '@/features/forms/FormsView'
 import { FormDetailView } from '@/features/forms/FormDetailView'
+import { OldFilesView } from '@/features/forms/OldFiles'
 import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/RecordView'
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
@@ -23,6 +24,7 @@ const NAV_OF: Record<string, NavName> = {
   fill: 'forms',
   rec: 'forms',
   new: 'forms',
+  old: 'forms',
   review: 'review',
   overview: 'overview',
   admin: 'admin',
@@ -102,7 +104,7 @@ export default function App() {
   const lost =
     !HEADS.includes(head) ||
     (isInner(route) && !item) ||
-    (!!boot && ((head === 'review' && !boot.can.review) || (head === 'overview' && !boot.can.overview) || (head === 'admin' && !boot.can.admin)))
+    (!!boot && ((head === 'review' && !boot.can.review) || (head === 'overview' && !boot.can.overview) || (head === 'admin' && !boot.can.admin) || (head === 'old' && !boot.features?.old)))
   useLayoutEffect(() => {
     if (!session ? route !== LOGIN : lost) replace(session ? 'todo' : LOGIN)
   }, [session, route, lost, replace])
@@ -140,6 +142,7 @@ export default function App() {
     if (head === 'form' && parts[1]) {
       return <FormDetailView boot={b} formNo={parts[1]} onNavigate={navigate} onBack={goBack} />
     }
+    if (head === 'old' && parts[1]) return <OldFilesView formNo={parts[1]} onBack={goBack} />
     if (head === 'fill' || head === 'new' || head === 'rec') {
       const target: RecordQueryTarget =
         head === 'rec'

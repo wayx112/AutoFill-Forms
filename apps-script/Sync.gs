@@ -57,6 +57,8 @@ function syncPost_(q) {
     (q.mails || []).forEach(function (m) { try { MailApp.sendEmail(m); } catch (e) {} });
     return { ok: true };
   }
+  if (q.fn === '_oldPut') return oldPut_(q);
+  if (q.fn === '_oldGet') return oldGet_(q.id);
   if (q.fn === '_call') {
     if (!own_(GAS_ONLY, q.name)) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));

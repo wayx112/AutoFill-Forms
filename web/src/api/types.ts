@@ -54,6 +54,25 @@ export interface Features {
   myRecords?: boolean
   /** 修改可以還原（undoInfo、undoChange、recordChanges） */
   undo?: boolean
+  /** 有以前的紀錄可以看（oldForms、oldFiles），而且這個人有權限 */
+  old?: boolean
+}
+
+/** 有舊檔案的表單：幾個、從哪一年到哪一年 */
+export interface OldForm {
+  no: string
+  alias: string
+  name: string
+  item: string
+  n: number
+  from: number
+  to: number
+}
+export interface OldFormFiles {
+  no: string
+  name: string
+  /** url 十分鐘後失效 */
+  files: { name: string; dir: string; year: number; date: string; size: number; url: string }[]
 }
 
 /** 退回時標的位置：欄位、檢查表的一項，或表格的一列（固定列用列號，可加列的用那一列的 _id） */
