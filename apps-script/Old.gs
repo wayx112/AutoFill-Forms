@@ -33,7 +33,7 @@ function oldRoot_() {
   return f;
 }
 /** 一張表單的資料夾，沒有就建。名稱＝「項次_表單名稱」。項次和名稱都一樣的表單共用一個。 */
-function oldFolderName_(f) { return (f.item ? f.item + '_' : '') + f.name; }
+function oldFolderName_(f) { return ((f.item ? f.item + '_' : '') + f.name).normalize('NFC'); }      // 相容字換成標準字，才對得上電腦上建的資料夾
 function oldFolder_(f) { return folderByName_(oldRoot_(), oldFolderName_(f)); }
 /** 存一個檔案。id＝內容的 SHA-256：收到的內容對不起來就不存。 */
 function oldPut_(o) {
@@ -59,7 +59,7 @@ function oldGet_(id) {
 function oldScan_(known) {
   var folders = {}, owner = {}, byName = {}, files = [], moved = [], gone = [];
   driveList_("'" + oldRoot_().getId() + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name')
-    .forEach(function (d) { byName[d.name] = d.id; });
+    .forEach(function (d) { byName[d.name.normalize('NFC')] = d.id; });
   forms_().forEach(function (f) {
     var name = oldFolderName_(f);
     if (!byName[name]) byName[name] = withLock_(function () { return oldFolder_(f).getId(); });
@@ -67,8 +67,9 @@ function oldScan_(known) {
     if (!owner[byName[name]]) owner[byName[name]] = f.no;
   });
   var ids = Object.keys(owner);
-  for (var i = 0; i < ids.length; i += 40) {
-    driveList_('(' + ids.slice(i, i + 40).map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', 'id,name,mimeType,size,modifiedTime,parents,trashed,sha256Checksum')
+  // 網址最長 2 KB（UrlFetchApp 的上限），一次問 15 個資料夾，留空間給換頁的代號
+  for (var i = 0; i < ids.length; i += 15) {
+    driveList_('(' + ids.slice(i, i + 15).map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', 'id,name,mimeType,size,modifiedTime,parents,trashed,sha256Checksum')
       .forEach(function (x) {
         var dir = x.parents.filter(function (p) { return owner[p]; })[0], no = known[x.id];
         if (x.trashed) { if (no) gone.push(x.id); return; }
@@ -94,8 +95,9 @@ function driveList_(q, fields) {
     var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + encodeURIComponent(q) +
       '&fields=' + encodeURIComponent('nextPageToken,files(' + fields + ')') + (page ? '&pageToken=' + encodeURIComponent(page) : ''),
       { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) throw new Error('drive_list_' + res.getResponseCode());
-    var j = JSON.parse(res.getContentText());
+    var j = {};
+    try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    if (res.getResponseCode() !== 200) throw new Error('drive_list_' + res.getResponseCode() + ' ' + String((j.error && j.error.message) || '').slice(0, 100));
     out = out.concat(j.files || []);
     page = j.nextPageToken || '';
   } while (page);

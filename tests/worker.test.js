@@ -1210,6 +1210,36 @@ test('以前的紀錄：每張表單都有資料夾；直接放進去、搬動�
   await settle();
 });
 
+test('以前的紀錄：264 張表單的資料夾一次掃得完；掃不成會記下原因', { skip: !DatabaseSync }, async t => {
+  const { pathToFileURL } = require('node:url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../worker/src/index.js')))).default;
+  const { post, env, settle } = await startWorker('pass1234');
+  const { gas } = linkGas(t, env);
+  const all = [FORMS[0].slice()].concat(Array.from({ length: 264 }, (_, i) => { const r = FORMS[1].slice(); r[0] = String(i + 1); r[4] = i ? '表單' + (i + 1) : '宣導資\uF9BE'; return r; }));
+  gas.ctx.ss_().insertSheet('表單清單').d = all;
+  await post('login', ['admin', 'pass1234']);
+  await settle();
+  const scan = async () => { const l = []; await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 26, 3, 0) }, env, { waitUntil: p => l.push(p) }); await Promise.all(l); };
+  const rows = async sql => (await env.DB.prepare(sql).all()).results, why = async () => (await rows("SELECT v FROM kv WHERE k = 'oldScan'")).map(x => x.v.slice(25)).join();
+  await scan();
+  assert.strictEqual(await why(), 'ok');
+  const dir = Object.fromEntries((await rows('SELECT no, folder FROM old_folders')).map(x => [x.no, x.folder]));
+  assert.strictEqual(Object.keys(dir).length, 264);
+  assert.ok(dir['1'].endsWith('宣導資\u6599'), '相容字換成標準字');
+  gas.ctx.DriveApp.getFolderById(dir['264']).createFile(gas.ctx.Utilities.newBlob([1], 'application/pdf', '最後一張.pdf'));
+  await scan();
+  assert.deepStrictEqual(await rows('SELECT no, name FROM old_files').then(l => l.map(x => x.no + x.name)), ['264最後一張.pdf']);
+
+  const fetch = gas.ctx.UrlFetchApp.fetch;
+  gas.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403, getContentText: () => JSON.stringify({ error: { message: 'Drive API has not been used' } }) });
+  await scan();
+  assert.strictEqual(await why(), 'drive_list_403 Drive API has not been used');
+  gas.ctx.UrlFetchApp.fetch = fetch;
+  await scan();
+  assert.strictEqual(await why(), 'ok');
+  await settle();
+});
+
 // ---------- 核可後自動存檔（worker/src/filed.js、apps-script/Filed.gs） ----------
 async function startFiled(t) {
   const { pathToFileURL } = require('node:url');

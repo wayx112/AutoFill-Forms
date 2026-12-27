@@ -102,7 +102,7 @@
 
 - `url` 是 `GET /old` 的簽章連結，10 分鐘後失效；內容由 Apps Script 讀出來再轉送，不會公開雲端硬碟的連結。PDF 和圖片直接顯示，其他格式下載。
 - 放檔案進來：`POST /old`，內容是 base64，`X-Meta` 是 `encodeURIComponent(JSON)` 的 `{ id, no, name, dir, year, date, size, type }`（`id`＝內容的 SHA-256，最大 25 MB）。用臨時鑰匙（`Authorization: Bearer`；`kv` 的 `oldkey` 存它的 SHA-256 和到期時間），平常沒有鑰匙，就不能放。同一個檔案再送一次不會重複。
-- 資料夾和表單的對應：`以前的紀錄/<項次>_<表單名稱>`（沒有項次就只有名稱；項次和名稱都一樣的表單共用一個），代號存在 D1 的 `old_folders (no, folder)`。Worker 每 10 分鐘呼叫 Apps Script 的 `_oldScan`：還沒有資料夾的表單先建好，直接放進資料夾的檔案列進清單，搬到別張表單的、丟到垃圾桶的跟著改。只看資料夾的第一層；Google 文件、超過 25 MB 的、內容和清單裡一樣的不列。
+- 資料夾和表單的對應：`以前的紀錄/<項次>_<表單名稱>`（沒有項次就只有名稱；項次和名稱都一樣的表單共用一個），代號存在 D1 的 `old_folders (no, folder)`。Worker 每 10 分鐘呼叫 Apps Script 的 `_oldScan`：還沒有資料夾的表單先建好，直接放進資料夾的檔案列進清單，搬到別張表單的、丟到垃圾桶的跟著改。只看資料夾的第一層；Google 文件、超過 25 MB 的、內容和清單裡一樣的不列。最後一次掃描的時間和結果記在 D1 的 `kv`（`oldScan`）。
 
 ### 表單的雲端資料夾
 
