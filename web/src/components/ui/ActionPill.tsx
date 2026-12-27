@@ -24,12 +24,10 @@ const PillContext = createContext<ActionPillCtx | null>(null)
 export function ActionPill({
   children,
   sm,
-  autoFold,
   className = '',
 }: {
   children: ReactNode
   sm?: boolean
-  autoFold?: boolean
   className?: string
 }) {
   const defRef = useRef<string | null>(null)
@@ -52,14 +50,14 @@ export function ActionPill({
 
   const resetToDef = useCallback(() => {
     if (busy) return
-    setOpenId(autoFold ? null : defRef.current)
-  }, [autoFold, busy])
+    setOpenId(defRef.current)
+  }, [busy])
 
   return (
     <PillContext.Provider value={{ openId, busy, setOpen, registerDef, setBusy, resetToDef }}>
       <div
         ref={barRef}
-        className={`apill${sm ? ' sm' : ''}${autoFold ? ' auto-fold' : ''} ${className}`.trim()}
+        className={`apill${sm ? ' sm' : ''} ${className}`.trim()}
         onPointerLeave={() => resetToDef()}
         onBlur={(e) => {
           if (!barRef.current?.contains(e.relatedTarget as Node | null) && !barRef.current?.matches(':hover')) {
@@ -219,38 +217,31 @@ export function ActionPillBtn({
   )
 }
 
-/** 表單設定專用的範本上傳按鈕：保留完整箭頭跳出轉圈、投回箱子、綠色打勾描繪與失敗搖晃動畫 */
+/** 表單設定專用的範本上傳按鈕：只有圖示，上傳中轉圈、成功打勾、失敗搖晃；結果另外有訊息和旁邊的「已上傳」 */
 export function TplUploadBtn({
   hasTpl,
-  tplHint,
+  tplName,
   formName,
   accept,
   onUpload,
 }: {
   hasTpl: boolean
-  tplHint: string
+  /** 現在這份範本的檔名 */
+  tplName: string
   formName: string
   accept: string
   onUpload: (file: File) => Promise<boolean>
 }) {
-  const ctx = useContext(PillContext)
-  const key = useId()
   const [phase, setPhase] = useState<'idle' | 'from-box' | 'from-re' | 'done-ok' | 'done-err'>('idle')
-  const [labelText, setLabelText] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const idleLabel = hasTpl ? '重傳範本' : '上傳範本'
-  const isOpen = phase !== 'idle' || (ctx ? ctx.openId === key : false)
+  const label = hasTpl ? '重新上傳範本' : '上傳範本'
 
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const wasOn = hasTpl
-    ctx?.setBusy(true)
-    ctx?.setOpen(key)
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, wasOn ? 20 : 120)))
     setPhase(wasOn ? 'from-re' : 'from-box')
-    setLabelText('上傳中…')
     if (!wasOn) await new Promise((r) => setTimeout(r, 220))
     const t0 = Date.now()
     const ok = await onUpload(file)
@@ -258,33 +249,20 @@ export function TplUploadBtn({
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     if (inputRef.current) inputRef.current.value = ''
     if (ok) {
-      setLabelText('已上傳')
       setPhase('idle')
       requestAnimationFrame(() => {
         setPhase('done-ok')
       })
-      window.setTimeout(() => {
-        setPhase('idle')
-        setLabelText(null)
-        ctx?.setBusy(false)
-        ctx?.resetToDef()
-      }, 1760)
+      window.setTimeout(() => setPhase('idle'), 1760)
     } else {
-      setLabelText('上傳失敗')
       setPhase('done-err')
-      window.setTimeout(() => {
-        setPhase('idle')
-        setLabelText(null)
-        ctx?.setBusy(false)
-        ctx?.resetToDef()
-      }, 1400)
+      window.setTimeout(() => setPhase('idle'), 1400)
     }
   }
 
   const cls = [
     'apb tpl-apb',
-    hasTpl || phase === 'done-ok' ? 'on' : 'primary',
-    isOpen ? 'open' : '',
+    hasTpl || phase === 'done-ok' ? 'on' : '',
     phase === 'from-box' ? 'busy from-box' : '',
     phase === 'from-re' ? 'busy from-re' : '',
     phase === 'done-ok' ? 'done-ok' : '',
@@ -297,16 +275,10 @@ export function TplUploadBtn({
     <label
       role="button"
       tabIndex={0}
-      title={tplHint}
-      aria-label={`${tplHint}：${formName}`}
+      data-tip={hasTpl && tplName ? `${label}\n${tplName}` : label}
+      aria-label={`${label}：${formName}`}
       className={cls}
       onClick={(e) => e.stopPropagation()}
-      onPointerEnter={(e) => {
-        if (e.pointerType !== 'touch' && phase === 'idle') ctx?.setOpen(key)
-      }}
-      onFocus={() => {
-        if (phase === 'idle') ctx?.setOpen(key)
-      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
@@ -347,9 +319,7 @@ export function TplUploadBtn({
           </svg>
         </span>
       </span>
-      <span className="apb-w">
-        <span className="apb-l">{labelText ?? idleLabel}</span>
-      </span>
+      <span className="apb-t">上傳</span>
       <input ref={inputRef} type="file" hidden accept={accept} onChange={(e) => void handleFile(e)} />
     </label>
   )
