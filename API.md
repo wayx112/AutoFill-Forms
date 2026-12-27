@@ -232,10 +232,10 @@
 | `records.export` | 輸出 PDF／Word | ✓ | ✓ | ✓ | ✓ |
 | `forms.viewAll` | 查看全部表單與紀錄 | | | ✓ | ✓ |
 | `forms.fillAll` | 填寫全部表單（代填） | | | ✓ | ✓ |
-| `records.old` | 查看以前的紀錄 | | | ✓ | ✓ |
-| `records.folder` | 打開表單的雲端資料夾 | | ✓ | ✓ | ✓ |
 | `records.editAny` | 修改待複核、已核可的紀錄 | | | | |
 | `records.deleteAny` | 刪除別人未核可的紀錄 | | | | |
+| `records.old` | 查看以前的紀錄 | | | ✓ | ✓ |
+| `records.folder` | 打開表單的雲端資料夾 | | ✓ | ✓ | ✓ |
 | `review.do` | 審核自己督促的表單 | | ✓ | ✓ | ✓ |
 | `review.coedit` | 審核時代為修改 | | ✓ | ✓ | ✓ |
 | `review.all` | 審核全部表單 | | | ✓ | ✓ |
