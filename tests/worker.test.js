@@ -126,6 +126,26 @@ test('Worker：抄到試算表失敗時，登入失敗不會把待補清單蓋�
   assert.strictEqual(await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'pend%'").first(), null);
 });
 
+test('Worker：刪除人員後列號不動、試算表那一列也清空；還原放回同一列', { skip: !DatabaseSync }, async () => {
+  const { gridOf } = await import('../worker/src/shim.js');
+  const { post, env, settle } = await startWorker('pass1234');
+  const tok = (await post('login', ['admin', 'pass1234'])).res.token, list = async () => (await post('listAccounts', [], tok)).res;
+  const was = await list(), chen = was.find(a => a.id === 'chen'), rows = l => l.filter(a => a.id !== 'chen').map(a => [a.name, a.row]);
+  const left = await post({ fn: 'deleteAccount', params: { row: chen.row, rev: chen.rev }, tok });
+  assert.deepStrictEqual(rows(left.res), rows(was));
+  assert.deepStrictEqual(rows(await list()), rows(was), '存進資料庫後也一樣');
+  await settle();
+  const grid = await gridOf(env.DB, '員工');
+  assert.deepStrictEqual(grid[chen.row - 1].filter(Boolean), ['已刪除']);
+  assert.strictEqual((await post('login', ['chen', 'pass1234'])).err, 'bad_login');
+  const id = (await post('getLog', [50], tok)).res.find(r => r[3] === '刪除人員')[6];
+  const info = (await post('undoInfo', [id], tok)).res;
+  assert.ok((await post({ fn: 'undoChange', params: { id, rev: info.rev }, tok })).res.ok);
+  const back = (await list()).find(a => a.id === 'chen');
+  assert.deepStrictEqual([back.row, back.name, back.roles, back.hasPw], [chen.row, chen.name, chen.roles, false]);
+  await settle();
+});
+
 /** 把 Worker 接到模擬的 Google 端（tests/harness.js）；回傳 Google 端與記下的呼叫。 */
 function linkGas(t, env) {
   const gas = load({}), sent = [];

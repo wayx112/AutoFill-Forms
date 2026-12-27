@@ -70,7 +70,8 @@ export function initPillDropdown() {
 
   function place() {
     if (!cur || !menu) return
-    const r = cur.getBoundingClientRect()
+    // 選單只是一格右邊的箭頭時（data-dd），面板對齊整格
+    const r = (cur.closest('[data-dd]') ?? cur).getBoundingClientRect()
     const vw = document.documentElement.clientWidth
     const vh = window.innerHeight
     const below = vh - r.bottom - 8
@@ -215,6 +216,7 @@ export function initPillDropdown() {
       }
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation() // 只關選單，不要連外面的視窗也一起關
         close(true)
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
