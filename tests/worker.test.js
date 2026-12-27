@@ -864,8 +864,12 @@ async function startGoogle(t, emails) {
   };
   for (const [name, email] of Object.entries(emails || {})) await save(name, { email });
   const google = (credential, nonce) => w.post({ fn: 'googleLogin', params: { credential, nonce: nonce || NONCE } });
+  /** 第一次用：帶代碼（id 可以不填） */
+  const link = (email, code, id, o) => w.post({ fn: 'googleLogin', params: { credential: idToken(email, o), nonce: NONCE, code, id } });
+  const issue = async id => (await w.post('issueFirstCode', [id], tok)).res.code;
+  const who = async id => (await w.post('listAccounts', [], tok)).res.find(a => a.id === id);
   const why = async () => (await w.post('getLog', [50], tok)).res.filter(r => r[3] === '登入失敗').map(r => r[4] + ' ' + r[5]);
-  return Object.assign(w, { tok, save, google, why, certs });
+  return Object.assign(w, { tok, save, google, link, issue, who, why, certs });
 }
 
 test('Google 登入：在職而且 Email 對得上就能進來，沒設過密碼也可以；權限和用密碼登入一樣', { skip: !DatabaseSync }, async t => {
@@ -886,17 +890,18 @@ test('Google 登入：對不到人、離職、同一個 Email 有兩位、不是
   const w = await startGoogle(t, { 陳小美: 'same@gmail.com', 王小明: 'sa.me@gmail.com', 李小華: 'lee@gmail.com', 張大明: 'zhang@yahoo.example' });
   const seen = [];
   const deny = async (email, o) => { const r = await w.google(idToken(email, o)); seen.push(JSON.stringify(r)); assert.strictEqual(r.err, 'google_denied', email); };
-  await deny('nobody@gmail.com');
   await deny('same@gmail.com');
   await deny('lee@gmail.com');                                       // 沒有帳號
   await deny('zhang@yahoo.example');                                 // 有帳號，但不是 Gmail，也沒有 hd
   await w.save('李小華', { id: 'lee' });
   assert.strictEqual((await w.google(idToken('lee@gmail.com'))).res.id, 'lee');
   await w.save('李小華', { on: false });
-  await deny('lee@gmail.com');
+  // 離職的人和不認識的人看到的一樣：請輸入代碼
+  assert.deepStrictEqual(await w.google(idToken('lee@gmail.com')), await w.google(idToken('nobody@gmail.com')));
+  assert.strictEqual((await w.google(idToken('lee@gmail.com'))).err, 'google_new');
   assert.strictEqual(new Set(seen).size, 1, '每一種看到的都一樣');
   const why = await w.why();
-  assert.strictEqual(why.length, 5);
+  assert.strictEqual(why.length, 3);
   assert.ok(why.some(x => /^same@gmail\.com .*2 位.*陳小美、王小明/.test(x)), why.join('\n'));
   // 其中一位離職後，另一位就能用
   await w.save('王小明', { on: false });
@@ -937,7 +942,7 @@ test('Google 登入：Email 換掉、密碼重設、離職，原本的登入就�
   assert.ok(await alive(one), '改別的資料不影響');
   await w.save('陳小美', { email: 'other@gmail.com' });
   assert.ok(!await alive(one), 'Email 換掉');
-  assert.strictEqual((await go()).err, 'google_denied');
+  assert.strictEqual((await go()).err, 'google_new');
   await w.save('陳小美', { email: 'chen@gmail.com' });
   one = await go();
   await w.save('陳小美', { pw: 'newpass1' });
@@ -949,5 +954,100 @@ test('Google 登入：Email 換掉、密碼重設、離職，原本的登入就�
   const many = await Promise.all(Array.from({ length: 30 }, go));
   assert.deepStrictEqual(count(many), { ok: 30 });
   for (const x of many) assert.ok(await alive(x));
+  await w.settle();
+});
+
+/** 不是 not 裡面任何一組的 4 位數 */
+const other = (...not) => ['0000', '1111', '2222', '3333', '4444'].find(x => !not.includes(x));
+
+test('第一次用 Google 登入：只要輸入 4 位數代碼就接上，之後不用再輸入；沒設密碼、已經有密碼的人都可以', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t);
+  assert.strictEqual((await w.google(idToken('wang@gmail.com'))).err, 'google_new');
+  const c1 = await w.issue('wang'), c2 = await w.issue('chen');
+  assert.notStrictEqual(c1, c2);
+  const one = (await w.link('Wang@gmail.com', c1)).res;
+  assert.deepStrictEqual([one.id, one.name], ['wang', '王小明']);
+  assert.strictEqual((await w.post('boot', [], one.token)).res.who.id, 'wang');
+  const a = await w.who('wang');
+  assert.deepStrictEqual([a.email, a.hasPw, a.hasCode, !!a.last], ['wang@gmail.com', false, false, true]);
+  assert.strictEqual((await w.google(idToken('wang@gmail.com'))).res.id, 'wang', '之後不用代碼');
+  // 已經有密碼的人：接上後密碼照舊
+  assert.strictEqual((await w.link('chen@gmail.com', c2)).res.id, 'chen');
+  assert.ok((await w.post('login', ['chen', 'pass1234'])).res);
+  // 用過就失效，不能再接別的 Google 帳號，也不能拿去設密碼
+  assert.strictEqual((await w.link('thief@gmail.com', c1)).err, 'wrong_code');
+  assert.strictEqual((await w.link('thief@gmail.com', c1, 'wang')).err, 'wrong_code');
+  assert.strictEqual((await w.post('firstLogin', ['wang', c1, 'newpass1'])).err, 'wrong_code');
+  const log = (await w.post('getLog', [50], w.tok)).res.filter(r => r[3] === '接上 Google 帳號').map(r => r[4]);
+  assert.deepStrictEqual(log.sort(), ['王小明', '陳小美'].sort());
+  // 原本填的是別的 Email：換成 Google 的，操作紀錄看得到原本的
+  await w.save('王小明', { email: 'old@org.example' });
+  assert.strictEqual((await w.link('wang@gmail.com', await w.issue('wang'))).res.id, 'wang');
+  assert.strictEqual((await w.who('wang')).email, 'wang@gmail.com');
+  assert.ok((await w.post('getLog', [50], w.tok)).res.some(r => r[3] === '接上 Google 帳號' && /old@org\.example/.test(r[5])));
+  await w.settle();
+});
+
+test('第一次用 Google 登入：代碼不能讓不該進來的人進來', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 陳小美: 'same@gmail.com', 張大明: 'sa.me@gmail.com' }), code = await w.issue('wang'), good = idToken('wang@gmail.com');
+  assert.strictEqual((await w.link('same@gmail.com', code)).err, 'google_denied', '兩個人填同一個 Email');
+  assert.strictEqual((await w.link('wang@yahoo.example', code)).err, 'google_denied', '不是 Google 保證的信箱');
+  assert.strictEqual((await w.link('wang@gmail.com', code, '', { email_verified: false })).err, 'google_failed');
+  assert.strictEqual((await w.post({ fn: 'googleLogin', params: { credential: good, nonce: 'x'.repeat(43), code } })).err, 'google_failed');
+  for (const bad of ['', '123', '12345', 'abcd', ' ', null, {}]) assert.strictEqual((await w.link('wang@gmail.com', bad)).err, 'google_new', String(bad));
+  for (const fn of ['googleLink_', 'codeSalts', 'checkCode_']) assert.strictEqual((await w.post({ fn, params: { code }, tok: w.tok })).err, 'bad_fn');
+  // 過期、離職
+  const now = Date.now(), clock = t.mock.method(Date, 'now', () => now + 7.5 * 86400e3);
+  assert.strictEqual((await w.link('wang@gmail.com', code, '', { exp: Math.floor(now / 1000) + 9 * 86400 })).err, 'wrong_code', '過期');
+  clock.mock.restore();
+  await w.save('王小明', { on: false });
+  assert.strictEqual((await w.link('wang@gmail.com', code)).err, 'wrong_code', '離職');
+  await w.save('王小明', { on: true });
+  assert.strictEqual((await w.link('wang@gmail.com', code)).res.id, 'wang', '前面那些都沒有用掉代碼');
+  // 已經接上的人不會因為多送了代碼就換到別人，也不能藉此清掉別人的錯誤次數
+  const chen = await w.issue('chen');
+  assert.strictEqual((await w.link('wang@gmail.com', chen)).res.id, 'wang');
+  for (let i = 0; i < 10; i++) await w.post('login', ['chen', 'nope']);
+  assert.strictEqual((await w.link('wang@gmail.com', other(chen), 'chen')).err, 'locked');
+  assert.strictEqual((await w.post('login', ['chen', 'pass1234'])).err, 'locked');
+  await w.settle();
+});
+test('第一次用 Google 登入：已經接上的人填別人的帳號，不會清掉那個帳號的錯誤次數', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t, { 王小明: 'wang@gmail.com' });
+  for (let i = 0; i < 8; i++) await w.post('login', ['chen', 'nope']);
+  assert.strictEqual((await w.link('wang@gmail.com', '0000', 'chen')).res.id, 'wang');
+  await w.post('login', ['chen', 'nope']);
+  assert.strictEqual((await w.post('login', ['chen', 'pass1234'])).err, 'locked');
+  await w.settle();
+});
+
+test('第一次用 Google 登入：只輸入代碼最多猜 5 次，換 Google 帳號、換來源、同時送都一樣；之後要連帳號一起填', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t), c1 = await w.issue('wang'), c2 = await w.issue('chen'), bad = other(c1, c2);
+  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => w.post({ fn: 'googleLogin', params: { credential: idToken('g' + i + '@gmail.com'), nonce: NONCE, code: bad } }, '2.2.2.' + i)));
+  assert.deepStrictEqual(count(many), { wrong_code: 5, code_id: 15 });
+  assert.strictEqual((await w.why()).filter(x => /代碼不對/.test(x)).length, 5, '每一次都記在操作紀錄');
+  assert.strictEqual((await w.link('wang@gmail.com', c1)).err, 'code_id', '對的代碼也要說是哪個帳號');
+  assert.strictEqual((await w.link('wang@gmail.com', c1, 'chen')).err, 'wrong_code', '別人的帳號');
+  assert.strictEqual((await w.link('wang@gmail.com', c1, ' WANG')).res.id, 'wang');
+  // 新發的代碼重新算，不受前面影響
+  const c3 = await w.issue('chen');
+  assert.strictEqual((await w.link('chen@gmail.com', c3)).res.id, 'chen');
+  // 連帳號一起填的，錯 5 次這組就作廢
+  const c4 = await w.issue('wang'), no = other(c4), errs = [];
+  for (let i = 0; i < 5; i++) errs.push((await w.link('x@gmail.com', no, 'wang')).err);
+  assert.deepStrictEqual(errs, ['wrong_code', 'wrong_code', 'wrong_code', 'wrong_code', 'expired_code']);
+  assert.strictEqual((await w.link('new@gmail.com', c4)).err, 'wrong_code');
+  await w.settle();
+});
+
+test('第一次用 Google 登入：很多人輪流接上不會用掉別人的次數；同一組代碼同時送只有一個人接得上', { skip: !DatabaseSync }, async t => {
+  const w = await startGoogle(t), keep = await w.issue('chen');
+  for (let i = 0; i < 8; i++) assert.strictEqual((await w.link('w' + i + '@gmail.com', await w.issue('wang'))).res.id, 'wang');
+  assert.strictEqual((await w.link('chen@gmail.com', keep)).res.id, 'chen');
+  const code = await w.issue('wang');
+  const race = await Promise.all(['a', 'b', 'c', 'd'].map(x => w.link('r' + x + '@gmail.com', code)));
+  assert.strictEqual(race.filter(r => r.res).length, 1, JSON.stringify(count(race)));
+  const email = (await w.who('wang')).email, won = race.findIndex(r => r.res);
+  assert.strictEqual(email, 'r' + 'abcd'[won] + '@gmail.com');
   await w.settle();
 });

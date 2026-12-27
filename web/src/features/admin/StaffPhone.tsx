@@ -26,14 +26,17 @@ interface StaffPhoneProps {
   onOpen: (a: StaffMember) => void
 }
 
+/** 還沒有辦法登入：沒設密碼，也沒有用 Google 登入過（只用 Google 的人不需要密碼） */
+export const noWayIn = (a: StaffMember) => !!a.role && !a.hasPw && !(a.last && a.email && !a.hasCode)
+
 /** 能不能登入，只說最需要知道的那一件 */
 function LoginState({ a }: { a: StaffMember }) {
   if (!a.role) return null
-  if (!a.hasPw) {
+  if (noWayIn(a)) {
     return (
       <span className="st bad">
         <Ic n="warn" />
-        {a.hasCode ? '已發代碼，還沒設密碼' : '還沒設密碼'}
+        {a.hasCode ? '已發代碼，還沒登入' : '還沒設密碼'}
       </span>
     )
   }

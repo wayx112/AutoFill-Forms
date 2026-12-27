@@ -18,9 +18,11 @@ export const ERR_MESSAGES: Record<string, string> = {
   off_duty: '這個帳號不是在職，不能登入。',
   google_failed: 'Google 登入沒有完成，請再試一次。',
   google_app: '請用 Safari 或 Chrome 打開再登入。',
+  google_new: '第一次用這個 Google 帳號登入，請輸入 4 位數代碼。',
+  code_id: '請把帳號也填上，和代碼一起確認。',
   wrong_code: '帳號或代碼不正確。',
+  code_only: '代碼不正確，或已經過期。',
   expired_code: '代碼過期或錯太多次，要重新產生。',
-  has_pw: '這個帳號已經設定過密碼了。',
   locked: '錯誤次數太多，請 10 分鐘後再試。',
   no_role: '這個帳號還沒有職位，不能登入。',
   no_form: '找不到這張表單。',
@@ -240,9 +242,9 @@ export async function rpcFirstLogin(id: string, code: string, pw: string): Promi
   return sess
 }
 
-/** credential＝Google 給的登入權杖，nonce＝這次登入的亂數原文 */
-export async function rpcGoogleLogin(credential: string, nonce: string): Promise<SessionInfo> {
-  const sess = withId(await postRpc<SessionInfo>({ fn: 'googleLogin', params: { credential, nonce } }))
+/** credential＝Google 給的登入權杖，nonce＝這次登入的亂數原文。code＝第一次用這個 Google 帳號時的 4 位數代碼；id 只有後端要求時才填 */
+export async function rpcGoogleLogin(p: { credential: string; nonce: string; code?: string; id?: string }): Promise<SessionInfo> {
+  const sess = withId(await postRpc<SessionInfo>({ fn: 'googleLogin', params: p }))
   setSession(sess)
   return sess
 }

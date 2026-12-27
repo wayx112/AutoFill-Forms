@@ -118,6 +118,15 @@ async function checkIp(db, k) {
 }
 const clearTry = (db, id) => db.prepare('DELETE FROM kv WHERE k = ?').bind('try:' + id).run();
 
+/** 只輸入代碼、沒說是哪個帳號（第一次用 Google 登入）：猜一次等於每一組代碼都猜了一次，所以每一組都先記一次再比對。
+ *  回傳還沒記滿 CODE_MAX 次的；登入成功的那一次用 uncountCodes 扣回來，才不會用到別人的次數。 */
+async function countCodes(db, salts) {
+  const r = await db.prepare(`INSERT INTO kv (k, v, exp) SELECT 'open:' || value, '1', ?2 FROM json_each(?1) WHERE true
+    ON CONFLICT (k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) RETURNING k, v`).bind(JSON.stringify(salts), Date.now() + CODE_MS).all();
+  return r.results.filter(x => Number(x.v) <= CODE_MAX).map(x => x.k.slice(5));
+}
+const uncountCodes = (db, salts) => db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k IN (SELECT 'open:' || value FROM json_each(?))").bind(JSON.stringify(salts)).run();
+
 /** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
 async function runOnce(q, fn, env, ctx, h, use, ip) {
   let book, gas, args = [];
@@ -148,20 +157,29 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   const google = fn === 'googleLogin';
   if (!google) args = gas.argsOf(fn, q);
   let res, err = null, viaGas = false;
+  // 比對代碼或密碼之前先記一次；needCode＝會用到代碼
+  const countId = async (id, needCode) => {
+    const code = needCode ? (gas.acctOf_(id) || {}).codeHash : '';
+    if (!await countTry(env.DB, 'try:' + id, TRY_MAX)) throw new Error('locked');
+    if (code && !await countTry(env.DB, 'code:' + code.split('|')[0], CODE_MAX, CODE_MS)) throw new Error('expired_code');
+  };
   if (google) {
-    if (!use.google) {                                            // 因 STALE 重做時不用再驗一次
+    const p = q.params || {}, code = /^\d{4}$/.test(p.code) ? String(p.code) : '';
+    args[0] = code ? cleanId(p.id) : '';
+    if (!use.google) {                                            // 因 STALE 重做時不用再驗一次，也不重複計次
       await checkIp(env.DB, 'tryip:' + ip);
-      use.google = await googleUser(q.params, env.GOOGLE_CLIENT_ID);
+      const user = await googleUser(p, env.GOOGLE_CLIENT_ID);
+      if (args[0]) { use.counted = true; await countId(args[0], true); }
+      else if (code) { use.salts = gas.codeSalts(); use.live = await countCodes(env.DB, use.salts); }
+      use.google = user;
     }
-    try { res = await run(() => gas.googleLogin(use.google)); } catch (e) { err = e; }      // 對不到人也要往下把修改紀錄寫回
+    try { res = await run(() => gas.googleLogin(use.google, code, args[0], use.live)); } catch (e) { err = e; }      // 沒成功也要往下把修改紀錄寫回
   } else if (gas.isPublic(fn)) {
     args[0] = cleanId(args[0]);
     if (!use.counted) {                                           // 因 STALE 重做時不重複計次
       use.counted = true;
       await checkIp(env.DB, 'tryip:' + ip);
-      const code = fn === 'firstLogin' ? (gas.acctOf_(args[0]) || {}).codeHash : '';
-      if (!await countTry(env.DB, 'try:' + args[0], TRY_MAX)) throw new Error('locked');
-      if (code && !await countTry(env.DB, 'code:' + code.split('|')[0], CODE_MAX, CODE_MS)) throw new Error('expired_code');
+      await countId(args[0], fn === 'firstLogin');
     }
     // 登入失敗也要往下寫回：代碼錯誤次數、作廢、修改紀錄都在這裡面
     try { res = await run(() => gas.callPublic(fn, args)); } catch (e) { err = e; }
@@ -198,7 +216,9 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
   if (!ch.pend) { book.again.rec.forEach(k => ch.recKeys.add(k)); book.again.grid.forEach(n => ch.grid.add(n)); }      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
-  if (use.counted) await clearTry(env.DB, args[0]);
+  // 用 Google 登入時，填的帳號不一定是登入的那一個：不能拿來清掉別人的次數
+  if (use.counted && res.id === args[0]) await clearTry(env.DB, args[0]);
+  if (use.salts) await uncountCodes(env.DB, use.salts);
   // 重設密碼或發新代碼後，本人可以馬上登入，不用等 10 分鐘
   if (fn === 'issueFirstCode' || fn === 'resetToFirstLogin') await clearTry(env.DB, res.id);
   else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));

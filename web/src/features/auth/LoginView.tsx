@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { fetchLoginLook, formatError, LOGIN_LOOKS, rpcFirstLogin, rpcGoogleLogin, rpcLogin, storage, toLook, type LoginLook } from '@/api/client'
+import { errorCode, fetchLoginLook, formatError, LOGIN_LOOKS, rpcFirstLogin, rpcGoogleLogin, rpcLogin, storage, toLook, type LoginLook } from '@/api/client'
 import type { SessionInfo } from '@/api/types'
 import { PwInput } from '@/components/layout/Shell'
 import { Err } from '@/components/ui/kit'
-import { goGoogle, googleReturn, type Want } from '@/lib/google'
+import { goGoogle, googleReturn, tokenEmail, type Want } from '@/lib/google'
 import { GlassLotus } from './GlassLotus'
 
 interface LoginViewProps {
@@ -45,6 +45,8 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
   const lily = look === LOGIN_LOOKS[0]
   useTopColor(look)
   const [first, setFirst] = useState(false)
+  /** 第一次用這個 Google 帳號：留著 Google 給的權杖，等輸入代碼。askId＝光靠代碼認不出是誰，要連帳號一起填 */
+  const [link, setLink] = useState<{ credential: string; nonce: string; askId?: boolean } | null>(null)
   const [id, setId] = useState(() => storage.get<string>('rf_lastid') || '')
   const [pw, setPw] = useState('')
   const [code, setCode] = useState('')
@@ -66,10 +68,32 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
     }
   }
 
+  /** 拿著 Google 的權杖登入；還不認得這個 Google 帳號就換成輸入代碼的畫面 */
+  const withGoogle = (p: { credential: string; nonce: string }, more?: { code: string; id: string }) =>
+    run('google', async () => {
+      try {
+        return await rpcGoogleLogin({ credential: p.credential, nonce: p.nonce, ...more })
+      } catch (e) {
+        const c = errorCode(e)
+        if (c === 'google_new') {
+          setBusy('')
+          return setLink(p)
+        }
+        if (c === 'code_id' && link) {
+          setLink({ ...link, askId: true })
+          setId('')
+        }
+        if (c === 'wrong_code' && !more?.id) throw new Error('code_only')
+        // 放太久，Google 的權杖過期了：從頭再按一次
+        if (c === 'google_failed') setLink(null)
+        throw e
+      }
+    })
+
   // 剛從 Google 選好帳號回來：接著登入
   useEffect(() => {
     const back = googleReturn()
-    if (back?.credential) void run('google', () => rpcGoogleLogin(back.credential, back.nonce))
+    if (back?.credential) void withGoogle(back)
     else if (back) setErr(formatError('google_failed'))
     // 到了 Google 又按瀏覽器的返回：畫面是原樣拿回來的，按鍵要能再按
     const onShow = (e: PageTransitionEvent) => e.persisted && setBusy('')
@@ -80,6 +104,12 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
 
   async function go() {
     const who = id.trim()
+    if (link) {
+      const bad = link.askId && !who ? '請輸入帳號。' : !/^\d{4}$/.test(code.trim()) ? '代碼是 4 個數字。' : ''
+      setErr(bad)
+      if (!bad) await withGoogle(link, { code: code.trim(), id: link.askId ? who : '' })
+      return
+    }
     const bad = !who
       ? '請輸入帳號。'
       : !first
@@ -97,6 +127,20 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
     if (!bad) await run('pw', () => (first ? rpcFirstLogin(who, code.trim(), p1) : rpcLogin(who, pw)))
   }
 
+  /** 換畫面。共用的電腦：不留著打到一半的密碼和代碼 */
+  function turn(toFirst: boolean) {
+    setErr('')
+    setPw('')
+    setCode('')
+    setP1('')
+    setP2('')
+    setLink(null)
+    setFirst(toFirst)
+  }
+
+  /** 要輸入代碼的兩種畫面：自己設密碼、接上 Google */
+  const coded = first || !!link
+
   return (
     <main className={lily ? 'login lily' : 'login'}>
       {lily && (
@@ -104,7 +148,7 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
           <GlassLotus />
         </div>
       )}
-      <div className={first ? 'door first' : 'door'}>
+      <div className={coded ? 'door first' : 'door'}>
         <div className="brand">
           {lily ? (
             <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
@@ -130,44 +174,55 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
                 <p className="sub">用管理員給你的 4 位數代碼，設定自己的密碼。</p>
               </div>
             )}
-            {kicked && !first && (
+            {link && (
+              <div className="lead">
+                <h2 className="t2">第一次用 Google 登入</h2>
+                <p className="sub">輸入管理員給你的 4 位數代碼，只要這一次。</p>
+              </div>
+            )}
+            {kicked && !coded && (
               <p className="say">
                 <span>你已被登出，請重新登入。</span>
                 <span>填到一半的表單還在這台裝置裡。</span>
               </p>
             )}
             <div className="acct">
-              <div>
-                <label className="lab" htmlFor="lid">
-                  帳號
-                </label>
-                <input
-                  id="lid"
-                  className="in"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder=" "
-                  value={id}
-                  onChange={(e) => setId(e.target.value)}
-                />
-              </div>
-              {first ? (
+              {(!link || link.askId) && (
+                <div>
+                  <label className="lab" htmlFor="lid">
+                    帳號
+                  </label>
+                  <input
+                    id="lid"
+                    className="in"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder=" "
+                    value={id}
+                    onChange={(e) => setId(e.target.value)}
+                  />
+                </div>
+              )}
+              {coded && (
+                <div>
+                  <label className="lab" htmlFor="code">
+                    4 位數代碼
+                  </label>
+                  <input
+                    id="code"
+                    className="in"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus={!!link}
+                    placeholder=" "
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </div>
+              )}
+              {link ? null : first ? (
                 <>
-                  <div>
-                    <label className="lab" htmlFor="code">
-                      4 位數代碼
-                    </label>
-                    <input
-                      id="code"
-                      className="in"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      placeholder=" "
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                  </div>
                   <PwInput id="lp1" label="新密碼（至少 6 字）" value={p1} auto="new-password" onChange={setP1} />
                   <PwInput id="lp2" label="再輸入一次新密碼" value={p2} auto="new-password" onChange={setP2} />
                 </>
@@ -177,9 +232,9 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
             </div>
             {err && <Err>{err}</Err>}
             <button type="submit" className="btn go big" disabled={!!busy}>
-              {busy === 'pw' ? '登入中…' : first ? '設定密碼並登入' : '登入'}
+              {busy === 'pw' || (busy && link) ? '登入中…' : first ? '設定密碼並登入' : '登入'}
             </button>
-            {!!window.GOOGLE_ID && !first && (
+            {!!window.GOOGLE_ID && !coded && (
               <button type="button" className="btn big goog" disabled={!!busy} onClick={() => void run('google', () => goGoogle(want))}>
                 <GoogleMark />
                 {busy === 'google' ? '登入中…' : '使用 Google 帳號登入'}
@@ -189,22 +244,15 @@ export function LoginView({ orgName, kicked, want = null, onSuccess }: LoginView
               type="button"
               className="btn big alt"
               disabled={!!busy}
-              onClick={() => {
-                // 共用的電腦：換畫面時不留著打到一半的密碼和代碼
-                setErr('')
-                setPw('')
-                setCode('')
-                setP1('')
-                setP2('')
-                setFirst(!first)
-              }}
+              onClick={() => turn(!coded)}
             >
-              {first ? '回到登入' : '第一次登入'}
+              {coded ? '回到登入' : '第一次登入'}
             </button>
           </form>
           <p className="note">
-            <span>{first ? '代碼忘記或過期，請找系統管理員。' : '忘記密碼請找系統管理員。'}</span>
-            {!first && <span className="w-only">共用的電腦用完請登出。</span>}
+            {link && <span>Google 帳號：{tokenEmail(link.credential)}</span>}
+            <span>{coded ? '代碼忘記或過期，請找系統管理員。' : '忘記密碼請找系統管理員。'}</span>
+            {!coded && <span className="w-only">共用的電腦用完請登出。</span>}
           </p>
         </div>
       </div>
