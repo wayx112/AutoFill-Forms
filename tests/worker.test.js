@@ -1120,3 +1120,55 @@ test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連�
   assert.match((await get(again)).headers.get('Content-Disposition'), /^attachment/);
   await settle();
 });
+
+test('以前的紀錄：每張表單都有資料夾；直接放進去、搬動、刪掉的檔案，網站的清單跟著變', { skip: !DatabaseSync }, async t => {
+  const { pathToFileURL } = require('node:url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../worker/src/index.js')))).default;
+  const { post, env, settle } = await startWorker('pass1234');
+  const { gas, sent } = linkGas(t, env);
+  gas.ctx.ss_().insertSheet('表單清單').d = FORMS.map(r => r.slice());
+  const tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  const drive = gas.ctx.DriveApp, scan = async () => { const l = []; await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 26, 3, 0) }, env, { waitUntil: p => l.push(p) }); await Promise.all(l); };
+  const rows = async sql => (await env.DB.prepare(sql).all()).results;
+  await scan();
+  const dir = Object.fromEntries((await rows('SELECT no, folder FROM old_folders')).map(x => [x.no, x.folder]));
+  assert.deepStrictEqual(Object.keys(dir).sort(), FORMS.slice(1).map(r => r[0]).sort(), '每張表單都有');
+  const A = '61', B = '33';
+  assert.strictEqual(dir[A], 'ROOT/以前的紀錄/B1_內部品質檢討會議記錄【會議內部公告、簽到表、照片】');
+  assert.deepStrictEqual(await rows('SELECT * FROM old_files'), []);
+
+  const put = (folder, n, b, more) => { const id = drive.getFolderById(folder).createFile(gas.ctx.Utilities.newBlob(b, 'application/pdf', n)).getId(); Object.assign(drive._files[id], more); return id; };
+  const a = put(dir[A], '113年會議.pdf', [1]), b = put(dir[A], '20250304.pdf', [2]), c = put(dir[A], '簽到表.pdf', [3]), d = put(dir[B], '通報.pdf', [4], { at: '2023-12-31T17:00:00.000Z' });
+  const copy = put(dir[A], '簽到表 的副本.pdf', [3]);
+  put(dir[A], 'Google 文件', [5], { google: true });
+  put(dir[A], '空的.pdf', []);
+  put(dir[A] + '/2026 核可紀錄', '核可.pdf', [6]);
+  put('ROOT/以前的紀錄', '放錯層.pdf', [7]);
+  await scan();
+  const now = () => rows('SELECT file, no, year, date FROM old_files ORDER BY file').then(l => l.map(x => [x.file, x.no, x.year, x.date].join()));
+  assert.deepStrictEqual(await now(), [a + `,${A},2024,2026-12-02`, b + `,${A},2025,2026-12-02`, c + `,${A},2026,2026-12-02`, d + `,${B},2024,2024-01-01`]);
+  const f = (await post({ fn: 'oldFiles', tok, params: { no: A } })).res.files;
+  assert.strictEqual(f.length, 3);
+  const r = await worker.fetch(new Request(f.find(x => x.year === 2025).url), env, {});
+  assert.deepStrictEqual([r.status, ...Buffer.from(await r.arrayBuffer())], [200, 2], '放進去的檔案打得開');
+  await scan();
+  assert.strictEqual((await now()).length, 4, '再掃一次不會重複');
+
+  drive._dirs[a] = dir[B];
+  drive._files[c].trashed = true;
+  await scan();
+  assert.ok((await now()).includes(a + `,${B},2024,2026-12-02`), '搬到別張表單');
+  assert.ok(!(await now()).some(x => x.startsWith(c + ',')), '丟到垃圾桶');
+  await scan();
+  assert.ok((await now()).some(x => x.startsWith(copy + `,${A},`)), '另一份一樣的還在，就改列那一份');
+
+  // Google 出錯、或 Google 端還是舊版：清單不能動
+  const keep = await now(), fetch = gas.ctx.UrlFetchApp.fetch;
+  gas.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 500 });
+  await scan();
+  gas.ctx.UrlFetchApp.fetch = fetch;
+  assert.deepStrictEqual(await now(), keep);
+  assert.ok(sent.some(x => x.fn === '_oldScan'));
+  await settle();
+});

@@ -24,3 +24,5 @@ CREATE TABLE IF NOT EXISTS old_files (
   file TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS old_files_no ON old_files (no);
+-- 每張表單在雲端硬碟「以前的紀錄」裡的資料夾代號
+CREATE TABLE IF NOT EXISTS old_folders (no TEXT PRIMARY KEY, folder TEXT NOT NULL);

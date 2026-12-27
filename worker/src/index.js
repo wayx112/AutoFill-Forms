@@ -5,7 +5,7 @@
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
 import { googleUser } from './google.js';
-import { hasOld, OLD_FNS, oldAdd, oldFile, oldList } from './old.js';
+import { hasOld, OLD_FNS, oldAdd, oldFile, oldList, oldScan } from './old.js';
 import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, pruneUndo, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
@@ -265,6 +265,7 @@ export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(afterCommit(env, env.DB, { grid: new Set(), recKeys: new Set(), recDel: [], append: {} }, []));
     ctx.waitUntil(env.DB.prepare('DELETE FROM kv WHERE exp <= ?').bind(Date.now()).run());
+    ctx.waitUntil(oldScan(env, callGas).catch(e => console.log('old scan failed', errMsg(e))));
     const at = new Date(ev.scheduledTime || Date.now());
     if (at.getUTCHours() === 18 && at.getUTCMinutes() < 10) {        // 每天凌晨 2 點：還原資料只留 UNDO_DAYS 天
       ctx.waitUntil(pruneUndo(env.DB, new Date(at.getTime() - UNDO_DAYS * 86400e3 + 8 * 3600e3).toISOString().slice(0, 10)));
