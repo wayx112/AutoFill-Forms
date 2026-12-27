@@ -323,6 +323,9 @@ export class Book {
   /** 把改過的列寫回 D1，回傳變動摘要（給 mirrorOps 用）。讀取後資料被別人改過時丟 STALE，什麼都不寫。 */
   async commit() {
     const db = this.db, st = [], ch = { grid: new Set(this.again.grid), recKeys: new Set(this.again.rec), recDel: [], append: {}, pend: null };
+    // 核可的紀錄（剛核可、核可後又改過）和本來核可、現在不是的：記下來，排程會去做檔案或收回檔案（filed.js）
+    const file = new Set(), okAt = this.sheets.get(REC).exists() ? this.sheets.get(REC).rows[0].vals.map(norm).indexOf('狀態') : -1;
+    const wasOk = raw => okAt >= 0 && !!raw && JSON.parse(raw)[okAt] === '核可';
     for (const sh of this.sheets.values()) {
       const isRec = sh.name === REC, isApp = APPEND.indexOf(sh.name) >= 0;
       sh.rows.forEach(row => {
@@ -336,7 +339,10 @@ export class Book {
           } else st.push(db.prepare('UPDATE rows SET v = ?, big = NULL WHERE sheet = ? AND r = ?').bind(x.v, sh.name, row.orig));
         }
         if (sh.name === UNDO) return;
-        if (isRec && row !== sh.rows[0] && row.vals[0]) ch.recKeys.add(String(row.vals[0]));
+        if (isRec && row !== sh.rows[0] && row.vals[0]) {
+          ch.recKeys.add(String(row.vals[0]));
+          if (row.vals[okAt] === '核可' || wasOk(row.raw)) file.add(String(row.vals[0]));
+        }
         else if (isApp && row !== sh.rows[0]) { if (!row.orig) (ch.append[sh.name] = ch.append[sh.name] || []).push(row.vals.map(enc)); }
         else if (isRec && !sh.repaired) ch.recKeys.add('_head');     // 只是多了欄位：送標題就好，整張表晚到會蓋掉剛抄過去的新內容
         else ch.grid.add(sh.name);
@@ -345,7 +351,7 @@ export class Book {
         st.push(db.prepare('DELETE FROM rows WHERE sheet = ? AND r = ?').bind(sh.name, d.orig));
         st.push(db.prepare('UPDATE rows SET r = -(r - 1) WHERE sheet = ? AND r > ?').bind(sh.name, d.orig));
         st.push(db.prepare('UPDATE rows SET r = -r WHERE sheet = ? AND r < 0').bind(sh.name));
-        if (isRec) ch.recDel.push(d.key); else if (!isApp) ch.grid.add(sh.name);
+        if (isRec) { ch.recDel.push(d.key); if (wasOk(d.raw)) file.add(d.key); } else if (!isApp) ch.grid.add(sh.name);
       });
       sh.rows.forEach(row => {                                   // 新增的列：接在 D1 目前最後一列之後（同時有人新增也不會互蓋）
         if (row.orig || !row.dirty || !row.vals.some(x => x !== '' && x != null)) return;
@@ -359,6 +365,7 @@ export class Book {
       if (v == null) st.push(db.prepare('DELETE FROM kv WHERE k = ?').bind(k));
       else st.push(db.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, v));
     }
+    file.forEach(id => st.push(db.prepare('INSERT INTO filed (rec, want) VALUES (?, ?) ON CONFLICT (rec) DO UPDATE SET want = excluded.want, tries = 0, at = 0').bind(id, randomUUID())));
     // 還沒抄到試算表的先記著（抄成功才刪）：Google 端動工前會先補抄，不會用到舊的
     if (ch.grid.size || ch.recKeys.size || ch.recDel.length) {
       ch.pend = 'pend:' + randomUUID();
