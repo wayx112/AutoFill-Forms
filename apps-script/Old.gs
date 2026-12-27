@@ -58,7 +58,8 @@ function oldGet_(id) {
  *  回傳 folders（每張表單的資料夾代號，還沒有的先建好）、files（直接放進資料夾的新檔案）、moved（換到別張表單的）、gone（丟到垃圾桶的）。 */
 function oldScan_(known) {
   var folders = {}, owner = {}, byName = {}, files = [], moved = [], gone = [];
-  driveList_("'" + oldRoot_().getId() + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name')
+  driveList_("'" + oldRoot_().getId() + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name,createdTime')
+    .sort(function (a, b) { return a.createdTime < b.createdTime ? 1 : -1; })      // 同名的有兩個時，固定用先建的那一個
     .forEach(function (d) { byName[d.name.normalize('NFC')] = d.id; });
   forms_().forEach(function (f) {
     var name = oldFolderName_(f);
@@ -67,12 +68,12 @@ function oldScan_(known) {
     if (!owner[byName[name]]) owner[byName[name]] = f.no;
   });
   var ids = Object.keys(owner);
-  // 網址最長 2 KB（UrlFetchApp 的上限），一次問 15 個資料夾，留空間給換頁的代號
-  for (var i = 0; i < ids.length; i += 15) {
-    driveList_('(' + ids.slice(i, i + 15).map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', 'id,name,mimeType,size,modifiedTime,parents,trashed,sha256Checksum')
+  for (var i = 0; i < ids.length; i += 8) {
+    listIn_(ids.slice(i, i + 8), 'id,name,mimeType,size,modifiedTime,parents,trashed,sha256Checksum')
       .forEach(function (x) {
-        var dir = x.parents.filter(function (p) { return owner[p]; })[0], no = known[x.id];
+        var dir = (x.parents || []).filter(function (p) { return owner[p]; })[0], no = known[x.id];
         if (x.trashed) { if (no) gone.push(x.id); return; }
+        if (!dir) return;
         if (no) { if (folders[no] !== dir) moved.push([x.id, owner[dir]]); return; }
         // Google 文件、捷徑沒有雜湊，也沒有原始檔可以給人下載
         if (!x.sha256Checksum || !Number(x.size) || Number(x.size) > OLD_MAX) return;
@@ -89,11 +90,20 @@ function oldYear_(name, date) {
   m = /(?:^|\D)(1[01]\d)(?=年|\d{4}(?:\D|$))/.exec(name);
   return m ? Number(m[1]) + 1911 : Number(date.slice(0, 4));
 }
+/** 這幾個資料夾第一層的檔案。換頁的代號會跟著資料夾的數量變長（8 個約 800 字），網址太長就拆成兩半再問。 */
+function listIn_(ids, fields) {
+  try { return driveList_('(' + ids.map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', fields); }
+  catch (e) { if (ids.length < 2 || !/^url_long/.test(e.message)) throw e; }
+  var m = ids.length >> 1;
+  return listIn_(ids.slice(0, m), fields).concat(listIn_(ids.slice(m), fields));
+}
 function driveList_(q, fields) {
   var out = [], page = '';
   do {
-    var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + encodeURIComponent(q) +
-      '&fields=' + encodeURIComponent('nextPageToken,files(' + fields + ')') + (page ? '&pageToken=' + encodeURIComponent(page) : ''),
+    var url = 'https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + encodeURIComponent(q) +
+      '&fields=' + encodeURIComponent('nextPageToken,files(' + fields + ')') + (page ? '&pageToken=' + encodeURIComponent(page) : '');
+    if (url.length > 1900) throw new Error('url_long_' + url.length);      // UrlFetchApp 的上限是 2 KB
+    var res = UrlFetchApp.fetch(url,
       { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
     var j = {};
     try { j = JSON.parse(res.getContentText()); } catch (e) {}

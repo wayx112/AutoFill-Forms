@@ -1226,9 +1226,17 @@ test('以前的紀錄：264 張表單的資料夾一次掃得完；掃不成會�
   const dir = Object.fromEntries((await rows('SELECT no, folder FROM old_folders')).map(x => [x.no, x.folder]));
   assert.strictEqual(Object.keys(dir).length, 264);
   assert.ok(dir['1'].endsWith('宣導資\u6599'), '相容字換成標準字');
-  gas.ctx.DriveApp.getFolderById(dir['264']).createFile(gas.ctx.Utilities.newBlob([1], 'application/pdf', '最後一張.pdf'));
+  // 檔案多到要換頁：換頁的代號很長，和資料夾代號加起來也不能超過 2 KB
+  for (let i = 0; i < 20; i++) gas.ctx.DriveApp.getFolderById(dir[String(250 + i % 15)]).createFile(gas.ctx.Utilities.newBlob([i + 1], 'application/pdf', i + '.pdf'));
   await scan();
-  assert.deepStrictEqual(await rows('SELECT no, name FROM old_files').then(l => l.map(x => x.no + x.name)), ['264最後一張.pdf']);
+  assert.strictEqual(await why(), 'ok');
+  assert.strictEqual((await rows('SELECT DISTINCT file FROM old_files')).length, 20);
+  // Google 之後把代號變得更長：自己拆小再問
+  gas.ctx.DriveApp._pad = 700;
+  gas.ctx.DriveApp.getFolderById(dir['250']).createFile(gas.ctx.Utilities.newBlob([99], 'application/pdf', '後來的.pdf'));
+  await scan();
+  assert.strictEqual(await why(), 'ok');
+  assert.strictEqual((await rows('SELECT DISTINCT file FROM old_files')).length, 21);
 
   const fetch = gas.ctx.UrlFetchApp.fetch;
   gas.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403, getContentText: () => JSON.stringify({ error: { message: 'Drive API has not been used' } }) });
