@@ -98,19 +98,19 @@ function load(seed) {
         getFoldersByName: nm => iter(dirs[id + '/' + nm] ? [folder(id + '/' + nm)] : []), createFolder: nm => { dirs[id + '/' + nm] = id; return folder(id + '/' + nm); } });
       // Drive REST 的 files.list：一頁 3 筆，換頁也測得到
       const list = u => {
-        const q = u.searchParams.get('q'), up = new Set([...q.matchAll(/'([^']*)' in parents/g)].map(m => m[1])), at = Number(u.searchParams.get('pageToken') || 0);
-        const all = /google-apps\.folder/.test(q) ? Object.keys(dirs).filter(id => !files[id] && up.has(dirs[id])).map(id => ({ id, name: id.slice(dirs[id].length + 1) }))
+        const q = u.searchParams.get('q'), up = new Set([...q.matchAll(/'([^']*)' in parents/g)].map(m => m[1])), at = Number((u.searchParams.get('pageToken') || '0').split('.')[0]);
+        const all = /google-apps\.folder/.test(q) ? Object.keys(dirs).filter(id => !files[id] && up.has(dirs[id])).map(id => ({ id, name: id.slice(dirs[id].length + 1), createdTime: '2026-12-27T13:56:45.819Z' }))
           : Object.keys(files).filter(id => up.has(dirs[id])).map(id => ({ id, name: files[id].name, mimeType: files[id].mime, size: String(files[id].blob.b.length), modifiedTime: files[id].at || '2026-12-01T16:30:00.000Z',
             parents: [dirs[id]], trashed: !!files[id].trashed, sha256Checksum: files[id].google ? undefined : crypto.createHash('sha256').update(Buffer.from(files[id].blob.b)).digest('hex') }));
-        return { files: all.slice(at, at + 3), nextPageToken: all.length > at + 3 ? String(at + 3) : undefined };
+        return { files: all.slice(at, at + 3), nextPageToken: all.length > at + 3 ? (at + 3 + '.').padEnd(465 + 43 * up.size + ctx.DriveApp._pad, 'x') : undefined };      // 代號的長度照 2026-12-27 實際量到的：每多一個資料夾多 43 個字
       };
-      return { _files: files, _dirs: dirs, _list: list, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
+      return { _files: files, _dirs: dirs, _list: list, _pad: 0, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
         getFileById: id => { if (id === 'SS_ID') return { getParents: () => iter([]) }; if (!files[id]) throw new Error('nf'); return file(id); } };
     })(),
     UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
-      // Google 的上限是一次 2 KB；真的資料夾代號是 33 個字，再留 400 個字給換頁的代號
-      const real = new URL(url).searchParams.get('q').replace(/'[^']*' in parents/g, `'${'x'.repeat(33)}' in parents`);
-      if (encodeURIComponent(real).length + 200 + 400 > 2048) throw new Error('Limit Exceeded: URLFetch URL Length.');
+      // Google 的上限是一次 2 KB；假的資料夾代號換成真的長度（33 個字）再算
+      const q = new URL(url).searchParams.get('q'), real = q.replace(/'[^']*' in parents/g, `'${'x'.repeat(33)}' in parents`);
+      if (url.length - encodeURIComponent(q).length + encodeURIComponent(real).length > 2048) throw new Error('Limit Exceeded: URLFetch URL Length.');
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(ctx.DriveApp._list(new URL(url))) };
       }
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
