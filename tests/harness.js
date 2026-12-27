@@ -82,18 +82,32 @@ function load(seed) {
       base64Decode: s => signed(Buffer.from(s, 'base64')),
       newBlob: (b, t, n) => ({ b, t, n, getBytes: () => (Array.isArray(b) ? b : Array.from(Buffer.from(String(b), 'utf8'))) })
     },
-    MimeType: { GOOGLE_DOCS: 'application/vnd.google-apps.document', GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet' },
+    MimeType: { GOOGLE_DOCS: 'application/vnd.google-apps.document', GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet', PDF: 'application/pdf' },
     DriveApp: (() => {
       const files = {}, dirs = {}; let n = 0;
       const iter = l => ({ hasNext: () => l.length > 0, next: () => l.shift() });
       const up = id => iter(dirs[id] ? [folder(dirs[id])] : []);
+      const file = id => ({ getId: () => id, getUrl: () => 'https://drive/' + id, getName: () => files[id].name, getMimeType: () => files[id].mime, getBlob: () => files[id].blob, getParents: () => up(id),
+        getAs: t => ({ b: files[id].blob.b, t, n: '', setName(x) { this.n = x; return this; } }),
+        makeCopy: (nm, to) => to.createFile({ ...files[id].blob, n: nm }),
+        getDescription: () => files[id].desc || '', setDescription(d) { files[id].desc = d; return this; },
+        isTrashed: () => !!files[id].trashed, setTrashed(x) { files[id].trashed = x; return this; } });
       const folder = id => ({ getId: () => id, getParents: () => up(id),
-        createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t, blob }; dirs[fid] = id; calls.push(['drive.create', blob.n]); return { getId: () => fid, getName: () => blob.n }; },
+        createFile: blob => { const fid = 'F' + (++n); files[fid] = { name: blob.n, mime: blob.t, blob }; dirs[fid] = id; calls.push(['drive.create', blob.n]); return file(fid); },
+        getFilesByName: nm => iter(Object.keys(files).filter(k => dirs[k] === id && files[k].name === nm).map(file)),
         getFoldersByName: nm => iter(dirs[id + '/' + nm] ? [folder(id + '/' + nm)] : []), createFolder: nm => { dirs[id + '/' + nm] = id; return folder(id + '/' + nm); } });
-      return { _files: files, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
-        getFileById: id => { if (id === 'SS_ID') return { getParents: () => iter([]) }; if (!files[id]) throw new Error('nf'); return { getName: () => files[id].name, getMimeType: () => files[id].mime, getBlob: () => files[id].blob, getParents: () => up(id) }; } };
+      // Drive REST 的 files.list：一頁 3 筆，換頁也測得到
+      const list = u => {
+        const q = u.searchParams.get('q'), up = new Set([...q.matchAll(/'([^']*)' in parents/g)].map(m => m[1])), at = Number(u.searchParams.get('pageToken') || 0);
+        const all = /google-apps\.folder/.test(q) ? Object.keys(dirs).filter(id => !files[id] && up.has(dirs[id])).map(id => ({ id, name: id.slice(dirs[id].length + 1) }))
+          : Object.keys(files).filter(id => up.has(dirs[id])).map(id => ({ id, name: files[id].name, mimeType: files[id].mime, size: String(files[id].blob.b.length), modifiedTime: files[id].at || '2026-12-01T16:30:00.000Z',
+            parents: [dirs[id]], trashed: !!files[id].trashed, sha256Checksum: files[id].google ? undefined : crypto.createHash('sha256').update(Buffer.from(files[id].blob.b)).digest('hex') }));
+        return { files: all.slice(at, at + 3), nextPageToken: all.length > at + 3 ? String(at + 3) : undefined };
+      };
+      return { _files: files, _dirs: dirs, _list: list, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
+        getFileById: id => { if (id === 'SS_ID') return { getParents: () => iter([]) }; if (!files[id]) throw new Error('nf'); return file(id); } };
     })(),
-    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
+    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) return { getResponseCode: () => 200, getContentText: () => JSON.stringify(ctx.DriveApp._list(new URL(url))) }; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
     ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },

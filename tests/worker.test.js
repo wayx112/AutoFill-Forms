@@ -1140,3 +1140,177 @@ test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連�
   assert.match((await get(again)).headers.get('Content-Disposition'), /^attachment/);
   await settle();
 });
+
+test('以前的紀錄：每張表單都有資料夾；直接放進去、搬動、刪掉的檔案，網站的清單跟著變', { skip: !DatabaseSync }, async t => {
+  const { pathToFileURL } = require('node:url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../worker/src/index.js')))).default;
+  const { post, env, settle } = await startWorker('pass1234');
+  const { gas, sent } = linkGas(t, env);
+  gas.ctx.ss_().insertSheet('表單清單').d = FORMS.map(r => r.slice());
+  const tok = (await post('login', ['admin', 'pass1234'])).res.token;
+  await settle();
+  const drive = gas.ctx.DriveApp, scan = async () => { const l = []; await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 26, 3, 0) }, env, { waitUntil: p => l.push(p) }); await Promise.all(l); };
+  const rows = async sql => (await env.DB.prepare(sql).all()).results;
+  await scan();
+  const dir = Object.fromEntries((await rows('SELECT no, folder FROM old_folders')).map(x => [x.no, x.folder]));
+  assert.deepStrictEqual(Object.keys(dir).sort(), FORMS.slice(1).map(r => r[0]).sort(), '每張表單都有');
+  const A = '61', B = '33';
+  assert.strictEqual(dir[A], 'ROOT/以前的紀錄/B1_內部品質檢討會議記錄【會議內部公告、簽到表、照片】');
+  assert.deepStrictEqual(await rows('SELECT * FROM old_files'), []);
+
+  const put = (folder, n, b, more) => { const id = drive.getFolderById(folder).createFile(gas.ctx.Utilities.newBlob(b, 'application/pdf', n)).getId(); Object.assign(drive._files[id], more); return id; };
+  const a = put(dir[A], '113年會議.pdf', [1]), b = put(dir[A], '20250304.pdf', [2]), c = put(dir[A], '簽到表.pdf', [3]), d = put(dir[B], '通報.pdf', [4], { at: '2023-12-31T17:00:00.000Z' });
+  const copy = put(dir[A], '簽到表 的副本.pdf', [3]);
+  put(dir[A], 'Google 文件', [5], { google: true });
+  put(dir[A], '空的.pdf', []);
+  put(dir[A] + '/2026 核可紀錄', '核可.pdf', [6]);
+  put('ROOT/以前的紀錄', '放錯層.pdf', [7]);
+  await scan();
+  const now = () => rows('SELECT file, no, year, date FROM old_files ORDER BY file').then(l => l.map(x => [x.file, x.no, x.year, x.date].join()));
+  assert.deepStrictEqual(await now(), [a + `,${A},2024,2026-12-02`, b + `,${A},2025,2026-12-02`, c + `,${A},2026,2026-12-02`, d + `,${B},2024,2024-01-01`]);
+  const f = (await post({ fn: 'oldFiles', tok, params: { no: A } })).res.files;
+  assert.strictEqual(f.length, 3);
+  const r = await worker.fetch(new Request(f.find(x => x.year === 2025).url), env, {});
+  assert.deepStrictEqual([r.status, ...Buffer.from(await r.arrayBuffer())], [200, 2], '放進去的檔案打得開');
+  await scan();
+  assert.strictEqual((await now()).length, 4, '再掃一次不會重複');
+
+  drive._dirs[a] = dir[B];
+  drive._files[c].trashed = true;
+  await scan();
+  assert.ok((await now()).includes(a + `,${B},2024,2026-12-02`), '搬到別張表單');
+  assert.ok(!(await now()).some(x => x.startsWith(c + ',')), '丟到垃圾桶');
+  await scan();
+  assert.ok((await now()).some(x => x.startsWith(copy + `,${A},`)), '另一份一樣的還在，就改列那一份');
+
+  // Google 出錯、或 Google 端還是舊版：清單不能動
+  const keep = await now(), fetch = gas.ctx.UrlFetchApp.fetch;
+  gas.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 500 });
+  await scan();
+  gas.ctx.UrlFetchApp.fetch = fetch;
+  assert.deepStrictEqual(await now(), keep);
+  assert.ok(sent.some(x => x.fn === '_oldScan'));
+  await settle();
+});
+
+// ---------- 核可後自動存檔（worker/src/filed.js、apps-script/Filed.gs） ----------
+async function startFiled(t) {
+  const { pathToFileURL } = require('node:url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../worker/src/index.js')))).default;
+  const w = await startWorker('pass1234'), { gas, sent } = linkGas(t, w.env), drive = gas.ctx.DriveApp;
+  gas.ctx.applyOps_([{ t: 'grid', sheet: '表單清單', grid: FORMS }]);
+  gas.ctx.DocumentApp = { create: n => Object.assign(drive.getRootFolder().createFile({ b: [1], t: 'application/vnd.google-apps.document', n }), { saveAndClose() {} }) };
+  gas.run('var BUILT = [], BREAK = ""; buildDoc_ = function (f, r, data, doc) { if (BREAK) throw new Error(BREAK); BUILT.push(data); return doc; };');
+  const tok = {};
+  for (const id of ['admin', 'chen', 'wang']) tok[id] = (await w.post('login', [id, 'pass1234'])).res.token;
+  const call = async (who, fn, params) => { const x = await w.post({ fn, tok: tok[who], params }); await w.settle(); assert.ok(!x.err, fn + ' ' + x.err); return x.res; };
+  const today = (await call('admin', 'boot', {})).today;
+  const send = async (time, label) => (await call('wang', 'saveRecord', { no: '211', cycle: '每日', label: label || today, action: 'submit', data: { time, date: label || today, who: '王小明', result: '全部正常', items: { gas: { v: '符合' } } } })).rec;
+  const review = (id, ok, comment) => call('chen', 'reviewRecord', { id, ok, comment });
+  return { ...w, gas, sent, tok, call, today, send, review,
+    cron: async () => { const p = []; await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 27, 3) }, w.env, { waitUntil: x => p.push(x) }); await Promise.all(p); await w.settle(); },
+    files: () => Object.entries(drive._files).filter(([, f]) => !f.trashed).map(([id, f]) => [drive._dirs[id].replace(/^ROOT\//, ''), f.name]),
+    all: () => Object.values(drive._files),
+    rows: async () => (await w.env.DB.prepare('SELECT * FROM filed').all()).results,
+    log: async act => (await call('admin', 'getLog', { n: 100 })).filter(r => r[3] === act) };
+}
+const DIR = '以前的紀錄/C9_日常火源自行檢查表/';
+
+test('核可後自動存檔：送審、退回不放；核可後排程放進那張表單的資料夾，只放一次', { skip: !DatabaseSync }, async t => {
+  const w = await startFiled(t), rec = await w.send('07:50'), file = [[DIR + w.today.slice(0, 4) + ' 核可紀錄', 'C9_日常火源自行檢查表_' + w.today + '.pdf']];
+  assert.deepStrictEqual(await w.rows(), []);
+  await w.review(rec.id, false, '再看一次');
+  assert.deepStrictEqual(await w.rows(), [], '退回不放');
+  await w.send('08:10'); await w.review(rec.id, true);
+  assert.strictEqual((await w.rows())[0].rec, rec.id);
+  assert.ok(!w.sent.some(q => q.fn === '_file'), '不在核可當下做，按下去不用等');
+  await w.cron();
+  assert.deepStrictEqual(w.files(), file, '暫存的文件也收掉了');
+  assert.strictEqual(w.gas.run('BUILT.length + BUILT[0].time'), '108:10', '用核可的內容');
+  const [x] = await w.rows();
+  assert.deepStrictEqual([x.want, JSON.parse(x.files).length], [null, 1]);
+  assert.deepStrictEqual((await w.log('核可存檔')).map(r => [r[1], r[4]]), [['(系統)', '日常火源自行檢查表 ' + w.today]]);
+  await w.cron();
+  assert.strictEqual(w.sent.filter(q => q.fn === '_file').length, 1, '沒有新的就不再做');
+});
+test('核可後自動存檔：核可後又改過就換成新的；還原核可就收回；只動自己放的', { skip: !DatabaseSync }, async t => {
+  const w = await startFiled(t), rec = await w.send('07:50');
+  await w.review(rec.id, true); await w.cron();
+  const dir = w.gas.ctx.DriveApp._dirs, mine = Object.keys(dir).find(k => /^F/.test(k) && !w.gas.ctx.DriveApp._files[k].trashed);
+  w.gas.ctx.DriveApp.getFolderById(dir[mine]).createFile({ b: [1], t: 'application/pdf', n: 'C9_日常火源自行檢查表_' + w.today + '.pdf' });      // 別人自己放的同名檔案
+  const cur = await w.call('admin', 'openRecord', { id: rec.id });
+  await w.call('admin', 'saveRecord', { id: rec.id, rev: cur.rec.rev, action: 'draft', data: { ...cur.data, time: '09:30' } });
+  await w.cron();
+  assert.strictEqual(w.files().length, 2, '換掉舊的，沒有變成三個');
+  assert.strictEqual(w.gas.run('BUILT[BUILT.length - 1].time'), '09:30');
+  const undo = async act => { const id = (await w.log(act))[0][6], see = await w.call('admin', 'undoInfo', { id }); await w.call('admin', 'undoChange', { id, rev: see.rev }); };
+  await undo('核可');
+  assert.strictEqual((await w.call('admin', 'openRecord', { id: rec.id })).rec.status, '送審');
+  await w.cron();
+  assert.strictEqual(w.files().length, 1, '只剩別人放的');
+  assert.deepStrictEqual(await w.rows(), []);
+  assert.strictEqual((await w.log('收回存檔')).length, 1);
+});
+test('核可後自動存檔：失敗會隔一段時間再試，三次後寫進操作紀錄；做好了但回應沒收到也不會變兩份', { skip: !DatabaseSync }, async t => {
+  const w = await startFiled(t), rec = await w.send('07:50'), real = Date.now; let skip = 0;
+  t.mock.method(Date, 'now', () => real() + skip);
+  await w.review(rec.id, true);
+  w.gas.run('BREAK = "範本壞了"');
+  await w.cron(); await w.cron();
+  assert.strictEqual(w.sent.filter(q => q.fn === '_file').length, 1, '還沒到時間不重試');
+  assert.ok(w.all().every(f => f.trashed), '失敗也不留下暫存檔');
+  skip += 10 * 60000; await w.cron();
+  assert.strictEqual((await w.log('核可存檔失敗')).length, 0);
+  skip += 20 * 60000; await w.cron();
+  assert.match((await w.log('核可存檔失敗'))[0][5], /範本壞了/);
+  w.gas.run('BREAK = ""');
+  const to = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url, o) => { const r = await to(url, o); if (JSON.parse(o.body).fn === '_file') throw new Error('timeout'); return r; });
+  skip += 3600000; await w.cron();
+  assert.deepStrictEqual([w.files().length, (await w.rows())[0].files], [1, '[]'], '檔案做好了，代號沒收到');
+  t.mock.method(globalThis, 'fetch', to);
+  skip += 3600000; await w.cron();
+  assert.strictEqual(w.files().length, 1);
+  assert.strictEqual((await w.rows())[0].want, null);
+});
+test('核可後自動存檔：一次核可很多份都會排進去，一輪最多做 10 份；做到一半又改過的下一輪再做', { skip: !DatabaseSync }, async t => {
+  const { Book } = await import('../worker/src/shim.js'), w = await startFiled(t), ids = [];
+  for (let d = 10; d < 22; d++) ids.push((await w.send('07:50', '2026-12-' + d)).id);
+  const book = await new Book(w.env.DB).load(), sh = book.sheets.get('填寫紀錄'), c = sh.rows[0].vals.indexOf('狀態') + 1;
+  sh.rows.forEach((row, i) => { if (i) sh.set(i + 1, c, '核可'); });
+  await book.commit();
+  assert.deepStrictEqual((await w.rows()).map(x => x.rec).sort(), ids.slice().sort());
+  const to = globalThis.fetch; let first = true;
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const q = JSON.parse(o.body);
+    if (q.fn === '_file' && first) { first = false; await w.env.DB.prepare("UPDATE filed SET want = 'new', tries = 0, at = ? WHERE rec = ?").bind(Date.now() + 1e6, q.id).run(); }
+    return to(url, o);
+  });
+  await w.cron();
+  assert.strictEqual(w.files().length, 10);
+  assert.deepStrictEqual((await w.rows()).filter(x => x.want === 'new').map(x => JSON.parse(x.files).length), [1], '要再做一次，但記得已經放了哪個檔案');
+  await w.cron();
+  assert.strictEqual(w.files().length, 12);
+});
+test('核可後自動存檔：打勾頁不做檔案；同一天好幾份的檔名分得出來', { skip: !DatabaseSync }, async t => {
+  const w = await startFiled(t), name = more => w.gas.run('filedName_({ item: "A6", name: "異常事件通報單" }, ' + JSON.stringify({ cycle: '發生時', label: '2026-12-27', summary: '', created: '2026-12-27 14:05:09', ...more }) + ')');
+  assert.strictEqual(name({ summary: '跌倒／一樓/浴室' }), 'A6_異常事件通報單_2026-12-27_跌倒／一樓 浴室');
+  assert.strictEqual(name({}), 'A6_異常事件通報單_2026-12-27_1405');
+  assert.strictEqual(name({ cycle: '每日', summary: '全部正常' }), 'A6_異常事件通報單_2026-12-27');
+  w.gas.run('var was = formOf_; formOf_ = function (no) { var f = was(no); f.schema = Object.assign({}, f.schema, { noExport: true }); return f; };');
+  const rec = await w.send('07:50');
+  await w.review(rec.id, true); await w.cron();
+  assert.deepStrictEqual([w.files(), await w.rows()], [[], []]);
+});
+test('雲端資料夾的連結：副主任以上預設有，可以在職位權限關掉；資料夾還沒建好是空的', { skip: !DatabaseSync }, async t => {
+  const w = await startFiled(t), url = async (who, fn = 'openForm') => { const x = await w.call(who, fn, { no: '211' }); return [x.canFolder, x.folder]; };
+  assert.deepStrictEqual(await url('wang'), [true, '']);
+  await w.env.DB.prepare("INSERT INTO old_folders (no, folder) VALUES ('211', 'abc-1')").run();
+  const link = 'https://drive.google.com/drive/folders/abc-1';
+  assert.deepStrictEqual(await url('wang'), [true, link]);
+  assert.deepStrictEqual(await url('chen', 'oldFiles'), [true, link]);
+  const p = await w.call('admin', 'getPerms', {});
+  assert.ok(!p.grant['填寫者'].includes('records.folder'));
+  await w.call('admin', 'savePerms', { rev: p.rev, grant: { 副主任: p.grant['副主任'].filter(k => k !== 'records.folder') } });
+  assert.deepStrictEqual(await url('wang'), [false, '']);
+});
