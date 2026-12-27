@@ -18,7 +18,9 @@ function oldFiles(no) {
   guard_('oldFiles');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
-  return oldForm_(f);
+  var o = oldForm_(f);
+  o.canFolder = can_('records.folder'); o.folder = '';
+  return o;
 }
 function oldForm_(f) { return { no: f.no, alias: formAlias_(f.no), name: f.name, item: f.item }; }
 

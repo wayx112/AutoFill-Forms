@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@/api/client'
 import type { OldForm, OldFormFiles } from '@/api/types'
-import { Empty, Fail, Loading, Row, Search } from '@/components/ui/kit'
+import { Empty, Fail, Ic, Loading, Row, Search } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
 import { fullDay } from '@/lib/format'
 
@@ -67,6 +67,15 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
   )
 }
 
+/** 直接打開這張表單的雲端資料夾。沒有權限（職位權限的「打開表單的雲端資料夾」）就沒有網址，也不顯示 */
+export const FolderLink = ({ url }: { url?: string }) =>
+  url ? (
+    <a className="btn" href={url} target="_blank" rel="noopener noreferrer">
+      <Ic n="folder" />
+      雲端資料夾
+    </a>
+  ) : null
+
 /** 一張表單以前的檔案。連結十分鐘就失效，所以停在這一頁時每五分鐘換一次新的 */
 export function OldFilesView({ formNo, onBack }: { formNo: string; onBack: (fallback: string) => void }) {
   const [q, setQ] = useState('')
@@ -104,6 +113,11 @@ export function OldFilesView({ formNo, onBack }: { formNo: string; onBack: (fall
           {x.name}
         </h1>
         <p className="sub">以前的紀錄，共 {x.files.length} 個檔案，打開要等幾秒。</p>
+        {x.folder && (
+          <div className="acts">
+            <FolderLink url={x.folder} />
+          </div>
+        )}
       </div>
       {x.files.length > 1 && (
         <div className="bar">

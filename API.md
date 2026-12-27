@@ -93,7 +93,7 @@
 | `recordChanges` | `id` | 看得到這張表。這一份每次改了什麼，見「還原」 |
 | `overview` | 無 | `overview.view` |
 | `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
-| `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, files: [{ name, dir, year, date, size, url }] }` |
+| `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, folder, files: [{ name, dir, year, date, size, url }] }` |
 
 ### 以前的紀錄
 
@@ -102,6 +102,19 @@
 - `url` 是 `GET /old` 的簽章連結，10 分鐘後失效；內容由 Apps Script 讀出來再轉送，不會公開雲端硬碟的連結。PDF 和圖片直接顯示，其他格式下載。
 - 放檔案進來：`POST /old`，內容是 base64，`X-Meta` 是 `encodeURIComponent(JSON)` 的 `{ id, no, name, dir, year, date, size, type }`（`id`＝內容的 SHA-256，最大 25 MB）。用臨時鑰匙（`Authorization: Bearer`；`kv` 的 `oldkey` 存它的 SHA-256 和到期時間），平常沒有鑰匙，就不能放。同一個檔案再送一次不會重複。
 - 資料夾和表單的對應：`以前的紀錄/<項次>_<表單名稱>`（沒有項次就只有名稱；項次和名稱都一樣的表單共用一個），代號存在 D1 的 `old_folders (no, folder)`。Worker 每 10 分鐘呼叫 Apps Script 的 `_oldScan`：還沒有資料夾的表單先建好，直接放進資料夾的檔案列進清單，搬到別張表單的、丟到垃圾桶的跟著改。只看資料夾的第一層；Google 文件、超過 25 MB 的、內容和清單裡一樣的不列。
+
+### 表單的雲端資料夾
+
+`openForm` 和 `oldFiles` 回傳的 `folder` 是這張表單在 Google 雲端硬碟的資料夾網址。沒有 `records.folder`、或資料夾還沒建好時是空字串，前端不顯示按鍵。這只是連結：對方的 Google 帳號有沒有被分享，要在雲端硬碟設定。
+
+### 核可後自動存檔
+
+紀錄變成「核可」（含複核通過、關閉審核時的送審）後，自動用表單的範本和輸出格式做成檔案，放進 `以前的紀錄/<項次>_<表單名稱>/<年> 核可紀錄/`。前端不用做任何事。
+
+- 哪幾筆要做：`worker/src/shim.js` 的 `commit` 逐列看狀態，和存檔在同一筆交易寫進 D1 的 `filed`，不管是哪個功能改的。
+- 什麼時候做：Worker 每 10 分鐘的排程，一輪最多 10 筆（`worker/src/filed.js`），呼叫 Apps Script 的 `_file`（`apps-script/Filed.gs`）。失敗會隔 9 分鐘、18 分鐘…再試，最久隔一小時；第三次還失敗，操作紀錄會有「核可存檔失敗」和原因。
+- 核可後又改過內容，會做一份新的換掉舊的；還原成不是核可，檔案移到垃圾桶。只動說明欄寫著這筆紀錄代號的檔案。
+- 打勾頁（`noExport`）不做檔案。附件（照片、掃描檔）留在「例行表單附件」，檔案裡只列檔名。
 
 ## 退回處理過程
 
@@ -219,6 +232,8 @@
 | `records.export` | 輸出 PDF／Word | ✓ | ✓ | ✓ | ✓ |
 | `forms.viewAll` | 查看全部表單與紀錄 | | | ✓ | ✓ |
 | `forms.fillAll` | 填寫全部表單（代填） | | | ✓ | ✓ |
+| `records.old` | 查看以前的紀錄 | | | ✓ | ✓ |
+| `records.folder` | 打開表單的雲端資料夾 | | ✓ | ✓ | ✓ |
 | `records.editAny` | 修改待複核、已核可的紀錄 | | | | |
 | `records.deleteAny` | 刪除別人未核可的紀錄 | | | | |
 | `review.do` | 審核自己督促的表單 | | ✓ | ✓ | ✓ |

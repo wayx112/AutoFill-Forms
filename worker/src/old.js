@@ -28,6 +28,12 @@ export async function oldList(env, fn, res, origin) {
 /** 有沒有放進任何舊檔案；沒有就不顯示這個功能。 */
 export const hasOld = env => env.DB.prepare('SELECT 1 AS x FROM old_files LIMIT 1').first().then(x => !!x, () => false);
 
+/** 一張表單的雲端資料夾；還沒建好是空字串。能不能打開看 Google 那邊有沒有分享給這個人。 */
+export async function folderUrl(env, no) {
+  const x = await env.DB.prepare('SELECT folder FROM old_folders WHERE no = ?').bind(no).first();
+  return x ? 'https://drive.google.com/drive/folders/' + x.folder : '';
+}
+
 /** GET /old：點了連結，從雲端硬碟拿內容。 */
 export async function oldFile(url, env, callGas) {
   const id = url.searchParams.get('id') || '', exp = url.searchParams.get('exp') || '', sig = url.searchParams.get('sig') || '';

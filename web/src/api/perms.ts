@@ -49,6 +49,7 @@ const ITEMS = [
   p('records.export', '表單與紀錄', '輸出 PDF／Word', 1),
   p('forms.viewAll', '表單與紀錄', '查看全部表單與紀錄', 3),
   p('records.old', '表單與紀錄', '查看以前的紀錄', 3),
+  p('records.folder', '表單與紀錄', '打開表單的雲端資料夾', 2),
   p('forms.fillAll', '表單與紀錄', '填寫全部表單（代填）', 3, 'forms.viewAll'),
   p('records.editAny', '表單與紀錄', '修改待複核、已核可的紀錄', 5, 'forms.viewAll'),
   p('records.deleteAny', '表單與紀錄', '刪除別人未核可的紀錄', 5, 'forms.viewAll'),
