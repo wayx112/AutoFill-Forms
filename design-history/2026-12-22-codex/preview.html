@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雙福寶｜手機首頁樣稿</title>
+<style>
+:root {
+  --bg:#f1f5f7; --accent:#405f76; --soft:#e3edf3; --ink:#233541;
+  --muted:#566977; --line:#dce4e9; --paper:white; --small:.875rem;
+  font:100%/1.55 system-ui,"Microsoft JhengHei",sans-serif;
+  color:var(--ink); background:var(--bg);
+}
+:root.warm {
+  --bg:#f6f4f0; --accent:#60564c; --soft:#eee9e1; --ink:#342e29;
+  --muted:#6c6259; --line:#e6e0d9;
+}
+* {box-sizing:border-box}
+body {margin:auto; max-width:480px; padding:0 16px calc(110px + env(safe-area-inset-bottom))}
+header,.row,button,nav,.tabs,label {display:flex; align-items:center; gap:8px}
+header,.row,label {justify-content:space-between}
+header {padding:18px 0}
+img {width:124px}
+button,select {font:inherit; color:inherit; cursor:pointer}
+button {background:none; border:0; padding:0; min-height:44px; min-width:44px; justify-content:center}
+button:active {opacity:.72}
+:focus-visible {outline:3px solid var(--accent); outline-offset:1px}
+.pill {border:2px solid transparent; background:var(--paper) padding-box; border-radius:99px; padding:4px 14px; font-weight:600; color:var(--accent)}
+[aria-pressed=true],.primary {background:var(--accent) padding-box; color:white}
+.tabs {gap:2px; font-size:var(--small)}
+.tabs button {padding-inline:10px; flex:1; white-space:nowrap}
+h1,h2,p {margin:0}
+h1 {font-size:1.625rem; letter-spacing:.02em}
+h2 {font-size:1.125rem; margin:20px 0 10px}
+small,.meta,footer {display:block; font-size:var(--small); color:var(--muted)}
+.card,dialog {background:var(--paper); border:1px solid var(--line); border-radius:22px; box-shadow:0 4px 14px #20304006; padding:16px; margin-top:12px}
+.summary {background:var(--accent); color:white; padding:18px 20px}
+.summary small {color:inherit}
+.stats {display:grid; grid-template-columns:repeat(3,1fr); margin-top:16px; padding-top:12px; border-top:1px solid #ffffff40}
+.stats button {flex-direction:column; gap:0; font-size:var(--small)}
+.stats button+button {border-left:1px solid #ffffff40}
+strong {font-size:1.5rem; line-height:1.25}
+.summary .pill {font-size:var(--small)}
+.list {padding:0 14px}
+.item {width:100%; text-align:left; padding:16px 0; gap:12px; justify-content:start}
+.item+.item,label+label {border-top:1px solid var(--line)}
+.item span {flex:1; overflow-wrap:anywhere}
+.item small {margin-top:4px}
+.item:after {content:""; width:7px; height:7px; border:solid var(--muted); border-width:2px 2px 0 0; transform:rotate(45deg); margin-right:4px}
+em {font:normal 600 var(--small)/1.6 system-ui; background:var(--soft); color:var(--accent); border-radius:99px; padding:3px 9px}
+.late {background:#faf0df;color:#83531c}
+.back {background:#f4eaf1;color:#794563}
+nav {position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,480px); background:white; border-top:1px solid var(--line); padding:8px 4px calc(8px + env(safe-area-inset-bottom)); gap:0}
+nav button {flex:1; flex-direction:column; gap:3px; color:var(--muted); font-size:var(--small); padding:5px 0; border-radius:18px}
+[aria-current] {background:var(--soft); color:var(--accent); font-weight:700}
+svg {width:22px; height:22px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7}
+footer {text-align:center; margin:20px auto}
+dialog {margin:auto; width:min(90%,400px); color:inherit}
+dialog::backdrop {background:#18253166}
+dialog h2 {margin:0}
+dialog p {margin:16px 0}
+label {min-height:48px}
+input {width:22px; height:22px; accent-color:var(--accent); margin:11px}
+select {min-height:44px; border-radius:12px; background:white; border:1px solid var(--line); padding:0 8px}
+@media(max-width:360px) {
+  body {padding-inline:10px}
+  .tabs button {padding-inline:6px}
+  img {width:108px}
+  .summary {padding:14px}
+}
+</style>
+<header>
+  <img src="public/logo.png" alt="雙福寶長照社團法人">
+  <div class="tabs" role="group" aria-label="主色">
+    <button class="pill" aria-pressed="true">灰藍</button>
+    <button class="pill" aria-pressed="false">深暖灰</button>
+  </div>
+</header>
+<main></main>
+<footer>手機版樣稿 · 示範資料</footer>
+<nav aria-label="主選單"></nav>
+<dialog aria-labelledby="title">
+  <h2 id="title"></h2><p></p>
+  <form method="dialog"><button class="pill primary">關閉</button></form>
+</dialog>
+<script>
+const main = document.querySelector('main')
+const nav = document.querySelector('nav')
+const dialog = document.querySelector('dialog')
+const themes = document.querySelectorAll('header button')
+themes.forEach((button,i) => button.onclick = () => {
+  document.documentElement.classList.toggle('warm', i === 1)
+  themes.forEach(b => b.setAttribute('aria-pressed', b === button))
+})
+
+const pages = ['首頁','表單中心','審核','總覽','管理']
+const icons = [
+  'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+  'M5 3H19V21H5Z M9 8H15M9 12H15M9 16H13',
+  'M9 5H5V21H19V5H15M9 3H15V7H9Z M8 14L11 17L16 11',
+  'M4 4V20H21M9 15V10M14 15V5M19 15V8',
+  'M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8Z M13 15H17V19H13Z'
+]
+nav.innerHTML = pages.map((name,i) => `<button data-page="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i]}"/></svg>${name}</button>`).join('')
+const tasks = [
+  ['環境清潔檢查表','12/21','逾期'],
+  ['家屬電話聯絡紀錄','12/22','退回'],
+  ['住民安全巡查紀錄','12/22','今天'],
+  ['設備保養檢查表','12/25','後續'],
+  ['消防安全自主檢查表','12/31','後續']
+]
+const reviews = [['交班紀錄表','12/22','待審核'],['膳食衛生檢查表','12/21','待審核']]
+const records = [['活動紀錄表','12/20','已送審'],['訪視紀錄表','12/18','已核准']]
+function list(rows) {
+  return '<div class="card list">' + rows.map(([name,date,status]) =>
+    `<button class="item" data-detail="${name}"><span><b>${name}</b><small>${date}</small></span>
+    <em class="${status==='逾期'?'late':status==='退回'?'back':''}">${status}</em></button>`
+  ).join('') + '</div>'
+}
+function tabs(names,active) {
+  return `<div class="tabs">${names.map(name => `<button class="pill" data-filter="${name}" aria-pressed="${active===name}">${name}</button>`).join('')}</div>`
+}
+function home(filter='全部') {
+  const states = ['逾期','今天','退回']
+  const shown = tasks.filter(t => filter==='全部' || t[2]===filter)
+  return `<small>12 月 22 日　星期二</small>
+    <h1>早安，Way</h1>
+    <section class="card summary">
+      <div class="row"><b>我的待辦 · ${tasks.length} 件</b><button class="pill" data-page="2">待審核 ${reviews.length} 件 ›</button></div>
+      <div class="stats">${states.map(s => `<button data-filter="${s}"><strong>${tasks.filter(t=>t[2]===s).length}</strong>${s==='今天'?'今天到期':s}</button>`).join('')}</div>
+    </section>
+    <h2>待辦清單</h2>
+    ${tabs(['全部',...states,'後續'],filter)}
+    ${list(shown.map(([name,date,status])=>[name,date+' 到期',status]))}`
+}
+const actions = {
+  表單中心:['查看紀錄','填寫','送審','匯出'],
+  審核:['查看待審','核准','退回'],
+  總覽:['查看統計','查看明細','匯出'],
+  人員:['查看人員','編輯人員','指派職位','重設密碼'],
+  職務負責人:['查看分工','調整分工'],
+  表單設定:['查看設定','編輯欄位','設定排程','管理範本'],
+  操作紀錄:['查看紀錄','匯出'],
+  系統設定:['查看設定','編輯設定'],
+  職位權限:['查看權限','修改權限']
+}
+const drafts = new Map()
+let role = '管理員'
+function permissions() {
+  return `<button class="pill" data-page="4">‹ 管理</button><h1>職位權限</h1>
+    <p class="meta">僅供試調，重新整理後還原。勾選結果不影響實際帳號。</p>
+    <label>職位<select id="role">${['管理員','主任','副主任'].map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label>
+    ${Object.entries(actions).map(([section,items])=>`<h2>${section}</h2><section class="card">
+      ${['顯示頁面',...items].map(item=>{
+        const key = [role,section,item].join('/')
+        return `<label>${item}<input type="checkbox" data-key="${key}" ${drafts.get(key)?'checked':''}></label>`
+      }).join('')}</section>`).join('')}`
+}
+let page = 0
+function render(filter) {
+  Array.from(nav.children).forEach((button,i)=>{
+    if (page===i) button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
+  })
+  const heading = `<h1>${pages[page]}</h1>`
+  switch(page) {
+    case 0: main.innerHTML = home(filter); break
+    case 1:
+      main.innerHTML = heading + tabs(['表單清單','我的紀錄'],filter || '表單清單') +
+        list(filter==='我的紀錄'?records:tasks)
+      break
+    case 2: main.innerHTML = heading + list(reviews); break
+    case 3:
+      main.innerHTML = heading + '<h2>本月個人進度</h2>' +
+        list([...tasks,...records].map(([name,date,status])=>[name,'12 月',status]))
+      break
+    case 4:
+      main.innerHTML = filter==='職位權限' ? permissions() :
+        heading + '<div class="card list">' +
+        ['職位權限','人員','職務負責人','表單設定','操作紀錄','系統設定'].map(name =>
+          `<button class="item" data-detail="${name}"><span>${name}<small>${actions[name].join('、')}</small></span></button>`
+        ).join('') + '</div>'
+  }
+}
+document.addEventListener('click',event=>{
+  const button = event.target.closest('button')
+  if (!button) return
+  const {page:target,filter,detail} = button.dataset
+  if (target!==undefined) {
+    page = Number(target)
+    render()
+    window.scrollTo(0,0)
+  } else if (filter) {
+    render(filter)
+    main.querySelector('.tabs [aria-pressed=true]').focus({preventScroll:true})
+  } else if (detail==='職位權限') {
+    render(detail)
+    window.scrollTo(0,0)
+  } else if (detail) {
+    dialog.querySelector('h2').textContent = detail
+    dialog.querySelector('p').textContent = page===4 ? actions[detail].join('、') :
+      '此處將進入' + ['填寫或修改頁','表單或紀錄詳情','審核詳情','進度明細'][page] + '。本輪僅預覽導覽流程。'
+    dialog.showModal()
+  }
+})
+main.onchange = ({target})=>{
+  if (target.id==='role') {
+    role = target.value
+    render('職位權限')
+    main.querySelector('#role').focus()
+  } else if (target.dataset.key) drafts.set(target.dataset.key,target.checked)
+}
+render()
+</script>
+</html>
