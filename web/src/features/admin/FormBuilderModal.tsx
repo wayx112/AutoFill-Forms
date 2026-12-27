@@ -501,7 +501,7 @@ export function FormBuilderModal({
         ) : (
           <div className="grid min-h-0 flex-1 grid-cols-[248px_minmax(0,1fr)_336px]">
             {/* 左欄：區段與欄位大綱 */}
-            <aside className="flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
+            <aside className="fb-side flex flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--surface)] p-3.5">
               <div className="flex items-center justify-between">
                 <b className="text-[0.875rem] text-[var(--ink)]">區段與欄位</b>
                 <button
@@ -774,7 +774,7 @@ export function FormBuilderModal({
             </section>
 
             {/* 右欄：屬性檢查器 / Word 佔位符 / JSON */}
-            <aside className="flex flex-col gap-3 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4">
+            <aside className="fb-side flex flex-col gap-3 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4">
               <div className="flex items-center gap-1 rounded-full bg-[var(--fill)] p-1">
                 {(
                   [
@@ -790,7 +790,7 @@ export function FormBuilderModal({
                       key={tab.k}
                       type="button"
                       onClick={() => setRightTab(tab.k)}
-                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1.5 text-[0.875rem] font-semibold transition ${
+                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border-0 py-1 text-[0.875rem] font-semibold transition ${
                         active
                           ? 'bg-[var(--segsel)] text-[var(--ink)] shadow-sm'
                           : 'bg-transparent text-[var(--mute)] hover:text-[var(--ink)]'
@@ -1331,7 +1331,7 @@ export function FormBuilderModal({
                                         )
                                         updateField(selSec, selField, { items: next })
                                       }}
-                                      className="af-input min-h-[1.875rem] w-14 px-1.5 py-0.5 font-mono text-[0.875rem]"
+                                      className="af-input min-h-[1.875rem] w-14! px-2! py-0.5 font-mono text-[0.875rem]"
                                     />
                                     <button
                                       type="button"
@@ -1439,7 +1439,7 @@ export function FormBuilderModal({
                                     value={c.k}
                                     placeholder="代號"
                                     onChange={(e) => patchCol({ k: e.target.value.trim() })}
-                                    className="af-input min-h-[1.875rem] w-14 px-1.5 py-0.5 font-mono text-[0.875rem]"
+                                    className="af-input min-h-[1.875rem] w-14! px-2! py-0.5 font-mono text-[0.875rem]"
                                   />
                                   <input
                                     type="text"
@@ -1676,7 +1676,7 @@ export function FormBuilderModal({
                   <textarea
                     value={jsonDraft}
                     onChange={(e) => setJsonDraft(e.target.value)}
-                    className="af-textarea min-h-[420px] font-mono text-[0.875rem]"
+                    className="af-textarea min-h-[420px]! font-mono text-[0.875rem]"
                   />
                   <div className="flex justify-end gap-2">
                     <ActionBtn
