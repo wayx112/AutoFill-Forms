@@ -24,6 +24,7 @@ var PERMS_ = [
   { key: 'review.coedit', group: '審核', label: '審核時代為修改', lv: 2, needs: 'review.do' },
   { key: 'review.all', group: '審核', label: '審核全部表單', lv: 3, needs: 'review.do' },
   { key: 'review.historyAll', group: '審核', label: '查看全部審核紀錄', lv: 3, needs: 'review.do' },
+  { key: 'review.campuses', group: '審核', label: '審核其他院區的紀錄', lv: 4, needs: 'review.do' },   // 沒有的人，上面幾項都只限自己院區
   { key: 'review.self', group: '審核', label: '審核自己填寫的紀錄', lv: 4, needs: 'review.do' },
   { key: 'review.check', group: '審核', label: '複核', lv: 4, needs: 'review.do' },
 
