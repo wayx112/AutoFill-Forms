@@ -71,6 +71,8 @@ export interface OldForm {
 export interface OldFormFiles {
   no: string
   name: string
+  /** 和 OpenFormData 的相同 */
+  folder?: string
   /** url 十分鐘後失效 */
   files: { name: string; dir: string; year: number; date: string; size: number; url: string }[]
 }
@@ -137,6 +139,8 @@ export interface OpenFormData {
     monthExport?: boolean
   }
   canFill: boolean
+  /** 這張表單的雲端資料夾；沒有權限或還沒建好是空字串 */
+  folder?: string
   periods: {
     cycle: string
     label: string

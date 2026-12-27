@@ -488,7 +488,7 @@ function openForm(no) {
   guard_('openForm');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
-  var out = { form: formMeta_(f), canFill: canFill_(f), periods: [], records: [] };
+  var out = { form: formMeta_(f), canFill: canFill_(f), canFolder: can_('records.folder'), folder: '', periods: [], records: [] };      // folder 由 Cloudflare 補上
   var today = today_(), start = startDate_();
   fixedCycles_(f).forEach(function (c) {
     var from = ymd_(addDays_(parseYmd_(today), -400));

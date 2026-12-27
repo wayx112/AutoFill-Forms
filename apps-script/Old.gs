@@ -18,7 +18,9 @@ function oldFiles(no) {
   guard_('oldFiles');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
-  return oldForm_(f);
+  var o = oldForm_(f);
+  o.canFolder = can_('records.folder'); o.folder = '';
+  return o;
 }
 function oldForm_(f) { return { no: f.no, alias: formAlias_(f.no), name: f.name, item: f.item }; }
 
@@ -30,6 +32,9 @@ function oldRoot_() {
   props_().setProperty('oldFolder', f.getId());
   return f;
 }
+/** 一張表單的資料夾，沒有就建。名稱＝「項次_表單名稱」。項次和名稱都一樣的表單共用一個。 */
+function oldFolderName_(f) { return (f.item ? f.item + '_' : '') + f.name; }
+function oldFolder_(f) { return folderByName_(oldRoot_(), oldFolderName_(f)); }
 /** 存一個檔案。id＝內容的 SHA-256：收到的內容對不起來就不存。 */
 function oldPut_(o) {
   var bytes = Utilities.base64Decode(String(o.b64 || ''));
@@ -38,7 +43,7 @@ function oldPut_(o) {
     .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
   if (sum !== o.id) throw new Error('bad_request');
   var f = formOf_(o.no);
-  var folder = withLock_(function () { return folderByName_(oldRoot_(), (f.item ? f.item + '_' : '') + f.name); });
+  var folder = withLock_(function () { return oldFolder_(f); });
   return { file: folder.createFile(Utilities.newBlob(bytes, String(o.type), String(o.name))).getId() };
 }
 /** 拿一個檔案的內容（base64）。只給「以前的紀錄」底下的，別的檔案就算有金鑰也拿不到。 */
@@ -47,4 +52,52 @@ function oldGet_(id) {
   var top = dir.hasNext() ? dir.next().getParents() : null;
   if (!top || !top.hasNext() || top.next().getId() !== oldRoot_().getId()) throw new Error('no_file');
   return { b64: Utilities.base64Encode(file.getBlob().getBytes()) };
+}
+/** 把雲端硬碟的資料夾和網站的清單對起來（Cloudflare 每 10 分鐘呼叫一次）。
+ *  known＝清單裡已經有的 { 檔案代號: 表單序號 }。只看每張表單資料夾的第一層，再下一層的不管。
+ *  回傳 folders（每張表單的資料夾代號，還沒有的先建好）、files（直接放進資料夾的新檔案）、moved（換到別張表單的）、gone（丟到垃圾桶的）。 */
+function oldScan_(known) {
+  var folders = {}, owner = {}, byName = {}, files = [], moved = [], gone = [];
+  driveList_("'" + oldRoot_().getId() + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name')
+    .forEach(function (d) { byName[d.name] = d.id; });
+  forms_().forEach(function (f) {
+    var name = oldFolderName_(f);
+    if (!byName[name]) byName[name] = withLock_(function () { return oldFolder_(f).getId(); });
+    folders[f.no] = byName[name];
+    if (!owner[byName[name]]) owner[byName[name]] = f.no;
+  });
+  var ids = Object.keys(owner);
+  for (var i = 0; i < ids.length; i += 40) {
+    driveList_('(' + ids.slice(i, i + 40).map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', 'id,name,mimeType,size,modifiedTime,parents,trashed,sha256Checksum')
+      .forEach(function (x) {
+        var dir = x.parents.filter(function (p) { return owner[p]; })[0], no = known[x.id];
+        if (x.trashed) { if (no) gone.push(x.id); return; }
+        if (no) { if (folders[no] !== dir) moved.push([x.id, owner[dir]]); return; }
+        // Google 文件、捷徑沒有雜湊，也沒有原始檔可以給人下載
+        if (!x.sha256Checksum || !Number(x.size) || Number(x.size) > OLD_MAX) return;
+        var date = ymd_(new Date(x.modifiedTime));
+        files.push({ id: x.sha256Checksum, no: owner[dir], name: x.name, year: oldYear_(x.name, date), date: date, size: Number(x.size), type: x.mimeType, file: x.id });
+      });
+  }
+  return { folders: folders, files: files, moved: moved, gone: gone };
+}
+/** 年度：檔名有寫就用檔名的（2025、20250304、114年、1140304），沒有就用最後修改的年份。 */
+function oldYear_(name, date) {
+  var m = /(?:^|\D)(20[12]\d)(?=\D|$|\d{4}(?:\D|$))/.exec(name);
+  if (m) return Number(m[1]);
+  m = /(?:^|\D)(1[01]\d)(?=年|\d{4}(?:\D|$))/.exec(name);
+  return m ? Number(m[1]) + 1911 : Number(date.slice(0, 4));
+}
+function driveList_(q, fields) {
+  var out = [], page = '';
+  do {
+    var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + encodeURIComponent(q) +
+      '&fields=' + encodeURIComponent('nextPageToken,files(' + fields + ')') + (page ? '&pageToken=' + encodeURIComponent(page) : ''),
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('drive_list_' + res.getResponseCode());
+    var j = JSON.parse(res.getContentText());
+    out = out.concat(j.files || []);
+    page = j.nextPageToken || '';
+  } while (page);
+  return out;
 }

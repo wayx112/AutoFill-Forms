@@ -6,7 +6,7 @@ import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
-import { useOldForms } from './OldFiles'
+import { FolderLink, useOldForms } from './OldFiles'
 
 interface FormDetailViewProps {
   boot: BootData
@@ -99,6 +99,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
               以前的紀錄 {old.n} 個
             </button>
           )}
+          <FolderLink url={x.folder} />
           {f.monthExport && (!boot.perms || boot.perms['records.export']) && (
             <>
               <input

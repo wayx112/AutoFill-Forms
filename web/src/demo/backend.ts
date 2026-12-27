@@ -248,6 +248,7 @@ const OLD: [string, number, number, number][] = [
   ['88', 3, 2023, 2023],
   ['170', 1, 2022, 2022],
 ]
+const folderOf = (no: string) => (perms.grant[me.role]?.includes('records.folder') ? `#demo-folder-${no}` : '')
 const formInfo = (no: string) => {
   const [cycle, item, fill, review] = META[no]
   return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true }
@@ -512,6 +513,7 @@ function openForm(no: string) {
   return {
     form: { ...f, monthExport: false },
     canFill: f.mine || me.level >= 3,
+    folder: folderOf(no),
     periods: f.event
       ? []
       : periodsOf(f.cycles[0]).map(([label, due]) => {
@@ -623,7 +625,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
       const year = to - Math.floor((i * (to - from + 1)) / n)
       return { name: `示範檔案 ${i + 1}.${['pdf', 'docx', 'jpg'][i % 3]}`, dir: `示範資料夾/${year - 1911} 年`, year, date: `${year}-05-20`, size: 40_000 + i * 270_000, url: `#demo-old-${i}` }
     })
-    return { no, name: FORMS[no].name, files }
+    return { no, name: FORMS[no].name, folder: folderOf(no), files }
   },
   myRecords: () => recs.filter((r) => r.by === me.id && r.status !== '草稿').map(meta),
   deleteRecord: (id: string, rev?: string) => {

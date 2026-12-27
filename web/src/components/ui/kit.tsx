@@ -35,6 +35,7 @@ const P = {
   chat: 'M5 5h14v10.5h-7.5L7.5 19v-3.5H5Z',
   find: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5',
   plus: 'M12 5v14M5 12h14',
+  folder: 'M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.2l2.3 2.7H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z',
   trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 13h8.4L17 7M10.5 10.5v6M13.5 10.5v6',
 } as const
 export type IcName = keyof typeof P

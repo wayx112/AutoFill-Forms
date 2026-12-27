@@ -9,6 +9,7 @@ const SHOW = /^(application\/pdf|image\/(jpeg|png|gif|webp))$/;
 
 const sign = (env, id, exp) => createHmac('sha256', String(env.SYNC_KEY)).update('old|' + id + '|' + exp).digest('base64url');
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const TYPE = /^[\w.+-]+\/[\w.+-]+$/;
 const text = (msg, status) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 
 export const OLD_FNS = new Set(['oldForms', 'oldFiles']);
@@ -26,6 +27,12 @@ export async function oldList(env, fn, res, origin) {
 }
 /** 有沒有放進任何舊檔案；沒有就不顯示這個功能。 */
 export const hasOld = env => env.DB.prepare('SELECT 1 AS x FROM old_files LIMIT 1').first().then(x => !!x, () => false);
+
+/** 一張表單的雲端資料夾；還沒建好是空字串。能不能打開看 Google 那邊有沒有分享給這個人。 */
+export async function folderUrl(env, no) {
+  const x = await env.DB.prepare('SELECT folder FROM old_folders WHERE no = ?').bind(no).first();
+  return x ? 'https://drive.google.com/drive/folders/' + x.folder : '';
+}
 
 /** GET /old：點了連結，從雲端硬碟拿內容。 */
 export async function oldFile(url, env, callGas) {
@@ -58,7 +65,7 @@ export async function oldAdd(req, env, callGas, json) {
   let m;
   try { m = JSON.parse(decodeURIComponent(req.headers.get('X-Meta') || '')); } catch (e) { return json({ err: 'bad_request' }, 400); }
   const ok = m && /^[0-9a-f]{64}$/.test(m.id) && /^\d+$/.test(m.no) && ['name', 'dir', 'date', 'type'].every(x => typeof m[x] === 'string' && m[x].length <= 300) && m.name &&
-    /^\d{4}-\d\d-\d\d$/.test(m.date) && Number.isInteger(m.year) && Number.isInteger(m.size) && m.size > 0 && /^[\w.+-]+\/[\w.+-]+$/.test(m.type);
+    /^\d{4}-\d\d-\d\d$/.test(m.date) && Number.isInteger(m.year) && Number.isInteger(m.size) && m.size > 0 && TYPE.test(m.type);
   if (!ok) return json({ err: 'bad_request' }, 400);
   if (m.size > MAX) return json({ err: 'too_big' }, 400);
   if (await env.DB.prepare('SELECT 1 AS x FROM old_files WHERE id = ?').bind(m.id).first()) return json({ ok: true, had: true });
@@ -70,4 +77,18 @@ export async function oldAdd(req, env, callGas, json) {
       .bind(m.id, m.no, m.name, m.dir, m.year, m.date, m.size, m.type, file).run();
   } catch (e) { return json({ err: String((e && e.message) || e).slice(0, 80) }, 502); }
   return json({ ok: true });
+}
+
+/** 每 10 分鐘：直接放進雲端硬碟表單資料夾的檔案列進清單，搬到別張表單的、丟到垃圾桶的跟著改；順便記下每張表單的資料夾。 */
+export async function oldScan(env, callGas) {
+  const list = (await env.DB.prepare('SELECT file, no FROM old_files').all()).results;
+  const x = await callGas(env, { fn: '_oldScan', known: Object.fromEntries(list.map(f => [f.file, f.no])) });
+  const files = x.files.filter(f => TYPE.test(f.type)).map(f => ({ ...f, name: f.name.slice(0, 300) }));
+  const run = (sql, v) => env.DB.prepare(sql).bind(JSON.stringify(v));
+  const todo = [run('INSERT INTO old_folders (no, folder) SELECT key, value FROM json_each(?) WHERE true ON CONFLICT (no) DO UPDATE SET folder = excluded.folder WHERE folder <> excluded.folder', x.folders)];
+  if (x.gone.length) todo.push(run('DELETE FROM old_files WHERE file IN (SELECT value FROM json_each(?))', x.gone));
+  for (const [file, no] of x.moved) todo.push(env.DB.prepare('UPDATE old_files SET no = ? WHERE file = ?').bind(no, file));
+  if (files.length) todo.push(run(`INSERT OR IGNORE INTO old_files (id, no, name, dir, year, date, size, type, file)
+    SELECT value->>'id', value->>'no', value->>'name', '直接放進雲端資料夾', value->>'year', value->>'date', value->>'size', value->>'type', value->>'file' FROM json_each(?)`, files));
+  await env.DB.batch(todo);
 }

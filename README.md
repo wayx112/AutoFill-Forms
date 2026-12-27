@@ -17,6 +17,7 @@
 | `apps-script/Periods.gs` | 期別計算（每日到每三年）、日曆重複規則 |
 | `apps-script/FormDefs.gs` | 表單欄位設定（第一批 5 張範例表單） |
 | `apps-script/Export.gs` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
+| `apps-script/Filed.gs` | 核可後自動存檔到表單的雲端資料夾 |
 | `apps-script/Notify.gs` | Google 日曆同步、Email 提醒、每日排程 |
 | `apps-script/Index.html` | 網頁畫面（沿用 Resident Services System 的版型與雙福寶色彩） |
 | `tests/` | 本機測試（模擬 Google 服務）與預覽伺服器 |

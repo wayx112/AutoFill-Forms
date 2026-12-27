@@ -59,6 +59,7 @@ function syncPost_(q) {
   }
   if (q.fn === '_oldPut') return oldPut_(q);
   if (q.fn === '_oldGet') return oldGet_(q.id);
+  if (q.fn === '_oldScan') return oldScan_(q.known || {});
   if (q.fn === '_call') {
     if (!own_(GAS_ONLY, q.name)) throw new Error('bad_fn');
     var a = acctOf_(nid_(q.user));
@@ -66,16 +67,21 @@ function syncPost_(q) {
     SESSION_ = sessionOf_(a);
     var spec = apiTable_()[q.name];
     gate_(spec);                                // Cloudflare 已經驗過，這裡用試算表的資料再驗一次
-    CAPTURE_ = { grid: {}, rows: {}, del: [], append: [] };
-    var res;
-    try { res = spec.run.apply(null, q.args || []); }
-    finally { var ops = captureOps_(); CAPTURE_ = null; }
-    return { res: res, ops: ops };
+    return captured_(function () { return spec.run.apply(null, q.args || []); });
   }
+  if (q.fn === '_file') return captured_(function () { return filePut_(q); });
   throw new Error('bad_fn');
 }
 
 // ---------- 轉呼叫時記錄寫入 ----------
+/** 執行 run，把過程中改到的試算表內容（ops）一起回傳。 */
+function captured_(run) {
+  var res, ops;
+  CAPTURE_ = { grid: {}, rows: {}, del: [], append: [] };
+  try { res = run(); }
+  finally { ops = captureOps_(); CAPTURE_ = null; }
+  return { res: res, ops: ops };
+}
 /** table_ 的工作表物件在轉呼叫期間包一層，記下寫到哪些表、哪些列。 */
 function capSheet_(sh, name) {
   if (!CAPTURE_ || !sh || typeof Proxy === 'undefined') return sh;

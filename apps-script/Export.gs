@@ -201,19 +201,32 @@ function fieldOf_(schema, k) {
 }
 
 // ---------- 轉檔 ----------
-function convert_(docId, folder, name, fmt) {
-  var out = [];
+/** mark：寫在檔案的「說明」，之後才認得出是哪一筆紀錄的（核可存檔用）。 */
+function convert_(docId, folder, name, fmt, mark) {
+  var out = [], add = function (blob) {
+    var file = folder.createFile(blob);
+    if (mark) file.setDescription(mark);
+    out.push({ name: file.getName(), url: file.getUrl(), id: file.getId() });
+  };
   if (fmt === 'PDF' || fmt === '兩者') {
-    var pdf = folder.createFile(DriveApp.getFileById(docId).getAs(MimeType.PDF).setName(name + '.pdf'));
-    out.push({ name: pdf.getName(), url: pdf.getUrl(), id: pdf.getId() });
+    add(DriveApp.getFileById(docId).getAs(MimeType.PDF).setName(name + '.pdf'));
   }
   if (fmt === 'Word' || fmt === '兩者') {
-    var blob = UrlFetchApp.fetch('https://docs.google.com/document/d/' + docId + '/export?format=docx',
-      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob().setName(name + '.docx');
-    var doc = folder.createFile(blob);
-    out.push({ name: doc.getName(), url: doc.getUrl(), id: doc.getId() });
+    add(UrlFetchApp.fetch('https://docs.google.com/document/d/' + docId + '/export?format=docx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob().setName(name + '.docx'));
   }
   return out;
+}
+
+/** 把一份紀錄做成檔案，放進 folder。做到一半失敗也會把暫存的 Google 文件收掉。 */
+function makeFiles_(f, r, folder, name, fmt, mark) {
+  var data = dataOf_(r), tpl = f.tpl && (f.tplType || '文件') === '文件', doc = tpl ? null : DocumentApp.create(name + '（暫存）');
+  var tmp = tpl ? DriveApp.getFileById(f.tpl).makeCopy(name + '（暫存）', folder).getId() : doc.getId();
+  try {
+    doc = tpl ? fillTemplate_(f, r, data, DocumentApp.openById(tmp)) : buildDoc_(f, r, data, doc);
+    doc.saveAndClose();
+    return convert_(tmp, folder, name, fmt, mark);
+  } finally { DriveApp.getFileById(tmp).setTrashed(true); }
 }
 
 /** 輸出一份紀錄。fmt：PDF／Word／兩者（空白＝表單預設）。回傳檔案連結。 */
@@ -224,16 +237,7 @@ function exportRecord(id, fmt) {
   var f = formOf_(r.no);
   if (!canSee_(f)) throw new Error('forbidden');
   fmt = /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt;
-  var data = dataOf_(r), folder = outFolder_(f, r.label), name = nameOf_(f, r), doc;
-  if (f.tpl && (f.tplType || '文件') === '文件') {
-    var copy = DriveApp.getFileById(f.tpl).makeCopy(name + '（暫存）', folder);
-    doc = fillTemplate_(f, r, data, DocumentApp.openById(copy.getId()));
-  } else {
-    doc = buildDoc_(f, r, data, DocumentApp.create(name + '（暫存）'));
-  }
-  doc.saveAndClose();
-  var files = convert_(doc.getId(), folder, name, fmt);
-  DriveApp.getFileById(doc.getId()).setTrashed(true);
+  var files = makeFiles_(f, r, outFolder_(f, r.label), nameOf_(f, r), fmt);
   withLock_(function () {
     MEMO_.recs = null;
     var cur = recOf_(id);
