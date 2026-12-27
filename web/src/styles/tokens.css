@@ -407,6 +407,19 @@ body.roomy .btn {
 .apb.spin .apb-ic svg { animation: apbSpin .85s linear infinite; }
 @keyframes apbSpin { to { transform: rotate(360deg); } }
 
+/* 表單設定每一列的三顆按鍵：只有圖示、不展開，寬度固定；名稱由 Tips.tsx 顯示在上方 */
+.apill.icos { gap: 0.25rem; }
+.apill.icos .apb { width: 2.25rem; height: 2.25rem; padding: 0; }
+.apill.icos .apb-i { width: 1.125rem; height: 1.125rem; }
+@media (hover: hover) { .apill.icos .apb:hover:not(:disabled) { background: var(--segsel); } }
+.apb-t { display: none; }
+/* 沒有滑鼠的平板看不到上方的名稱：圖示下面直接寫兩個字 */
+@media screen and (hover: none) {
+  .apill.icos .apb { flex-direction: column; gap: 0.1875rem; width: max(3rem, 44px); height: max(2.75rem, 44px); }
+  .apb-t { display: block; }
+}
+.tip { position: fixed; z-index: 60; top: 0; left: 0; width: max-content; max-width: min(20rem, calc(100vw - 16px)); padding: 0.375rem 0.75rem; border-radius: 0.75rem; background: var(--ink); color: var(--bg); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; text-align: center; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; animation: af-fade .12s var(--ease); }
+
 /* 範本上傳專屬動畫（TPL_SVG） */
 .tpl-apb.busy { background: var(--fill) !important; color: var(--mute) !important; pointer-events: none; }
 .tpl-ico { overflow: visible; }

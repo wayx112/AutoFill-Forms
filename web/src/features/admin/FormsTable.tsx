@@ -1,9 +1,10 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import type { FormConfigItem } from '@/api/types'
-import { ActionPill, ActionPillBtn, TplUploadBtn } from '@/components/ui/ActionPill'
+import { TplUploadBtn } from '@/components/ui/ActionPill'
 import { StatusPill } from '@/components/ui/Adaptive'
+import { Tips } from '@/components/ui/Tips'
 
 export const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 
@@ -56,11 +57,23 @@ function PillHold({ onNear }: { onNear: () => void }) {
     return () => seen.unobserve(el)
   }, [onNear])
   return (
-    <div ref={ref} className="apill sm auto-fold" aria-hidden="true">
+    <div ref={ref} className="apill sm icos" aria-hidden="true">
       <span className="apb" />
-      <span className="apb hidden lg:inline-flex" />
+      <span className="apb" />
       <span className="apb" />
     </div>
+  )
+}
+
+/** 只有圖示的按鍵，名稱由 Tips 顯示在上方。short＝沒有滑鼠的平板直接寫在圖示下面的兩個字 */
+function IconBtn({ icon, label, short, onClick }: { icon: ReactNode; label: string; short: string; onClick: () => void }) {
+  return (
+    <button type="button" className="apb" data-tip={label} aria-label={label} onClick={onClick}>
+      <span className="apb-i" aria-hidden="true">
+        <span className="apb-ic">{icon}</span>
+      </span>
+      <span className="apb-t">{short}</span>
+    </button>
   )
 }
 
@@ -139,26 +152,22 @@ const FormRow = memo(function FormRow({
         <div className="tpl-wrap inline-flex items-center justify-end gap-2">
           <StatusPill status={f.tpl ? '✓ 已上傳' : '未上傳'} />
           {near || all ? (
-            <ActionPill sm autoFold>
+            <div className="apill sm icos">
               <TplUploadBtn
                 hasTpl={!!f.tpl}
-                tplHint={f.tpl ? `重新上傳範本（${f.tplName || '已上傳'}）` : '上傳範本'}
+                tplName={f.tplName || ''}
                 formName={f.name}
                 accept={TPL_ACCEPT}
                 onUpload={(file) => acts.current.onUpload(f.no, file)}
               />
-              <ActionPillBtn
-                className="hidden lg:inline-flex"
-                icon={<LayoutGrid className="size-4" />}
+              <IconBtn
+                icon={<LayoutGrid />}
                 label={f.hasSchema ? '編輯欄位' : '建立填寫頁'}
+                short={f.hasSchema ? '欄位' : '建立'}
                 onClick={() => acts.current.onBuild(f)}
               />
-              <ActionPillBtn
-                icon={<SlidersHorizontal className="size-4" />}
-                label="設定"
-                onClick={() => acts.current.onOpen(f)}
-              />
-            </ActionPill>
+              <IconBtn icon={<SlidersHorizontal />} label="設定" short="設定" onClick={() => acts.current.onOpen(f)} />
+            </div>
           ) : (
             <PillHold onNear={onNear} />
           )}
@@ -191,8 +200,10 @@ export function FormsTable({ rows, all, ...now }: { rows: FormConfigItem[]; all:
     return () => clearTimeout(t)
   })
 
+  const box = useRef<HTMLDivElement>(null)
+
   return (
-    <div id="fcl" className="rounded-[1.375rem] bg-[var(--card)]">
+    <div id="fcl" ref={box} className="rounded-[1.375rem] bg-[var(--card)]">
       <table className="w-full border-collapse text-left text-[0.9375rem]">
         <thead>
           <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
@@ -210,6 +221,7 @@ export function FormsTable({ rows, all, ...now }: { rows: FormConfigItem[]; all:
           ))}
         </tbody>
       </table>
+      <Tips box={box} />
     </div>
   )
 }
