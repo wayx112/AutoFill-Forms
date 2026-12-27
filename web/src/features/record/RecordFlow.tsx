@@ -97,7 +97,7 @@ export function RecordFlow({ title, schema, data, hist, wait, sentDiffs, markSta
           <b>{h.by}</b>
           <span className="act-name">{isResend(hist, h) ? '修改後重新送審' : word}</span>
         </p>
-        <p className="note">{[h.role, stampText(h.at)].filter(Boolean).join('，')}</p>
+        <p className="note">{[h.role, stampText(h.at), h.bulk && '一鍵審核'].filter(Boolean).join('，')}</p>
         {h.msg && <p className="say">{h.msg}</p>}
         {!!h.marks?.length && (
           <ul className="its">

@@ -164,6 +164,8 @@ export interface RecordHistoryItem {
   msg?: string
   diffs?: string[]
   marks?: Mark[]
+  /** 1＝在清單上直接核可的（一鍵審核） */
+  bulk?: number
 }
 
 export interface OpenRecordData {
@@ -227,6 +229,9 @@ export interface ReviewItem {
   reviewed?: string
   comment?: string
   history?: RecordHistoryItem[]
+  /** 待審核清單才有：內容裡的異常，和一鍵審核要帶回去的版本 */
+  bad?: string[]
+  rev?: string
 }
 
 /** 我送出過的紀錄 */

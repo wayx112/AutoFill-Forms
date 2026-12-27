@@ -64,6 +64,15 @@ export function pendingBack(hist: RecordHistoryItem[]): RecordHistoryItem | unde
   return last && isBack(last) ? last : undefined
 }
 
+/** 常用的退回原因：點一下加進整體說明，再點一下拿掉。自己打的字不動 */
+export const WHYS = ['有漏填', '日期或時間不對', '數字要再確認', '請補說明', '請補照片或附件']
+const parts = (why: string) => why.split('、').map((x) => x.trim())
+export const hasWhy = (why: string, w: string) => parts(why).includes(w)
+export const flipWhy = (why: string, w: string) =>
+  hasWhy(why, w)
+    ? parts(why).filter((x) => x !== w).join('、')
+    : [why.trim(), w].filter(Boolean).join('、')
+
 export const posOf = (m: Mark) => posId(m.k, m.item ?? m.row)
 
 const allFields = (schema: FormSchema) => schema.sections.flatMap((s) => s.fields)

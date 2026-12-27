@@ -126,6 +126,7 @@ export function Row({
   current,
   href,
   onClick,
+  side,
 }: {
   title: ReactNode
   info?: ReactNode
@@ -136,6 +137,8 @@ export function Row({
   href?: string
   /** 沒有給（也沒有 href）就只是一行資料，不能點 */
   onClick?: () => void
+  /** 右邊另外一顆按鍵，取代箭頭；點其他地方還是打開這一列 */
+  side?: ReactNode
 }) {
   if (href)
     return (
@@ -161,15 +164,18 @@ export function Row({
       </li>
     )
   return (
-    <li>
+    <li className={side ? 'sided' : undefined}>
       <button type="button" className="lrow" aria-current={current || undefined} onClick={onClick}>
         <b>{title}</b>
         <span className="info">{info}</span>
         {children}
-        <span className="chev">
-          <Ic n="go" />
-        </span>
+        {!side && (
+          <span className="chev">
+            <Ic n="go" />
+          </span>
+        )}
       </button>
+      {side}
     </li>
   )
 }

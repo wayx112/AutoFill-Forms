@@ -249,3 +249,39 @@ test('上一步：中間存過草稿，只改回那一步的格子，後端補�
   const saved = { rows: [...rows, { _id: 'r2', x: '丙' }], note: '後端補的' };
   assert.deepStrictEqual(s.back(saved), { rows: [...rows, { _id: 'r2', x: '乙' }], note: '後端補的' });
 });
+
+test('常用的退回原因：按一下加上，再按一次拿掉，自己打的字留著', { skip: skipAll }, async () => {
+  const { WHYS, flipWhy, hasWhy } = await flow();
+  let why = flipWhy('', WHYS[0]);
+  assert.strictEqual(why, '有漏填');
+  why = flipWhy(why, WHYS[3]);
+  assert.strictEqual(why, '有漏填、請補說明');
+  assert.strictEqual(flipWhy(why, WHYS[0]), '請補說明');
+  assert.strictEqual(flipWhy(flipWhy('簽名沒簽 ', WHYS[0]), WHYS[0]), '簽名沒簽');
+  assert.strictEqual(hasWhy('第三欄有漏填', WHYS[0]), false);
+});
+
+test('哪些算異常：前端和後端每一張表算出來的都一樣', { skip: skipAll }, async () => {
+  const { badItems } = await import('../web/src/schemas/formSchema.ts');
+  const { load, FORMS, STAFF } = require('./harness');
+  const back = load({ '表單清單': FORMS, '員工': STAFF });
+  const master = require('../forms/表單欄位總表.json');
+  let hit = 0;
+  Object.entries(master['表單']).forEach(([no, f]) => {
+    const s = { sections: f.sections.map(x => (typeof x === 'string' ? master['共用'][x] : x)) };
+    // 0＝每一格都選第一個，1＝第二個，2＝最後一個
+    [0, 1, 2].forEach(n => {
+      const at = o => (o && o.length ? o[n === 2 ? o.length - 1 : Math.min(n, o.length - 1)] : '測試'), data = {};
+      s.sections.flatMap(x => x.fields || []).forEach(fd => {
+        const row = () => Object.fromEntries((fd.cols || []).map(c => [c.k, c.type === 'select' ? at(c.options) : '測試']));
+        data[fd.k] = fd.type === 'checklist' ? Object.fromEntries((fd.items || []).map(i => [i.k, { v: at(fd.options || ['正常', '異常']), note: n ? '備註' : '' }]))
+          : fd.type === 'table' ? (fd.rows && fd.rows.length ? fd.rows.map(row) : [row(), row()])
+          : fd.type === 'multi' || fd.type === 'checks' ? [at(fd.options)] : at(fd.options);
+      });
+      const front = badItems(s, data);
+      hit += front.length ? 1 : 0;
+      assert.deepStrictEqual([...back.ctx.badItems_(s, data)], front, `第 ${no} 張 ${f.name}`);
+    });
+  });
+  assert.ok(hit > 20, `有算出異常的太少（${hit}），資料可能沒有放進去`);
+});

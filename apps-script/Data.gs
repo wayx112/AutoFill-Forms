@@ -605,6 +605,34 @@ function diffData_(schema, oldD, newD) {
   return out.length > DIFF_MAX ? out.slice(0, DIFF_MAX).concat(['另外還有 ' + (out.length - DIFF_MAX) + ' 處']) : out;
 }
 var DIFF_MAX = 40;                  // 歷程上限 40000 字，太多就不逐項列
+/** 內容裡的異常：檢查表選了「異常」那一格、表格打 ×；都沒有時看單選題有沒有選「有異常」「不通過」這類。規則要和前端 formSchema.ts 的 badItems 一樣。 */
+function badItems_(schema, data) {
+  var out = [], picks = [], cross = /^[×✕✗Xx]$/;
+  (schema.sections || []).forEach(function (s) {
+    (s.fields || []).forEach(function (fd) {
+      if (!shown_(fd, data)) return;
+      if (fd.type === 'checklist') {
+        var bad = fd.noteOn || (fd.options || [])[1] || '異常', v = data[fd.k] || {};
+        (fd.items || []).forEach(function (it) {
+          var x = v[it.k];
+          if (x && x.v === bad) out.push(itemLabel_(fd, it) + (x.note ? '，' + x.note : ''));
+        });
+      } else if ((fd.type === 'radio' || fd.type === 'select') && BAD_PICK.test(String(data[fd.k] || ''))) {
+        picks.push(fd.label + '，' + data[fd.k]);
+      } else if (fd.type === 'table') {
+        var cols = (fd.cols || []).filter(function (c) {
+          return c.type === 'select' && (c.tap || !!(c.options || []).length && c.options.every(function (o) { return /^[✓✔○◯×✕✗XVv△－-]$/.test(o); }));
+        });
+        var memo = (fd.cols || []).filter(function (c) { return /備[註注]|說明/.test(c.label); })[0];
+        if (cols.length) tableRows_(fd, data[fd.k]).forEach(function (r) {
+          cols.forEach(function (c) { if (cross.test(String(r.row[c.k] == null ? '' : r.row[c.k]))) out.push(r.name + '，' + c.label + (memo && r.row[memo.k] ? '：' + r.row[memo.k] : '')); });
+        });
+      }
+    });
+  });
+  return out.length ? out : picks;
+}
+var BAD_PICK = /^(有?異常|有?不合格|有?不符合|不通過|部分通過|未改善|不確實|未確實|不良)/;
 /** 整理退回時標的位置 [{k, item?, row?, col?, text}]：一定要是表單裡真的有的一格。label 先組好存起來，之後改了表單設定也看得懂。 */
 function cleanMarks_(schema, marks, data) {
   if (marks == null) return [];
@@ -722,6 +750,45 @@ function saveRecord(o) {
   });
 }
 
+/** 核可或退回一份：檢查、寫入、留紀錄。bulk＝在清單上直接核可的（一鍵審核），過程和操作紀錄會寫明。回傳新的狀態。 */
+function judge_(f, r, ok, comment, marks, rev, bulk) {
+  var checking = r.status === ST.chk;
+  if (canSee_(f) && (isReviewer_(f) || can_('review.check'))) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
+  if (checking ? !(canSee_(f) && canCheck_(r)) : !canReview_(f, r)) throw new Error('forbidden');
+  checkRecRev_(rev, r);
+  if (!checking && r.status !== ST.sub) throw new Error('forbidden');
+  if (!ok || bulk) { loadBig_(r); try { JSON.parse(r._json || '{}'); } catch (e) { throw new Error('broken_rec'); } }   // 退回會重寫內容，不能把讀不出來的蓋成空的；一鍵審核沒有人看到內容是壞的
+  var data = ok ? null : addRowIds_(f.schema, dataOf_(r));
+  marks = ok ? [] : cleanMarks_(f.schema, marks, data);
+  if (!ok && !comment && !marks.length) throw new Error('need_comment');
+  // 審核意見欄給通知信、審核歷史用：沒寫整體意見就用標的位置代替
+  var note = comment || (marks.length ? marks[0].label + '：' + marks[0].text + (marks.length > 1 ? '（共 ' + marks.length + ' 處）' : '') : '');
+  var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
+  var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id);      // 不是這張表的審核人，靠「審核全部表單」代審
+  var fields, act;
+  if (checking) {
+    // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
+    fields = ok ? { '狀態': ST.ok, '複核人': SESSION_.name, '複核人帳號': SESSION_.id, '複核時間': now }
+                : Object.assign({ '狀態': ST.back, '審核意見': note }, who);
+    act = ok ? '複核核可' : '複核退回';
+  } else if (ok && adminReview_() && can_('review.check')) {
+    fields = Object.assign({ '狀態': ST.chk, '審核意見': comment }, who);
+    act = proxy ? '代審（待複核）' : '審核（待複核）';
+  } else {
+    fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': note }, who);
+    act = ok ? (proxy ? '代審核可' : '核可') : '退回';
+  }
+  var entry = { at: now, by: SESSION_.name, role: SESSION_.role, act: act, msg: comment };
+  if (marks.length) entry.marks = marks;
+  if (bulk) entry.bulk = 1;
+  fields['歷程'] = pushHistory_(r, entry);
+  if (!ok) { fields.json = JSON.stringify(data); fields.base = fields.json; }   // json 一起寫：舊資料的列剛補上 _id
+  else if (fields['狀態'] === ST.ok && baseOf_(r)) fields.base = '';
+  var undo = recUndo_(f, r, rowNow_(recTable_(), r.row), fields);
+  writeRec_(r.row, fields);
+  log_(act, f.name + ' ' + r.label, bulk ? '一鍵審核' : note, undo);
+  return fields['狀態'];
+}
 /**
  * 審核：ok=true 核可；false 退回（要附意見）；'comment' 純留言不改變狀態。
  * 「管理者審核需他人複核」開啟時，管理員核可的紀錄先變成「待複核」，由另一位管理員按核可才定案。
@@ -747,43 +814,42 @@ function reviewRecord(id, ok, comment, marks, rev) {
       log_('留言', f.name + ' ' + r.label, comment);
       return openRecord({ id: id });
     }
-    var checking = r.status === ST.chk;
-    if (canSee_(f) && (isReviewer_(f) || can_('review.check'))) checkRecRev_(rev, r);                 // 別人剛審過：先說「已被更新」，不是「沒有權限」
-    if (checking ? !(canSee_(f) && canCheck_(r)) : !canReview_(f, r)) throw new Error('forbidden');
-    checkRecRev_(rev, r);
-    if (!checking && r.status !== ST.sub) throw new Error('forbidden');
-    if (!ok) { loadBig_(r); try { JSON.parse(r._json || '{}'); } catch (e) { throw new Error('broken_rec'); } }   // 退回會重寫內容，不能把讀不出來的蓋成空的
-    var data = ok ? null : addRowIds_(f.schema, dataOf_(r));
-    marks = ok ? [] : cleanMarks_(f.schema, marks, data);
-    if (!ok && !comment && !marks.length) throw new Error('need_comment');
-    // 審核意見欄給通知信、審核歷史用：沒寫整體意見就用標的位置代替
-    var note = comment || (marks.length ? marks[0].label + '：' + marks[0].text + (marks.length > 1 ? '（共 ' + marks.length + ' 處）' : '') : '');
-    var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
-    var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id);      // 不是這張表的審核人，靠「審核全部表單」代審
-    var fields, act;
-    if (checking) {
-      // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
-      fields = ok ? { '狀態': ST.ok, '複核人': SESSION_.name, '複核人帳號': SESSION_.id, '複核時間': now }
-                  : Object.assign({ '狀態': ST.back, '審核意見': note }, who);
-      act = ok ? '複核核可' : '複核退回';
-    } else if (ok && adminReview_() && can_('review.check')) {
-      fields = Object.assign({ '狀態': ST.chk, '審核意見': comment }, who);
-      act = proxy ? '代審（待複核）' : '審核（待複核）';
-    } else {
-      fields = Object.assign({ '狀態': ok ? ST.ok : ST.back, '審核意見': note }, who);
-      act = ok ? (proxy ? '代審核可' : '核可') : '退回';
-    }
-    var entry = { at: now, by: SESSION_.name, role: SESSION_.role, act: act, msg: comment };
-    if (marks.length) entry.marks = marks;
-    fields['歷程'] = pushHistory_(r, entry);
-    if (!ok) { fields.json = JSON.stringify(data); fields.base = fields.json; }   // json 一起寫：舊資料的列剛補上 _id
-    else if (fields['狀態'] === ST.ok && baseOf_(r)) fields.base = '';
-    var undo = recUndo_(f, r, rowNow_(recTable_(), r.row), fields);
-    writeRec_(r.row, fields);
+    judge_(f, r, ok, comment, marks, rev);
     MEMO_.recs = null;
-    log_(act, f.name + ' ' + r.label, note, undo);
     if (!ok) try { notifyReturned_(f, recOf_(id)); } catch (e) {}
     return openRecord({ id: id });
+  });
+}
+/**
+ * 一鍵審核：在清單上直接核可，不用一份一份打開。o.items＝[{id, rev}]，rev 是 reviewQueue 給的，必填。
+ * 每一份各自檢查（院區、自己填的、別人先改過或先審了），不能核可的跳過，不影響其他份。
+ * 回傳 {done: [{id, status}], skip: [{id, code, msg}]}。
+ */
+var BULK_MAX = 20;                  // 一次最多幾份；前端會分批送
+function approveMany(o) {
+  guard_('approveMany');
+  var items = o && o.items;
+  if (!Array.isArray(items) || !items.length || items.length > BULK_MAX) throw new Error('bad_request');
+  var seen = {};
+  items.forEach(function (x) { if (!x || !x.id || !x.rev || seen['k' + x.id]) throw new Error('bad_request'); seen['k' + x.id] = 1; });
+  return withLock_(function () {
+    MEMO_.recs = null;
+    var out = { done: [], skip: [] };
+    items.forEach(function (x) {
+      try {
+        var r = recOf_(x.id);
+        if (!r) throw new Error('no_rec');
+        var f = formOf_(r.no);
+        if (!f.schema) throw new Error('no_schema');
+        out.done.push({ id: r.id, status: judge_(f, r, true, '', null, x.rev, true) });
+      } catch (e) {
+        var why = fail_(e);
+        if (why.code === 'server_error') throw e;                 // 不是這一份的問題（Cloudflare 上也可能是要補讀資料）
+        out.skip.push({ id: String(x.id), code: why.code, msg: why.msg });
+      }
+    });
+    MEMO_.recs = null;
+    return out;
   });
 }
 function deleteRecord(id, rev) {
@@ -804,8 +870,14 @@ function listRecords(no) {
   if (!canSee_(f)) throw new Error('forbidden');
   return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
 }
-/** 待我審核。 */
-function reviewQueue() { guard_('reviewQueue'); return reviewList_().map(recMeta_); }
+/** 待我審核。bad＝內容裡的異常（清單先標出來，一鍵審核也不會先勾）；rev＝一鍵審核要帶回來的版本。 */
+function reviewQueue() {
+  guard_('reviewQueue');
+  return reviewList_().map(function (r) {
+    var f = formOf_(r.no);
+    return Object.assign(recMeta_(r), { rev: recRev_(r), bad: f.schema ? badItems_(f.schema, dataOf_(r)) : [] });
+  });
+}
 function reviewList_() {
   if (!can_('review.do') || reviewOff_()) return [];
   var byNo = {};

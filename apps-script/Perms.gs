@@ -28,6 +28,7 @@ var PERMS_ = [
   { key: 'review.campuses', group: '審核', label: '審核其他院區的紀錄', lv: 4, needs: 'review.do' },   // 沒有的人，上面幾項都只限自己院區
   { key: 'review.self', group: '審核', label: '審核自己填寫的紀錄', lv: 4, needs: 'review.do' },
   { key: 'review.check', group: '審核', label: '複核', lv: 4, needs: 'review.do' },
+  { key: 'review.bulk', group: '審核', label: '一鍵審核（一次核可多份）', lv: 2, needs: 'review.do' },
 
   { key: 'overview.view', group: '總覽', label: '查看總覽', lv: 3 },
 

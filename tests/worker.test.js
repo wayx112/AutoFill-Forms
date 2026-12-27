@@ -472,6 +472,23 @@ test('Worker：打開一筆紀錄只讀用得到的內容；用不到紀錄的�
   assert.strictEqual((await call('openRecord', { id: 'rec100' })).data.time, '09:00');
   assert.strictEqual((await call('openRecord', { id: 'rec101' })).data.memo, '第101天前');
 });
+test('Worker：待審核清單和一鍵審核一次讀好用得到的內容；別人剛審過很多份時照樣回得來', { skip: !DatabaseSync }, async () => {
+  const { env, call, read } = await withDaily(60);
+  // 30 份還沒審：清單只讀這 30 份的內容，不讀已經核可的
+  await env.DB.prepare("UPDATE rows SET v = json_set(v, '$[6]', '送審') WHERE sheet = '填寫紀錄' AND r BETWEEN 2 AND 31").bind().run();
+  const q = await call('reviewQueue');
+  assert.deepStrictEqual([q.length, read().big], [30, 30]);
+  const items = q.map(r => ({ id: r.id, rev: r.rev }));
+  const out = await call('approveMany', { items: items.slice(0, 20) });
+  assert.deepStrictEqual([out.done.length, out.skip.length, read().big], [20, 0, 20]);
+  assert.strictEqual((await call('reviewQueue')).length, 10);
+  const { data, rec } = await call('openRecord', { id: items[0].id });
+  assert.deepStrictEqual([rec.status, rec.reviewer, data.time], ['核可', '張大明', '07:50'], '內容不受影響');
+  // 同一批再送一次（例如網路斷掉重送）：全部跳過，不會變成 busy
+  const again = await call('approveMany', { items: items.slice(0, 20) });
+  assert.deepStrictEqual([again.done.length, new Set(again.skip.map(x => x.code))], [0, new Set(['conflict'])]);
+  assert.strictEqual((await call('approveMany', { items: items.slice(20) })).done.length, 10);
+});
 test('Worker：用到沒先載入的資料時會記下來補讀，不會當成空白', { skip: !DatabaseSync }, async () => {
   const { env } = await withDaily(5), { Book } = await import('../worker/src/shim.js');
   const rec = b => b.sheets.get('填寫紀錄');

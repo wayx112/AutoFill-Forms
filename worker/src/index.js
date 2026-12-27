@@ -138,7 +138,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
     book = await new Book(env.DB).load(fn === 'getLog' ? ['修改紀錄'] : [], withRec, undo);
     gas = makeGas(book.globals(env));
     use.fail = gas.fail;
-    const want = (BIG_FNS.has(fn) ? book.guess(gas.argsOf(fn, q), gas) : []).concat(big);
+    const items = fn === 'approveMany' && (gas.argsOf(fn, q)[0] || {}).items;                 // 一次用到很多份內容的，要先一起讀，補讀的次數才夠
+    const want = (BIG_FNS.has(fn) ? book.guess(gas.argsOf(fn, q), gas) : fn === 'reviewQueue' ? book.waiting() : Array.isArray(items) ? book.waiting(items.map(x => String(x && x.id))) : []).concat(big);
     if (want.length) await book.loadBig(want);
   };
   // 執行後端程式。用到沒先載入的資料就補讀、從頭再跑一次：這時還沒有寫進資料庫，不會重複存檔。

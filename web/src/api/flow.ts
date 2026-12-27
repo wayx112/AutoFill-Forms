@@ -30,6 +30,14 @@ export const saveRecord = ({ note, rev = '', ...o }: SaveArgs) =>
 export const approveRecord = (id: string, rev = '') =>
   apiCall<OpenRecordData>('reviewRecord', id, true, '', [], rev)
 
+/** 一鍵審核：不用打開，一次核可多份；不能核可的會說明原因，不影響其他份 */
+export interface ApproveManyResult {
+  done: { id: string; status: string }[]
+  skip: { id: string; code: string; msg: string }[]
+}
+export const approveMany = (items: { id: string; rev?: string }[]) =>
+  apiCall<ApproveManyResult>('approveMany', { items: items.map(({ id, rev }) => ({ id, rev })) })
+
 export const commentRecord = (id: string, text: string, rev = '') =>
   apiCall<OpenRecordData>('reviewRecord', id, 'comment', text, [], rev)
 

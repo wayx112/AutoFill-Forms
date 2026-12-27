@@ -24,6 +24,8 @@ import {
   diffCount,
   diffData,
   fixedAfterSend,
+  flipWhy,
+  hasWhy,
   historyOf,
   isGone,
   labelAt,
@@ -31,6 +33,7 @@ import {
   markOf,
   pendingBack,
   posOf,
+  WHYS,
   withRowIds,
 } from './flow'
 import { keepTyped } from './keepTyped'
@@ -57,6 +60,8 @@ interface RecordViewProps {
   onReviewed?: () => void
   /** 退回寫到一半時，審核頁不要換到別份 */
   onHold?: (hold: boolean) => void
+  /** 整頁審核時，不用回清單就能看上一份、下一份：第幾份（從 0 開始）、共幾份 */
+  step?: { at: number; n: number; go: (to: number) => void }
 }
 
 type Dialog = 'resend' | 'coedit' | 'talk' | 'del' | 'export' | 'prev' | 'drop' | 'clash' | 'changes' | null
@@ -77,7 +82,7 @@ const DAY_MS = 86_400_000
 const savedText = (r: OpenRecordData['rec']) =>
   !r.id ? '還沒存' : r.status === '草稿' ? `草稿已存 ${stampText(r.updated)}` : ''
 
-export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold }: RecordViewProps) {
+export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold, step: near }: RecordViewProps) {
   const qc = useQueryClient()
   const [rec, setRec] = useState<OpenRecordData | null>(null)
   const [data, setData] = useState<RecordData>({})
@@ -683,6 +688,19 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
             value={marking.why}
             onChange={(e) => setMarking({ ...marking, why: e.target.value })}
           />
+          <div className="acts whys" role="group" aria-label="常用的退回原因">
+            {WHYS.map((w) => (
+              <button
+                key={w}
+                type="button"
+                className="btn sm"
+                aria-pressed={hasWhy(marking.why, w)}
+                onClick={() => setMarking({ ...marking, why: flipWhy(marking.why, w) })}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
           {marking.showErr && !Object.keys(marking.marks).length && !marking.why.trim() && (
             <Err>請標出要改的地方，或寫整體說明</Err>
           )}
@@ -901,6 +919,31 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold 
       )}
       {reviewing && !marking && (
         <div className="act">
+          {near && near.n > 1 && (
+            <span className="near">
+              <button
+                type="button"
+                className="btn step"
+                aria-label="上一份"
+                disabled={busy || !near.at}
+                onClick={() => near.go(near.at - 1)}
+              >
+                <Ic n="back" />
+              </button>
+              <span>
+                {near.at + 1}／{near.n}
+              </span>
+              <button
+                type="button"
+                className="btn step"
+                aria-label="下一份"
+                disabled={busy || near.at === near.n - 1}
+                onClick={() => near.go(near.at + 1)}
+              >
+                <Ic n="go" />
+              </button>
+            </span>
+          )}
           <span className="grow">
             <span className="w-only block truncate text-[var(--mute)]">
               {r.byName}，{f.name}

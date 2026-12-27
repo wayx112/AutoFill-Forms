@@ -59,6 +59,7 @@ const ITEMS = [
   p('review.campuses', '審核', '審核其他院區的紀錄', 4, 'review.do'),
   p('review.self', '審核', '審核自己填寫的紀錄', 4, 'review.do'),
   p('review.check', '審核', '複核', 4, 'review.do'),
+  p('review.bulk', '審核', '一鍵審核（一次核可多份）', 2, 'review.do'),
   p('overview.view', '總覽', '查看總覽', 3),
   p('staff.view', '管理', '查看人員', 5),
   p('staff.edit', '管理', '新增、修改人員', 5, 'staff.view'),

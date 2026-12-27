@@ -88,8 +88,9 @@
 | `uploadFile` | `no, name, type, b64` | 能填這張表 |
 | `exportRecord` | `id, fmt`（`PDF`／`Word`／`兩者`） | `records.export` |
 | `exportMonth` | `no, ym, fmt` | `records.export` |
-| `reviewQueue`、`reviewHistory` | 無 | 沒有 `review.do` 時回空陣列；沒有 `review.campuses` 時只有自己院區的 |
+| `reviewQueue`、`reviewHistory` | 無 | 沒有 `review.do` 時回空陣列；沒有 `review.campuses` 時只有自己院區的。`reviewQueue` 每筆多 `rev` 和 `bad`（內容裡的異常，文字陣列） |
 | `reviewRecord` | `id, ok, comment, marks, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人，沒有 `review.campuses` 時限自己院區；留言另外開放給填寫人 |
+| `approveMany` | `{ items: [{ id, rev }] }`，一次最多 20 份，`rev` 必填。回 `{ done: [{ id, status }], skip: [{ id, code, msg }] }`，不能核可的跳過，不影響其他份 | `review.bulk`，每一份再照 `reviewRecord` 的規則檢查 |
 | `recordChanges` | `id` | 看得到這張表。這一份每次改了什麼，見「還原」 |
 | `overview` | 無 | `overview.view` |
 | `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
@@ -229,10 +230,13 @@
 | `review.campuses` | 審核其他院區的紀錄 | | | | ✓ |
 | `review.self` | 審核自己填寫的紀錄 | | | | ✓ |
 | `review.check` | 複核 | | | | ✓ |
+| `review.bulk` | 一鍵審核（一次核可多份） | | ✓ | ✓ | ✓ |
 | `overview.view` | 查看總覽 | | | ✓ | ✓ |
 | `staff.*`、`duties.manage`、`forms.manage`、`forms.delete`、`logs.view`、`settings.manage` | 管理頁 | | | | |
 
 一個人有多個職位時，權限取聯集。沒有個人例外。
+
+**一鍵審核**：在清單上直接核可的，歷程那一筆多 `bulk: 1`，操作紀錄的說明是「一鍵審核」。哪些算異常，後端 `badItems_`（`Data.gs`）和前端 `badItems`（`formSchema.ts`）要一起改，`tests/web.test.js` 會比對兩邊。
 
 **審核的院區**：沒有 `review.campuses` 的人（預設是主任、副主任），審核、退回、審核留言、代修、複核、待審核清單和審核紀錄都只限自己院區。紀錄算哪個院區，看填寫的人在人員頁的院區；自己審過的紀錄一定看得到。查看和填寫不受影響。`openForm`、`openRecord` 的 `form.reviewers` 和送審通知信也只列那個院區的審核人；那個院區沒有審核人時，是同時有 `review.all` 和 `review.campuses` 的人。
 
