@@ -365,6 +365,12 @@ div.item { background: none; padding: 0; }
 .chip button::after { content: ""; position: absolute; inset: min(0px, (2.125rem - 44px) / 2) -4px min(0px, (2.125rem - 44px) / 2) min(0px, 2.125rem - 40px); }
 .chip .u-svg { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
 
+/* 從清單選、也可以自己打：打字時選單縮成同一格右邊的箭頭 */
+.pick-type { position: relative; }
+.pick-type .af-input { padding-right: max(3rem, 48px); }
+.pick-type .af-input + .af-select { position: absolute; inset: 0 0 0 auto; width: max(3rem, 48px); padding: 0; border-color: transparent; background-color: transparent; color: transparent; box-shadow: none; cursor: pointer; }
+.pick-type .af-input:has(+ .af-select:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+
 /* 編輯視窗。手機從底部出來：標題那一條黏在上面、可以拉著往下關；不要有回彈 */
 .af-modal-back { background: rgb(0 0 0 / calc(.45 * var(--dim, 1))); }
 .af-modal-sheet { overscroll-behavior: none; }

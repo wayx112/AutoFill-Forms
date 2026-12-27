@@ -10,7 +10,7 @@
  *
  * 「還原資料」只存在 Cloudflare（不抄到 Google 試算表），保留 UNDO_DAYS 天，由 worker/src/index.js 的排程清掉。
  *
- * 類型：cells＝幾個格子（表單清單、指派、設定、員工的職務）；staff＝人員；perms＝職位權限；
+ * 類型：cells＝幾個格子（表單清單、指派、設定、員工的職務）；staff＝人員；staffDel＝刪除人員；perms＝職位權限；
  *       formAdd／formDel＝新增、刪除表單；rec＝存檔、送審、代修、審核；recNew／recDel＝開新的一份、刪除。
  */
 var UNDO_SHEET = '還原資料';
@@ -72,6 +72,7 @@ function findItem_(t, it) {
   var all = rows_(t), hit;
   if (it.s !== STAFF_SHEET) hit = all.filter(function (r) { return str_(r[UNDO_KEY[it.s]]) === it.k; });
   else {
+    all = all.filter(function (r) { return str_(r['在職']) !== GONE_; });
     hit = it.id ? all.filter(function (r) { return nid_(r['帳號']) === it.id; }) : [];
     if (!hit.length) hit = all.filter(function (r) { return str_(r['姓名']) === it.name && r._row === it.row; });
     if (!hit.length) { hit = all.filter(function (r) { return str_(r['姓名']) === it.name; }); if (hit.length > 1) hit = []; }
@@ -189,6 +190,7 @@ function undoPlan_(u) {
   var gone = function (code) { p.why = code; return p; };
   if (u.type === 'cells') { need_(d.perm); planCells_(p, u, d.items); }
   else if (u.type === 'staff') { need_('staff.edit'); planStaff_(p, u, d); }
+  else if (u.type === 'staffDel') { need_('staff.edit'); planBack_(p, u, d); }
   else if (u.type === 'perms') { need_('perms.manage'); planPerms_(p, d.roles); }
   else if (u.type === 'formAdd') {
     need_('forms.delete');
@@ -279,6 +281,35 @@ function planStaff_(p, u, d) {
               roles: parseRoles_(val('系統職位')), on: ON_RE.test(val('在職')) };
     ['對應總表職稱', '對應總表職稱（建議）'].forEach(function (h) { if (h in back) o.titles = cellText_(back[h]); });
     saveAccount(o);                                   // 職位高低、最後一位系統管理員、帳號重複這些檢查都在裡面
+  };
+}
+/** 把刪除的人加回原本那一列，指定他填寫、審核的表單也放回去。 */
+function planBack_(p, u, d) {
+  var t = staffTable_(), val = function (h) { return cellText_(d.cells[h]); }, id = nid_(val('帳號')), name = val('姓名');
+  var titles = splitTitles_(val(dutyKeyOf_(d.cells))), same = id ? acctOf_(id) : staffByName_(name);
+  if (same) { p.why = same.name === name ? 'undo_here' : 'dup_id'; return; }
+  if (d.used) need_('staff.password');                                         // 和刪除時一樣
+  if (titles.length) { need_('duties.manage'); checkDuty_(titles); }
+  checkNewRoles_(parseRoles_(val('系統職位') || val('建議系統職位')), []);
+  var now = d.row <= t.sh.getLastRow() ? rowNow_(t, d.row) : {}, todo = [];
+  var mine = cellText_(now['在職']) === GONE_ && (!cellText_(now['姓名']) || cellText_(now['姓名']) === name);      // 試算表上可能有人動過
+  p.lines.push({ text: diffLine_('人員「' + name + '」', '已刪除', '加回來') });
+  d.items.forEach(function (it) {
+    var at = table_(it.s, []), row = findItem_(at, it), cell = row ? rowNow_(at, row) : {};
+    Object.keys(it.c).forEach(function (h) {
+      if (!row || cellSum_(cell[h]) !== it.c[h][1]) { p.notes.push('「' + it.name + '」的指定人員之後改過了，維持現在的。'); return; }
+      p.lines.push({ text: it.name + '的' + diffLine_(UNDO_LABEL[h], cellText_(cell[h]), cellText_(it.c[h][0])) });
+      todo.push([at, row, h, it.c[h][0]]);
+    });
+  });
+  if (d.pw) p.notes.push('密碼沒有留下來，要重新設定。');
+  p.state = revOf_(now);
+  p.go = function () {
+    var row = mine ? d.row : newRow_(t.sh), on = d.cells['在職'];
+    t.sh.getRange(row, 1, 1, t.w).setNumberFormat('@').setValues([t.head.map(function (h) { return h && d.cells[h] != null ? dec_(d.cells[h]) : ''; })]);
+    todo.forEach(function (x) { x[0].sh.getRange(x[1], x[0].col[x[2]]).setNumberFormat('@').setValue(dec_(x[3])); });
+    MEMO_ = {};
+    log_(u.act, u.target, '加回名單', { type: 'staff', data: { s: STAFF_SHEET, id: id, name: name, row: row, made: true, c: { '在職': ['否', cellSum_(on)] } } });
   };
 }
 function planPerms_(p, roles) {

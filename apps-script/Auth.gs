@@ -36,9 +36,10 @@ function dutyColOf_(t) { return t.col['對應總表職稱'] || t.col['對應總�
 /** 全部員工（含沒有帳號的人），每個人：id, name, title, titles（對應總表職稱）, roles（全部系統職位）, role（最高的一個）, level, email, on。 */
 function staff_() {
   if (MEMO_.staff) return MEMO_.staff;
-  var t = staffTable_(), out = [];
+  var t = staffTable_(), out = [], gone = [];
   rows_(t).forEach(function (r) {
     var name = str_(r['姓名']);
+    if (str_(r['在職']) === GONE_) { if (name) gone.push({ id: nid_(r['帳號']), name: name, campus: str_(r['院區']) }); return; }
     if (!name || !str_(r['職稱']) && !str_(r['帳號'])) return;           // 備註列
     var suggest = parseRoles_(str_(r['建議系統職位']));
     var roles = str_(r['系統職位']) ? parseRoles_(str_(r['系統職位'])) : suggest;
@@ -51,8 +52,13 @@ function staff_() {
       codeHash: str_(r['首次代碼雜湊']), codeExp: str_(r['代碼到期']), codeFails: Number(r['代碼錯誤次數']) || 0
     });
   });
+  MEMO_.gone = gone;
   return (MEMO_.staff = out);
 }
+/** 「在職」欄寫這個＝在網站上刪除的人（deleteAccount）。 */
+var GONE_ = '已刪除';
+/** 已刪除、但填過或審過紀錄的人：{id, name, campus}。k＝用哪一項找。 */
+function gone_(k, v) { staff_(); return v && MEMO_.gone.filter(function (a) { return a[k] === v; })[0] || null; }
 function acctOf_(id) { return staff_().filter(function (a) { return a.id && a.id === id; })[0] || null; }
 function staffByName_(name) { return staff_().filter(function (a) { return a.name === name; })[0] || null; }
 /** 部門「管理員」：只用來登入與管理，不出現在任何可以選人的地方（填寫人、審核人、職務、待辦指派、日曆邀請…）。 */
@@ -434,6 +440,9 @@ function saveAccount(o) {
       checkDuty_(had.concat(got).filter(function (x) { return had.indexOf(x) < 0 || got.indexOf(x) < 0; }));
     }
     if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
+    // 已刪除的人用過的帳號：他的紀錄還認這個帳號，換一個人用就會變成那個人的。同一個人（同名）加回來可以
+    var old = id && !(cur && cur.id === id) && gone_('id', id);
+    if (old && old.name !== name) throw new Error('gone_id');
     var next = given.length ? given : cur ? cur.suggest : [];      // 職位留空＝照「建議系統職位」
     checkNewRoles_(next, cur ? cur.roles : []);
     if (cur && cur.on && cur.roles.indexOf(TOP_ROLE) >= 0 && (o.on === false || !id || next.indexOf(TOP_ROLE) < 0) &&
@@ -467,6 +476,51 @@ function saveAccount(o) {
     log_('人員', name, (id ? '帳號 ' + id + '，' : '') + '職位 ' + (given.join('、') || '（依建議）') + (pw ? '，重設密碼' : ''), Object.keys(d.c).length ? { type: 'staff', data: d } : null);
     return listAccounts();
   });
+}
+
+/** 密碼和代碼的欄位：不存進還原資料。 */
+var STAFF_SECRET = ['密碼', '密碼雜湊', '鹽', '首次代碼雜湊', '代碼到期', '代碼錯誤次數'];
+/**
+ * 刪除人員（o.row、o.rev）：從名單上拿掉，馬上不能登入；負責的職務、指定他填寫或審核的表單也一起拿掉。填過的紀錄都留著。
+ * 那一列不抽掉，只清空、「在職」寫「已刪除」：網站用列號認人，抽掉的話後面的人會全部往前移，別人開著的畫面就會改到別人。
+ * 填過或審過紀錄的多留姓名、帳號、院區，那些紀錄才知道算哪個院區（campusOf_）。
+ */
+function deleteAccount(o) {
+  guard_('deleteAccount');
+  o = o || {};
+  return withLock_(function () {
+    MEMO_ = {};                                                   // 等鎖的時候別人可能改過
+    var a = staff_().filter(function (x) { return x.row === Number(o.row); })[0];
+    if (!a) throw new Error('no_account');
+    if (a.id && a.id === SESSION_.id) throw new Error('self_delete');      // 系統管理員只有系統管理員能刪，不能刪自己就一定還有一位
+    needRank_(a);
+    checkRev_(o.rev, accountRev_(a));
+    if (used_(a)) need_('staff.password');                        // 和改別人的帳號一樣：對方登不進來，帳號也空出來了
+    if (a.titles.length) { need_('duties.manage'); checkDuty_(a.titles); }
+    var kept = recRows_().some(function (r) { return a.id && (r.by === a.id || r.reviewerId === a.id) || r.byName === a.name; });
+    var t = staffTable_(), was = rowNow_(t, a.row), left = { '在職': GONE_ };
+    if (kept) ['姓名', '帳號', '院區'].forEach(function (h) { left[h] = cellText_(was[h]); });
+    var items = dropAssign_(a);
+    t.sh.getRange(a.row, 1, 1, t.w).setNumberFormat('@').setValues([t.head.map(function (h) { return left[h] || ''; })]);
+    STAFF_SECRET.forEach(function (h) { delete was[h]; });
+    MEMO_ = {};
+    log_('刪除人員', a.name, a.id ? '帳號 ' + a.id : '', { type: 'staffDel', data: { row: a.row, cells: was, used: used_(a), pw: !!(a.hash || a.plain), items: items } });
+    return listAccounts();
+  });
+}
+/** 把一個人從「指派」拿掉，回傳還原用的 items。拿掉後沒有人的，就照負責單位、督促單位。 */
+function dropAssign_(a) {
+  var t = table_(ASSIGN_SHEET, ASSIGN_HEAD), items = [], only = staff_().filter(function (x) { return x.name === a.name; }).length === 1;
+  rows_(t).forEach(function (r) {
+    var seen = watch_(t, r._row);
+    ['填寫人', '審核人'].forEach(function (h) {
+      var list = str_(r[h]).split(/[、,，\s]+/).filter(Boolean);
+      var rest = list.filter(function (x) { return !(a.id && nid_(x) === a.id || only && x === a.name); });
+      if (rest.length < list.length) t.sh.getRange(r._row, t.col[h]).setNumberFormat('@').setValue(rest.join('、'));
+    });
+    items = items.concat(seen().items);
+  });
+  return items;
 }
 
 /** 職務的高低，由上到下；用字比對，之後新增的「照服組長」「副院長」這些也排得進去。沒列到的排最後。 */

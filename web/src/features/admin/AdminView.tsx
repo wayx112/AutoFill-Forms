@@ -70,7 +70,7 @@ export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOp
           <div className="flex min-w-0 flex-col gap-4">
             {cur.id === 'staff' && (
               <AdminStaffTab
-                can={{ edit: has('staff.edit'), pw: has('staff.password'), titles: has('duties.manage') }}
+                can={{ edit: has('staff.edit'), pw: has('staff.password'), titles: has('duties.manage'), me: boot.who.id }}
                 adding={adding}
                 onAdded={() => setAdding(false)}
               />

@@ -136,6 +136,7 @@
 | --- | --- | --- |
 | 人員 | `listStaffPage`、`listAccounts` | `staff.view` |
 | | `saveAccount(row, rev, id, name, title, dept, campus, titles, roles[], email, on, pw)` | `staff.edit`；改 `titles` 另外要 `duties.manage` |
+| | `deleteAccount(row, rev)`，見下面的規則 | `staff.edit`；已經在用的帳號另外要 `staff.password`，有職務的另外要 `duties.manage` |
 | | `issueFirstCode(ref)`，`ref`＝列號（數字）或帳號（文字） | `staff.edit` |
 | | `resetToFirstLogin(ref)`，或 `saveAccount` 帶 `pw`、`id` 或 `email` 改別人已經在用的帳號 | `staff.password` |
 | 職務負責人 | `listDuties` | `duties.manage` 或 `forms.manage` |
@@ -156,6 +157,7 @@
 - 系統管理員可以改任何人。其他有 `staff.edit` 的人只能改自己，和職位比自己低、權限也不超過自己的人，否則回 `forbidden`；新給的職位也要比自己低，否則回 `role_too_high`。
 - 改別人已經在用的帳號（`id`）或 `email`，和重設密碼一樣要 `staff.password`，因為填了誰的 Email，誰就能用 Google 登入這個帳號。「已經在用」是設過密碼或登入過；已經在用的人，`issueFirstCode` 也要 `staff.password`；已經有密碼的人，這組代碼只能拿來接上 Google（`googleLogin`），不能拿去 `firstLogin` 換密碼。有 `staff.password` 的人等於能登入比自己低的帳號，也就能看到那個人職務負責的表。
 - `roles` 送空陣列不是「沒有職位」，而是照員工表的「建議系統職位」欄。要停用帳號請用 `on: false`。
+- `deleteAccount` 從名單上拿掉、馬上不能登入，職務和「指派」裡的名字一起拿掉，填過的紀錄都留著。員工表那一列不抽掉，只清空並在「在職」寫 `已刪除`（網站用列號認人，抽掉會讓後面的人往前移）；填過或審過紀錄的多留姓名、帳號、院區，院區的審核範圍才不會變。不能刪自己（`self_delete`）；已刪除、有紀錄的人用過的帳號，別人不能再用（`gone_id`），同名的可以。
 - 沒有 `duties.manage` 的人，`titles` 請原樣送回或不要送。
 - 職務帶有自己沒有的權限時（見「職務的權限」），系統管理員以外的人不能換它的人、改名、移除，也不能在人員頁加上或拿掉它，回 `duty_perm`。
 
@@ -172,7 +174,7 @@
 
 - 只改回那一次改到的格子，別的地方之後的修改會留著。還原也會留下紀錄，可以再還原。
 - 送審、核可、退回造成的狀態改變要 `records.editAny` 才能改回；救回刪掉的紀錄要 `records.deleteAny`。
-- 密碼、寄出的信、輸出的檔案不會還原。新增的人員只會改成不在職，不會刪掉。
+- 密碼、寄出的信、輸出的檔案不會還原。新增的人員只會改成不在職，不會刪掉。刪除的人員可以加回來（同一列、原本的職務和指派），密碼要重新設定。
 - 修改前的內容只存在 Cloudflare 的 `還原資料`，保留 180 天，不會寫到 Google 試算表。這個功能上線前的修改沒有留下來，不能還原。
 - 系統設定和範本由 Google 端執行。Google 端還是舊版程式（沒按一鍵更新）時，由 Worker 比對前後內容補上還原資料（`fillUndo_`）。
 - 填寫頁的「上一步」和「重做」只在畫面上，不叫後端（`web/src/lib/steps.ts`）。

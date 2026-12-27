@@ -113,6 +113,7 @@ export function AdaptiveInput({
   type,
   className = '',
   autoComplete,
+  autoFocus,
   required,
   disabled,
   name,
@@ -129,6 +130,7 @@ export function AdaptiveInput({
   type?: string
   className?: string
   autoComplete?: string
+  autoFocus?: boolean
   required?: boolean
   disabled?: boolean
   name?: string
@@ -154,6 +156,7 @@ export function AdaptiveInput({
         onChange={(e) => onValueChange?.(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        autoFocus={autoFocus}
         required={required}
         disabled={disabled}
         className={`af-input ${className}`.trim()}
@@ -176,6 +179,7 @@ export function AdaptiveInput({
         onChange={(e) => onValueChange?.(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        autoFocus={autoFocus}
         required={required}
         disabled={disabled}
         className="af-input w-full"
