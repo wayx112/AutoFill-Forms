@@ -1102,7 +1102,7 @@ test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連�
   assert.deepStrictEqual(Buffer.from(await r.arrayBuffer()), bytes);
   assert.strictEqual(r.headers.get('Cache-Control'), 'private, no-store');
   assert.match(r.headers.get('Content-Disposition'), /^inline; filename\*=UTF-8''%E7%8E%8B%27s%20/);
-  assert.strictEqual((await get(page.files[0].url.replace(/sig=./, 'sig=_'))).status, 403);
+  assert.strictEqual((await get(page.files[0].url.replace(/sig=(.)/, (_, c) => 'sig=' + (c === 'A' ? 'B' : 'A')))).status, 403);
   assert.strictEqual((await get(page.files[0].url.replace(/exp=\d+/, 'exp=9999999999999'))).status, 403);
   assert.strictEqual((await get('https://api.example/old')).status, 403);
   assert.strictEqual((await get(page.files[0].url, { SYNC_KEY: '' })).status, 403);
