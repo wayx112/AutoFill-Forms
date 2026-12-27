@@ -120,8 +120,11 @@ export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe,
     </Fragment>
   )
   const logo = (
-    <button type="button" className="home" aria-label="回到首頁" onClick={() => onNavigate('todo')}>
-      <img className="logo" src="./logo.svg" alt="雙福寶長照社團法人" />
+    <button type="button" className="home" aria-label="例行表單系統，回到首頁" onClick={() => onNavigate('todo')}>
+      <span className="logo">
+        <img className="mark" src="./favicon.svg" alt="" />
+        <b>例行表單系統</b>
+      </span>
     </button>
   )
 
