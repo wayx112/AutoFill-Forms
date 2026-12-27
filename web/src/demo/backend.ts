@@ -241,6 +241,12 @@ const meta = (r: Rec) => {
   return { name: FORMS[r.no].name, ...clone(m) }
 }
 const find = (id: string) => recs.find((r) => r.id === id) || fail('no_rec')
+/** 以前的紀錄：表單、檔案數、從哪一年到哪一年 */
+const OLD: [string, number, number, number][] = [
+  ['9', 24, 2021, 2024],
+  ['88', 3, 2023, 2023],
+  ['170', 1, 2022, 2022],
+]
 const formInfo = (no: string) => {
   const [cycle, item, fill, review] = META[no]
   return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true }
@@ -585,7 +591,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     today: TODAY,
     aliases: {},
     todo: myTodo(),
-    features: { flow: true, perms: true, myRecords: true, undo: true },
+    features: { flow: true, perms: true, myRecords: true, undo: true, old: !!perms.grant[me.role]?.includes('records.old') },
     perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
   }),
   myTodo,
@@ -597,6 +603,15 @@ const API: Record<string, (...a: never[]) => unknown> = {
   reviewQueue: () => queue().map(meta),
   reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
   overview,
+  oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], n, from, to })),
+  oldFiles: (no: string) => {
+    const [, n, from, to] = OLD.find((x) => x[0] === no) || fail('no_form')
+    const files = Array.from({ length: n }, (_, i) => {
+      const year = to - Math.floor((i * (to - from + 1)) / n)
+      return { name: `示範檔案 ${i + 1}.${['pdf', 'docx', 'jpg'][i % 3]}`, dir: `示範資料夾/${year - 1911} 年`, year, date: `${year}-05-20`, size: 40_000 + i * 270_000, url: `#demo-old-${i}` }
+    })
+    return { no, name: FORMS[no].name, files }
+  },
   myRecords: () => recs.filter((r) => r.by === me.id && r.status !== '草稿').map(meta),
   deleteRecord: (id: string, rev?: string) => {
     fresh(find(id), rev)

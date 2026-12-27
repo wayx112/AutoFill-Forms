@@ -5,6 +5,7 @@ import { myRecords } from '@/api/flow'
 import type { BootData, FormListItem } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
+import { OldForms } from './OldFiles'
 
 interface FormsViewProps {
   boot: BootData
@@ -24,7 +25,8 @@ const isNewcomer = (f: FormListItem) => f.cycles.includes('新入住')
 export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   const [q, setQ] = useState('')
   const hasMine = !!boot.features?.myRecords
-  const tab = sub === 'mine' && hasMine ? 'mine' : 'forms'
+  const hasOld = !!boot.features?.old
+  const tab = sub === 'mine' && hasMine ? 'mine' : sub === 'old' && hasOld ? 'old' : 'forms'
   return (
     <>
       <div className="head">
@@ -32,19 +34,26 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
           表單中心
         </h1>
       </div>
-      {hasMine && (
+      {(hasMine || hasOld) && (
         <Pills
           label="看表單或紀錄"
           value={tab}
           options={[
             { v: 'forms', t: '表單' },
-            { v: 'mine', t: '我的紀錄' },
+            ...(hasMine ? [{ v: 'mine', t: '我的紀錄' }] : []),
+            ...(hasOld ? [{ v: 'old', t: '以前的紀錄' }] : []),
           ]}
-          onChange={(v) => onNavigate(v === 'mine' ? 'forms/mine' : 'forms')}
+          onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
         />
       )}
-      <Search value={q} label={tab === 'mine' ? '搜尋表單名稱或期別' : '搜尋表單名稱、項次或負責的人'} onChange={setQ} />
-      {tab === 'mine' ? <Mine q={q} onNavigate={onNavigate} /> : <Forms q={q} boot={boot} onNavigate={onNavigate} />}
+      <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
+      {tab === 'mine' ? (
+        <Mine q={q} onNavigate={onNavigate} />
+      ) : tab === 'old' ? (
+        <OldForms q={q} onNavigate={onNavigate} />
+      ) : (
+        <Forms q={q} boot={boot} onNavigate={onNavigate} />
+      )}
     </>
   )
 }

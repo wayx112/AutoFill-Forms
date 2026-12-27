@@ -124,6 +124,7 @@ export function Row({
   info,
   children,
   current,
+  href,
   onClick,
 }: {
   title: ReactNode
@@ -131,9 +132,24 @@ export function Row({
   /** 名稱下面的一行，例如退回的意見 */
   children?: ReactNode
   current?: boolean
-  /** 沒有給就只是一行資料，不能點 */
+  /** 開新分頁的連結 */
+  href?: string
+  /** 沒有給（也沒有 href）就只是一行資料，不能點 */
   onClick?: () => void
 }) {
+  if (href)
+    return (
+      <li>
+        <a className="lrow" href={href} target="_blank" rel="noopener noreferrer">
+          <b>{title}</b>
+          <span className="info">{info}</span>
+          {children}
+          <span className="chev">
+            <Ic n="go" />
+          </span>
+        </a>
+      </li>
+    )
   if (!onClick)
     return (
       <li>

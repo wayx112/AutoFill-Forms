@@ -6,6 +6,7 @@ import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
+import { useOldForms } from './OldFiles'
 
 interface FormDetailViewProps {
   boot: BootData
@@ -23,6 +24,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
     queryKey: ['openForm', formNo],
     queryFn: () => apiCall<OpenFormData>('openForm', formNo),
   })
+  const old = useOldForms(!!boot.features?.old).data?.find((f) => f.no === x?.form.no)
   const back = <BackBar onClick={() => onBack('forms')} />
 
   if (error && !x) {
@@ -90,6 +92,11 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
             >
               <Ic n={f.event ? 'plus' : 'pen'} />
               {f.event ? '新增一筆' : cur.status ? '打開這一期' : '填寫這一期'}
+            </button>
+          )}
+          {old && (
+            <button type="button" className="btn" onClick={() => onNavigate(`old/${old.alias}`)}>
+              以前的紀錄 {old.n} 個
             </button>
           )}
           {f.monthExport && (!boot.perms || boot.perms['records.export']) && (

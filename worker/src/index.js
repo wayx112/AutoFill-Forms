@@ -1,9 +1,11 @@
 // 例行表單系統 API（Cloudflare Worker）。
 // POST /       網頁呼叫：{fn, tok, params}，回傳 {res} 或 {err, code, msg, detail}（與 Apps Script 的 doPost 相同，契約見 API.md）
+// GET /old     以前的紀錄：打開一個檔案（連結由 oldFiles 給）；POST /old 是搬檔程式送檔案進來
 // POST /sync   Google 試算表 → D1：{key, ops}（試算表上有人編輯、或第一次連接時整份送來）
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
 import { googleUser } from './google.js';
+import { hasOld, OLD_FNS, oldAdd, oldFile, oldList } from './old.js';
 import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, pruneUndo, STALE } from './shim.js';
 
 const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTemplate', 'parseTemplateSchema', 'syncCalendar', 'installTriggers',
@@ -11,7 +13,7 @@ const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTem
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 // 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
 const NO_REC = new Set(['login', 'firstLogin', 'googleLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty', 'addDuty', 'deleteDuty',
-  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', 'saveLoginLook', ...GAS_FNS]);
+  'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', 'saveLoginLook', ...OLD_FNS, ...GAS_FNS]);
 
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
@@ -128,7 +130,7 @@ async function countCodes(db, salts) {
 const uncountCodes = (db, salts) => db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k IN (SELECT 'open:' || value FROM json_each(?))").bind(JSON.stringify(salts)).run();
 
 /** 執行一次：讀 D1 → 跑後端程式 → 寫回 D1。存檔時發現資料被別人改過會丟 STALE。 */
-async function runOnce(q, fn, env, ctx, h, use, ip) {
+async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   let book, gas, args = [];
   const first = q.params != null ? (Array.isArray(q.params) ? q.params[0] : q.params) : (q.args || [])[0], key = first && typeof first === 'object' ? first.id : first;
   const undo = key && (fn === 'undoInfo' || fn === 'undoChange') ? { id: key } : key && fn === 'recordChanges' ? { rec: key } : null;
@@ -208,6 +210,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip) {
     }
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
+  if (!err && OLD_FNS.has(fn)) res = await oldList(env, fn, res, origin);
+  if (!err && fn === 'boot') res.features.old = !!res.perms['records.old'] && await hasOld(env);
 
   let ch = NO_CHANGE();
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
@@ -233,7 +237,7 @@ async function handleApi(req, env, ctx, h) {
   const use = { fail: e => ({ err: errMsg(e), code: 'server_error', msg: '伺服器發生錯誤，請再試一次；還是不行請聯絡系統管理員。', detail: null }) };
   for (let i = 1; ; i++) {
     try {
-      const r = await runOnce(q, fn, env, ctx, h, use, req.headers.get('CF-Connecting-IP') || '');
+      const r = await runOnce(q, fn, env, ctx, h, use, req.headers.get('CF-Connecting-IP') || '', new URL(req.url).origin);
       r.headers.set('Server-Timing', 'app;dur=' + (Date.now() - t0));
       return r;
     } catch (e) {
@@ -276,7 +280,9 @@ export default {
       const look = await env.DB.prepare("SELECT json_extract(v, '$[1]') AS v FROM rows WHERE sheet = '設定' AND r > 1 AND json_extract(v, '$[0]') = '登入畫面'").first().catch(() => null);
       return json({ ok: true, app: '例行表單系統 API', backend: c && c.n ? 'd1' : 'gas', login: (look && look.v) || '' }, h);
     }
+    if (req.method === 'GET' && url.pathname === '/old') return oldFile(url, env, callGas);
     if (req.method !== 'POST') return json({ err: 'bad_request' }, h, 405);
+    if (url.pathname === '/old') return oldAdd(req, env, callGas, (o, status) => json(o, h, status));
     if (url.pathname === '/sync') return handleSync(req, env, h);
     if (url.pathname === '/') return handleApi(req, env, ctx, h);
     return json({ err: 'not_found' }, h, 404);

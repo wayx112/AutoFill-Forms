@@ -68,7 +68,7 @@
   "perms": { "forms.fill": true, "overview.view": true, "staff.view": false },
   "can": { "review": true, "overview": true, "admin": false },
   "org": "…", "opts": {}, "today": "2026-12-22", "aliases": { "211": "網址代號" },
-  "features": { "flow": true, "perms": true, "myRecords": true, "undo": true }
+  "features": { "flow": true, "perms": true, "myRecords": true, "undo": true, "old": false }
 }
 ```
 
@@ -92,6 +92,15 @@
 | `reviewRecord` | `id, ok, comment, marks, rev`；`ok`＝`true` 核可／`false` 退回／`"comment"` 留言 | 這張表的審核人，沒有 `review.campuses` 時限自己院區；留言另外開放給填寫人 |
 | `recordChanges` | `id` | 看得到這張表。這一份每次改了什麼，見「還原」 |
 | `overview` | 無 | `overview.view` |
+| `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
+| `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, files: [{ name, dir, year, date, size, url }] }` |
+
+### 以前的紀錄
+
+網站啟用前就填好的檔案（Word、Excel、PDF、照片）。清單在 D1 的 `old_files`，內容在 Google 雲端硬碟的「以前的紀錄」資料夾；檔名和內容有個資，不能放進 repo 或 `docs/`。沒有任何檔案、或這個人沒有 `records.old` 時，`boot` 的 `features.old` 是 false，前端不顯示。
+
+- `url` 是 `GET /old` 的簽章連結，10 分鐘後失效；內容由 Apps Script 讀出來再轉送，不會公開雲端硬碟的連結。PDF 和圖片直接顯示，其他格式下載。
+- 放檔案進來：`POST /old`，內容是 base64，`X-Meta` 是 `encodeURIComponent(JSON)` 的 `{ id, no, name, dir, year, date, size, type }`（`id`＝內容的 SHA-256，最大 25 MB）。用臨時鑰匙（`Authorization: Bearer`；`kv` 的 `oldkey` 存它的 SHA-256 和到期時間），平常沒有鑰匙，就不能放。同一個檔案再送一次不會重複。
 
 ## 退回處理過程
 

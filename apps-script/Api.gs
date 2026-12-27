@@ -34,6 +34,9 @@ function apiTable_() { return {
   openForm: { run: openForm, p: ['no'], read: 1, perm: null },
   myRecords: { run: myRecords, p: [], read: 1, perm: null },
   listRecords: { run: listRecords, p: ['no'], read: 1, perm: null },
+  // 網站啟用前的舊檔案：這裡只看權限，檔案清單由 Cloudflare 補（worker/src/old.js）
+  oldForms: { run: oldForms, p: [], read: 1, perm: 'records.old' },
+  oldFiles: { run: oldFiles, p: ['no'], read: 1, perm: 'records.old' },
   openRecord: { run: openRecord, read: 1, perm: null },
   newRecord: { run: newRecord, p: ['no'], read: 1, perm: null },
   saveRecord: { run: saveRecord, perm: null },
