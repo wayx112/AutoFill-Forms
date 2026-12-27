@@ -107,7 +107,13 @@ function load(seed) {
       return { _files: files, _dirs: dirs, _list: list, getFolderById: id => folder(id), getRootFolder: () => folder('ROOT'),
         getFileById: id => { if (id === 'SS_ID') return { getParents: () => iter([]) }; if (!files[id]) throw new Error('nf'); return file(id); } };
     })(),
-    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) return { getResponseCode: () => 200, getContentText: () => JSON.stringify(ctx.DriveApp._list(new URL(url))) }; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
+    UrlFetchApp: { fetch: (url, o) => { calls.push(['fetch', url.split('?')[0]]); if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
+      // Google 的上限是一次 2 KB；真的資料夾代號是 33 個字，再留 400 個字給換頁的代號
+      const real = new URL(url).searchParams.get('q').replace(/'[^']*' in parents/g, `'${'x'.repeat(33)}' in parents`);
+      if (encodeURIComponent(real).length + 200 + 400 > 2048) throw new Error('Limit Exceeded: URLFetch URL Length.');
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify(ctx.DriveApp._list(new URL(url))) };
+      }
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     MailApp: { sendEmail: o => calls.push(['mail', o.to, o.subject]), getRemainingDailyQuota: () => 100 },
     ScriptApp: { getOAuthToken: () => 'TOKEN', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ inTimezone: () => ({ create: () => calls.push(['trigger']) }) }) }) }) }) },

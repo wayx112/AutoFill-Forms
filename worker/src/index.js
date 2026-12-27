@@ -269,7 +269,8 @@ export default {
     ctx.waitUntil(afterCommit(env, env.DB, NO_CHANGE(), [])
       .then(() => fileApproved(env, callGas, id => afterCommit(env, env.DB, NO_CHANGE(), [], p => p.grid.includes('表單清單') || p.rec.includes(id) || p.del.includes(id)))));
     ctx.waitUntil(env.DB.prepare('DELETE FROM kv WHERE exp <= ?').bind(Date.now()).run());
-    ctx.waitUntil(oldScan(env, callGas).catch(e => console.log('old scan failed', errMsg(e))));
+    // 最後一次掃描的結果記在 kv，沒動的時候查得到原因（只有時間和錯誤代碼，沒有檔名）
+    ctx.waitUntil(oldScan(env, callGas).then(() => 'ok', errMsg).then(m => env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('oldScan', ?)").bind(new Date().toISOString() + ' ' + String(m).slice(0, 160)).run()));
     const at = new Date(ev.scheduledTime || Date.now());
     if (at.getUTCHours() === 18 && at.getUTCMinutes() < 10) {        // 每天凌晨 2 點：還原資料只留 UNDO_DAYS 天
       ctx.waitUntil(pruneUndo(env.DB, new Date(at.getTime() - UNDO_DAYS * 86400e3 + 8 * 3600e3).toISOString().slice(0, 10)));
