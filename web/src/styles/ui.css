@@ -449,6 +449,7 @@ div.item { background: none; padding: 0; }
 /* 選到的框跟著這一塊的圓角走，中間那幾格是直角 */
 .login .acct > div:first-child .in { border-radius: 19px 19px 0 0; }
 .login .acct > div:last-child .in { border-radius: 0 0 19px 19px; }
+.login .acct > div:only-child .in { border-radius: 19px; }
 /* 這一欄每一樣東西的左右邊緣都對齊，滑過和選取時也不凸出去：框畫在裡面 */
 .login .acct .in:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .login .btn:is(.go, .goog):focus-visible { outline: 2px solid currentcolor; outline-offset: -5px; }

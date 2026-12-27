@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
 import { useRebase } from '@/lib/useRebase'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
-import { StaffPhone, type StaffFig } from './StaffPhone'
+import { noWayIn, StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
@@ -25,6 +25,13 @@ interface StaffCan {
   titles: boolean
 }
 
+/** 剛產生的代碼。head＝重設過密碼；keepPw＝本來就有密碼，代碼只能拿來接上 Google */
+interface NewCode {
+  fc: FirstCodeResult
+  head?: string
+  keepPw?: boolean
+}
+
 /** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
 export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding: boolean; onAdded: () => void }) {
   const qc = useQueryClient()
@@ -34,7 +41,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
   const [showOff, setShowOff] = useState(false)
   const [figFilter, setFigFilter] = useState<StaffFig>('')
   const [editing, setEditing] = useState<Partial<StaffMember> | null>(null)
-  const [codeModal, setCodeModal] = useState<{ fc: FirstCodeResult; head?: string } | null>(null)
+  const [codeModal, setCodeModal] = useState<NewCode | null>(null)
   const [copyDone, setCopyDone] = useState(0)
 
   const { data: pg, error, refetch } = useQuery({
@@ -69,7 +76,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
     fig === 'login'
       ? !!a.role
       : fig === 'nopw'
-        ? !!(a.role && !a.hasPw)
+        ? noWayIn(a)
         : fig === 'noemail'
           ? !!(a.role && !a.email)
           : true
@@ -238,9 +245,9 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
                                       離職
                                     </span>
                                   )}
-                                  {a.role && !a.hasPw && (
+                                  {noWayIn(a) && (
                                     <span className="rounded-full bg-[var(--coralbg)] px-2 py-0.5 text-[0.875rem] font-semibold text-[var(--coral)]">
-                                      {a.hasCode ? '已發首次代碼' : '未設密碼'}
+                                      {a.hasCode ? '已發代碼' : '未設密碼'}
                                     </span>
                                   )}
                                   {a.role && !a.email && (
@@ -309,7 +316,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
 
       {codeModal && (
         <ModalShell
-          title={codeModal.head ? `${codeModal.head}：首次登入代碼` : '首次登入代碼'}
+          title={codeModal.head ? `${codeModal.head}：登入代碼` : codeModal.keepPw ? 'Google 登入代碼' : '首次登入代碼'}
           onClose={() => setCodeModal(null)}
         >
           <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
@@ -318,6 +325,12 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
             {codeModal.fc.emailed ? '已同步寄送到同仁 Email。' : ''}
             {codeModal.head ? '舊密碼已失效。' : ''}
           </p>
+          {!!window.GOOGLE_ID && (
+            <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
+              請本人在登入畫面按「使用 Google 帳號登入」，選好帳號再輸入代碼，之後就不用再輸入。
+              {codeModal.keepPw ? '原本的密碼照樣能用。' : '不用 Google 的人，按「第一次登入」自己設密碼。'}
+            </p>
+          )}
           <div className="my-4 rounded-2xl bg-[var(--soft)] py-4 text-center font-mono text-[2.5rem] font-black tracking-[10px] text-[var(--accent)]">
             {codeModal.fc.code}
           </div>
@@ -376,7 +389,7 @@ function StaffEditModal({
   onClose: () => void
   /** 別人先改過：把 member 換成最新的 */
   onStale: () => Promise<void>
-  onSaved: (nextList: StaffMember[], fc?: { fc: FirstCodeResult; head?: string }) => void
+  onSaved: (nextList: StaffMember[], fc?: NewCode) => void
 }) {
   const [name, setName] = useState(member.name || '')
   const [title, setTitle] = useState(member.title || '')
@@ -424,6 +437,7 @@ function StaffEditModal({
   const idLocked = used && !can.pw
   const twin = email.includes('@') && on ? list.find((a) => a.on && a.row !== member.row && mailKey(a.email || '') === mailKey(email)) : undefined
   const idNow = idLocked ? member.id || '' : id
+  const canCode = !!(member.row && member.id && member.role && member.on) && (used ? can.pw : can.edit)
 
   async function commitSave(overridePw?: string) {
     setBusy(true)
@@ -493,8 +507,7 @@ function StaffEditModal({
     try {
       const fc = await apiCall<FirstCodeResult>('issueFirstCode', member.row)
       const nextList = await apiCall<StaffMember[]>('listAccounts')
-      toast.success('已產生首次登入代碼')
-      onSaved(nextList, { fc })
+      onSaved(nextList, { fc, keepPw: member.hasPw })
     } catch (er) {
       setErr(formatError(er))
     } finally {
@@ -509,7 +522,6 @@ function StaffEditModal({
     try {
       const fc = await apiCall<FirstCodeResult>('resetToFirstLogin', member.row)
       const nextList = await apiCall<StaffMember[]>('listAccounts')
-      toast.success('已重設密碼，請把新代碼交給同仁')
       onSaved(nextList, { fc, head: '已重設密碼' })
     } catch (er) {
       setResetErr(formatError(er))
@@ -538,7 +550,7 @@ function StaffEditModal({
                   ? `最後登入 ${stampText(member.last)}`
                   : '已設密碼，還沒登入過'
                 : member.hasCode
-                  ? '已發首次代碼，還沒設密碼'
+                  ? '已發代碼，還沒登入'
                   : member.last
                     ? `最後登入 ${stampText(member.last)}，沒有設密碼`
                     : '還沒設密碼'}
@@ -683,9 +695,18 @@ function StaffEditModal({
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[0.9375rem] font-semibold">Email</span>
-              <input type="email" value={email} disabled={idLocked} onChange={(e) => setEmail(e.target.value)} className="af-input" />
+            <div className="flex flex-col gap-1">
+              <label htmlFor="staff-email" className="text-[0.9375rem] font-semibold">
+                Email
+              </label>
+              <input
+                id="staff-email"
+                type="email"
+                value={email}
+                disabled={idLocked}
+                onChange={(e) => setEmail(e.target.value)}
+                className="af-input"
+              />
               {window.GOOGLE_ID && twin ? (
                 <span className="text-[0.875rem] font-semibold text-[var(--coral)]">和{twin.name}的 Email 一樣，兩人都不能用 Google 登入</span>
               ) : (
@@ -693,7 +714,13 @@ function StaffEditModal({
                   提醒會寄到這裡{window.GOOGLE_ID ? '；填 Gmail 就能用 Google 登入' : ''}
                 </span>
               )}
-            </label>
+              {/* 已經填 Gmail 的不用代碼就能登入；沒有密碼的人用下面的「產生首次登入代碼」 */}
+              {!!window.GOOGLE_ID && canCode && member.hasPw && !/@(gmail|googlemail)\.com$/i.test(member.email || '') && (
+                <button type="button" className="btn self-start" disabled={busy} onClick={() => void handleIssueCode()}>
+                  產生 Google 登入代碼
+                </button>
+              )}
+            </div>
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">
@@ -710,7 +737,7 @@ function StaffEditModal({
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
           <Foot>
-            {member.row && member.id && member.role && member.on && (used ? can.pw : can.edit) && (
+            {canCode && (
               <button
                 type="button"
                 className="btn big"

@@ -44,6 +44,15 @@ export function googleReturn() {
 }
 export const googleWant = (): Want => back?.want ?? null
 
+/** 權杖裡的 Email，只用來顯示剛才選了哪個帳號；是不是真的由後端驗證 */
+export function tokenEmail(credential: string): string {
+  try {
+    return String(JSON.parse(atob(credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || '')
+  } catch {
+    return ''
+  }
+}
+
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 
 /** 跳去 Google 選帳號。不能在這裡登入的瀏覽器會丟 google_app */

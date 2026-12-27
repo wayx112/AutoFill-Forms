@@ -528,10 +528,16 @@ test('首次登入代碼：正確設定密碼、用過失效、錯 5 次作廢�
   assert.ok(sess && sess.token && sess.name === '林新進');
   assert.strictEqual(h.api(sess.token, 'boot').who.id, 'lin');
 
-  // 5) 用過的代碼不能再用；新密碼可正常登入；已設密碼帳號不可再發首次代碼
+  // 5) 用過的代碼不能再用；新密碼可正常登入；已經有密碼的人再發的代碼不能拿來改密碼（只能接上 Google）
   assert.throws(() => h.run(`firstLogin('lin', '${fc3.code}', 'otherpw88')`), /wrong_code/);
   assert.ok(h.login('lin', 'mynewpw88').token);
-  assert.throws(() => h.api(admin, 'issueFirstCode', lin.row), /has_pw/);
+  const fc4 = h.api(admin, 'issueFirstCode', lin.row);
+  assert.throws(() => h.run(`firstLogin('lin', '${fc4.code}', 'otherpw88')`), /wrong_code/);
+  assert.ok(h.login('lin', 'mynewpw88').token, '原本的密碼不變');
+  // 每一組代碼都不一樣，只看代碼就認得出是誰
+  h.api(admin, 'saveAccount', { name: '林二號', id: 'lin2', role: '填寫者', on: true });
+  h.run("gen4Code_ = (function (g, n) { return function () { return n++ ? g() : '" + fc4.code + "'; }; })(gen4Code_, 0)");
+  assert.notStrictEqual(h.api(admin, 'issueFirstCode', 'lin2').code, fc4.code);
 
   // 6) 不存在的帳號也回 wrong_code（不揭露帳號是否存在），且錯滿 10 次鎖定
   for (let i = 0; i < 10; i++) assert.throws(() => h.run("firstLogin('ghost_user', '1234', 'abcdef')"), /wrong_code/);

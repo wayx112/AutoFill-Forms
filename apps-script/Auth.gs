@@ -142,14 +142,17 @@ function mailKey_(x) {
  * 這裡直接相信傳進來的 Email，登記了就等於任何人報一個 Email 就能登入。
  * u＝{email, own}（見 worker/src/google.js）。在職的人裡剛好只有一位填這個 Email 才放行；
  * 對外一律回 google_denied，真正原因只寫入修改紀錄。
+ * 還沒有人填這個 Email（第一次用）：回 google_new，請本人輸入管理員給的 4 位數代碼；帶著 code 再來一次就接上，
+ * 之後不用再輸入。id、live 見 googleLink_。
  */
-function googleLogin_(u) {
+function googleLogin_(u, code, id, live) {
   closed_();
   var key = mailKey_(u.email), hit = function () { return staff_().filter(function (x) { return x.on && key && mailKey_(x.email) === key; }); };
   var list = hit();
   if (list.length === 1 && list[0].plain) { hashPlain_(); list = hit(); }
+  if (u.own && !list.length) return googleLink_(u, code, id, live);
   var a = list[0], why = !u.own ? 'Google 不能保證這個信箱是本人的（不是 Gmail，也不是機構的 Google 帳號）'
-    : !a ? '在職人員裡沒有這個 Email' : list.length > 1 ? '有 ' + list.length + ' 位在職人員填同一個 Email：' + list.map(function (x) { return x.name; }).join('、')
+    : list.length > 1 ? '有 ' + list.length + ' 位在職人員填同一個 Email：' + list.map(function (x) { return x.name; }).join('、')
     : !a.id ? a.name + ' 還沒有帳號' : !a.level ? a.name + ' 還沒有職位' : '';
   if (why) {
     log_('登入失敗', u.email, 'Google 登入：' + why);
@@ -157,6 +160,35 @@ function googleLogin_(u) {
   }
   try { var t = staffTable_(); t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date()); bumpCache_(); } catch (e) {}
   return ticket_(a, stamp_(a, true));
+}
+/**
+ * 第一次用 Google：憑代碼找到是哪一位，把這個 Email 填到他的資料。
+ * 平常只要代碼。沒說帳號時猜一次等於每一組代碼都猜了一次，所以 Worker 替每一組各記一次（和 firstLogin 一樣最多 5 次）；
+ * live＝還沒記滿的那幾組。記滿的要連帳號 id 一起填（code_id），這時就和 firstLogin 用同一套次數和作廢規則。
+ */
+function googleLink_(u, code, id, live) {
+  if (!code) throw new Error('google_new');
+  var a, all = codesNow_();
+  if (id) a = checkCode_(id, code, true);
+  else {
+    var open = all.filter(function (x) { return live.indexOf(codeSalt_(x)) >= 0; }), hit = open.filter(function (x) { return codeIs_(x, code); });
+    a = hit[0];
+    if (hit.length !== 1) {
+      if (open.length) log_('登入失敗', u.email, 'Google 登入：代碼不對');
+      throw new Error(hit.length || open.length < all.length ? 'code_id' : 'wrong_code');
+    }
+  }
+  return withLock_(function () {
+    var t = staffTable_(), put = function (c, v) { t.sh.getRange(a.row, t.col[c]).setNumberFormat('@').setValue(v); };
+    put('Email', u.email);
+    t.sh.getRange(a.row, t.col['最後登入']).setValue(new Date());
+    clearFirstCode_(t, a.row);
+    MEMO_.staff = null;
+    bumpCache_();
+    log_('接上 Google 帳號', a.name, u.email + (a.email && a.email !== u.email ? '（原本的 Email：' + a.email + '）' : ''));
+    var now = acctOf_(a.id);
+    return ticket_(now, stamp_(now, true));
+  });
 }
 function parseTs_(s) {
   var m = String(s || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
@@ -169,12 +201,19 @@ function gen4Code_() {
   var n = (((bytes[0] & 0xff) << 24) | ((bytes[1] & 0xff) << 16) | ((bytes[2] & 0xff) << 8) | (bytes[3] & 0xff)) >>> 0;
   return String(n % 10000).padStart(4, '0');
 }
+/** 代碼在員工表裡存成「鹽|簽章」。只有 4 位數，普通雜湊一試就試得出來，所以用只有後端知道的金鑰簽。 */
+function codeSig_(code, salt) { return sign_('code|' + salt + '|' + code); }
+function codeSalt_(a) { return a.codeHash.split('|')[0]; }
+function codeIs_(a, code) { return /^\d{4}$/.test(code) && a.codeHash === codeSalt_(a) + '|' + codeSig_(code, codeSalt_(a)); }
+/** 現在還能用代碼的人。 */
+function codesNow_() { return staff_().filter(function (a) { return a.on && a.id && a.level && a.codeHash && parseTs_(a.codeExp) > Date.now(); }); }
 function clearFirstCode_(t, row) {
   ['首次代碼雜湊', '代碼到期', '代碼錯誤次數'].forEach(function (c) {
     if (t.col[c]) t.sh.getRange(row, t.col[c]).setNumberFormat('@').setValue('');
   });
 }
-/** 為尚未設定密碼的帳號產生一次性 4 位數字首次登入代碼（7 天有效，錯 5 次作廢，只回傳這一次）。 */
+/** 產生一次性的 4 位數字代碼（7 天有效，錯 5 次作廢，只回傳這一次）：第一次用 Google 登入時輸入，或自己設第一個密碼。
+ *  已經有密碼的人只能拿來接上 Google，密碼不變。 */
 function issueFirstCode(rowOrId) {
   guard_('issueFirstCode');
   return withLock_(function () {
@@ -185,8 +224,7 @@ function issueFirstCode(rowOrId) {
     if (!a.id) throw new Error('need_id');
     if (!a.on) throw new Error('off_duty');
     if (!a.level) throw new Error('no_role');
-    if (a.hash || a.plain) throw new Error('has_pw');
-    if (used_(a)) need_('staff.password');                        // 已經用 Google 登入過的人：拿代碼設密碼就能用他的帳號
+    if (used_(a)) need_('staff.password');                        // 已經有人在用的帳號：拿到代碼就能用他的帳號
     return issueCode_(a);
   });
 }
@@ -221,9 +259,10 @@ function accountByRef_(rowOrId) {
 function issueCode_(a) {
   {
     var t = staffTable_();
-    var code = gen4Code_(), salt = Utilities.getUuid().replace(/-/g, '');
+    var code, salt = Utilities.getUuid().replace(/-/g, ''), live = codesNow_();
+    do code = gen4Code_(); while (live.some(function (x) { return codeIs_(x, code); }));      // 只輸入代碼就要認得出是誰，不能和別人的一樣
     var expStr = fmtTs_(Date.now() + FIRST_CODE_DAYS * 86400e3);
-    t.sh.getRange(a.row, t.col['首次代碼雜湊']).setNumberFormat('@').setValue(salt + '|' + hash_(code, salt));
+    t.sh.getRange(a.row, t.col['首次代碼雜湊']).setNumberFormat('@').setValue(salt + '|' + codeSig_(code, salt));
     t.sh.getRange(a.row, t.col['代碼到期']).setNumberFormat('@').setValue(expStr);
     t.sh.getRange(a.row, t.col['代碼錯誤次數']).setNumberFormat('@').setValue('0');
     MEMO_.staff = null;
@@ -233,8 +272,9 @@ function issueCode_(a) {
       try {
         mail_(a.email, '首次登入代碼', [
           '您好，' + escH_(a.name) + '：',
-          '您的系統帳號為 <b>' + escH_(a.id) + '</b>，首次登入代碼為 <b style="font-size:20px;letter-spacing:2px">' + code + '</b>。',
-          '請在登入畫面選擇「首次登入」，輸入帳號、代碼與自訂密碼（至少 6 個字）。代碼 7 天內有效、用過即失效，輸入錯誤 5 次會自動作廢。'
+          '您的系統帳號為 <b>' + escH_(a.id) + '</b>，登入代碼為 <b style="font-size:20px;letter-spacing:2px">' + code + '</b>。',
+          '請在登入畫面按「使用 Google 帳號登入」，選好帳號後輸入代碼，之後就不用再輸入。' +
+            (a.hash ? '原本的密碼不變。' : '不用 Google 的話，請按「第一次登入」，用帳號和代碼設定密碼（至少 6 個字）。') + '代碼 7 天內有效、用過即失效，輸入錯誤 5 次會自動作廢。'
         ]);
         emailed = true;
       } catch (e) {}
@@ -243,19 +283,15 @@ function issueCode_(a) {
     return { id: a.id, name: a.name, code: code, expires: expStr, emailed: emailed };
   }
 }
-/** 公開：首次登入自行設定密碼（驗證 4 位一次性代碼，通過後直接回傳登入憑證；錯 5 次該組代碼作廢，並沿用 10 次鎖定）。 */
-function firstLogin(id, code, newPw) {
-  closed_();
-  id = nid_(id);
-  code = String(code || '').trim();
-  newPw = String(newPw || '');
+/** 帳號和代碼都對才回傳這個人。錯 5 次該組代碼作廢，並沿用 10 次鎖定。withPw＝已經有密碼的人也可以（接上 Google）。 */
+function checkCode_(id, code, withPw) {
   var c = CacheService.getScriptCache(), fk = 'lf_' + id, fails = Number(c.get(fk) || 0), all = Number(c.get('lf_all') || 0);
   if (fails >= 10 || all >= 1000) throw new Error('locked');
   var bumpLf = function () { c.put(fk, String(fails + 1), 600); c.put('lf_all', String(all + 1), 600); };
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
   // 不揭露帳號是否存在或狀態，一律回 wrong_code
-  if (!a || !a.on || !a.level || a.hash || !a.codeHash) {
+  if (!a || !a.on || !a.level || (a.hash && !withPw) || !a.codeHash) {
     bumpLf();
     throw new Error('wrong_code');
   }
@@ -265,8 +301,7 @@ function firstLogin(id, code, newPw) {
     bumpLf();
     throw new Error('expired_code');
   }
-  var cp = a.codeHash.split('|');
-  if (cp.length !== 2 || !/^\d{4}$/.test(code) || hash_(code, cp[0]) !== cp[1]) {
+  if (!codeIs_(a, code)) {
     var invalidated = false;
     withLock_(function () {
       MEMO_.staff = null;
@@ -281,6 +316,16 @@ function firstLogin(id, code, newPw) {
     bumpLf();
     throw new Error(invalidated ? 'expired_code' : 'wrong_code');
   }
+  c.remove(fk);
+  return a;
+}
+/** 公開：首次登入自行設定密碼（驗證 4 位一次性代碼，通過後直接回傳登入憑證）。 */
+function firstLogin(id, code, newPw) {
+  closed_();
+  id = nid_(id);
+  code = String(code || '').trim();
+  newPw = String(newPw || '');
+  checkCode_(id, code);
   if (newPw.length < 6) throw new Error('bad_pw');
   return withLock_(function () {
     MEMO_.staff = null;
@@ -294,7 +339,6 @@ function firstLogin(id, code, newPw) {
     clearFirstCode_(t, cur.row);
     MEMO_.staff = null;
     bumpCache_();
-    c.remove(fk);
     log_('首次設密碼', cur.id, '');
     return ticket_(cur, stamp_({ salt: salt }));
   });
