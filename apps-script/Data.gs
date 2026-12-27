@@ -113,6 +113,20 @@ function reviewers_(f) {
   if (!list.length) list = pickable_().filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(keysOf_(p), 'review.do'); });
   return (MEMO_[key] = list);
 }
+/** 這筆紀錄算哪個院區：填寫的人現在的院區；還沒有紀錄就是登入的人的。 */
+function campusOf_(r) {
+  if (!r) return SESSION_.campus;
+  var a = acctOf_(r.by) || staffByName_(r.byName);
+  return a ? a.campus : '';
+}
+/** 審核的範圍：有「審核其他院區的紀錄」的人不限，其他人只審自己院區的人填的（兩邊都沒設定院區算同一個）。 */
+function inCampus_(a, campus) { return permits_(keysOf_(a), 'review.campuses') || a.campus === campus; }
+function myCampus_(r) { return inCampus_(SESSION_, campusOf_(r)); }
+/** 這一筆實際會由誰審。那個院區沒有審核人時，是不限院區、能審全部表單的人，才不會送出去沒有人知道。 */
+function reviewersFor_(f, r) {
+  var campus = campusOf_(r), list = reviewers_(f).filter(function (p) { return inCampus_(p, campus); });
+  return list.length ? list : pickable_().filter(function (p) { var k = keysOf_(p); return permits_(k, 'review.all') && permits_(k, 'review.campuses'); });
+}
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
 function related_(f) { return has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
 function canSee_(f) { return can_('forms.viewAll') || can_('review.all') || related_(f); }
@@ -127,18 +141,19 @@ function canReview_(f, rec) {
   if (reviewOff_()) return false;
   if (!isReviewer_(f)) return false;
   if (!rec) return true;
+  if (!myCampus_(rec)) return false;
   if (adminReview_()) return rec.by !== SESSION_.id;          // 開啟時，填寫的人不能自己審
   return rec.by !== SESSION_.id || can_('review.self');
 }
 /** 待複核：任一位有複核權的人都可以複核，但不能是審核的人，也不能是填寫的人。 */
 function canCheck_(rec) {
-  return !!rec && rec.status === ST.chk && can_('review.check') && rec.by !== SESSION_.id && rec.reviewerId !== SESSION_.id;
+  return !!rec && rec.status === ST.chk && can_('review.check') && rec.by !== SESSION_.id && rec.reviewerId !== SESSION_.id && myCampus_(rec);
 }
 /** 代修別人送審中（或待複核）的紀錄。 */
 /** 留言：送審、待複核、退回時，這張表的審核人、複核的人和填寫人（或接手修改的人）都可以。 */
 function canComment_(f, rec) {
   return [ST.sub, ST.chk, ST.back].indexOf(rec.status) >= 0 && canSee_(f) &&
-    (isReviewer_(f) || rec.by === SESSION_.id || canCheck_(rec) || rec.status === ST.back && has_(fixersOf_(f, rec), SESSION_.id));
+    (isReviewer_(f) && myCampus_(rec) || rec.by === SESSION_.id || canCheck_(rec) || rec.status === ST.back && has_(fixersOf_(f, rec), SESSION_.id));
 }
 function canCoedit_(f, rec) {
   return can_('records.editAny') || (can_('review.coedit') && (canReview_(f, rec) || canCheck_(rec)));
@@ -461,10 +476,12 @@ function listForms() {
              mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
   });
 }
-function formMeta_(f) {
+/** r＝正在看的那一筆：審核人只列審得到它的。沒有指定時，不限院區的人看到全部。 */
+function formMeta_(f, r) {
   return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
-           assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
+           assignees: assignees_(f).map(function (p) { return p.name; }),
+           reviewers: (!r && can_('review.campuses') ? reviewers_(f) : reviewersFor_(f, r)).map(function (p) { return p.name; }) };
 }
 /** 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。 */
 function openForm(no) {
@@ -515,7 +532,7 @@ function openRecord(q) {
   }
   var status = r ? r.status : '';
   return {
-    form: formMeta_(f), schema: f.schema, staff: staffNames_(),
+    form: formMeta_(f, r), schema: f.schema, staff: staffNames_(),
     rec: Object.assign(r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' }, { rev: recRev_(r) }),
     data: r ? dataOf_(r) : {}, base: r ? baseOf_(r) : null, prev: prev, me: SESSION_.name,
     can: { edit: canEdit_(f, r) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
@@ -801,12 +818,13 @@ function reviewList_() {
   });
 }
 
-/** 已核准／已退回的紀錄：有「查看全部審核紀錄」的看全部，其他審核人只看自己審過的；最近 200 筆。 */
+/** 已核准／已退回的紀錄：有「查看全部審核紀錄」的看自己審得到的院區，其他審核人只看自己審過的；最近 200 筆。 */
 function reviewHistory() {
   guard_('reviewHistory');
   if (!can_('review.do')) return [];
   var rows = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
-  if (!can_('review.historyAll')) rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id; });
+  var all = can_('review.historyAll');
+  rows = rows.filter(function (r) { return r.reviewerId === SESSION_.id || all && myCampus_(r); });
   rows.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
   return rows.slice(0, 200).map(recMeta_);
 }

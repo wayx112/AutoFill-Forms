@@ -55,6 +55,7 @@ const ITEMS = [
   p('review.coedit', '審核', '審核時代為修改', 2, 'review.do'),
   p('review.all', '審核', '審核全部表單', 3, 'review.do'),
   p('review.historyAll', '審核', '查看全部審核紀錄', 3, 'review.do'),
+  p('review.campuses', '審核', '審核其他院區的紀錄', 4, 'review.do'),
   p('review.self', '審核', '審核自己填寫的紀錄', 4, 'review.do'),
   p('review.check', '審核', '複核', 4, 'review.do'),
   p('overview.view', '總覽', '查看總覽', 3),

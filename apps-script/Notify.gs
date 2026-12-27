@@ -172,7 +172,7 @@ function mail_(to, subject, lines) {
 function escH_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function notifyReviewers_(f, r) {
   if (!useMail_() || !r) return;
-  reviewers_(f).forEach(function (p) {
+  reviewersFor_(f, r).forEach(function (p) {
     if (p.email && p.id !== SESSION_.id) mail_(p.email, f.name + ' ' + r.label + ' 待審核', [escH_(r.byName) + ' 已送審「' + escH_(f.name) + '」' + escH_(r.label) + '，請登入審核。']);
   });
 }

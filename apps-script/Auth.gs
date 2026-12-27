@@ -351,7 +351,7 @@ function session_(tok) {
   if (!a || !a.on || !a.level || stamp_(a, p[2].indexOf('g:') === 0) !== p[2]) return null;
   return sessionOf_(a);
 }
-function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, email: a.email }; }
+function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, campus: a.campus, email: a.email }; }
 
 /** 自己改密碼。 */
 function changePassword(oldPw, newPw) {
