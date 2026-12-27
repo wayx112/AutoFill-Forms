@@ -236,6 +236,11 @@ export class Book {
     same.forEach(row => { if (labels.has(val(row, cLb))) out.add(row.orig); });
     return [...out].filter(Boolean);
   }
+  /** 等審核、等複核的是哪幾列；有給 ids 就是這幾份（可能剛被別人審過，不看狀態）。 */
+  waiting(ids) {
+    const rows = this.sheets.get(REC).rows, at = rows.length ? rows[0].vals.map(norm).indexOf(ids ? '紀錄ID' : '狀態') : -1, want = new Set(ids || ['送審', '待複核']);
+    return at < 0 ? [] : rows.filter((row, i) => i && want.has(String(row.vals[at]))).map(row => row.orig);
+  }
 
   // ---------- Google 服務 ----------
   globals(env) {

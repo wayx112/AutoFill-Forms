@@ -49,6 +49,7 @@ function apiTable_() { return {
   reviewQueue: { run: reviewQueue, p: [], read: 1, perm: null },
   reviewHistory: { run: reviewHistory, p: [], read: 1, perm: null },
   reviewRecord: { run: reviewRecord, p: ['id', 'ok', 'comment', 'marks', 'rev'], perm: null },
+  approveMany: { run: approveMany, perm: 'review.bulk' },
   // 總覽
   overview: { run: overview, p: [], read: 1, perm: 'overview.view' },
   // 管理 › 人員

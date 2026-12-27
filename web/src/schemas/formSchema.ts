@@ -413,11 +413,18 @@ export function checkItems(
   return out
 }
 
-/** 內容裡的異常，審核的人先看這些 */
+const BAD_PICK = /^(有?異常|有?不合格|有?不符合|不通過|部分通過|未改善|不確實|未確實|不良)/
+
+/** 內容裡的異常，審核的人先看這些。規則要和後端 Data.gs 的 badItems_ 一樣（審核清單、一鍵審核用那一份） */
 export function badItems(schema: FormSchema, data: RecordData): string[] {
-  return schema.sections.flatMap((s) =>
+  // 檢查表和表格都沒有異常時，才看單選題有沒有選「有異常」「不通過」這類，免得同一件事列兩次
+  const picks: string[] = []
+  const list = schema.sections.flatMap((s) =>
     s.fields.flatMap((fd) => {
       if (!isFieldShown(fd, data)) return []
+      if ((fd.type === 'radio' || fd.type === 'select') && BAD_PICK.test(String(data[fd.k] ?? ''))) {
+        picks.push(`${fd.label}，${String(data[fd.k])}`)
+      }
       if (fd.type === 'checklist') {
         const map = (data[fd.k] || {}) as Record<string, { v?: string; note?: string }>
         return (fd.items || [])
@@ -433,6 +440,7 @@ export function badItems(schema: FormSchema, data: RecordData): string[] {
       )
     }),
   )
+  return list.length ? list : picks
 }
 
 /** 產生 Word／Excel 輸出範本可直接貼上的佔位符清單 */

@@ -4,8 +4,9 @@
  */
 import master from '../../../forms/表單欄位總表.json'
 import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
-import type { FieldDef, FormSchema, RecordData } from '@/schemas/formSchema'
+import { badItems, type FieldDef, type FormSchema, type RecordData } from '@/schemas/formSchema'
 import { ApiError, formatError } from '@/api/client'
+import type { ApproveManyResult } from '@/api/flow'
 import { ADMIN_PERMS, samplePerms, type Grant } from '@/api/perms'
 import { diffData, labelAt, posOf } from '@/features/record/flow'
 
@@ -450,7 +451,7 @@ function saveRecord(o: SaveIn) {
   return openRecord({ id: r.id })
 }
 
-function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: Mark[] = [], rev?: string) {
+function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: Mark[] = [], rev?: string, bulk?: number) {
   const r = find(id)
   const was = recNow(id)
   if (ok !== 'comment') fresh(r, rev)
@@ -462,7 +463,7 @@ function reviewRecord(id: string, ok: boolean | 'comment', comment = '', marks: 
     r.comment = comment
     if (!ok) r.base = clone(r.data)
   }
-  r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks: marks.map((m) => ({ ...m, label: labelAt(FORMS[r.no].schema, posOf(m), r.data) })) })
+  r.history.push({ at: stamp(), by: me.name, role: me.title, act: ok === 'comment' ? '留言' : ok ? '核可' : '退回', msg: comment || undefined, marks: marks.map((m) => ({ ...m, label: labelAt(FORMS[r.no].schema, posOf(m), r.data) })), bulk })
   if (ok !== 'comment') {
     bump(r)
     trackRec(ok ? '核可' : '退回', id, was)
@@ -602,7 +603,19 @@ const API: Record<string, (...a: never[]) => unknown> = {
   openRecord,
   saveRecord,
   reviewRecord,
-  reviewQueue: () => queue().map(meta),
+  approveMany: ({ items }: { items: { id: string; rev: string }[] }) => {
+    const out: ApproveManyResult = { done: [], skip: [] }
+    items.forEach(({ id, rev }) => {
+      try {
+        reviewRecord(id, true, '', [], rev, 1)
+        out.done.push({ id, status: '核可' })
+      } catch (e) {
+        out.skip.push({ id, code: (e as ApiError).code, msg: formatError(e) })
+      }
+    })
+    return out
+  },
+  reviewQueue: () => queue().map((r) => ({ ...meta(r), bad: badItems(FORMS[r.no].schema, r.data) })),
   reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
   overview,
   oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], n, from, to })),

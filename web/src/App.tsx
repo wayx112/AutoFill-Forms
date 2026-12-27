@@ -156,7 +156,7 @@ export default function App() {
     }
     if (head === 'review' && b.can.review) {
       return (
-        <ReviewView boot={b} sub={parts[1]} onNavigate={navigate} onBack={goBack} onReviewCount={setReviewCount} />
+        <ReviewView boot={b} sub={parts[1]} onNavigate={navigate} onReplace={replace} onBack={goBack} onReviewCount={setReviewCount} />
       )
     }
     if (head === 'overview' && b.can.overview) return <OverviewView boot={b} onNavigate={navigate} />
