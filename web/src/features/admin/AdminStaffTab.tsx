@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { apiCall, errorCode, formatError } from '@/api/client'
@@ -14,8 +15,6 @@ import { noWayIn, StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
-/** 職稱選單裡的「自己打」 */
-const OWN = '__own__'
 const STALE = '別人剛剛也改了這位同仁的資料。你沒動的欄位已換成最新的，你改的還在，看過再按一次儲存。'
 
 /** 這個人能不能新增修改人員、重設別人的密碼、改職務 */
@@ -23,6 +22,8 @@ interface StaffCan {
   edit: boolean
   pw: boolean
   titles: boolean
+  /** 登入的人自己的帳號：不能刪除自己 */
+  me: string
 }
 
 /** 剛產生的代碼。head＝重設過密碼；keepPw＝本來就有密碼，代碼只能拿來接上 Google */
@@ -368,6 +369,79 @@ const mailKey = (x: string) => {
   return /^(gmail|googlemail)\.com$/.test(host) ? `${name.replace(/\./g, '')}@gmail.com` : `${name}@${host}`
 }
 
+/** 選單裡的「自己打」 */
+const OWN = '__own__'
+
+/** 從清單選，或自己打清單裡沒有的。自己打的時候還是同一格，右邊的箭頭可以再打開清單 */
+function PickOrType({
+  id,
+  name,
+  hint,
+  list,
+  value,
+  onType,
+  onPick,
+}: {
+  id: string
+  name: string
+  hint?: string
+  list: string[]
+  value: string
+  onType: (v: string) => void
+  onPick: (v: string) => void
+}) {
+  const [own, setOwn] = useState(false)
+  const box = useRef<HTMLInputElement>(null)
+  /** 開始打字前的內容 */
+  const was = useRef(value)
+  const typing = own || (!!value && !list.includes(value))
+  useEffect(() => {
+    if (own) box.current?.focus()
+  }, [own])
+  return (
+    <div className="pick-type" data-dd>
+      {typing && (
+        <input
+          ref={box}
+          value={value}
+          aria-label={`自己打${name}`}
+          placeholder={hint}
+          autoComplete="off"
+          onFocus={() => (was.current = value)}
+          onChange={(e) => {
+            setOwn(true)
+            onType(e.target.value)
+          }}
+          // 打的剛好是清單裡有的，就當作選了它
+          onBlur={() => {
+            if (!list.includes(value)) return
+            setOwn(false)
+            if (value !== was.current) onPick(value)
+          }}
+          className="af-input"
+        />
+      )}
+      <select
+        id={id}
+        value={typing ? OWN : value}
+        onChange={(e) => {
+          setOwn(e.target.value === OWN)
+          if (e.target.value !== OWN) onPick(e.target.value)
+        }}
+        className="af-select"
+      >
+        <option value="">（未填）</option>
+        {list.map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
+        ))}
+        <option value={OWN}>自己打…</option>
+      </select>
+    </div>
+  )
+}
+
 function StaffEditModal({
   member,
   list,
@@ -401,8 +475,6 @@ function StaffEditModal({
   const [email, setEmail] = useState(member.email || '')
   const [titles, setTitles] = useState(member.titles || '')
   const [on, setOn] = useState(member.on !== false)
-  /** 職稱要自己打，不從職務清單選 */
-  const [own, setOwn] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetStep, setResetStep] = useState<'none' | 'choose' | 'admin' | 'self'>('none')
@@ -410,6 +482,7 @@ function StaffEditModal({
   const [showAdminPw, setShowAdminPw] = useState(false)
   const [resetErr, setResetErr] = useState('')
   const [resignConfirm, setResignConfirm] = useState(false)
+  const [delConfirm, setDelConfirm] = useState(false)
   useRebase(member, [
     [(m) => m.name || '', name, setName],
     [(m) => m.title || '', title, setTitle],
@@ -422,12 +495,9 @@ function StaffEditModal({
     [(m) => m.on !== false, on, setOn],
   ])
 
-  const typing = own || (!!title && !duties.includes(title))
   const mine = titles.split('、').filter(Boolean)
   /** 職稱選了職務，負責的職務跟著換；自己打的職稱不會動到 */
   const pickTitle = (next: string) => {
-    setOwn(next === OWN)
-    if (next === OWN) return
     setTitle(next)
     setTitles([next, ...mine.filter((t) => t !== next && t !== title)].filter(Boolean).join('、'))
   }
@@ -437,6 +507,11 @@ function StaffEditModal({
   const idLocked = used && !can.pw
   const twin = email.includes('@') && on ? list.find((a) => a.on && a.row !== member.row && mailKey(a.email || '') === mailKey(email)) : undefined
   const idNow = idLocked ? member.id || '' : id
+  /** 還沒有密碼的人：帳號填好（按 Enter 或離開那一格）才出現「設定密碼」 */
+  const [idDone, setIdDone] = useState(!!member.id)
+  const pwBtn = useRef<HTMLButtonElement>(null)
+  const canSetPw = !member.hasPw && (used ? can.pw : can.edit)
+  const canDel = !!member.row && can.edit && !(member.id && member.id === can.me) && (!used || can.pw) && (!member.titles || can.titles)
   const canCode = !!(member.row && member.id && member.role && member.on) && (used ? can.pw : can.edit)
 
   async function commitSave(overridePw?: string) {
@@ -445,7 +520,7 @@ function StaffEditModal({
     try {
       const idv = idNow.trim().toLowerCase().split('@')[0]
       // 視窗開著時本人可能已經自己設好密碼：這裡打的就不能再送
-      const pwv = overridePw ?? (member.hasPw ? '' : pw)
+      const pwv = overridePw ?? (member.hasPw || !idv ? '' : pw)
       const isNewNoPw = !member.row && !pwv && !!idv && !!role && on
       let nextList = await apiCall<StaffMember[]>('saveAccount', {
         row: member.row,
@@ -463,7 +538,7 @@ function StaffEditModal({
         on,
       })
       if (overridePw) {
-        toast.success(`已設定 ${name} 的新密碼，舊密碼已失效`)
+        toast.success(member.hasPw ? `已設定 ${name} 的新密碼，舊密碼已失效` : `已設定 ${name} 的密碼`)
       } else if (member.row && member.on && !on) {
         toast.success(`${name} 已設為離職，無法登入；資料都保留`)
       } else {
@@ -501,6 +576,26 @@ function StaffEditModal({
     await commitSave()
   }
 
+  async function handleDelete() {
+    setBusy(true)
+    setErr('')
+    try {
+      const nextList = await apiCall<StaffMember[]>('deleteAccount', { row: member.row, rev: member.rev })
+      toast.success(`已刪除 ${member.name}`)
+      onSaved(nextList)
+    } catch (er) {
+      let msg = formatError(er)
+      if (errorCode(er) === 'conflict') {
+        await onStale().catch(() => {})
+        msg = '別人剛剛改了這位同仁的資料，看過最新的內容再刪除。'
+      }
+      setErr(msg)
+      setDelConfirm(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleIssueCode() {
     if (!member.row) return
     setBusy(true)
@@ -536,6 +631,12 @@ function StaffEditModal({
       return
     }
     setResetErr('')
+    // 帳號還沒存過：先記著，按「儲存」時一起存
+    if (!member.id) {
+      setPw(adminNewPw)
+      setResetStep('none')
+      return
+    }
     await commitSave(adminNewPw)
   }
 
@@ -566,40 +667,21 @@ function StaffEditModal({
               <label htmlFor="staff-title" className="text-[0.9375rem] font-semibold">
                 職稱
               </label>
-              <select
+              <PickOrType
                 id="staff-title"
-                value={typing ? OWN : title}
-                onChange={(e) => pickTitle(e.target.value)}
-                className="af-select"
-              >
-                <option value="">（未填）</option>
-                {duties.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-                <option value={OWN}>自己打…</option>
-              </select>
-              {typing && (
-                <input
-                  value={title}
-                  aria-label="自己打職稱"
-                  placeholder="例如：兼職社工"
-                  onChange={(e) => {
-                    setOwn(true)
-                    setTitle(e.target.value)
-                  }}
-                  // 打的剛好是清單裡的職務，就當作選了它
-                  onBlur={() => duties.includes(title) && title !== member.title && pickTitle(title)}
-                  className="af-input"
-                />
-              )}
+                name="職稱"
+                hint="例如：兼職社工"
+                list={duties}
+                value={title}
+                onType={setTitle}
+                onPick={pickTitle}
+              />
             </div>
             {can.titles && (
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <span className="text-[0.9375rem] font-semibold">負責的職務</span>
                 {mine.length > 0 && (
-                  <div className="chips">
+                  <div className="chips my-1">
                     {mine.map((t) => (
                       <span key={t} className="chip">
                         {t}
@@ -645,45 +727,30 @@ function StaffEditModal({
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[0.9375rem] font-semibold">部門</span>
-              <input
-                value={dept}
-                list="staff-dept-list"
-                autoComplete="off"
-                onChange={(e) => setDept(e.target.value)}
-                className="af-input"
-              />
-              <datalist id="staff-dept-list">
-                {deptsAll.map((d) => (
-                  <option key={d} value={d} />
-                ))}
-              </datalist>
-              <span className="text-[0.875rem] text-[var(--mute)]">
-                填「管理員」：只能登入管理，不會出現在填寫人、審核人、職務名單
-              </span>
-            </label>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="staff-dept" className="text-[0.9375rem] font-semibold">
+                部門
+              </label>
+              <PickOrType id="staff-dept" name="部門" list={deptsAll} value={dept} onType={setDept} onPick={setDept} />
+            </div>
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">帳號</span>
               <input
                 value={idNow}
                 disabled={idLocked}
+                autoComplete="off"
                 onChange={(e) => setId(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing || !canSetPw || !id.trim()) return
+                  e.preventDefault()
+                  flushSync(() => setIdDone(true))
+                  pwBtn.current?.focus()
+                }}
+                // 直接去按最下面的按鍵時先不出現，不然按鍵會在手指底下移位
+                onBlur={(e) => !e.relatedTarget?.closest('.foot') && setIdDone(!!id.trim())}
                 className="af-input"
               />
             </label>
-            {!member.hasPw && (
-              <label className="flex flex-col gap-1">
-                <span className="text-[0.9375rem] font-semibold">密碼（留白＝由同仁首次登入自設）</span>
-                <input
-                  type="password"
-                  value={pw}
-                  onChange={(e) => setPw(e.target.value)}
-                  autoComplete="new-password"
-                  className="af-input"
-                />
-              </label>
-            )}
             <label className="flex flex-col gap-1">
               <span className="text-[0.9375rem] font-semibold">系統職位</span>
               <select value={role} onChange={(e) => setRole(e.target.value)} className="af-select">
@@ -695,7 +762,7 @@ function StaffEditModal({
                 ))}
               </select>
             </label>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 sm:col-span-2">
               <label htmlFor="staff-email" className="text-[0.9375rem] font-semibold">
                 Email
               </label>
@@ -737,6 +804,27 @@ function StaffEditModal({
           {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
 
           <Foot>
+            {canDel && (
+              <button type="button" className="btn warn big sm:mr-auto" disabled={busy} onClick={() => setDelConfirm(true)}>
+                刪除
+              </button>
+            )}
+            {canSetPw && idDone && !!id.trim() && (
+              <button
+                ref={pwBtn}
+                type="button"
+                className="btn big"
+                disabled={busy}
+                onClick={() => {
+                  setResetErr('')
+                  setAdminNewPw(pw)
+                  setResetStep('admin')
+                }}
+              >
+                {pw ? <Check className="size-4" /> : <KeyRound className="size-4" />}
+                {pw ? '密碼已填好' : '設定密碼'}
+              </button>
+            )}
             {canCode && (
               <button
                 type="button"
@@ -798,18 +886,26 @@ function StaffEditModal({
       )}
 
       {resetStep === 'admin' && (
-        <ModalShell title="直接設定新密碼" onClose={() => setResetStep('none')}>
-          <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
-            請設定 <b>{member.name}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。
-          </p>
-          <label className="my-3 flex flex-col gap-1.5">
-            <span className="text-[0.9375rem] font-semibold">新密碼</span>
+        <ModalShell title={member.hasPw ? '直接設定新密碼' : '設定密碼'} onClose={() => setResetStep('none')}>
+          {member.hasPw && (
+            <p className="mt-0 text-[0.9375rem] text-[var(--mute)]">
+              請設定 <b>{member.name}</b> 的新密碼（至少 6 個字），設定後請當面或另行告知本人。舊密碼立即失效。
+            </p>
+          )}
+          <label
+            className="my-3 flex flex-col gap-1.5"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !busy && e.target instanceof HTMLInputElement) void handleAdminSetPw()
+            }}
+          >
+            <span className="text-[0.9375rem] font-semibold">{member.hasPw ? '新密碼' : '密碼'}</span>
             <AdaptiveInput
+              autoFocus
               type={showAdminPw ? 'text' : 'password'}
               autoComplete="new-password"
               value={adminNewPw}
               onValueChange={setAdminNewPw}
-              placeholder="輸入至少 6 個字的新密碼"
+              placeholder={member.hasPw ? '輸入至少 6 個字的新密碼' : '至少 6 個字'}
               end={
                 <button
                   type="button"
@@ -824,11 +920,11 @@ function StaffEditModal({
           </label>
           {resetErr && <p className="m-0 mb-2 text-[0.875rem] font-semibold text-[var(--coral)]">{resetErr}</p>}
           <div className="mt-4 flex justify-end gap-2">
-            <ActionBtn variant="clear" onClick={() => setResetStep('choose')}>
-              返回
+            <ActionBtn variant="clear" onClick={() => setResetStep(member.hasPw ? 'choose' : 'none')}>
+              {member.hasPw ? '返回' : '取消'}
             </ActionBtn>
             <ActionBtn variant="primary" disabled={busy} onClick={() => void handleAdminSetPw()}>
-              {busy ? '設定中…' : '設定密碼'}
+              {busy ? '設定中…' : member.hasPw || member.id ? '設定密碼' : '確定'}
             </ActionBtn>
           </div>
         </ModalShell>
@@ -861,6 +957,29 @@ function StaffEditModal({
         </ModalShell>
       )}
 
+      {delConfirm && (
+        <ModalShell title={`刪除 ${member.name}？`} onClose={() => setDelConfirm(false)}>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[0.9375rem]">
+            <li>
+              從名單上拿掉，馬上<b>不能登入</b>。
+            </li>
+            <li>負責的職務、指定這個人填寫或審核的表單，會一起拿掉。</li>
+            <li>
+              填過、審過的紀錄<b>都會留著</b>，名字不變。
+            </li>
+            <li>180 天內可以從「操作紀錄」還原，密碼要重新設定。</li>
+          </ul>
+          <div className="mt-4 flex justify-end gap-2">
+            <ActionBtn variant="clear" onClick={() => setDelConfirm(false)}>
+              取消
+            </ActionBtn>
+            <ActionBtn variant="danger" disabled={busy} onClick={() => void handleDelete()}>
+              {busy ? '刪除中…' : '刪除'}
+            </ActionBtn>
+          </div>
+        </ModalShell>
+      )}
+
       {/* 設為離職確認視窗 */}
       {resignConfirm && (
         <ModalShell title="設為離職？" onClose={() => setResignConfirm(false)}>
@@ -876,9 +995,6 @@ function StaffEditModal({
             </li>
             <li>人員列表會改顯示在「顯示離職」裡，之後可以再改回在職。</li>
           </ul>
-          <p className="text-[0.875rem] text-[var(--mute)]">
-            如果要徹底移除這個人的所有資料，請與系統維護者討論，這個按鈕不會做這件事。
-          </p>
           <div className="mt-4 flex justify-end gap-2">
             <ActionBtn variant="clear" onClick={() => setResignConfirm(false)}>
               取消

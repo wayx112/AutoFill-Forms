@@ -116,7 +116,7 @@ function reviewers_(f) {
 /** 這筆紀錄算哪個院區：填寫的人現在的院區；還沒有紀錄就是登入的人的。 */
 function campusOf_(r) {
   if (!r) return SESSION_.campus;
-  var a = acctOf_(r.by) || staffByName_(r.byName);
+  var a = acctOf_(r.by) || gone_('id', r.by) || staffByName_(r.byName) || gone_('name', r.byName);
   return a ? a.campus : '';
 }
 /** 審核的範圍：有「審核其他院區的紀錄」的人不限，其他人只審自己院區的人填的（兩邊都沒設定院區算同一個）。 */
