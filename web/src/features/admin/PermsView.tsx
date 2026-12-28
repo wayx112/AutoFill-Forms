@@ -12,26 +12,22 @@ import {
   type PermsPage,
   type Role,
 } from '@/api/perms'
-import type { BootData } from '@/api/types'
-import { Ask, DemoNote, Empty, Fail, Ic, Loading, Pills } from '@/components/ui/kit'
+import { Ask, Empty, Fail, Ic, Loading, Pills } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 
 /** 職位權限：電腦看整張對照表，手機一次看一個職位。加到這裡的職務分開看 */
 export function PermsView({
-  boot,
   duty,
   onDuties,
 }: {
-  boot: BootData
   /** 一打開就看這個職務 */
   duty?: string
   onDuties: () => void
 }) {
-  const connected = !!boot.features?.perms
   const qc = useQueryClient()
   const { data, error, refetch } = useQuery({
-    queryKey: ['perms', connected],
-    queryFn: () => loadPerms(connected),
+    queryKey: ['perms'],
+    queryFn: loadPerms,
   })
   const [grant, setGrant] = useState<Grant | null>(null)
   const [byDuty, setByDuty] = useState(!!duty)
@@ -121,7 +117,7 @@ export function PermsView({
       const u = await savePerms(data!, grant!)
       setGrant(u.grant)
       setFrom(u)
-      qc.setQueryData(['perms', connected], u)
+      qc.setQueryData(['perms'], u)
       void qc.invalidateQueries({ queryKey: ['listDuties'] })
       setAsking(false)
       toast.success('職位權限已儲存')
@@ -141,7 +137,6 @@ export function PermsView({
   return (
     <>
       {head}
-      {!connected && <DemoNote>這一頁還沒接上後端。勾選可以試，但不會存起來，目前實際的權限也不會變。</DemoNote>}
       <Pills
         label="看職位還是職務"
         value={byDuty ? 'duty' : 'role'}
@@ -332,7 +327,7 @@ export function PermsView({
               <button type="button" className="btn" onClick={() => setAsking(false)}>
                 回去修改
               </button>
-              <button type="button" className="btn go" disabled={!connected || busy} onClick={() => void save()}>
+              <button type="button" className="btn go" disabled={busy} onClick={() => void save()}>
                 {busy ? '儲存中…' : '儲存'}
               </button>
             </>
@@ -359,9 +354,7 @@ export function PermsView({
               </ul>
             </div>
           ))}
-          <p className="sub">
-            {connected ? '儲存後馬上生效，對方重新整理後選單才會變。' : '還沒接上後端，現在不能儲存。'}
-          </p>
+          <p className="sub">儲存後馬上生效，對方重新整理後選單才會變。</p>
         </Ask>
       )}
     </>

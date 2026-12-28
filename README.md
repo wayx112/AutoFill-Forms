@@ -2,7 +2,7 @@
 
 雙福寶佛門老人長期照顧機構的例行性表單網站：同仁用自己的帳號登入，只看到自己負責的表單，在網頁上填寫、存草稿、送審，主管核可或退回，最後依格式輸出 PDF／Word 到雲端硬碟。每張表依週期排成 Google 日曆的重複事件提醒負責人，每天早上另做逾期檢查。
 
-整個系統是一個綁定在「例行表單系統」Google 試算表上的 Apps Script 網頁應用程式，資料、範本與輸出檔都留在機構自己的 Google 帳號裡。
+畫面放在 GitHub Pages，日常讀寫由 Cloudflare Worker + D1 處理；綁定在「例行表單系統」Google 試算表上的 Apps Script 負責輸出、上傳、日曆和寄信。試算表、範本與輸出檔都在機構自己的 Google 帳號裡。
 
 ## 檔案
 
@@ -19,7 +19,14 @@
 | `apps-script/Export.gs` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
 | `apps-script/Filed.gs` | 核可後自動存檔到表單的雲端資料夾 |
 | `apps-script/Notify.gs` | Google 日曆同步、Email 提醒、每日排程 |
-| `apps-script/Index.html` | 網頁畫面（沿用 Resident Services System 的版型與雙福寶色彩） |
+| `apps-script/Undo.gs` | 從操作紀錄還原 |
+| `apps-script/Schedule.gs` | 每張表單自己的排程 |
+| `apps-script/Old.gs` | 以前的紀錄：雲端硬碟的檔案 |
+| `apps-script/Sync.gs` | 和 Cloudflare 互相同步 |
+| `apps-script/Index.html` | 舊網址的跳轉頁 |
+| `web/` | 網站畫面的原始碼（React + TypeScript + Vite） |
+| `docs/` | `web/` 建置出來的網站，GitHub Pages 直接用，不要手改 |
+| `worker/` | Cloudflare Worker（見最後一段） |
 | `tests/` | 本機測試（模擬 Google 服務）與預覽伺服器 |
 
 ## 試算表工作表
@@ -67,12 +74,14 @@ scripts/deploy.sh                                                     # 推送�
 
 Windows 可執行 `scripts/一鍵更新.ps1`。
 
-網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。接上 Cloudflare 之後，Apps Script 的 /exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。
+網站入口是 GitHub Pages（`docs/`）：畫面的原始碼在 `web/`（React + TypeScript），由 `node scripts/build-pages.js`（或 `npm run pages`）建置成 `docs/`，改畫面後要重新建置並一起 commit（一鍵更新會自動建置，`npm test` 會檢查版本號）。資料用 `fetch` 呼叫 Cloudflare Worker（網址在 `scripts/.worker-url`）。Apps Script 的網頁部署設定為「以我的身分執行、任何人皆可存取」，但是接上 Cloudflare 之後，/exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。舊的 iframe 外框保留在 `docs/iframe.html`。
 
 ## 本機測試
 
 ```bash
-npm test          # 期別計算與後端流程測試
+npm --prefix web ci   # 第一次，或 web/package-lock.json 有變時：照鎖定的版本裝套件
+npm test          # 期別計算、後端流程、前端函式測試（要 Node 22.18 以上；沒裝 web/ 的套件時，前端那幾項會略過）
+npm run typecheck # 前端型別檢查，也會抓出沒用到的變數和 import
 npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wang／chen／lee，密碼 pass1234）
 npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後端，產生 web/demo-dist/index.html，直接打開就能點
 ```
@@ -87,6 +96,6 @@ npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後�
 
 - 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
 - 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
-- 部署：GitHub Actions（`.github/workflows/worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
+- 部署：GitHub Actions（`.github/workflows/deploy-worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
 - 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。GitHub Pages 用的 API 網址在 `scripts/.worker-url`。
 - 本機測試：`cd worker && npm install && npx wrangler d1 execute autofill-forms --local --file schema.sql && npx wrangler dev`（`.dev.vars` 放 `SYNC_KEY`、`GAS_URL`、`ALLOW_ORIGINS="*"`）。

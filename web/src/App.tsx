@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCall, getFrame, getSession, registerErrorHandler, registerForcedLogout, saveFrame, sessionDead, storage } from '@/api/client'
 import type { BootData, SessionInfo } from '@/api/types'

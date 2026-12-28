@@ -286,10 +286,10 @@ function AssigneeUnitPicker({
             placeholder="輸入單位或職稱（例：防火管理人）"
             className="af-input min-h-[2.375rem] flex-1 text-[0.875rem]"
           />
-          <ActionBtn variant="tinted" size="sm" onClick={addCustomUnit}>
+          <ActionBtn variant="tinted" onClick={addCustomUnit}>
             加入
           </ActionBtn>
-          <ActionBtn variant="clear" size="sm" onClick={() => setShowCustom(false)}>
+          <ActionBtn variant="clear" onClick={() => setShowCustom(false)}>
             取消
           </ActionBtn>
         </div>

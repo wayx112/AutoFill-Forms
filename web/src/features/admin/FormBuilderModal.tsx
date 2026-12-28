@@ -405,7 +405,7 @@ export function FormBuilderModal({
         <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
           視覺化表單欄位建構器採用三欄創作視窗設計，需在寬度 1024px 以上的電腦螢幕操作。
         </p>
-        <ActionBtn variant="primary" size="md" onClick={onClose}>
+        <ActionBtn variant="primary" onClick={onClose}>
           返回
         </ActionBtn>
       </div>
@@ -1385,7 +1385,7 @@ export function FormBuilderModal({
                             placeholder={'批次貼上多項（每行一項；要加分組可寫「分組｜項目」）'}
                             className="af-textarea min-h-[4rem] text-[0.875rem]"
                           />
-                          <ActionBtn variant="tinted" size="sm" onClick={applyBulkChecklist}>
+                          <ActionBtn variant="tinted" onClick={applyBulkChecklist}>
                             批次加入項目
                           </ActionBtn>
                         </div>
@@ -1681,7 +1681,6 @@ export function FormBuilderModal({
                   <div className="flex justify-end gap-2">
                     <ActionBtn
                       variant="clear"
-                      size="sm"
                       onClick={() => {
                         void navigator.clipboard?.writeText(jsonDraft)
                         toast.success('已複製 JSON')
@@ -1689,7 +1688,7 @@ export function FormBuilderModal({
                     >
                       複製
                     </ActionBtn>
-                    <ActionBtn variant="primary" size="sm" onClick={applyJsonImport}>
+                    <ActionBtn variant="primary" onClick={applyJsonImport}>
                       套用 JSON
                     </ActionBtn>
                   </div>

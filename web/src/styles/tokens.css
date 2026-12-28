@@ -184,49 +184,6 @@
 @keyframes afToastIn { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes afToastOut { to { opacity: 0; transform: translate(-50%, 8px); } }
 
-/* ===== 分段滑動膠囊（.af-seg） ===== */
-.af-seg {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  padding: 3px;
-  background: var(--fill);
-  border-radius: var(--pill);
-  isolation: isolate;
-}
-.af-seg::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / var(--n, 3));
-  transform: translateX(calc(var(--i, 0) * 100%));
-  border-radius: var(--pill);
-  background: var(--segsel);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .08);
-  transition: transform .32s cubic-bezier(.3, 1.2, .5, 1);
-}
-.af-seg.noi::before { opacity: 0; }
-.af-seg button {
-  appearance: none;
-  font: inherit;
-  font-size: 0.9375rem;
-  min-height: 2.5rem;
-  padding: 0 0.875rem;
-  border: 0;
-  border-radius: var(--pill);
-  background: transparent;
-  color: var(--segink);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color .2s var(--ease);
-}
-.af-seg button:hover { color: var(--ink); }
-.af-seg button[aria-pressed=true] { color: var(--ink); font-weight: 600; }
-
 /* ===== 統一輸入與按鈕控制項 ===== */
 .af-input,
 .af-select,
@@ -302,43 +259,6 @@ body.roomy .af-btn,
 body.roomy .btn {
   padding-left: 1.3em;
   padding-right: 1.3em;
-}
-
-/* 總覽數字卡選中框與手機橫向滑動（v2.21.3 修正） */
-.af-fig-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
-  gap: 0.75rem;
-}
-@media (max-width: 599px) {
-  .af-fig-strip.five {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--gutter);
-    gap: 0.5rem;
-    margin: -0.25rem calc(var(--gutter) * -1) 0;
-    padding: 0.25rem var(--gutter);
-  }
-  .af-fig-strip.five > button {
-    flex: 0 0 8.25rem;
-    scroll-snap-align: start;
-  }
-}
-.af-fig-btn {
-  appearance: none;
-  text-align: left;
-  cursor: pointer;
-  width: 100%;
-  padding: 0.875rem 1rem;
-  border-radius: 0.875rem;
-  background: var(--card);
-  border: 1px solid transparent;
-  transition: box-shadow .18s var(--ease), transform .18s var(--ease), border-color .18s var(--ease);
-}
-.af-fig-btn[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* ===== 展開式動態圖示膠囊工具列（.apill / .apb，v2.22.1 完整版） ===== */
@@ -471,20 +391,12 @@ body.roomy .btn {
   :root { --tap-floor: max(44px, 2.75rem); }
   :where(button) { min-height: var(--tap-floor); min-width: 44px; }
   .apb, .apill.sm .apb { height: auto; min-height: var(--tap-floor); min-width: var(--tap-floor); }
-  .af-seg button { min-height: var(--tap-floor); }
   :root[data-small="1"] { --tap: 44px; --gutter: 10px; }
   :root[data-small="1"] body { line-height: 1.42; }
   :root[data-small="1"] .af-input,
   :root[data-small="1"] .af-select { padding: 0.4375rem 0.875rem; }
   :root[data-small="1"] .af-select { padding-right: 2.125rem; background-position: right 0.7rem center; background-size: 0.9rem 0.9rem; }
   :root[data-small="1"] .af-btn { padding: 0.4375rem 0.875rem; }
-  :root[data-small="1"] .af-seg button { padding: 0 0.625rem; }
-  :root[data-small="1"] .af-fig-strip { gap: 0.45rem; }
-  :root[data-small="1"] .af-fig-strip:not(.five) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
-  }
-  :root[data-small="1"] .af-fig-btn { padding: 0.5rem 0.625rem; border-radius: 0.75rem; }
-  :root[data-small="1"] .af-fig-strip.five > button { flex: 0 0 7.25rem; padding: 0.5rem 0.625rem; }
   :root[data-small="1"] .apill { padding: 0.1875rem; }
   :root[data-small="1"] .apb { padding: 0 0.5rem; }
   :root[data-small="1"] .apb.open, :root[data-small="1"] .apb.done { padding: 0 0.75rem 0 0.625rem; }
@@ -690,5 +602,4 @@ select[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 3p
   .af-enter, .dd-menu {
     animation: none !important;
   }
-  .af-seg::before { transition: none !important; }
 }

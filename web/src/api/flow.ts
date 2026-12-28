@@ -43,18 +43,12 @@ export const commentRecord = (id: string, text: string, rev = '') =>
 
 export const deleteRecord = (id: string, rev = '') => apiCall('deleteRecord', id, rev)
 
-/** 後端還不收標記時，把標記的位置和文字併進退回意見，填寫的人一樣看得到 */
-export const foldMarks = (comment: string, marks: { label: string; text: string }[]) =>
-  [comment, ...marks.map((m, i) => `${i + 1}. ${m.label}：${m.text}`)].filter(Boolean).join('\n')
-
 export function sendBackRecord(
   id: string,
   comment: string,
   marks: (Mark & { label: string })[],
-  flowOn: boolean,
   rev = '',
 ) {
-  if (!flowOn) return apiCall<OpenRecordData>('reviewRecord', id, false, foldMarks(comment, marks))
   return apiCall<OpenRecordData>(
     'reviewRecord',
     id,

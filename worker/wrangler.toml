@@ -1,5 +1,5 @@
 # 例行表單系統 API（Cloudflare Worker + D1）
-# 部署由 GitHub Actions（.github/workflows/worker.yml）執行；database_id 由部署流程自動填入。
+# 部署由 GitHub Actions（.github/workflows/deploy-worker.yml）執行；database_id 由部署流程自動填入。
 name = "autofill-forms-api"
 main = "src/index.js"
 compatibility_date = "2026-11-01"

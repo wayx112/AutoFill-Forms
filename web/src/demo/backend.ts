@@ -594,7 +594,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     today: TODAY,
     aliases: {},
     todo: myTodo(),
-    features: { flow: true, perms: true, myRecords: true, undo: true, old: !!perms.grant[me.role]?.includes('records.old') },
+    features: { old: !!perms.grant[me.role]?.includes('records.old') },
     perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
   }),
   myTodo,

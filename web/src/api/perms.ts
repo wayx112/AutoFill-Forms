@@ -35,7 +35,7 @@ export interface PermsPage {
   defaults: Grant
 }
 
-/* 後端還沒接上時，用這份讓畫面可以看、可以試（第四個值是預設從哪個等級開始有） */
+/* 示範版和測試用的假資料（第四個值是預設從哪個等級開始有）；真的清單由後端給 */
 const p = (key: string, group: string, label: string, lv: number, needs?: string, locked?: boolean) => ({
   key,
   group,
@@ -80,7 +80,7 @@ export function samplePerms(): PermsPage {
   return { rev: '', roles, items: ITEMS.map(({ lv: _lv, ...x }) => x), grant: all(), defaults: all() }
 }
 
-export const loadPerms = async (connected: boolean) => (connected ? apiCall<PermsPage>('getPerms') : samplePerms())
+export const loadPerms = () => apiCall<PermsPage>('getPerms')
 
 const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((k) => b.includes(k))
 
