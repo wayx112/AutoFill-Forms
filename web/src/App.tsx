@@ -13,7 +13,6 @@ import { OldFilesView } from '@/features/forms/OldFiles'
 import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/RecordView'
 import { ReviewView } from '@/features/review/ReviewView'
 import { OverviewView } from '@/features/overview/OverviewView'
-import { AdminView } from '@/features/admin/AdminView'
 import { googleWant, type Want } from '@/lib/google'
 import { swapPage } from '@/lib/motion'
 import { isDoc, isInner, isMain, useRoute, useWide } from '@/lib/useRoute'
@@ -99,6 +98,18 @@ export default function App() {
     if (boot.opts?.login) storage.set('rf_look', boot.opts.login)
     if (boot.todo?.reviews != null) setReviewCount(boot.todo.reviews)
   }, [boot])
+  // 管理頁的程式很大，不放在主程式裡：有管理權限的人登入後先在背景下載，點進去不用等；其他人不會下載
+  const adminCode = useQuery({
+    queryKey: ['adminCode'],
+    queryFn: () =>
+      import('@/features/admin/AdminView').catch(() => {
+        throw new Error('network')
+      }),
+    enabled: !!boot?.can.admin,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    structuralSharing: false,
+  })
   // 沒登入只有登入畫面；登入後，登入畫面、打錯的網址、沒有權限的頁面都到首頁
   const [head, item] = route.split('/')
   const lost =
@@ -136,6 +147,15 @@ export default function App() {
   // 填寫、單筆紀錄頁：從哪個主選單進來就停在那裡；直接打開的算表單中心
   const current = (inner && from ? NAV_OF[from.split('/')[0]] : NAV_OF[head]) || 'home'
 
+  const waiting = (
+    <>
+      {(inner || (current === 'admin' && parts[1])) && (
+        <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from || 'forms' : 'admin', !inner)} />
+      )}
+      <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
+    </>
+  )
+
   function page(b: BootData, parts: string[]) {
     const head = parts[0] || 'todo'
     if (head === 'forms') return <FormsView boot={b} sub={parts[1]} onNavigate={navigate} />
@@ -161,6 +181,11 @@ export default function App() {
     }
     if (head === 'overview' && b.can.overview) return <OverviewView boot={b} onNavigate={navigate} />
     if (head === 'admin' && b.can.admin) {
+      if (!adminCode.data) {
+        // 剛改版時舊的程式檔已經不在，重新整理才拿得到新的
+        return adminCode.error ? <Fail error={adminCode.error} onRetry={() => location.reload()} /> : waiting
+      }
+      const { AdminView } = adminCode.data
       return (
         <AdminView
           boot={b}
@@ -212,12 +237,7 @@ export default function App() {
               ) : bootQuery.error ? (
                 <Fail error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
               ) : (
-                <>
-                  {(inner || (current === 'admin' && parts[1])) && (
-                    <BackBar phone={!inner} label={inner ? undefined : '管理'} onClick={() => goBack(inner ? from || 'forms' : 'admin', !inner)} />
-                  )}
-                  <Loading title={inner || current !== 'home' || 'home'} onRetry={() => location.reload()} />
-                </>
+                waiting
               )}
             </div>
           )

@@ -86,6 +86,8 @@ npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wa
 npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後端，產生 web/demo-dist/index.html，直接打開就能點
 ```
 
+開 PR 或改 PR 時，GitHub 會自動跑型別檢查、測試，並確認 `docs/` 是用現在的 `web/` 建置的、Worker 打包得起來（`.github/workflows/test.yml`）。
+
 ## 新增表單
 
 在 `apps-script/FormDefs.gs` 加一段欄位設定（以表單清單的名稱對應），或把同格式的 JSON 貼到「表單清單」的「欄位設定」欄。欄位類型與輸出範本的佔位符寫法見各檔案開頭的說明。
