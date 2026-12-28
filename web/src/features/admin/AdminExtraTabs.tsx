@@ -367,7 +367,6 @@ function DutyEditModal({
         )}
         {!duty && <span className="-mb-2 text-[0.9375rem] font-semibold">由誰負責（可以之後再選）</span>}
         <AdaptiveInput
-          size="md"
           start={<Search className="size-4 opacity-60" />}
           placeholder="搜尋姓名或職稱…"
           value={search}
