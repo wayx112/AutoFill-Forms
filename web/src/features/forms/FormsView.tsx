@@ -23,6 +23,7 @@ const PICK_KEY = 'rf_formsf'
 export const pickForms = (pick: string) => storage.set(PICK_KEY, { pick })
 
 const isNewcomer = (f: FormListItem) => f.cycles.includes('新入住')
+const verb = (f: FormListItem) => (f.tags?.length ? '改標籤' : '寫標籤')
 
 export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   const [q, setQ] = useState('')
@@ -140,7 +141,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                 }
                 side={
                   canTag && (
-                    <button type="button" className="btn step" aria-label={`寫標籤：${f.name}`} onClick={() => setEditing(f)}>
+                    <button type="button" className="btn step" aria-label={`${verb(f)}：${f.name}`} onClick={() => setEditing(f)}>
                       <Ic n="tag" />
                     </button>
                   )
@@ -180,8 +181,8 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                             <button
                               type="button"
                               className="btn step"
-                              data-tip={f.tags?.length ? '改標籤' : '寫標籤'}
-                              aria-label={`${f.tags?.length ? '改標籤' : '寫標籤'}：${f.name}`}
+                              data-tip={verb(f)}
+                              aria-label={`${verb(f)}：${f.name}`}
                               onClick={() => setEditing(f)}
                             >
                               <Ic n="tag" />
