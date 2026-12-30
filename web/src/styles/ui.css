@@ -226,6 +226,9 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 
 /* ---------- 填寫頁、單筆紀錄 ---------- */
 .fillbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 12px; }
+/* 字級調大、手機又窄時，右邊兩顆按鍵換到下一行 */
+.fillbar:has(> .duo) { flex-wrap: wrap; }
+.fillbar > .duo { display: flex; flex-wrap: wrap; gap: 6px; }
 .sec { padding: 16px; margin-bottom: 14px; scroll-margin: 12px; }
 .sec > .t2 { margin-bottom: 14px; }
 /* 區塊裡只有一個欄位：名稱和標題一樣就只寫標題，不一樣的退成小字 */
@@ -420,6 +423,19 @@ div.item { background: none; padding: 0; }
 .bulk b { display: block; font-weight: 600; font-size: 1.0625rem; overflow-wrap: anywhere; }
 .bulk .prow .sub { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .bulk .why { display: block; font-size: 1rem; overflow-wrap: anywhere; }
+/* 改審核人的視窗 */
+.who-find { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; outline: none; }
+.who-find .search { grid-column: 1 / -1; margin: 0; }
+.who-find select.in { min-width: 0; padding-left: .875rem; padding-right: 2rem; background-position: right .625rem center; text-overflow: ellipsis; font-size: 1rem; }
+.ask[open]:has(.who-list, .who-forms) { display: flex; flex-direction: column; }
+.ask:has(.who-list, .who-forms) > * { flex: none; }
+.ask > :is(.who-list, .who-forms) { flex: 0 1 auto; min-height: 8rem; max-height: none; }
+.who-list { margin-block: 4px 8px; border-block: 1px solid var(--line); }
+.ask .seg { margin: 10px 0 8px; }
+.who-of { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; font-weight: 600; line-height: 1.45; outline: none; }
+.who-of > span { min-width: 0; overflow-wrap: anywhere; }
+.who-of .btn { flex: none; }
+.who-next { margin: 10px 0 0; font-size: 1rem; font-weight: 600; line-height: 1.5; }
 .see { padding: 12px 16px; margin-bottom: 18px; }
 /* 在凱琳做的表：說明、連結、確認 */
 .kai p { margin: 0; }

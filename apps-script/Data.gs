@@ -1018,6 +1018,58 @@ function saveFormConfig(o) {
   });
 }
 
+/**
+ * 改審核人，一次一張或很多張（表單設定的「改審核人」）。
+ * o.forms＝[{no, rev}]，rev 是 listFormConfig 給的；有一張被別人改過就全部不存（conflict）。
+ * o.duties＝[職務]：寫進督促協助單位，指定的審核人清掉，以後換人當這個職務就跟著換。
+ * o.rows＝[員工列號]：寫進「指派」，督促協助單位不動。兩個給一個。
+ */
+function saveReviewers(o) {
+  guard_('saveReviewers');
+  o = o || {};
+  var uniq = function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); };
+  var byDuty = o.duties != null, who = byDuty ? o.duties : o.rows, nos = Array.isArray(o.forms) ? o.forms.map(function (x) { return x && x.rev ? String(x.no) : ''; }) : [];
+  if (!nos.length || nos.indexOf('') >= 0 || uniq(nos).length < nos.length || !Array.isArray(who) || !who.length || byDuty && o.rows != null) throw new Error('bad_request');
+  if (!byDuty && !who.every(function (n) { return Number(n) > 1; })) throw new Error('bad_request');
+  who = uniq(who.map(byDuty ? cleanTitle_ : Number));
+  return withLock_(function () {
+    MEMO_ = {};                                                   // 等鎖的時候別人可能改過
+    var all = allDuties_().map(function (d) { return d.title; });
+    if (byDuty && who.some(function (t) { return all.indexOf(t) < 0; })) throw new Error('no_duty');
+    var people = byDuty ? byTitles_(who.join('、')) : pickable_().filter(function (a) { return who.indexOf(a.row) >= 0; });
+    if (!byDuty && people.length < who.length) throw new Error('no_account');
+    var can = people.filter(function (a) { return permits_(keysOf_(a), 'review.do'); });
+    if (!can.length || !byDuty && can.length < people.length) throw new Error('no_reviewer');
+    var list = o.forms.map(function (x) { var f = formOf_(x.no); checkRev_(x.rev, formRev_(f)); return f; });
+    var names = function (l) { return l.map(function (a) { return a.name; }).join('、'); }, was = names(reviewers_(list[0]));
+    var t = table_(FORMS_SHEET, []), at = table_(ASSIGN_SHEET, ASSIGN_HEAD), rows = assignRows_(), items = [], done = [];
+    var sup = byDuty ? who.join('、') : null, review = byDuty ? '' : people.map(function (a) { return a.id || a.name; }).join('、');
+    list.forEach(function (f) {
+      var a = rows[f.no], n = items.length, w;
+      if (byDuty && f.sup !== sup) {
+        w = watch_(t, f.row);
+        t.sh.getRange(f.row, t.col['督促協助單位']).setNumberFormat('@').setValue(sup);
+        items = items.concat(w().items);
+      }
+      if ((a ? str_(a['審核人']) : '') !== review) {
+        var row = a ? a._row : newRow_(at.sh);
+        w = watch_(at, row);
+        if (a) at.sh.getRange(row, at.col['審核人']).setNumberFormat('@').setValue(review);
+        else at.sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[f.no, f.name, '', review]]);
+        items = items.concat(w().items);
+      }
+      if (items.length > n) done.push(f);
+    });
+    MEMO_ = {};
+    if (done.length) {
+      var to = '改成 ' + (byDuty ? sup + '（' + names(can) + '）' : names(can));
+      if (done.length > 1) log_('審核人', done.length + ' 張表單', to + '：' + done.map(function (f) { return f.name; }).join('、'), cellsUndo_('forms.manage', items));
+      else log_('審核人', done[0].name, to + (list.length === 1 && was ? '，原本是 ' + was : ''), cellsUndo_('forms.manage', items));
+    }
+    return listFormConfig();
+  });
+}
+
 /** 系統管理員新增一個項次（一張表單）：序號自動編號，預設可在本系統填寫、尚未建立填寫頁。 */
 function addFormItem(o) {
   guard_('addFormItem');
