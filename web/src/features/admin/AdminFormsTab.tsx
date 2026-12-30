@@ -23,6 +23,8 @@ import { useWide } from '@/lib/useRoute'
 import { FormBuilderModal } from './FormBuilderModal'
 import { FormsPhone } from './FormsPhone'
 import { FormsTable, TPL_ACCEPT, usePrinting } from './FormsTable'
+import { NOBODY, ReviewerField, ReviewersWindow, whoOf, whoText, type Who } from './Reviewers'
+import { cleanTitle, parseUnitList, splitToks } from './units'
 
 const CYCLE_OPTS = ['每日', '每週', '每月', '每季', '每半年', '每年', '發生時', '新入住', '退住時', '有需求時']
 
@@ -40,50 +42,22 @@ const RULE_PAT: Record<string, [string, string]> = {
   id: ['^[A-Z][12]\\d{8}$', '身分證字號格式不對（1 個英文字母加 9 碼數字）'],
 }
 
-function splitToks(s: string): string[] {
-  return String(s || '')
-    .split(/[、,，/／\n]+/)
-    .map((x) => x.trim())
-    .filter(Boolean)
-}
-
-/** 與職務負責人同步的職稱清洗：去除「個人卷宗NO-xx」、括號備註與非職稱字樣 */
-function cleanTitle(s: string): string {
-  const t = String(s || '')
-    .replace(/個人卷宗.*$/g, '')
-    .replace(/NO-?\d+/gi, '')
-    .replace(/[？?（(][^）)]*[）)]/g, '')
-    .replace(/[？?（）()]/g, '')
-    .replace(/總表未列|簽到對象/g, '')
-    .replace(/\s+/g, '')
-    .trim()
-  if (!t || /^(-|—|無)$/.test(t)) return ''
-  return t
-}
-
-function parseUnitList(s: string): string[] {
-  const out: string[] = []
-  splitToks(s).forEach((raw) => {
-    const c = cleanTitle(raw)
-    if (c && !out.includes(c)) out.push(c)
-  })
-  return out
+/** 指定同仁存的是帳號，沒有帳號才用姓名 */
+const tokenOf = (list: StaffMember[]) => (row: number) => {
+  const a = list.find((x) => x.row === row)
+  return a ? a.id || a.name : ''
 }
 
 function resolveStaffFor(
   units: string[],
   people: string[],
   staffList: StaffMember[],
-  isReview?: boolean,
 ): string[] {
   const names: string[] = []
   const onStaff = staffList.filter((a) => a.on && a.dept !== '管理員')
-  // 沒有審核權的人，指定了後端也不會算
-  const cannot = (a: StaffMember) => isReview && !(a.canReview ?? /副主任|主任|管理員/.test(a.role || ''))
   if (people.length) {
     people.forEach((p) => {
       const hit = onStaff.find((a) => a.id === p || a.name === p)
-      if (hit && cannot(hit)) return
       const label = hit ? hit.name : p
       if (label && !names.includes(label)) names.push(label)
     })
@@ -93,7 +67,6 @@ function resolveStaffFor(
     onStaff.forEach((a) => {
       const ts = parseUnitList(a.titles || '')
       if (!units.some((u) => ts.includes(u))) return
-      if (cannot(a)) return
       if (!names.includes(a.name)) names.push(a.name)
     })
   }
@@ -149,7 +122,6 @@ function CycleSelectField({
 function AssigneeUnitPicker({
   label,
   hint,
-  isReview,
   units,
   people,
   dutyTitles,
@@ -159,7 +131,6 @@ function AssigneeUnitPicker({
 }: {
   label: string
   hint: string
-  isReview?: boolean
   units: string[]
   people: string[]
   dutyTitles: string[]
@@ -178,11 +149,9 @@ function AssigneeUnitPicker({
     return hit ? hit.name : tok
   }
   const previewNames = useMemo(
-    () => resolveStaffFor(units, people, staffList, isReview),
-    [units, people, staffList, isReview],
+    () => resolveStaffFor(units, people, staffList),
+    [units, people, staffList],
   )
-  // 有對到人，但都沒有審核權：後端會改由主任審核。這裡的名單沒有職位，算不出是誰，存檔後清單上會顯示
-  const toDirector = isReview && !previewNames.length && resolveStaffFor(units, people, staffList).length > 0
 
   const handleSelect = (val: string) => {
     if (!val) return
@@ -301,9 +270,7 @@ function AssigneeUnitPicker({
           <span className="font-semibold text-[var(--ink)]">{previewNames.join('、')}</span>
         ) : (
           <span className="text-[var(--coral)]">
-            {toDirector
-              ? '選的人都沒有審核權，會改由主任審核（儲存後可在清單看到是誰）'
-              : '尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）'}
+            尚未對應到任何在職同仁（請於「職務負責人」設定，或改選個別同仁）
           </span>
         )}
         {units.length > 0 && people.length > 0 && <span className="ib">（已指定同仁，{units.join('、')}先不算）</span>}
@@ -312,21 +279,21 @@ function AssigneeUnitPicker({
   )
 }
 
-/** adding：手機的「新增」按鍵在頁面最上面，由 AdminView 按下後傳進來 */
+/** asked：手機的「改審核人」「新增項次」在頁面最上面，由 AdminView 按下後傳進來 */
 export function AdminFormsTab({
   today,
   seeStaff,
   canDelete,
-  adding,
-  onAdded,
+  asked,
+  onDone,
 }: {
   today: string
   /** 可不可以看人員清單 */
   seeStaff: boolean
   /** 可不可以刪除項次 */
   canDelete: boolean
-  adding: boolean
-  onAdded: () => void
+  asked: '' | 'add' | 'who'
+  onDone: () => void
 }) {
   const qc = useQueryClient()
   const wide = useWide()
@@ -338,6 +305,8 @@ export function AdminFormsTab({
   const [rulesTarget, setRulesTarget] = useState<FormConfigItem | null>(null)
   const [builderTarget, setBuilderTarget] = useState<FormConfigItem | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  /** 改審核人：從哪一張表點進來的，'' 是還沒選表單，null 是沒打開 */
+  const [whoAt, setWhoAt] = useState<string | null>(null)
 
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listFormConfig'],
@@ -386,7 +355,17 @@ export function AdminFormsTab({
   const rows = hits.filter((f) => !tplFilter || (tplFilter === 'yes') === !!f.tpl)
   const closeAdd = () => {
     setAddOpen(false)
-    onAdded()
+    onDone()
+  }
+  const closeWho = () => {
+    setWhoAt(null)
+    onDone()
+  }
+  const saved = (next: FormConfigItem[]) => {
+    qc.setQueryData(['listFormConfig'], next)
+    ;['listDuties', 'listForms', 'openForm', 'overview', 'myTodo', 'reviewQueue'].forEach(
+      (k) => void qc.invalidateQueries({ queryKey: [k] }),
+    )
   }
 
   /** 這張表的版本變了：開著的表單設定換成最新的，自己改過的欄位會留著 */
@@ -457,13 +436,13 @@ export function AdminFormsTab({
           onOpen={setEditing}
         />
         <p className="note" style={{ marginTop: 16 }}>
-          點一張表可以改負責人、排程、範本和填寫限制。要改填寫頁的欄位，請用電腦。
+          點一張表可以改負責人、排程、範本和填寫限制；要一次換很多張的審核人，按最上面的「改審核人」。要改填寫頁的欄位，請用電腦。
         </p>
       </div>
 
       <div className="w-only flex flex-col gap-4">
         <p className="note">
-          「未對應」表示負責單位對不到任何同仁；點任一列可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
+          「未對應」表示負責單位對不到任何同仁。點審核人可以直接換人；點其他地方可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
         </p>
 
         <div className="bar" style={{ margin: 0 }}>
@@ -481,6 +460,9 @@ export function AdminFormsTab({
           <button type="button" className="btn big" aria-pressed={cov} onClick={() => setCov((v) => !v)}>
             {cov ? '隱藏凱琳表單' : '看凱琳的表單'}
           </button>
+          <button type="button" className="btn big" onClick={() => setWhoAt('')}>
+            改審核人
+          </button>
           <button type="button" className="btn go big" onClick={() => setAddOpen(true)}>
             <Ic n="plus" />
             新增項次
@@ -492,6 +474,7 @@ export function AdminFormsTab({
             rows={rows}
             all={printing}
             onOpen={setEditing}
+            onWho={(f) => setWhoAt(f.no)}
             onBuild={setBuilderTarget}
             onUpload={handleUploadTemplate}
           />
@@ -503,6 +486,7 @@ export function AdminFormsTab({
           form={editing}
           canDelete={canDelete}
           dutyTitles={dutyTitles}
+          duties={dutiesQuery.data}
           staffList={staffList}
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
@@ -517,10 +501,7 @@ export function AdminFormsTab({
             setBuilderTarget(target)
           }}
           onSaved={(next) => {
-            qc.setQueryData(['listFormConfig'], next)
-            ;['listDuties', 'listForms', 'openForm', 'overview', 'myTodo'].forEach(
-              (k) => void qc.invalidateQueries({ queryKey: [k] }),
-            )
+            saved(next)
             setEditing(null)
           }}
         />
@@ -539,9 +520,25 @@ export function AdminFormsTab({
         />
       )}
 
-      {(addOpen || adding) && (
+      {(whoAt != null || asked === 'who') && (
+        <ReviewersWindow
+          forms={scope}
+          start={whoAt || undefined}
+          q={q}
+          data={dutiesQuery.data}
+          onStale={() => refetch().then(() => {})}
+          onSaved={(next) => {
+            saved(next)
+            closeWho()
+          }}
+          onClose={closeWho}
+        />
+      )}
+
+      {(addOpen || asked === 'add') && (
         <AddFormItemModal
           dutyTitles={dutyTitles}
+          duties={dutiesQuery.data}
           staffList={staffList}
           onClose={closeAdd}
           onSaved={(next) => {
@@ -581,6 +578,7 @@ function EditFormConfigModal({
   form,
   canDelete,
   dutyTitles,
+  duties,
   staffList,
   onClose,
   onUpload,
@@ -592,6 +590,7 @@ function EditFormConfigModal({
   form: FormConfigItem
   canDelete: boolean
   dutyTitles: string[]
+  duties?: DutiesPageData
   staffList: StaffMember[]
   onClose: () => void
   onUpload: (file: File) => Promise<boolean>
@@ -615,10 +614,8 @@ function EditFormConfigModal({
   }
   const [respUnits, setRespUnits] = useState<string[]>(() => parseUnitList(form.resp || ''))
   const [fillPeople, setFillPeople] = useState<string[]>(() => splitToks(form.assign?.fill || ''))
-  const [supUnits, setSupUnits] = useState<string[]>(() => parseUnitList(form.sup || ''))
-  const [reviewPeople, setReviewPeople] = useState<string[]>(() =>
-    splitToks(form.assign?.review || ''),
-  )
+  /** 改成誰審；沒動過就是 null，存檔時照原本的送回去 */
+  const [who, setWho] = useState<Who | null>(null)
   const [scStart, setScStart] = useState(sc.start || '')
   const [scN, setScN] = useState(ivM ? ivM[1] : '')
   const [scU, setScU] = useState(ivM ? ivM[2] : '月')
@@ -635,8 +632,6 @@ function EditFormConfigModal({
     [(f) => f.ready, ready, setReady],
     [(f) => parseUnitList(f.resp || ''), respUnits, setRespUnits],
     [(f) => splitToks(f.assign?.fill || ''), fillPeople, setFillPeople],
-    [(f) => parseUnitList(f.sup || ''), supUnits, setSupUnits],
-    [(f) => splitToks(f.assign?.review || ''), reviewPeople, setReviewPeople],
     [(f) => f.sched?.start || '', scStart, setScStart],
     // 數字和單位是一組，不能一個用我的、一個用別人的
     [
@@ -679,10 +674,9 @@ function EditFormConfigModal({
         item: item.trim(),
         cycle: cycle.trim(),
         resp: respUnits.join('、'),
-        sup: supUnits.join('、'),
         ready: form.hasSchema ? ready : null,
         fill: fillPeople.join('、'),
-        review: reviewPeople.join('、'),
+        ...(who ? whoText(who, form.sup, tokenOf(staffList)) : { sup: form.sup, review: form.assign?.review || '' }),
         fmt,
         sched: {
           start: scStart.trim(),
@@ -763,17 +757,7 @@ function EditFormConfigModal({
           onChangePeople={setFillPeople}
         />
 
-        <AssigneeUnitPicker
-          label="審核人（督促協助單位）"
-          hint="有指定同仁時，只算指定的人"
-          isReview
-          units={supUnits}
-          people={reviewPeople}
-          dutyTitles={dutyTitles}
-          staffList={staffList}
-          onChangeUnits={setSupUnits}
-          onChangePeople={setReviewPeople}
-        />
+        <ReviewerField now={whoOf(form, duties)} mine={who} reviewers={form.reviewers} data={duties} onChange={setWho} />
 
         <div className="mt-3">
           <b className="mb-2 block text-[0.9375rem]">自訂排程（留白＝沿用預設週期）</b>
@@ -1261,11 +1245,13 @@ function FieldRulesModal({
 
 function AddFormItemModal({
   dutyTitles,
+  duties,
   staffList,
   onClose,
   onSaved,
 }: {
   dutyTitles: string[]
+  duties?: DutiesPageData
   staffList: StaffMember[]
   onClose: () => void
   onSaved: (next: FormConfigItem[]) => void
@@ -1275,8 +1261,7 @@ function AddFormItemModal({
   const [cycle, setCycle] = useState('每月')
   const [respUnits, setRespUnits] = useState<string[]>([])
   const [fillPeople, setFillPeople] = useState<string[]>([])
-  const [supUnits, setSupUnits] = useState<string[]>([])
-  const [reviewPeople, setReviewPeople] = useState<string[]>([])
+  const [who, setWho] = useState<Who | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -1290,9 +1275,8 @@ function AddFormItemModal({
         name: name.trim(),
         cycle: cycle.trim(),
         resp: respUnits.join('、'),
-        sup: supUnits.join('、'),
         fill: fillPeople.join('、'),
-        review: reviewPeople.join('、'),
+        ...whoText(who || NOBODY, '', tokenOf(staffList)),
       })
       toast.success('已新增表單項次')
       onSaved(next)
@@ -1340,17 +1324,7 @@ function AddFormItemModal({
           onChangePeople={setFillPeople}
         />
 
-        <AssigneeUnitPicker
-          label="審核人（督促協助單位）"
-          hint="有指定同仁時，只算指定的人"
-          isReview
-          units={supUnits}
-          people={reviewPeople}
-          dutyTitles={dutyTitles}
-          staffList={staffList}
-          onChangeUnits={setSupUnits}
-          onChangePeople={setReviewPeople}
-        />
+        <ReviewerField now={NOBODY} mine={who} reviewers={[]} data={duties} onChange={setWho} />
 
         {err && <p className="m-0 text-[0.9375rem] font-semibold text-[var(--coral)]">{err}</p>}
         <Foot>

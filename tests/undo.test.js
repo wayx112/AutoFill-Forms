@@ -458,6 +458,26 @@ test('Worker：還原資料存在 D1、不抄到試算表；舊的操作紀錄�
   } finally { w.stop(); }
 });
 
+test('Worker：一次改很多張的審核人，「指派」每張一列不互相蓋掉，直接存進 D1 再抄到試算表，可以整批還原', { skip: !DatabaseSync }, async () => {
+  const w = await startWorker();
+  try {
+    const list = async () => w.post('admin', 'listFormConfig'), was = await list();
+    const row = (await w.post('admin', 'listDuties')).staff.find(a => a.name === '王小明').row;
+    const out = await w.post('admin', 'saveReviewers', { forms: was.map(f => ({ no: f.no, rev: f.rev })), rows: [row] });
+    assert.ok(out.every(f => f.reviewers.join() === '王小明' && f.assign.review === 'wang'));
+    const saved = await list();
+    assert.deepStrictEqual(saved, JSON.parse(JSON.stringify(out)), '重新讀一次也一樣');
+    assert.deepStrictEqual(saved.map(f => [f.no, f.sup]), was.map(f => [f.no, f.sup]));
+    await w.settle();
+    const sheet = w.sent.filter(o => o.sheet === '指派').at(-1).grid;
+    assert.deepStrictEqual(sheet.slice(1).map(r => r[0]).sort(), was.map(f => f.no).sort(), '試算表每張表一列');
+    const id = (await w.post('admin', 'getLog', { n: 5 })).find(r => r[3] === '審核人')[6];
+    await w.post('admin', 'undoChange', { id, rev: (await w.post('admin', 'undoInfo', { id })).rev });
+    assert.deepStrictEqual((await list()).map(f => f.reviewers), was.map(f => f.reviewers));
+    await assert.rejects(w.post('chen', 'saveReviewers', { forms: [{ no: '65', rev: 'x' }], rows: [row] }), /forbidden/);
+  } finally { w.stop(); }
+});
+
 test('Worker：Google 端代為執行的修改（系統設定、範本）帶回的還原資料存得進來；太舊的會清掉', { skip: !DatabaseSync }, async () => {
   const w = await startWorker();
   try {
