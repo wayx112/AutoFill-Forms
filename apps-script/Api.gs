@@ -268,7 +268,7 @@ function boot(withTodo) {
     features: { flow: true, perms: true, myRecords: true, undo: true }      // 前端看這裡決定用新的還是舊的做法
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
-  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
+  forms_().forEach(function (f) { if ((f.sys || f.ready) && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
   if (withTodo) out.todo = myTodo();
   return out;
 }

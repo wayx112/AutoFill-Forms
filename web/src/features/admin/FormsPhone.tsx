@@ -7,7 +7,7 @@ import { PhoneFind, Pick } from './PhoneFind'
 /** 最常要處理的三種缺漏 */
 const LACK: [string, string, (f: FormConfigItem) => boolean][] = [
   ['fill', '沒人填', (f) => !f.assignees.length],
-  ['page', '沒填寫頁', (f) => !f.hasSchema],
+  ['page', '沒填寫頁', (f) => !f.hasSchema && !f.kai],
   ['tpl', '沒範本', (f) => !f.tpl],
 ]
 
@@ -101,7 +101,7 @@ export function FormsPhone({
                 <>
                   <span>{[f.item, f.no].filter(Boolean).join('・')}</span>
                   <span>{f.schedText || f.cycles.join('、') || '沒設週期'}</span>
-                  {!f.hasSchema ? <span className="st now">沒有填寫頁</span> : !f.ready && <span className="st now">停用中</span>}
+                  {f.kai ? <span>開凱琳連結</span> : !f.hasSchema ? <span className="st now">沒有填寫頁</span> : !f.ready && <span className="st now">停用中</span>}
                 </>
               }
               onClick={() => onOpen(f)}

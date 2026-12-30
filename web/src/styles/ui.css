@@ -421,6 +421,10 @@ div.item { background: none; padding: 0; }
 .bulk .prow .sub { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .bulk .why { display: block; font-size: 1rem; overflow-wrap: anywhere; }
 .see { padding: 12px 16px; margin-bottom: 18px; }
+/* 在凱琳做的表：說明、連結、確認 */
+.kai p { margin: 0; }
+.kai .t2 + p { margin-top: 2px; }
+.kai .acts { margin: 12px 0 4px; }
 .see .names { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 600; }
 /* 職級說明：手機上職位一行、說明一行 */
 .levels { margin: 0; font-size: 1rem; }
