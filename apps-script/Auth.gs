@@ -279,7 +279,8 @@ function issueCode_(a) {
         mail_(a.email, '首次登入代碼', [
           '您好，' + escH_(a.name) + '：',
           '您的系統帳號為 <b>' + escH_(a.id) + '</b>，登入代碼為 <b style="font-size:20px;letter-spacing:2px">' + code + '</b>。',
-          '請在登入畫面按「使用 Google 帳號登入」，選好帳號後輸入代碼，之後就不用再輸入。' +
+          (/@(gmail|googlemail)\.com$/i.test(a.email) ? '請在登入畫面按「使用 Google 帳號登入」，選這個 Gmail 就能進入，不用輸入代碼。'
+            : '請在登入畫面按「使用 Google 帳號登入」，選好帳號後輸入代碼，之後就不用再輸入。') +
             (a.hash ? '原本的密碼不變。' : '不用 Google 的話，請按「第一次登入」，用帳號和代碼設定密碼（至少 6 個字）。') + '代碼 7 天內有效、用過即失效，輸入錯誤 5 次會自動作廢。'
         ]);
         emailed = true;

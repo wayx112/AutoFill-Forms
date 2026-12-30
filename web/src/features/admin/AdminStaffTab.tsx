@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/toast'
 import { dayText, stampText } from '@/lib/format'
 import { useRebase } from '@/lib/useRebase'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
-import { noWayIn, StaffPhone, type StaffFig } from './StaffPhone'
+import { isGmail, noWayIn, StaffPhone, type StaffFig } from './StaffPhone'
 
 const ROLES = ['系統管理員', '管理員', '主任', '副主任', '填寫者']
 const NOC = '未設定院區'
@@ -328,8 +328,11 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
           </p>
           {!!window.GOOGLE_ID && (
             <p className="m-0 text-[0.9375rem] text-[var(--mute)]">
-              請本人在登入畫面按「使用 Google 帳號登入」，選好帳號再輸入代碼，之後就不用再輸入。
-              {codeModal.keepPw ? '原本的密碼照樣能用。' : '不用 Google 的人，按「第一次登入」自己設密碼。'}
+              {isGmail(list.find((a) => a.id === codeModal.fc.id)?.email)
+                ? '已經填了 Gmail，按「使用 Google 帳號登入」就能進來，不用代碼。代碼是給不用 Google 的人，按「第一次登入」自己設密碼。'
+                : `請本人在登入畫面按「使用 Google 帳號登入」，選好帳號再輸入代碼，之後就不用再輸入。${
+                    codeModal.keepPw ? '原本的密碼照樣能用。' : '不用 Google 的人，按「第一次登入」自己設密碼。'
+                  }`}
             </p>
           )}
           <div className="my-4 rounded-2xl bg-[var(--soft)] py-4 text-center font-mono text-[2.5rem] font-black tracking-[10px] text-[var(--accent)]">
@@ -507,6 +510,9 @@ function StaffEditModal({
   const idLocked = used && !can.pw
   const twin = email.includes('@') && on ? list.find((a) => a.on && a.row !== member.row && mailKey(a.email || '') === mailKey(email)) : undefined
   const idNow = idLocked ? member.id || '' : id
+  /** 填了本人的 Gmail，帳號和職位也有了：直接按 Google 就能登入，不用代碼 */
+  const gmail = on && isGmail(email)
+  const gmailIn = gmail && !twin && !!idNow.trim() && !!role
   /** 還沒有密碼的人：帳號填好（按 Enter 或離開那一格）才出現「設定密碼」 */
   const [idDone, setIdDone] = useState(!!member.id)
   const pwBtn = useRef<HTMLButtonElement>(null)
@@ -521,7 +527,7 @@ function StaffEditModal({
       const idv = idNow.trim().toLowerCase().split('@')[0]
       // 視窗開著時本人可能已經自己設好密碼：這裡打的就不能再送
       const pwv = overridePw ?? (member.hasPw || !idv ? '' : pw)
-      const isNewNoPw = !member.row && !pwv && !!idv && !!role && on
+      const isNewNoPw = !member.row && !pwv && !!idv && !!role && on && !gmailIn
       let nextList = await apiCall<StaffMember[]>('saveAccount', {
         row: member.row,
         rev: member.rev,
@@ -541,8 +547,9 @@ function StaffEditModal({
         toast.success(member.hasPw ? `已設定 ${name} 的新密碼，舊密碼已失效` : `已設定 ${name} 的密碼`)
       } else if (member.row && member.on && !on) {
         toast.success(`${name} 已設為離職，無法登入；資料都保留`)
-      } else {
-        toast.success('已儲存人員資料')
+      } else if (!isNewNoPw) {
+        // 接著要跳代碼的不出提示，手機上會蓋住代碼
+        toast.success(gmailIn && email !== member.email ? `已儲存，${name}用 Gmail 就能登入，不用代碼` : '已儲存人員資料')
       }
       if (isNewNoPw) {
         const created = nextList.find((x) => x.id === idv && !x.hasPw)
@@ -654,7 +661,9 @@ function StaffEditModal({
                   ? '已發代碼，還沒登入'
                   : member.last
                     ? `最後登入 ${stampText(member.last)}，沒有設密碼`
-                    : '還沒設密碼'}
+                    : noWayIn(member as StaffMember)
+                      ? '還沒設密碼'
+                      : '可以用 Google 登入，還沒登入過'}
             </p>
           )}
           <fieldset disabled={!can.edit} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
@@ -778,11 +787,15 @@ function StaffEditModal({
                 <span className="text-[0.875rem] font-semibold text-[var(--coral)]">和{twin.name}的 Email 一樣，兩人都不能用 Google 登入</span>
               ) : (
                 <span className="text-[0.875rem] text-[var(--mute)]">
-                  提醒會寄到這裡{window.GOOGLE_ID ? '；填 Gmail 就能用 Google 登入' : ''}
+                  {gmailIn
+                    ? '請確認是本人的：用這個 Gmail 登入不用代碼。提醒也會寄到這裡'
+                    : gmail
+                      ? '還要有帳號和系統職位，才能用這個 Gmail 登入'
+                      : `提醒會寄到這裡${window.GOOGLE_ID ? '；填 Gmail 就能用 Google 登入，不用代碼' : ''}`}
                 </span>
               )}
               {/* 已經填 Gmail 的不用代碼就能登入；沒有密碼的人用下面的「產生首次登入代碼」 */}
-              {!!window.GOOGLE_ID && canCode && member.hasPw && !/@(gmail|googlemail)\.com$/i.test(member.email || '') && (
+              {!!window.GOOGLE_ID && canCode && member.hasPw && !isGmail(member.email) && (
                 <button type="button" className="btn self-start" disabled={busy} onClick={() => void handleIssueCode()}>
                   產生 Google 登入代碼
                 </button>
