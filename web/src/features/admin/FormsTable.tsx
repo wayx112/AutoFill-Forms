@@ -4,6 +4,7 @@ import { LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import type { FormConfigItem } from '@/api/types'
 import { TplUploadBtn } from '@/components/ui/ActionPill'
 import { StatusPill } from '@/components/ui/Adaptive'
+import { Ic } from '@/components/ui/kit'
 import { Tips } from '@/components/ui/Tips'
 import { Tag } from '@/features/forms/Tags'
 
@@ -11,6 +12,8 @@ export const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 
 interface Acts {
   onOpen: (f: FormConfigItem) => void
+  /** 改這一張的審核人 */
+  onWho: (f: FormConfigItem) => void
   onBuild: (f: FormConfigItem) => void
   onUpload: (no: string, file: File) => Promise<boolean>
 }
@@ -139,12 +142,19 @@ const FormRow = memo(function FormRow({
           <StatusPill status="未對應" />
         )}
       </td>
-      <td>
-        {f.reviewers.length ? (
-          <div className="names" title={f.reviewers.join('、')}>
-            <Names list={f.reviewers} />
-          </div>
-        ) : null}
+      <td
+        className="whoc"
+        onClick={(e) => {
+          e.stopPropagation()
+          acts.current.onWho(f)
+        }}
+      >
+        <button type="button" className="who-b" title="改審核人" aria-label={`改審核人，現在是${f.reviewers.join('、') || '沒有人'}`}>
+          <span className="names">
+            {f.reviewers.length ? <Names list={f.reviewers} /> : '選審核人'}
+          </span>
+          <Ic n="pen" />
+        </button>
       </td>
       <td
         className="tplc text-right"
