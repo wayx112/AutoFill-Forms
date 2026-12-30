@@ -35,6 +35,7 @@ import {
   WHYS,
   withRowIds,
 } from './flow'
+import { KAI_DONE, KaiBox } from './KaiBox'
 import { keepTyped } from './keepTyped'
 import { DiffList, NoteAsk, RecordFlow } from './RecordFlow'
 import { ChangesAsk } from './Undo'
@@ -216,6 +217,29 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
   const { hist, back, status, base, delta, sent, sentN } = view
   const alias = boot.aliases?.[f.no] || f.no
   const listHash = `form/${alias}`
+  // 在凱琳系統做的表沒有要填的欄位，只有連結和確認
+  if (f.kai && ['', KAI_DONE].includes(status)) {
+    return (
+      <>
+        {!embedded && <BackBar onClick={() => onBack(listHash)} />}
+        <div className="head">
+          <h1 className="t1" tabIndex={-1}>
+            {f.name}
+          </h1>
+          <p className="sub">
+            {[
+              !f.event && r.cycle,
+              f.event && !r.id ? '新的一筆' : periodText(r.label),
+              !r.id && r.due && r.due !== r.label && `${periodText(r.due)}到期`,
+            ]
+              .filter(Boolean)
+              .join('，')}
+          </p>
+        </div>
+        <KaiBox form={f} kai={f.kai} rec={r} canFill={can.edit} canDel={can.del} onDone={() => onBack(listHash)} />
+      </>
+    )
+  }
   const openStatus = ['', '草稿', '退回'].includes(status)
   // 別人被退回的表先只能看，按「接手修改」才改：一存檔，填寫人就會換成自己
   const others = status === '退回' && !!r.by && r.by !== boot.who.id

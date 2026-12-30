@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `openRecord`、`newRecord` | `rec.rev`（還沒有紀錄時是 `""`，也要送） | `saveRecord`、`reviewRecord`、`deleteRecord` |
 | `listAccounts`、`listStaffPage` | 每個人的 `rev` | `saveAccount` |
-| `listFormConfig`、`getFormSchema`、`getFieldRules` | 每張表的 `rev`（三者共用） | `saveFormConfig`、`saveFormSchema`、`saveFieldRules` |
+| `listFormConfig`、`getFormSchema`、`getFieldRules` | 每張表的 `rev`（三者共用） | `saveFormConfig`、`saveReviewers`、`saveFormSchema`、`saveFieldRules` |
 | `getSettings` | `rev` | `saveSettings` |
 | `getPerms` | `rev` | `savePerms`（必填） |
 
@@ -96,6 +96,16 @@
 | `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
 | `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, folder, files: [{ name, dir, year, date, size, url }] }` |
 
+### 在凱琳系統做的表單
+
+「導入系統」標 ⅴ、有「凱琳連結」（`http` 或 `https` 開頭）、沒有自己的「欄位設定」的表單。內容在凱琳，這裡只記誰在什麼時候按了「確認完成」。
+
+- `listForms` 每一列、`openForm` 和 `openRecord` 的 `form` 多 `kai`：`{ url, fn }`（連結、凱琳對應功能），其他表單是 null。`myTodo` 的卡片和 `overview` 的列是 `kai: true`。
+- 系統設定「表單頁顯示凱琳表單」＝是才會列出來、才能確認；「凱琳表單也提醒」＝否時不列待辦。
+- 按確認就是 `saveRecord`，`action` 只收 `submit`，`data` 固定是 `{ done: ["已完成"] }`。狀態直接變成「確認」：不用審核、不進審核清單、不輸出檔案。
+- 取消確認就是 `deleteRecord`，自己按的可以自己取消。
+- 應完成日早於 `KAI_FROM`（`Data.gs`）的不列待辦、不算逾期。
+
 ### 以前的紀錄
 
 網站啟用前就填好的檔案（Word、Excel、PDF、照片）。清單在 D1 的 `old_files`，內容在 Google 雲端硬碟的「以前的紀錄」資料夾；檔名和內容有個資，不能放進 repo 或 `docs/`。沒有任何檔案、或這個人沒有 `records.old` 時，`boot` 的 `features.old` 是 false，前端不顯示。
@@ -159,6 +169,7 @@
 | | `addDuty(title, rows[], perm)`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
 | | `deleteDuty(title)`：人員的職務和它的權限一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
 | 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
+| | `saveReviewers(forms[{ no, rev }], duties[] 或 rows[])`：一次改一張或很多張的審核人，見下面的規則 | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |
 | | `undoInfo(id)`、`undoChange(id, rev)`，見「還原」 | 和原本做那件事一樣 |
@@ -177,6 +188,13 @@
 - 職務帶有自己沒有的權限時（見「職務的權限」），系統管理員以外的人不能換它的人、改名、移除，也不能在人員頁加上或拿掉它，回 `duty_perm`。
 
 表單頁需要人員名單時用 `listDuties` 的 `staff`：`row, name, title, dept, campus, titles`（職務，用「、」隔開）、`canReview`（有沒有審核權，預覽審核人時用）。只含在職、可以指派的人。`listStaffPage` 要有 `staff.view`，只管表單的人叫不到；它的 `duties` 是全部職務的名稱，由高到低，和 `listDuties` 同一份。
+
+`saveReviewers` 的規則：
+
+- `duties`（職務名稱）和 `rows`（員工列號，用 `listDuties` 的 `staff`）給一個。`duties` 寫進「督促協助單位」，並清掉「指派」裡的審核人；`rows` 寫進「指派」的「審核人」（用「、」隔開的帳號，沒有帳號的用姓名），督促協助單位不動。兩種都是整個換掉，不是加上去。
+- `forms` 每一筆都要帶 `listFormConfig` 的 `rev`。有一張被別人改過就全部不存，回 `conflict`。
+- 選的人要有審核權（`review.do`），否則回 `no_reviewer`；職務只要有一位負責的人有就可以。
+- 回傳新的 `listFormConfig`。整批只有一筆操作紀錄（動作是「審核人」），可以一次還原。由 Cloudflare 執行，不經過 Google。
 
 ## 還原
 

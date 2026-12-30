@@ -4,6 +4,7 @@ import { apiCall, formatError } from '@/api/client'
 import type { BootData, ExportFileItem, OpenFormData } from '@/api/types'
 import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { KAI_DONE, KaiBox } from '@/features/record/KaiBox'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
 import { FolderLink, useOldForms } from './OldFiles'
@@ -52,11 +53,13 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
         key: `${p.cycle}-${p.label}`,
         title: periodText(p.label),
         info: `${dayText(p.due)}到期`,
-        state: p.late && !p.status ? '逾期' : p.status,
+        state: p.late && !p.status ? '逾期' : p.status || (f.kai ? '還沒確認' : ''),
         by: p.by,
         go: p.id ? `rec/${p.id}` : `fill/${alias}/${p.pa || `${p.cycle}/${p.label}`}`,
       }))
   const cur = x.periods[0]
+  // 在凱琳做的表：這一期直接在這裡打開、確認，不用再點進去一頁
+  const kaiRec = f.kai && (f.event ? {} : cur && ['', KAI_DONE].includes(cur.status || '') ? { ...cur, byName: cur.by } : null)
 
   async function exportMonth() {
     setExporting(true)
@@ -79,12 +82,12 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
         <p className="sub">
           {[f.cycles.join('、'), f.item && `項次 ${f.item}`].filter(Boolean).join('，')}
           <br />
-          {names(f.assignees, `${f.resp || '還沒有人'}（還沒對應到同仁）`)}填寫，{names(f.reviewers, f.sup || '主管')}
-          審核
+          {names(f.assignees, `${f.resp || '還沒有人'}（還沒對應到同仁）`)}
+          {f.kai ? '負責' : `填寫，${names(f.reviewers, f.sup || '主管')}審核`}
         </p>
         {f.note && <p className="note">{f.note}</p>}
         <div className="acts">
-          {x.canFill && (f.event || cur) && (
+          {x.canFill && !kaiRec && (f.event || cur) && (
             <button
               type="button"
               className="btn go"
@@ -119,8 +122,21 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
         </div>
       </div>
 
+      {f.kai && kaiRec && (
+        <KaiBox
+          title={!f.event ? periodText(cur.label) : x.canFill ? '新的一筆' : undefined}
+          form={f}
+          kai={f.kai}
+          rec={kaiRec}
+          canFill={x.canFill}
+          onDone={() => void refetch()}
+        />
+      )}
+
       {!rows.length ? (
-        <Empty title="還沒有紀錄">{f.event ? '有發生時按「新增一筆」。' : '開始填寫後會出現在這裡。'}</Empty>
+        <Empty title="還沒有紀錄">
+          {f.kai ? '按過「確認完成」會出現在這裡。' : f.event ? '有發生時按「新增一筆」。' : '開始填寫後會出現在這裡。'}
+        </Empty>
       ) : (
         <>
           <ul className="rows card narrow">
@@ -146,7 +162,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
                   <th>{f.event ? '摘要' : '期別'}</th>
                   <th>{f.event ? '日期' : '到期'}</th>
                   <th>狀態</th>
-                  <th>填寫的人</th>
+                  <th>{f.kai ? '確認的人' : '填寫的人'}</th>
                 </tr>
               </thead>
               <tbody>

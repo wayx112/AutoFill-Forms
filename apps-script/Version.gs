@@ -1,2 +1,2 @@
 // 由 scripts/build-pages.js 從 VERSION 產生，請勿手改
-var APP_VERSION_ = '4.25.3';
+var APP_VERSION_ = '4.31.1';

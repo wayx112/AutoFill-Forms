@@ -79,8 +79,16 @@ export interface Mark {
   label?: string
 }
 
+/** 資料在凱琳系統的表單：連結，和對應的功能名稱 */
+export interface Kai {
+  url: string
+  fn: string
+}
+
 export interface TodoCardItem {
   no: string
+  /** 在凱琳系統做，回來按確認 */
+  kai?: boolean
   name: string
   cycle: string
   label: string
@@ -106,7 +114,7 @@ export interface TodoData {
   later: TodoCardItem[]
   draft: TodoCardItem[]
   back: TodoCardItem[]
-  events: { no: string; name: string; cycle: string; item?: string }[]
+  events: { no: string; name: string; cycle: string; item?: string; kai?: boolean }[]
   reviews: number
 }
 
@@ -122,6 +130,7 @@ export interface FormListItem {
   event: boolean
   mine: boolean
   sys?: boolean
+  kai?: Kai | null
   note?: string
 }
 
@@ -172,6 +181,7 @@ export interface OpenRecordData {
     item?: string
     cycles?: string[]
     reviewers?: string[]
+    kai?: Kai | null
   }
   rec: {
     id?: string
@@ -254,6 +264,7 @@ export interface OverviewData {
     name: string
     cycles: string[]
     ready: boolean
+    kai?: boolean
     event: boolean
     count?: number
     cur: { label: string; status: string }[]
@@ -325,6 +336,8 @@ export interface FormConfigItem {
   resp: string
   sup: string
   sys: boolean
+  /** 有凱琳連結：在凱琳做，回來按確認 */
+  kai?: boolean
   hasSchema: boolean
   ready: boolean
   tpl?: string
