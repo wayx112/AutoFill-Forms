@@ -596,6 +596,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     todo: myTodo(),
     features: { flow: true, perms: true, myRecords: true, undo: true, old: !!perms.grant[me.role]?.includes('records.old') },
     perms: Object.fromEntries(perms.items.map((x) => [x.key, perms.grant[me.role]?.includes(x.key)])),
+    oldFolder: folderOf('all'),
   }),
   myTodo,
   listForms: () => Object.keys(META).map(formInfo),
@@ -618,7 +619,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
   reviewQueue: () => queue().map((r) => ({ ...meta(r), bad: badItems(FORMS[r.no].schema, r.data) })),
   reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
   overview,
-  oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], n, from, to })),
+  oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], folder: folderOf(no), n, from, to })),
   oldFiles: (no: string) => {
     const [, n, from, to] = OLD.find((x) => x[0] === no) || fail('no_form')
     const files = Array.from({ length: n }, (_, i) => {

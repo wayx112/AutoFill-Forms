@@ -19,7 +19,9 @@ export async function oldList(env, fn, res, origin) {
   if (fn === 'oldForms') {
     const n = (await env.DB.prepare('SELECT no, COUNT(*) AS n, MIN(year) AS a, MAX(year) AS b FROM old_files GROUP BY no').all()).results;
     const by = new Map(n.map(x => [x.no, x]));
-    return res.filter(f => by.has(f.no)).map(f => ({ ...f, n: by.get(f.no).n, from: by.get(f.no).a, to: by.get(f.no).b }));
+    // 有「打開表單的雲端資料夾」的人，清單上就能直接打開每張表單的資料夾
+    const dir = new Map(res.some(f => f.canFolder) ? (await env.DB.prepare('SELECT no, folder FROM old_folders').all()).results.map(x => [x.no, x.folder]) : []);
+    return res.filter(f => by.has(f.no)).map(({ canFolder, ...f }) => ({ ...f, folder: driveUrl(dir.get(f.no)), n: by.get(f.no).n, from: by.get(f.no).a, to: by.get(f.no).b }));
   }
   const exp = Date.now() + LINK_MS;
   const list = (await env.DB.prepare('SELECT id, name, dir, year, date, size FROM old_files WHERE no = ? ORDER BY year DESC').bind(res.no).all()).results;
@@ -28,11 +30,14 @@ export async function oldList(env, fn, res, origin) {
 /** 有沒有放進任何舊檔案；沒有就不顯示這個功能。 */
 export const hasOld = env => env.DB.prepare('SELECT 1 AS x FROM old_files LIMIT 1').first().then(x => !!x, () => false);
 
+const driveUrl = id => (id ? 'https://drive.google.com/drive/folders/' + id : '');
 /** 一張表單的雲端資料夾；還沒建好是空字串。能不能打開看 Google 那邊有沒有分享給這個人。 */
 export async function folderUrl(env, no) {
   const x = await env.DB.prepare('SELECT folder FROM old_folders WHERE no = ?').bind(no).first();
-  return x ? 'https://drive.google.com/drive/folders/' + x.folder : '';
+  return driveUrl(x && x.folder);
 }
+/** 最外層的「以前的紀錄」資料夾，裡面是每張表單的資料夾；掃描時記在 kv。 */
+export const rootUrl = env => env.DB.prepare("SELECT v FROM kv WHERE k = 'oldRoot'").first().then(x => driveUrl(x && x.v));
 
 /** GET /old：點了連結，從雲端硬碟拿內容。 */
 export async function oldFile(url, env, callGas) {
@@ -90,5 +95,6 @@ export async function oldScan(env, callGas) {
   for (const [file, no] of x.moved) todo.push(env.DB.prepare('UPDATE old_files SET no = ? WHERE file = ?').bind(no, file));
   if (files.length) todo.push(run(`INSERT OR IGNORE INTO old_files (id, no, name, dir, year, date, size, type, file)
     SELECT value->>'id', value->>'no', value->>'name', '直接放進雲端資料夾', value->>'year', value->>'date', value->>'size', value->>'type', value->>'file' FROM json_each(?)`, files));
+  if (x.root) todo.push(env.DB.prepare("INSERT INTO kv (k, v) VALUES ('oldRoot', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v WHERE v <> excluded.v").bind(x.root));
   await env.DB.batch(todo);
 }
