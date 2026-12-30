@@ -8,7 +8,7 @@ var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '�
 var REC_SHEET = '填寫紀錄';
 var REC_HEAD = ['紀錄ID', '表單序號', '表單名稱', '週期', '期別', '應完成日', '狀態', '填寫人帳號', '填寫人', '建立時間', '更新時間',
                 '送審時間', '審核人', '審核時間', '審核意見', '輸出檔', '摘要', '審核人帳號', '複核人', '複核人帳號', '複核時間', '歷程', '內容', '內容2', '內容3', '內容4',
-                '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];
+                '退回時內容', '退回時內容2', '退回時內容3', '退回時內容4', '院區'];
 var REC_DATA = ['內容', '內容2', '內容3', '內容4'];
 var REC_BASE = ['退回時內容', '退回時內容2', '退回時內容3', '退回時內容4'];   // 最近一次退回當下的全文，留到核可或下一次退回
 var REC_BIG = REC_DATA.concat(REC_BASE);                  // 列表用不到，要用時再讀
@@ -56,18 +56,19 @@ function forms_() {
 function formAlias_(no) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('form|' + String(no), secret_())).slice(0, 12);
 }
-/** 網址用的期別代號：表單、週期、期別經金鑰雜湊後取 12 碼。 */
-function pAlias_(no, cycle, label) {
-  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('period|' + String(no) + '|' + String(cycle) + '|' + String(label), secret_())).slice(0, 12);
+/** 網址用的期別代號：表單、週期、期別經金鑰雜湊後取 12 碼。第一個院區的不帶院區，原本的連結才不會失效。 */
+function pAlias_(no, cycle, label, campus) {
+  var tail = campus && campus !== mainCampus_() ? '|' + campus : '';
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('period|' + String(no) + '|' + String(cycle) + '|' + String(label) + tail, secret_())).slice(0, 12);
 }
-/** 由期別代號找回（週期、期別）：只找固定週期，範圍是過去 400 天到未來 60 天。 */
+/** 由期別代號找回（週期、期別、院區）：只找固定週期，範圍是過去 400 天到未來 60 天。看不到的院區找不到。 */
 function periodOfAlias_(f, pa) {
   var today = today_(), from = ymd_(addDays_(parseYmd_(today), -400)), to = ymd_(addDays_(parseYmd_(today), 60));
-  var hit = null;
+  var hit = null, mine = myCampuses_();
   fixedCycles_(f).forEach(function (c) {
     if (hit) return;
     schedulePeriodsBetween_(f, c, from, to, 600).forEach(function (p) {
-      if (!hit && pAlias_(f.no, c, p.label) === String(pa)) hit = { cycle: c, label: p.label };
+      mine.forEach(function (cp) { if (!hit && pAlias_(f.no, c, p.label, cp) === String(pa)) hit = { cycle: c, label: p.label, campus: cp }; });
     });
   });
   return hit;
@@ -97,14 +98,22 @@ function byTitles_(text) {
   var want = splitTitles_(text);
   return pickable_().filter(function (a) { return a.titles.some(function (t) { return want.indexOf(t) >= 0; }); });
 }
-/** 負責填寫的人：「指派」工作表優先，否則依「負責單位」對應員工的「對應總表職稱」。 */
+/** 這幾個人裡，算在這個院區的：院區的人，加上總部的人。 */
+function at_(list, campus) { return list.filter(function (p) { var c = campusBy_(p); return c === campus || c === HQ_; }); }
+/** 這個院區負責填寫的人：「指派」工作表有寫到這個院區的人就用，否則依「負責單位」對應員工的「對應總表職稱」。 */
+function assigneesFor_(f, campus) {
+  var key = 'as_' + f.no + '|' + campus;
+  if (MEMO_[key]) return MEMO_[key];
+  var a = assignRows_()[f.no], list = a && str_(a['填寫人']) ? at_(peopleFrom_(a['填寫人']), campus) : [];
+  return (MEMO_[key] = list.length ? list : at_(byTitles_(f.resp), campus));
+}
+/** 已經開始用的院區裡，負責填寫的全部的人（不分院區）。 */
 function assignees_(f) {
   var key = 'as_' + f.no;
   if (MEMO_[key]) return MEMO_[key];
-  var a = assignRows_()[f.no], list = a && str_(a['填寫人']) ? peopleFrom_(a['填寫人']) : byTitles_(f.resp);
-  return (MEMO_[key] = list);
+  return (MEMO_[key] = openCampuses_().reduce(function (all, c) { return all.concat(assigneesFor_(f, c).filter(function (p) { return all.indexOf(p) < 0; })); }, []));
 }
-/** 審核人：「指派」工作表優先，否則依「督促協助單位」對應；都沒有就是主任層級的人。 */
+/** 全部院區的審核人：「指派」工作表優先，否則依「督促協助單位」對應；都沒有就是主任層級的人。某一個院區的看 reviewersFor_。 */
 function reviewers_(f) {
   var key = 'rv_' + f.no;
   if (MEMO_[key]) return MEMO_[key];
@@ -113,26 +122,26 @@ function reviewers_(f) {
   if (!list.length) list = pickable_().filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(keysOf_(p), 'review.do'); });
   return (MEMO_[key] = list);
 }
-/** 這筆紀錄算哪個院區：填寫的人現在的院區；還沒有紀錄就是登入的人的。 */
-function campusOf_(r) {
-  if (!r) return SESSION_.campus;
-  var a = acctOf_(r.by) || gone_('id', r.by) || staffByName_(r.byName) || gone_('name', r.byName);
-  return a ? a.campus : '';
-}
-/** 審核的範圍：有「審核其他院區的紀錄」的人不限，其他人只審自己院區的人填的（兩邊都沒設定院區算同一個）。 */
-function inCampus_(a, campus) { return permits_(keysOf_(a), 'review.campuses') || a.campus === campus; }
-function myCampus_(r) { return inCampus_(SESSION_, campusOf_(r)); }
-/** 這一筆實際會由誰審。那個院區沒有審核人時，是不限院區、能審全部表單的人，才不會送出去沒有人知道。 */
-function reviewersFor_(f, r) {
-  var campus = campusOf_(r), list = reviewers_(f).filter(function (p) { return inCampus_(p, campus); });
-  return list.length ? list : pickable_().filter(function (p) { var k = keysOf_(p); return permits_(k, 'review.all') && permits_(k, 'review.campuses'); });
+/** 這張表在這個院區實際由誰審：這個院區（和總部）的審核人，沒有就是這個院區的主任。
+ *  再沒有，是不限院區、能審全部表單的人，才不會送出去沒有人知道。 */
+function reviewersFor_(f, campus) {
+  var key = 'rv_' + f.no + '|' + campus;
+  if (MEMO_[key]) return MEMO_[key];
+  var list = at_(reviewers_(f), campus);
+  if (!list.length) list = at_(pickable_(), campus).filter(function (p) { return p.roles.indexOf('主任') >= 0 && permits_(keysOf_(p), 'review.do'); });
+  if (!list.length) list = pickable_().filter(function (p) { return allCampus_(p) && permits_(keysOf_(p), 'review.all'); });
+  return (MEMO_[key] = list);
 }
 function has_(list, id) { return list.some(function (p) { return p.id === id; }); }
-function related_(f) { return has_(assignees_(f), SESSION_.id) || has_(reviewers_(f), SESSION_.id); }
+/** 這張表和我有沒有關係：在我看得到的院區裡，負責填寫或審核。 */
+function related_(f) { return myCampuses_().some(function (c) { return has_(assigneesFor_(f, c), SESSION_.id) || has_(reviewersFor_(f, c), SESSION_.id); }); }
 function canSee_(f) { return can_('forms.viewAll') || can_('review.all') || related_(f); }
-function canFill_(f) { return canFillAs_(f, SESSION_); }
-/** 是不是這張表的審核人（reviewers_ 已經排除沒有審核權的人）。 */
-function isReviewer_(f) { return can_('review.all') || has_(reviewers_(f), SESSION_.id); }
+/** 看不看得到這一筆：表單看得到，而且是看得到的院區；自己填過、審過的一定看得到。 */
+function canSeeRec_(f, r) { return canSee_(f) && (myCampus_(r) || r.by === SESSION_.id || r.reviewerId === SESSION_.id); }
+/** 能不能填。campus 沒給＝有任何一個院區的可以填。 */
+function canFill_(f, campus) { return (campus == null ? myCampuses_() : [campus]).some(function (c) { return canFillAs_(f, SESSION_, c); }); }
+/** 是不是這張表的審核人（不看院區，院區另外由 myCampus_ 檢查）。 */
+function isReviewer_(f) { return can_('review.all') || has_(reviewers_(f), SESSION_.id) || myCampuses_().some(function (c) { return has_(reviewersFor_(f, c), SESSION_.id); }); }
 /** 「管理者審核需他人複核」開啟時：有複核權的人（預設是管理員、系統管理員）核可的紀錄，要由另一位有複核權的人複核才定案。 */
 function adminReview_() { return setting_('管理者審核需他人複核') === '是'; }
 /** 「關閉審核」開啟時：送出就定案，不需要審核，審核待辦也隱藏。 */
@@ -156,16 +165,17 @@ function canComment_(f, rec) {
     (isReviewer_(f) && myCampus_(rec) || rec.by === SESSION_.id || canCheck_(rec) || rec.status === ST.back && has_(fixersOf_(f, rec), SESSION_.id));
 }
 function canCoedit_(f, rec) {
-  return can_('records.editAny') || (can_('review.coedit') && (canReview_(f, rec) || canCheck_(rec)));
+  return can_('records.editAny') && myCampus_(rec) || (can_('review.coedit') && (canReview_(f, rec) || canCheck_(rec)));
 }
 /** 已核可、待複核的紀錄只有 records.editAny 能改。 */
-/** 能不能直接改這筆的內容。別人已送審的：負責填寫的人可以，其他人要有「審核時代為修改」。 */
-function canEdit_(f, r) {
-  if (!canFill_(f)) return false;
-  return !r || r.status !== ST.sub || !r.by || r.by === SESSION_.id || reviewOff_() || has_(assignees_(f), SESSION_.id) || canCoedit_(f, r);
+/** 能不能直接改這筆的內容。別人已送審的：負責填寫的人可以，其他人要有「審核時代為修改」。還沒有紀錄時，campus＝要填哪個院區。 */
+function canEdit_(f, r, campus) {
+  if (r) campus = campusOf_(r);
+  if (!canFill_(f, campus)) return false;
+  return !r || r.status !== ST.sub || !r.by || r.by === SESSION_.id || reviewOff_() || has_(assigneesFor_(f, campus), SESSION_.id) || canCoedit_(f, r);
 }
 function isLocked_(status) { return (status === ST.ok || status === ST.chk) && !can_('records.editAny'); }
-function canDelete_(rec) { return rec.status !== ST.ok && (rec.by === SESSION_.id || can_('records.deleteAny')); }
+function canDelete_(rec) { return rec.status !== ST.ok && (rec.by === SESSION_.id || can_('records.deleteAny') && myCampus_(rec)); }
 /** 紀錄的版本代號：存檔、送審、核可、退回都會變；留言和輸出不會。空字串＝還沒有紀錄。 */
 function recRev_(r) {
   return r ? revOf_([r.id, r.status, r.by, r.updated, r.submitted, r.reviewerId, r.reviewed, r.checked, r.comment, r.label, dataOf_(r)]) : '';
@@ -185,7 +195,7 @@ function recRows_() {
              by: str_(r['填寫人帳號']), byName: str_(r['填寫人']), created: str_(r['建立時間']), updated: str_(r['更新時間']),
              submitted: str_(r['送審時間']), reviewer: str_(r['審核人']), reviewerId: str_(r['審核人帳號']), reviewed: str_(r['審核時間']), comment: str_(r['審核意見']),
              checker: str_(r['複核人']), checked: str_(r['複核時間']),
-             files: str_(r['輸出檔']), summary: str_(r['摘要']),
+             files: str_(r['輸出檔']), summary: str_(r['摘要']), campus: str_(r['院區']),
              get history() {      // 用到才解析：待辦、總覽要看全部紀錄，但用不到歷程
                if (!hist) { hist = []; try { var hp = JSON.parse(str_(r['歷程']) || '[]'); if (hp instanceof Array) hist = hp; } catch (e) {} }
                return hist;
@@ -195,17 +205,19 @@ function recRows_() {
   return MEMO_.recs;
 }
 function recOf_(id) { return recRows_().filter(function (r) { return r.id === id; })[0] || null; }
-function recFor_(no, cycle, label) {
+/** 固定週期的表，這個院區這一期的那一份。 */
+function recFor_(no, cycle, label, campus) {
   if (!MEMO_.recIdx || MEMO_.recIdxOf !== recRows_()) {     // 依「表單|期別」建索引，待辦計算時不用每期掃一次全部紀錄
     var idx = {};
     recRows_().forEach(function (r) { var k = r.no + '|' + r.label; (idx[k] = idx[k] || []).push(r); });
     MEMO_.recIdx = idx; MEMO_.recIdxOf = recRows_();
   }
-  return (MEMO_.recIdx[no + '|' + label] || []).filter(function (r) { return !cycle || r.cycle === cycle; })[0] || null;
+  return (MEMO_.recIdx[no + '|' + label] || []).filter(function (r) { return (!cycle || r.cycle === cycle) && campusOf_(r) === campus; })[0] || null;
 }
 function recMeta_(r) {
   var o = {};
   Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_' && k !== 'row') o[k] = r[k]; });
+  o.campus = campusOf_(r);
   return o;
 }
 function loadBig_(r) {
@@ -374,27 +386,29 @@ function summaryOf_(schema, data) {
 
 // ---------- 待辦 ----------
 var LOOKBACK_DAILY = 14;            // 每日表：只往回看兩週的漏填
-function startDate_() { return setting_('啟用日期') || today_(); }
-/** 某張表在 [from, today] 之間每一期的狀態。 */
-function periodStatus_(f, cycle, from, today, max) {
+/** 某張表在 [from, today] 之間，一個院區每一期的狀態。bare＝不用網址代號（總覽一次算很多期）。 */
+function periodStatus_(f, cycle, from, today, max, campus, bare) {
   return schedulePeriodsBetween_(f, cycle, from, today, max).map(function (p) {
-    var r = recFor_(f.no, cycle, p.label);
-    return { cycle: cycle, label: p.label, pa: pAlias_(f.no, cycle, p.label), start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
+    var r = recFor_(f.no, cycle, p.label, campus);
+    return { cycle: cycle, label: p.label, pa: bare ? '' : pAlias_(f.no, cycle, p.label, campus), start: p.start, due: p.due, status: r ? r.status : '', id: r ? r.id : '', by: r ? r.byName : '' };
   });
 }
+/** 待辦。還沒開始的院區不列；總部的人負責的，已經開始的每個院區各列一張。 */
 function myTodo() {
   guard_('myTodo');
-  var today = today_(), start = startDate_(), me = SESSION_.id, out = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] };
+  var today = today_(), me = SESSION_.id, out = { overdue: [], today: [], soon: [], later: [], back: [], draft: [], events: [] };
+  var open = openCampuses_(), places = myCampuses_().filter(function (c) { return open.indexOf(c) >= 0; });
   forms_().forEach(function (f) {
-    if (!has_(assignees_(f), me) || !canFill_(f)) return;
+    var mine = (isEventForm_(f) ? myCampuses_() : places).filter(function (c) { return has_(assigneesFor_(f, c), me) && canFill_(f, c); });
+    if (!mine.length) return;
     if (isEventForm_(f)) { out.events.push({ no: f.no, name: f.name, item: f.item, cycle: f.cycles[0] || '' }); return; }
-    fixedCycles_(f).forEach(function (c) {
-      var from = start;
+    fixedCycles_(f).forEach(function (c) { mine.forEach(function (campus) {
+      var from = campusStart_(campus);
       if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -LOOKBACK_DAILY + 1)); if (lb > from) from = lb; }
       var daily = CYCLE_DEF[c].kind === 'day', late = [];
-      periodStatus_(f, c, from, today, 60).forEach(function (p) {
+      periodStatus_(f, c, from, today, 60, campus).forEach(function (p) {
         if (p.status === ST.sub || p.status === ST.chk || p.status === ST.ok || p.status === ST.back) return;   // 被退回的在下面另外列
-        var card = { no: f.no, name: f.name, item: f.item, cycle: c, label: p.label, pa: p.pa, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
+        var card = { no: f.no, name: f.name, item: f.item, campus: campus, cycle: c, label: p.label, pa: p.pa, due: p.due, status: p.status, id: p.id, days: daysBetween_(today, p.due) };
         if (p.due < today && daily && !p.status) late.push(card);          // 每日表的漏填合併成一張卡
         else if (p.due < today) out.overdue.push(card);
         else if (p.due === today) out.today.push(card);
@@ -405,20 +419,20 @@ function myTodo() {
       if (late.length === 1) out.overdue.push(late[0]);
       else if (late.length) {
         var last = late[late.length - 1];
-        out.overdue.push({ no: f.no, name: f.name, item: f.item, cycle: c, label: last.label + ' 起共 ' + late.length + ' 天未填', due: last.due,
+        out.overdue.push({ no: f.no, name: f.name, item: f.item, campus: campus, cycle: c, label: last.label + ' 起共 ' + late.length + ' 天未填', due: last.due,
                            days: last.days, group: late.map(function (x) { return x.label; }) });
       }
-    });
+    }); });
   });
   // 被退回、要由我修改的紀錄（不分週期），和自己的事件型草稿
   recRows_().forEach(function (r) {
     if (isDone_(r) || r.status !== ST.back && r.by !== me) return;
     var f = forms_().filter(function (x) { return x.no === r.no; })[0];
     if (!f) return;
-    var card = { no: r.no, name: r.name, item: f.item, cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary };
+    var card = { no: r.no, name: r.name, item: f.item, campus: campusOf_(r), cycle: r.cycle, label: r.label, status: r.status, id: r.id, summary: r.summary };
     if (r.status === ST.back) {
       if (!has_(fixersOf_(f, r), me)) return;
-      if (isFixedCycle_(r.cycle)) { card.pa = pAlias_(f.no, r.cycle, r.label); card.due = r.due; if (r.due) card.days = daysBetween_(today, r.due); }
+      if (isFixedCycle_(r.cycle)) { card.pa = pAlias_(f.no, r.cycle, r.label, card.campus); card.due = r.due; if (r.due) card.days = daysBetween_(today, r.due); }
       out.back.push(Object.assign(card, backInfo_(r)));
     } else if (isEventForm_(f)) out.draft.push(card);
   });
@@ -431,16 +445,17 @@ function myTodo() {
 /** 被退回的紀錄該由誰改：原本填的人。他停用了、或已經不能填這張表時，換成這張表的負責人；再沒有就是退回的人。 */
 function fixersOf_(f, r) {
   if (!f.ready) return [];
-  var a = acctOf_(r.by);
-  if (a && a.on && canFillAs_(f, a)) return [a];
-  var list = assignees_(f).filter(function (p) { return p.id && canFillAs_(f, p); });     // 沒有帳號的人登入不了
+  var a = acctOf_(r.by), campus = campusOf_(r);
+  if (a && a.on && canFillAs_(f, a, campus)) return [a];
+  var list = assigneesFor_(f, campus).filter(function (p) { return p.id && canFillAs_(f, p, campus); });     // 沒有帳號的人登入不了
   if (list.length) return list;
   a = acctOf_(r.reviewerId);
-  return a && a.on && canFillAs_(f, a) ? [a] : [];
+  return a && a.on && canFillAs_(f, a, campus) ? [a] : [];
 }
-function canFillAs_(f, a) {
+/** 這個人能不能填這張表在這個院區的紀錄。 */
+function canFillAs_(f, a, campus) {
   var k = keysOf_(a);
-  return f.ready && (permits_(k, 'forms.fillAll') || permits_(k, 'forms.fill') && (has_(assignees_(f), a.id) || has_(reviewers_(f), a.id)));
+  return f.ready && inCampus_(a, campus) && (permits_(k, 'forms.fillAll') || permits_(k, 'forms.fill') && (has_(assigneesFor_(f, campus), a.id) || has_(reviewersFor_(f, campus), a.id)));
 }
 /** 最近一次退回的那筆歷程。 */
 function lastBack_(r) { return r.history.filter(function (h) { return /退回/.test(h.act || ''); }).pop() || null; }
@@ -473,33 +488,65 @@ function listForms() {
   var opts = fillOpts_();
   return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, event: isEventForm_(f),
-             mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
+             mine: myCampuses_().some(function (c) { return has_(assigneesFor_(f, c), SESSION_.id); }), assignees: namesIn_(f) };
   });
 }
-/** r＝正在看的那一筆：審核人只列審得到它的。沒有指定時，不限院區的人看到全部。 */
-function formMeta_(f, r) {
+/** 負責填寫的人的姓名：一個院區的，沒有指定時是我看得到的院區合起來（不限院區的人只算已經開始的）。 */
+function namesIn_(f, campus) {
+  var mine = myCampuses_(), list = campus ? assigneesFor_(f, campus) : mine.length > 1 ? assignees_(f) : assigneesFor_(f, mine[0]);
+  return list.map(function (p) { return p.name; });
+}
+/** campus＝正在看哪個院區的；空的時候（總部的人還沒選）列出全部。 */
+function formMeta_(f, campus) {
   return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
-           assignees: assignees_(f).map(function (p) { return p.name; }),
-           reviewers: (!r && can_('review.campuses') ? reviewers_(f) : reviewersFor_(f, r)).map(function (p) { return p.name; }) };
+           assignees: namesIn_(f, campus),
+           reviewers: (campus || !campuses_()[0] ? reviewersFor_(f, campus) : reviewers_(f)).map(function (p) { return p.name; }) };
 }
-/** 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。 */
-function openForm(no) {
+/**
+ * 一張表的首頁：最近各期狀態（固定週期）或紀錄列表（事件型）。
+ * campus＝看哪個院區的，沒給就是自己的院區。總部的人沒給時還沒選院區：periods、records 是空的，places 列出每個院區這一期的情形。
+ */
+function openForm(no, campus) {
   guard_('openForm');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
-  var out = { form: formMeta_(f), canFill: canFill_(f), canFolder: can_('records.folder'), folder: '', periods: [], records: [] };      // folder 由 Cloudflare 補上
-  var today = today_(), start = startDate_();
+  campus = askCampus_(campus);
+  var ask = !campus && !!campuses_()[0];
+  var out = { form: formMeta_(f, campus), campus: campus, canFill: canFill_(f, ask ? null : campus), canFolder: can_('records.folder') && seesMain_(), folder: '', periods: [], records: [] };      // folder 由 Cloudflare 補上
+  if (ask) { out.places = myCampuses_().map(function (c) { return placeOf_(f, c); }); return out; }
+  var today = today_(), start = campusStart_(campus);
   fixedCycles_(f).forEach(function (c) {
     var from = ymd_(addDays_(parseYmd_(today), -400));
-    out.periods = out.periods.concat(periodStatus_(f, c, from < start ? from : start, today, CYCLE_DEF[c].kind === 'day' ? 31 : 12)
-      .map(function (p) { p.late = !isDone_({ status: p.status }) && p.due < today && p.due >= start; return p; }));
+    out.periods = out.periods.concat(periodStatus_(f, c, start && start < from ? start : from, today, CYCLE_DEF[c].kind === 'day' ? 31 : 12, campus)
+      .map(function (p) { p.late = !!start && !isDone_({ status: p.status }) && p.due < today && p.due >= start; return p; }));
   });
-  out.records = recRows_().filter(function (r) { return r.no === f.no; }).slice(-200).reverse().map(recMeta_);
+  out.records = recRows_().filter(function (r) { return r.no === f.no && campusOf_(r) === campus; }).slice(-200).reverse().map(recMeta_);
+  return out;
+}
+/** 一張表在一個院區的摘要：這一期的狀態、逾期幾期，或共幾筆。start 空白＝這個院區還沒開始。 */
+function placeOf_(f, campus) {
+  var start = campusStart_(campus), out = { campus: campus, start: start, cur: null, late: 0, count: 0 };
+  if (isEventForm_(f)) { out.count = recRows_().filter(function (r) { return r.no === f.no && campusOf_(r) === campus; }).length; return out; }
+  var sum = cycleSum_(f, campus, start || today_());
+  out.cur = sum.cur[0] || null; out.late = start ? sum.late : 0;
+  return out;
+}
+/** 固定週期的表在一個院區：每種週期這一期的狀態，和逾期幾期。每日表只往回看一個月。 */
+function cycleSum_(f, campus, start) {
+  var today = today_(), out = { cur: [], late: 0 };
+  fixedCycles_(f).forEach(function (c) {
+    var from = start;
+    if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -30)); if (lb > from) from = lb; }
+    var ps = periodStatus_(f, c, from, today, 400, campus, true);
+    if (ps[0]) out.cur.push({ cycle: c, label: ps[0].label, due: ps[0].due, status: ps[0].status });
+    out.late += ps.filter(function (p) { return p.due < today && !isDone_({ status: p.status }); }).length;
+  });
   return out;
 }
 /**
  * 開一份填寫紀錄：{id} 開舊的；{no, cycle, label} 開固定週期某一期（沒有就是空白）；{no, isNew:true} 事件型新增。
+ * 後兩種再加 campus＝哪個院區的，沒給就是自己的院區；總部的人一定要給（need_campus）。
  * 回傳表單設定、資料、上一期資料（參考用）與可以做的動作。
  */
 function openRecord(q) {
@@ -508,15 +555,16 @@ function openRecord(q) {
   var r = q.id ? recOf_(q.id) : null;
   if (q.id && !r && !q.no) throw new Error('no_rec');              // 連結還在，但那一份已經刪掉了
   var f = formOf_(r ? r.no : q.no);
-  if (!canSee_(f)) throw new Error('forbidden');
+  if (!(r ? canSeeRec_(f, r) : canSee_(f))) throw new Error('forbidden');
   if (!f.schema) throw new Error('no_schema');
   if (!r && q.pa && !q.label) {
     var hit = periodOfAlias_(f, q.pa);
     if (!hit) throw new Error('no_period');
-    q = { no: f.no, cycle: hit.cycle, label: hit.label };
+    q = { no: f.no, cycle: hit.cycle, label: hit.label, campus: hit.campus };
   }
+  var campus = r ? campusOf_(r) : needCampus_(q.campus);
   var cycle = r ? r.cycle : (q.cycle || f.cycles[0] || ''), label = r ? r.label : String(q.label || '');
-  if (!r && label && isFixedCycle_(cycle)) r = recFor_(f.no, cycle, label);
+  if (!r && label && isFixedCycle_(cycle)) r = recFor_(f.no, cycle, label, campus);
   var due = r ? r.due : '';
   if (!r && isFixedCycle_(cycle)) {
     if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
@@ -524,7 +572,7 @@ function openRecord(q) {
   }
   // 上一期（固定週期）或同表最近一筆（事件型）作參考
   var prev = null;
-  var mine = recRows_().filter(function (x) { return x.no === f.no && (!r || x.id !== r.id) && (x.status === ST.ok || x.status === ST.sub || x.status === ST.chk); });
+  var mine = recRows_().filter(function (x) { return x.no === f.no && campusOf_(x) === campus && (!r || x.id !== r.id) && (x.status === ST.ok || x.status === ST.sub || x.status === ST.chk); });
   if (isFixedCycle_(cycle)) mine = mine.filter(function (x) { return x.label < label; });
   if (mine.length) {
     mine.sort(function (a, b) { return a.label < b.label ? 1 : -1; });
@@ -532,10 +580,10 @@ function openRecord(q) {
   }
   var status = r ? r.status : '';
   return {
-    form: formMeta_(f, r), schema: f.schema, staff: staffNames_(),
-    rec: Object.assign(r ? recMeta_(r) : { id: '', no: f.no, cycle: cycle, label: label, due: due, status: '' }, { rev: recRev_(r) }),
+    form: formMeta_(f, campus), schema: f.schema, staff: staffNames_(campus),
+    rec: Object.assign(r ? recMeta_(r) : { id: '', no: f.no, campus: campus, cycle: cycle, label: label, due: due, status: '' }, { rev: recRev_(r) }),
     data: r ? dataOf_(r) : {}, base: r ? baseOf_(r) : null, prev: prev, me: SESSION_.name,
-    can: { edit: canEdit_(f, r) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
+    can: { edit: canEdit_(f, r, campus) && !isLocked_(status), review: !!r && ((status === ST.sub && canReview_(f, r)) || canCheck_(r)),
            coedit: !!r && (status === ST.sub || status === ST.chk) && r.by !== SESSION_.id && canCoedit_(f, r),
            comment: !!r && canComment_(f, r),
            del: !!r && canDelete_(r),
@@ -549,8 +597,9 @@ function periodByLabel_(cycle, label) {
   if (!p) throw new Error('bad_period');
   return p;
 }
-function staffNames_() { return pickable_().map(function (a) { return { name: a.name, title: a.title }; }); }
-function newRecord(no) { guard_('newRecord'); return openRecord({ no: no, isNew: true }); }
+/** 填表時可以選的人：這個院區的，加上總部的。 */
+function staffNames_(campus) { return at_(pickable_(), campus).map(function (a) { return { name: a.name, title: a.title }; }); }
+function newRecord(no, campus) { guard_('newRecord'); return openRecord({ no: no, campus: campus, isNew: true }); }
 
 /** 比對代修前後的欄位變更摘要（給審核時間軸顯示）。 */
 function fmtVal_(v) {
@@ -680,12 +729,13 @@ function saveRecord(o) {
     if (o.id && !r) throw new Error('no_rec');                  // 已被刪除：不要默默變成新的一份
     var f = formOf_(r ? r.no : o.no);
     if (!f.schema) throw new Error('no_schema');
+    var campus = r ? campusOf_(r) : needCampus_(o.campus);
     var isCoEdit = !!(r && o.action === 'coedit');
     if (isCoEdit) {
       if (!canCoedit_(f, r)) throw new Error('forbidden');
       if (r.status !== ST.sub && r.status !== ST.chk) throw new Error('locked_rec');
     } else {
-      if (!canEdit_(f, r)) throw new Error('forbidden');
+      if (!canEdit_(f, r, campus)) throw new Error('forbidden');
       if (r && isLocked_(r.status)) throw new Error('locked_rec');
     }
     var cycle = r ? r.cycle : String(o.cycle || f.cycles[0] || ''), label = r ? r.label : String(o.label || ''), due = r ? r.due : '';
@@ -694,7 +744,7 @@ function saveRecord(o) {
       if (isFixedCycle_(cycle)) {
         if (!label) label = schedulePeriodOf_(f, cycle, today_()).label;
         due = schedulePeriodByLabel_(f, cycle, label).due;
-        r = recFor_(f.no, cycle, label);                  // 別人剛好也開了同一期：寫進同一份
+        r = recFor_(f.no, cycle, label, campus);          // 同一個院區的別人剛好也開了同一期：寫進同一份
         if (r && !canEdit_(f, r)) throw new Error('forbidden');
         if (r && (r.status === ST.ok || r.status === ST.chk)) throw new Error('locked_rec');
       } else {
@@ -736,7 +786,7 @@ function saveRecord(o) {
       var t = recTable_();
       id = Utilities.getUuid().replace(/-/g, '');   // 128 位亂數，網址 #rec/ 不含時間或可猜的部分
       var row = newRow_(t.sh);
-      fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now;
+      fields['紀錄ID'] = id; fields['表單序號'] = f.no; fields['表單名稱'] = f.name; fields['週期'] = cycle; fields['應完成日'] = due; fields['建立時間'] = now; fields['院區'] = campus;
       writeRec_(row, fields);
       // 還原「存檔」＝刪掉這一份；直接送審的退回成草稿，內容留著
       undo = submit ? { type: 'rec', rec: id, what: ST.draft + '→' + status, data: { id: id, no: f.no, was: {}, now: {}, cells: { '狀態': [ST.draft, status], '送審時間': ['', now] } } }
@@ -764,7 +814,7 @@ function judge_(f, r, ok, comment, marks, rev, bulk) {
   // 審核意見欄給通知信、審核歷史用：沒寫整體意見就用標的位置代替
   var note = comment || (marks.length ? marks[0].label + '：' + marks[0].text + (marks.length > 1 ? '（共 ' + marks.length + ' 處）' : '') : '');
   var now = now_(), who = { '審核人': SESSION_.name, '審核人帳號': SESSION_.id, '審核時間': now };
-  var proxy = !checking && ok && !has_(reviewers_(f), SESSION_.id);      // 不是這張表的審核人，靠「審核全部表單」代審
+  var proxy = !checking && ok && !has_(reviewersFor_(f, campusOf_(r)), SESSION_.id);      // 不是這張表在這個院區的審核人，靠「審核全部表單」代審
   var fields, act;
   if (checking) {
     // 複核：核可就定案（審核人保留）；退回則由複核的人記為退回人
@@ -864,11 +914,12 @@ function deleteRecord(id, rev) {
     return true;
   });
 }
-function listRecords(no) {
+/** 一張表的全部紀錄：看得到的院區的；campus＝只要這個院區的。 */
+function listRecords(no, campus) {
   guard_('listRecords');
-  var f = formOf_(no);
+  var f = formOf_(no), only = campus ? askCampus_(campus) : '';
   if (!canSee_(f)) throw new Error('forbidden');
-  return recRows_().filter(function (r) { return r.no === f.no; }).reverse().map(recMeta_);
+  return recRows_().filter(function (r) { return r.no === f.no && (only ? campusOf_(r) === only : canSeeRec_(f, r)); }).reverse().map(recMeta_);
 }
 /** 待我審核。bad＝內容裡的異常（清單先標出來，一鍵審核也不會先勾）；rev＝一鍵審核要帶回來的版本。 */
 function reviewQueue() {
@@ -901,33 +952,42 @@ function reviewHistory() {
   return rows.slice(0, 200).map(recMeta_);
 }
 
-/** 總覽：每張可填寫的表本期狀態、逾期數、負責人。 */
-function overview() {
+/**
+ * 總覽：一個院區裡，每張可填寫的表本期狀態、逾期數、負責人。campus 沒給＝自己的院區；總部的人是第一個院區。
+ * 看得到全部院區的人，places 另外有每個院區的合計。
+ */
+function overview(campus) {
   guard_('overview');
-  var today = today_(), start = startDate_(), rows = [], tot = { forms: 0, done: 0, late: 0, unassigned: 0, review: 0 }, count = {};
-  recRows_().forEach(function (r) { count[r.no] = (count[r.no] || 0) + 1; });
+  campus = askCampus_(campus) || mainCampus_();
+  var out = overviewOf_(campus), mine = myCampuses_();
+  if (mine.length > 1) out.places = mine.map(function (c) {
+    var start = campusStart_(c), t = c === campus ? out.tot : start ? overviewOf_(c).tot : null;
+    return { campus: c, start: start, tot: start ? t : null };
+  });
+  return out;
+}
+function overviewOf_(campus) {
+  var today = today_(), start = campusStart_(campus), rows = [], tot = { forms: 0, regular: 0, done: 0, late: 0, unassigned: 0, review: 0 }, count = {};
+  var recs = recRows_().filter(function (r) { return campusOf_(r) === campus; });
+  recs.forEach(function (r) { count[r.no] = (count[r.no] || 0) + 1; });
   forms_().forEach(function (f) {
     if (!f.sys) return;
-    var who = assignees_(f).map(function (p) { return p.name; });
+    var who = assigneesFor_(f, campus).map(function (p) { return p.name; });
     var o = { no: f.no, name: f.name, item: f.item, cycles: f.cycles, ready: f.ready, event: isEventForm_(f), assignees: who, cur: [], late: 0, count: 0 };
     if (f.ready) {
       tot.forms++;
       if (!who.length) tot.unassigned++;
-      fixedCycles_(f).forEach(function (c) {
-        var from = start;
-        if (CYCLE_DEF[c].kind === 'day') { var lb = ymd_(addDays_(parseYmd_(today), -30)); if (lb > from) from = lb; }
-        var ps = periodStatus_(f, c, from, today, 400);
-        if (ps[0]) o.cur.push({ cycle: c, label: ps[0].label, due: ps[0].due, status: ps[0].status });
-        o.late += ps.filter(function (p) { return p.due < today && !isDone_({ status: p.status }); }).length;
-      });
+      if (!o.event) tot.regular++;
+      var sum = cycleSum_(f, campus, start || today);
+      o.cur = sum.cur; o.late = start ? sum.late : 0;
       o.count = count[f.no] || 0;
       if (o.cur.length && o.cur.every(function (c) { return isDone_({ status: c.status }); })) tot.done++;
       tot.late += o.late;
     }
     rows.push(o);
   });
-  tot.review = reviewOff_() ? 0 : recRows_().filter(function (r) { return r.status === ST.sub || r.status === ST.chk; }).length;
-  return { rows: rows, tot: tot, today: today, start: start };
+  tot.review = reviewOff_() ? 0 : recs.filter(function (r) { return r.status === ST.sub || r.status === ST.chk; }).length;
+  return { campus: campus, rows: rows, tot: tot, today: today, start: start };
 }
 
 // ---------- 表單管理 ----------

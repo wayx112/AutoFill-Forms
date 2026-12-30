@@ -165,8 +165,10 @@ export class Book {
     // 舊版會把標題列的「內容」欄名清掉，內容本身還在 big：先補回欄名，不然讀出來是空白
     if (withRec && rec.rows[0] && [0, 1, 2, 3].some(i => !(rec.bigIdx()[i] >= 0))) {
       rec.repaired = true;
-      const at = rec.bigIdx();
-      BIG.forEach((b, i) => { if (!(at[i] >= 0)) rec.set(1, rec.getLastColumn() + 1, b); });
+      const at = rec.bigIdx(), head = rec.rows[0].vals.map(v => norm(v == null ? '' : v));
+      // 全部被清掉、位置還空著：放回原位（右邊可能還有後來加的欄）；不然就接在最右邊
+      const gap = at.length ? -1 : head.findIndex((h, i) => i + BIG.length <= head.length && head.slice(i, i + BIG.length).every(x => !x));
+      BIG.forEach((b, i) => { if (!(at[i] >= 0)) rec.set(1, gap < 0 ? rec.getLastColumn() + 1 : gap + i + 1, b); });
     }
     return this;
   }
@@ -212,7 +214,7 @@ export class Book {
     const rows = this.sheets.get(REC).rows, forms = this.sheets.get('表單清單');
     if (rows.length < 2) return [];
     const head = rows[0].vals.map(norm), at = h => head.indexOf(h);
-    const cId = at('紀錄ID'), cNo = at('表單序號'), cCy = at('週期'), cLb = at('期別'), cSt = at('狀態');
+    const cId = at('紀錄ID'), cNo = at('表單序號'), cCy = at('週期'), cLb = at('期別'), cSt = at('狀態'), cCp = at('院區');
     if ([cId, cNo, cCy, cLb, cSt].some(i => i < 0)) return [];
     const val = (row, i) => String(row.vals[i] == null ? '' : row.vals[i]);
     const ids = new Set(), nos = new Set(), labels = new Set(), out = new Set();
@@ -227,7 +229,7 @@ export class Book {
     rows.forEach((row, i) => { if (i && ids.has(val(row, cId))) { out.add(row.orig); nos.add(val(row, cNo)); labels.add(val(row, cLb)); } });
     if (gas.formAlias_) forms.rows.forEach((row, i) => { const no = String(row.vals[0]); if (i && no && !nos.has(no) && nos.has(gas.formAlias_(no))) nos.add(no); });
     const same = rows.filter((row, i) => i && nos.has(val(row, cNo)));
-    if (pa && gas.pAlias_) same.forEach(row => { if (gas.pAlias_(val(row, cNo), val(row, cCy), val(row, cLb)) === pa) labels.add(val(row, cLb)); });
+    if (pa && gas.pAlias_) same.forEach(row => { if (gas.pAlias_(val(row, cNo), val(row, cCy), val(row, cLb), cCp < 0 ? '' : val(row, cCp)) === pa) labels.add(val(row, cLb)); });
     // 上一期：送審過的裡面，比這一期早、離得最近的；不知道是哪一期（或沒有固定週期）就是最新的兩期
     const done = same.filter(row => /^(送審|待複核|核可)$/.test(val(row, cSt))), all = [...new Set(done.map(row => val(row, cLb)))].sort().reverse();
     const prev = new Set(all.slice(0, 2));

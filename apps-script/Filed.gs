@@ -1,5 +1,6 @@
 /**
  * 核可後自動存檔：紀錄一核可，就做成檔案放進那張表單的雲端資料夾「以前的紀錄／表單／2026 核可紀錄」。
+ * 第一個以外的院區放在自己的「2026 核可紀錄（大林）」。
  *
  *   - 什麼時候做：Cloudflare 存檔時順手記下哪幾筆要做（D1 的 filed），排程每 10 分鐘叫這裡做一次；失敗會再試（worker/src/filed.js）。
  *   - 核可後又改過內容：做一份新的，把舊的換掉。已經不是核可、或整份刪掉了：把放過的檔案移到垃圾桶。
@@ -10,7 +11,7 @@ function filePut_(q) {
   try {
     var f = ok ? formOf_(r.no) : null;
     if (f && !(f.schema && f.schema.noExport)) {
-      var year = (/^\d{4}/.exec(r.label) || [String(r.reviewed || today_()).slice(0, 4)])[0], sub = year + ' 核可紀錄';
+      var year = (/^\d{4}/.exec(r.label) || [String(r.reviewed || today_()).slice(0, 4)])[0], at = campusSuffix_(campusOf_(r)), sub = year + ' 核可紀錄' + (at ? '（' + at + '）' : '');
       var folder = withLock_(function () { return folderByName_(oldFolder_(f), sub); }), name = filedName_(f, r);
       // 上一次做好了、但結果沒有傳回去的，也要換掉
       [name + '.pdf', name + '.docx'].forEach(function (n) { for (var it = folder.getFilesByName(n); it.hasNext();) old.push(it.next().getId()); });

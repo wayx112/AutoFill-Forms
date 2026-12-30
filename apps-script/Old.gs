@@ -8,16 +8,17 @@
  */
 var OLD_MAX = 25 * 1024 * 1024;
 
-/** 這個人可以看哪些表單的舊檔案；各有幾個由 Cloudflare 補上。 */
+/** 這個人可以看哪些表單的舊檔案；各有幾個由 Cloudflare 補上。舊檔案都是第一個院區的，看不到那個院區的人是空的。 */
 function oldForms() {
   guard_('oldForms');
+  if (!seesMain_()) return [];
   return forms_().filter(canSee_).map(oldForm_);
 }
 /** 一張表單的舊檔案；檔案清單由 Cloudflare 補上。 */
 function oldFiles(no) {
   guard_('oldFiles');
   var f = formOf_(no);
-  if (!canSee_(f)) throw new Error('forbidden');
+  if (!canSee_(f) || !seesMain_()) throw new Error('forbidden');
   var o = oldForm_(f);
   o.canFolder = can_('records.folder'); o.folder = '';
   return o;

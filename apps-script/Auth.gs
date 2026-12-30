@@ -388,15 +388,9 @@ function listAccounts() {
              email: a.email, on: a.on, hasPw: !!(a.hash || a.plain), hasCode: !!(a.codeHash && parseTs_(a.codeExp) > Date.now()), last: a.last.slice(0, 16) };
   });
 }
-/** 人員頁用：院區清單（設定）加上員工表裡已經出現的院區。 */
-function campusList_() {
-  var out = splitTitles_(setting_('院區清單'));
-  staff_().forEach(function (a) { if (a.campus && out.indexOf(a.campus) < 0) out.push(a.campus); });
-  return out;
-}
 function listStaffPage() {
   guard_('listStaffPage');
-  return { list: listAccounts(), campuses: campusList_(), org: setting_('機構名稱'), duties: allDuties_().map(function (d) { return d.title; }) };
+  return { list: listAccounts(), campuses: campusList_(), hq: HQ_, org: setting_('機構名稱'), duties: allDuties_().map(function (d) { return d.title; }) };
 }
 /** 人員管理：新增或修改；有填密碼才重設（舊的登入會失效，且需要「重設別人的密碼」權限）。
  *  職位用 o.roles（陣列）；o.role（單一職位）是舊版前端用的。 */
@@ -439,6 +433,9 @@ function saveAccount(o) {
       var had = cur ? cur.titles : [], got = splitTitles_(titles);
       checkDuty_(had.concat(got).filter(function (x) { return had.indexOf(x) < 0 || got.indexOf(x) < 0; }));
     }
+    // 院區決定看得到哪些資料：自己只看得到一個院區的人，不能把人（包括自己）改到總部或別的院區
+    var campus = o.campus == null ? null : String(o.campus).trim().slice(0, 20);
+    if (campus != null && !allCampus_(SESSION_) && campusBy_({ campus: campus }) !== campusBy_(cur || SESSION_)) throw new Error('campus_only');
     if (id && list.some(function (a) { return a.id === id && a.row !== row; })) throw new Error('dup_id');
     // 已刪除的人用過的帳號：他的紀錄還認這個帳號，換一個人用就會變成那個人的。同一個人（同名）加回來可以
     var old = id && !(cur && cur.id === id) && gone_('id', id);
@@ -454,7 +451,7 @@ function saveAccount(o) {
     put('姓名', name);
     if (o.title != null) put('職稱', String(o.title).trim().slice(0, 30));
     if (o.dept != null) put('部門', String(o.dept).trim().slice(0, 30));
-    if (o.campus != null) put('院區', String(o.campus).trim().slice(0, 20));
+    if (campus != null) put('院區', campus);
     put('帳號', id);
     put('系統職位', given.join('、'));
     put('Email', email);
