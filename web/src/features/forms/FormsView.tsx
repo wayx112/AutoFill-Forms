@@ -17,6 +17,7 @@ const CLOSED = '還沒開放'
 /** 不是固定時間填的兩類；首頁的「快速入口」也直接開這兩類 */
 export const NEWCOMER = '新入住'
 export const ON_DEMAND = '有需要時'
+const KAI = '凱琳'
 const PICK_KEY = 'rf_formsf'
 export const pickForms = (pick: string) => storage.set(PICK_KEY, { pick })
 
@@ -78,18 +79,19 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     我負責的: (f) => f.ready && f.mine,
     [NEWCOMER]: (f) => f.ready && isNewcomer(f),
     [ON_DEMAND]: (f) => f.ready && f.event && !isNewcomer(f),
+    [KAI]: (f) => f.ready && !!f.kai,
     [CLOSED]: (f) => !f.ready,
   }
   const hit = (f: FormListItem) =>
-    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles].join(' ').toLowerCase().includes(kw)
+    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles, f.kai ? `${KAI} ${f.kai.fn}` : ''].join(' ').toLowerCase().includes(kw)
   const options = Object.keys(kinds)
     .map((v) => ({ v, n: list.filter((f) => kinds[v](f) && hit(f)).length }))
-    .filter((o) => o.v !== CLOSED || o.n || pick === CLOSED)
+    .filter((o) => ![KAI, CLOSED].includes(o.v) || o.n || pick === o.v)
   const cur = kinds[pick] ? pick : '全部'
   const rows = list.filter((f) => kinds[cur](f) && hit(f))
   const open = (f: FormListItem) => onNavigate(`form/${boot.aliases?.[f.no] || f.no}`)
   const who = (f: FormListItem) => names(f.assignees, f.resp || '—')
-  const nameOf = (f: FormListItem) => `${f.name}${f.sys === false ? '（凱琳已有）' : ''}`
+  const nameOf = (f: FormListItem) => `${f.name}${f.kai ? '（凱琳）' : ''}`
 
   return (
     <>

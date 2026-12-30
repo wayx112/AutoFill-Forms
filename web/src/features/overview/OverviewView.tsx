@@ -11,7 +11,7 @@ interface OverviewViewProps {
 }
 
 type OvRow = OverviewData['rows'][number]
-const isDone = (r: OvRow) => r.cur.length > 0 && r.cur.every((c) => ['送審', '待複核', '核可'].includes(c.status))
+const isDone = (r: OvRow) => r.cur.length > 0 && r.cur.every((c) => ['送審', '待複核', '核可', '確認'].includes(c.status))
 
 export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   const [pick, setPick] = useState(() => storage.get<{ pick?: string }>('rf_ovf')?.pick || '全部')
@@ -66,7 +66,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   const period = (r: OvRow) => (r.event ? r.cycles.join('、') : r.cur.map((c) => periodText(c.label)).join('、'))
   const state = (r: OvRow) => (
     <>
-      {r.event ? <span className="st">共 {r.count || 0} 筆</span> : r.cur.map((c) => <St key={c.label} s={c.status} />)}
+      {r.event ? <span className="st">共 {r.count || 0} 筆</span> : r.cur.map((c) => <St key={c.label} s={c.status || (r.kai ? '還沒確認' : '')} />)}
       {r.late > 0 && <St s={`逾期 ${r.late} 期`} />}
     </>
   )
@@ -84,7 +84,7 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       {head}
       <div className="card see">
         <b>
-          {regular.length} 張定期表單，{done} 張已送審或核可
+          {regular.length} 張定期表單，{done} 張已送審{all.some((r) => r.kai) ? '、核可或確認' : '或核可'}
         </b>
         <Meter done={done} total={regular.length} full />
       </div>

@@ -94,7 +94,7 @@ export function NavIc({ n }: { n: NavName }) {
 }
 
 /* ---------- 狀態 ---------- */
-const STATUS_WORD: Record<string, string> = { 送審: '待審核', 核可: '已核可', '': '未填' }
+const STATUS_WORD: Record<string, string> = { 送審: '待審核', 核可: '已核可', 確認: '已確認', '': '未填' }
 const STATUS_LOOK: Record<string, [string, IcName?]> = {
   退回: ['bad', 'undo'],
   逾期: ['bad', 'clock'],
@@ -102,6 +102,7 @@ const STATUS_LOOK: Record<string, [string, IcName?]> = {
   待審核: ['now', 'clock'],
   待複核: ['now', 'clock'],
   已核可: ['ok', 'ok'],
+  已確認: ['ok', 'ok'],
   今天到期: ['now', 'clock'],
   未指派: ['bad', 'warn'],
 }
