@@ -212,7 +212,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
     }
     res = x.res;
   } else res = await run(() => gas.api(q.tok, fn, args));
-  if (!err && OLD_FNS.has(fn)) res = await oldList(env, fn, res, origin);
+  if (!err && OLD_FNS.has(fn)) res = await oldList(env, fn, res, origin, gas.oldPeriod);
   if (!err && res && res.canFolder) res.folder = await folderUrl(env, fn === 'openForm' ? res.form.no : res.no);
   if (!err && fn === 'boot') res.features.old = !!res.perms['records.old'] && await hasOld(env);
 
