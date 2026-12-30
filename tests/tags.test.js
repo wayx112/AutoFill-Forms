@@ -1,4 +1,4 @@
-// 表單標籤：表單中心和表單設定都能改，看得到表的人都看得到，兩個人同時改不會互相蓋掉，可以還原。
+// 表單標籤（凱琳、填寫、上傳）：沒選過的自己判斷，表單中心和表單設定都能改，看得到表的人都看得到，可以還原。
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const { load, FORMS, STAFF } = require('./harness');
 
 const IDS = { 張大明: 'admin', 陳小美: 'chen', 王小明: 'wang', 李小華: 'lee' };
-function setup() {
-  const h = load({ '表單清單': FORMS, '員工': STAFF });
+function setup(forms = FORMS) {
+  const h = load({ '表單清單': forms, '員工': STAFF });
   const sh = h.sheets['員工'];
   h.run('staffTable_()');
   const col = n => sh.d[0].indexOf(n) + 1;
@@ -21,46 +21,61 @@ function setup() {
   return { h, api, cfg, cell };
 }
 
-test('標籤：管理者寫，填寫者也看得到；頓號、逗號、# 和重複的會整理好', () => {
-  const { api, cfg, cell } = setup();
-  assert.deepStrictEqual(cfg('211').tags, []);
-  assert.deepStrictEqual(api('admin', 'saveFormTags', { no: '211', tags: ['消防', '#評鑑，每天做', ' 消防 '] }), { no: '211', tags: ['消防', '評鑑', '每天做'] });
-  assert.strictEqual(cell('211'), '消防、評鑑、每天做');
-  assert.deepStrictEqual(api('wang', 'listForms').find(f => f.no === '211').tags, ['消防', '評鑑', '每天做']);
-  assert.deepStrictEqual(api('wang', 'openForm', '211').form.tags, ['消防', '評鑑', '每天做']);
-  assert.throws(() => api('wang', 'saveFormTags', { no: '211', tags: [] }), /forbidden/);
-  assert.throws(() => api('admin', 'saveFormTags', { no: '211', tags: ['字'.repeat(21)] }), /bad_tag/);
-  assert.throws(() => api('admin', 'saveFormTags', { no: '211', tags: Array.from({ length: 11 }, (_, i) => '第' + i) }), /bad_tag/);
-  assert.strictEqual(cell('211'), '消防、評鑑、每天做', '不合規的不寫進去');
-  assert.deepStrictEqual(api('admin', 'saveFormTags', { no: '211', tags: [] }).tags, []);
+test('標籤：沒選過的自己判斷，凱琳的表是「凱琳」、其他是「填寫」；管理者改了大家都看得到', () => {
+  const { h, api, cfg, cell } = setup();
+  const d = h.sheets['表單清單'].d, at = n => d[0].indexOf(n), row = no => d.find(r => String(r[0]) === no);
+  assert.strictEqual(cfg('211').tag, '填寫');
+  assert.deepStrictEqual(api('admin', 'saveFormTag', { no: '211', tag: '上傳' }), { no: '211', tag: '上傳' });
+  assert.strictEqual(cell('211'), '上傳');
+  assert.strictEqual(api('wang', 'listForms').find(f => f.no === '211').tag, '上傳');
+  assert.strictEqual(api('wang', 'openForm', '211').form.tag, '上傳');
+  assert.throws(() => api('wang', 'saveFormTag', { no: '211', tag: '填寫' }), /forbidden/);
+  assert.throws(() => api('admin', 'saveFormTag', { no: '211', tag: '別的' }), /bad_tag/);
+  api('admin', 'saveFormTag', { no: '211', tag: '填寫' });
+  assert.strictEqual(cell('211'), '', '改回自動判斷的那一個就留空白');
+  row('211')[at('標籤')] = '試算表上打錯';
+  assert.strictEqual(cfg('211').tag, '填寫');
+  // 導入系統標 ⅴ、沒有自己的填寫頁：在凱琳做
+  row('211')[at('標籤')] = ''; row('211')[at('導入系統')] = 'ⅴ';
+  const own = cfg('211');
+  assert.strictEqual(own.tag, own.hasSchema ? '填寫' : '凱琳');
 });
 
-test('標籤：兩個人同時改，各自加的和拿掉的都算；表單設定的版本不受影響', () => {
+test('標籤：有凱琳連結的表是「凱琳」；改標籤不改表單的做法', () => {
+  const forms = FORMS.map((r, i) => r.concat(i ? '' : '凱琳連結'));
+  const k = forms.findIndex(r => String(r[0]) === '211');
+  forms[k][forms[0].indexOf('導入系統')] = 'ⅴ'; forms[k][forms[0].length - 1] = 'https://kai.example/a';
+  const { api, cfg } = setup(forms);
+  assert.strictEqual(cfg('211').tag, '凱琳');
+  api('admin', 'saveFormTag', { no: '211', tag: '上傳' });
+  assert.deepStrictEqual([cfg('211').tag, cfg('211').kai], ['上傳', true]);
+});
+
+test('標籤：表單設定的視窗也能改，沒有送就不動，別人的設定不會因此衝突', () => {
   const { api, cfg, cell } = setup();
-  api('admin', 'saveFormTags', { no: '211', tags: ['消防', '評鑑'] });
   const seen = cfg('211');
-  api('admin', 'saveFormTags', { no: '211', tags: ['消防', '評鑑', '夜班'], was: seen.tags });
-  // 另一個人的畫面還停在 seen：拿掉「評鑑」、加「廚房」
-  const l = api('admin', 'saveFormConfig', { no: '211', rev: seen.rev, item: 'C9', tags: ['消防', '廚房'], tagsWas: seen.tags });
-  assert.deepStrictEqual(l.find(f => f.no === '211').tags, ['消防', '夜班', '廚房']);
-  assert.strictEqual(cell('211'), '消防、夜班、廚房');
-  api('admin', 'saveFormConfig', { no: '211', item: 'C9' });
-  assert.strictEqual(cell('211'), '消防、夜班、廚房', '沒有送標籤時不動');
+  api('admin', 'saveFormTag', { no: '211', tag: '上傳' });
+  const l = api('admin', 'saveFormConfig', { no: '211', rev: seen.rev, item: 'C9' });
+  assert.strictEqual(l.find(f => f.no === '211').tag, '上傳');
+  api('admin', 'saveFormConfig', { no: '211', item: 'C9', tag: '凱琳' });
+  assert.strictEqual(cell('211'), '凱琳');
+  assert.throws(() => api('admin', 'saveFormConfig', { no: '211', item: 'C9', tag: '' }), /bad_tag/);
 });
 
 test('標籤：操作紀錄寫得出改了什麼，可以還原；沒有改到不留紀錄；刪掉的表加回來，標籤還在', () => {
   const { api, cfg } = setup();
   const log = () => api('admin', 'getLog', 300).filter(r => r[3] === '標籤');
-  api('admin', 'saveFormTags', { no: '65', tags: ['評鑑'] });
-  api('admin', 'saveFormTags', { no: '65', tags: ['評鑑'] });
+  const was = cfg('65').tag;
+  api('admin', 'saveFormTag', { no: '65', tag: '上傳' });
+  api('admin', 'saveFormTag', { no: '65', tag: '上傳' });
   assert.strictEqual(log().length, 1);
-  assert.match(log()[0][5], /標籤：「（空）」→「評鑑」/);
+  assert.strictEqual(log()[0][5], was + '→上傳');
   api('admin', 'deleteFormItem', { no: '65' });
   const back = id => api('admin', 'undoChange', { id, rev: api('admin', 'undoInfo', id).rev });
   back(api('admin', 'getLog', 300).find(r => r[3] === '刪除表單項次')[6]);
-  assert.deepStrictEqual(cfg('65').tags, ['評鑑']);
+  assert.strictEqual(cfg('65').tag, '上傳');
   back(log()[0][6]);
-  assert.deepStrictEqual(cfg('65').tags, []);
+  assert.strictEqual(cfg('65').tag, was);
 });
 
 let DatabaseSync = null;
@@ -94,12 +109,12 @@ test('標籤：Worker 上存進 D1、抄回試算表；Google 端還是舊程式
       return x.res;
     };
     tok = (await post('login', { id: 'admin', pw: 'pass1234' })).token;
-    assert.deepStrictEqual((await post('saveFormTags', { no: '211', tags: ['消防'] })).tags, ['消防']);
+    assert.strictEqual((await post('saveFormTag', { no: '211', tag: '上傳' })).tag, '上傳');
     const cell = g => g.find(r => String(r[0]) === '211')[g[0].indexOf('標籤')];
-    assert.strictEqual(cell(sheet), '消防', '抄回試算表');
+    assert.strictEqual(cell(sheet), '上傳', '抄回試算表');
     await post('uploadTemplate', { no: '211', name: 'a.docx', type: '', b64: 'AA==' });
-    assert.strictEqual(cell(await gridOf(env.DB, '表單清單')), '消防');
+    assert.strictEqual(cell(await gridOf(env.DB, '表單清單')), '上傳');
     const f = (await post('listFormConfig', {})).find(x => x.no === '211');
-    assert.deepStrictEqual([f.tpl, f.tags], ['TPL1', ['消防']]);
+    assert.deepStrictEqual([f.tpl, f.tag], ['TPL1', '上傳']);
   } finally { globalThis.fetch = real; }
 });

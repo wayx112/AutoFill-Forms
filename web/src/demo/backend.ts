@@ -3,7 +3,7 @@
  * 人名、住民都是假的，請不要放真的資料。
  */
 import master from '../../../forms/表單欄位總表.json'
-import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
+import type { FormTag, Mark, RecordHistoryItem, StaffMember } from '@/api/types'
 import { badItems, type FieldDef, type FormSchema, type RecordData } from '@/schemas/formSchema'
 import { ApiError, formatError } from '@/api/client'
 import type { ApproveManyResult } from '@/api/flow'
@@ -38,7 +38,7 @@ const META: Record<string, [string, string, string[], string[]]> = {
   262: ['每年', 'D9', ['李小華', '王小明'], ['陳主任']],
 }
 const EVENT = new Set(['發生時', '新入住'])
-const TAGS: Record<string, string[]> = { 9: ['評鑑', '安全'], 183: ['照護'], 199: ['廚房', '每天做'], 226: ['安全'] }
+const TAGS: Record<string, FormTag> = { 226: '上傳' }
 
 export const PEOPLE = [
   { id: 'wang', name: '王小明', title: '副主任', role: '系統管理員', level: 5, says: '王小明（系統管理員）' },
@@ -252,7 +252,7 @@ const OLD: [string, number, number, number][] = [
 const folderOf = (no: string) => (perms.grant[me.role]?.includes('records.folder') ? `#demo-folder-${no}` : '')
 const formInfo = (no: string) => {
   const [cycle, item, fill, review] = META[no]
-  return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true, tags: TAGS[no] || [] }
+  return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true, tag: TAGS[no] || '填寫' }
 }
 const canReview = (r: Rec) => r.status === '送審' && r.byName !== me.name && (META[r.no][3].includes(me.name) || me.level >= 3)
 const queue = () => recs.filter(canReview)
@@ -549,7 +549,7 @@ const config = () => [
   ...[
     ['201', 'A7', '示範：滅火器自主檢查表', true],
     ['202', 'B3', '示範：凱琳已經有的表', false],
-  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '', tags: TAGS[String(no)] || [] })),
+  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '', tag: TAGS[String(no)] || (sys ? '填寫' : '凱琳') })),
 ]
 const DUTIES = { 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }
 const ADMIN: Record<string, (...a: never[]) => unknown> = {
@@ -574,7 +574,7 @@ const ADMIN: Record<string, (...a: never[]) => unknown> = {
     quota: 100,
     trigger: true,
   }),
-  saveFormTags: ({ no, tags }: { no: string; tags: string[] }) => ({ no, tags: (TAGS[no] = tags) }),
+  saveFormTag: ({ no, tag }: { no: string; tag: FormTag }) => ({ no, tag: (TAGS[no] = tag) }),
   getLog: () => [
     ...changes.map((c) => [c.at, c.byId, c.by, c.act, c.target, c.what, c.id, doneIds().has(c.id) ? '1' : '']),
     [`${TODAY} 09:20:11`, 'lee', '李小華', '送審', '提供感官刺激及認知功能訓練紀錄 2026-12-22', ''],

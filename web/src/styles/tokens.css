@@ -583,7 +583,6 @@ body.roomy .btn {
   #fcl tr:last-child td { border-bottom: 0; }
   #fcl td:nth-child(4)::before, #fcl td:nth-child(5)::before { content: none; }
   #fcl .fc-title { align-items: center; }
-  #fcl .fc-title + .tags { margin-left: calc(74px * var(--k, 1) + 10px); }
   #fcl .fc-code { width: calc(74px * var(--k, 1)); overflow: hidden; text-overflow: ellipsis; }
   #fcl .fc-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
   #fcl td:nth-child(1), #fcl th:nth-child(1) { width: 32%; padding-left: 18px !important; font-size: inherit; }

@@ -5,7 +5,7 @@ import type { FormConfigItem } from '@/api/types'
 import { TplUploadBtn } from '@/components/ui/ActionPill'
 import { StatusPill } from '@/components/ui/Adaptive'
 import { Tips } from '@/components/ui/Tips'
-import { Tags } from '@/features/forms/Tags'
+import { Tag } from '@/features/forms/Tags'
 
 export const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 
@@ -114,10 +114,9 @@ const FormRow = memo(function FormRow({
           </span>
           <span className="fc-name" title={f.name}>
             {f.name}
-            {!f.sys && <span className="ml-1 text-[0.875rem] font-normal text-[var(--mute)]">（凱琳已有）</span>}
           </span>
+          <Tag t={f.tag} />
         </div>
-        <Tags list={f.tags} />
       </td>
       <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>
         <div>{f.cycles.join('、') || '—'}</div>
@@ -125,7 +124,7 @@ const FormRow = memo(function FormRow({
       </td>
       <td>
         <StatusPill
-          status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
+          status={f.kai ? '凱琳連結' : f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
         />
       </td>
       <td>

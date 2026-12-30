@@ -36,7 +36,6 @@ const P = {
   find: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5',
   plus: 'M12 5v14M5 12h14',
   folder: 'M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.2l2.3 2.7H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z',
-  tag: 'M4 5.2A1.2 1.2 0 0 1 5.2 4h6.1a1.8 1.8 0 0 1 1.3.5l7 7a1.5 1.5 0 0 1 0 2.1l-6 6a1.5 1.5 0 0 1-2.1 0l-7-7a1.8 1.8 0 0 1-.5-1.3ZM8.4 8.4v.1',
   trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 13h8.4L17 7M10.5 10.5v6M13.5 10.5v6',
 } as const
 export type IcName = keyof typeof P
@@ -95,7 +94,7 @@ export function NavIc({ n }: { n: NavName }) {
 }
 
 /* ---------- 狀態 ---------- */
-const STATUS_WORD: Record<string, string> = { 送審: '待審核', 核可: '已核可', '': '未填' }
+const STATUS_WORD: Record<string, string> = { 送審: '待審核', 核可: '已核可', 確認: '已確認', '': '未填' }
 const STATUS_LOOK: Record<string, [string, IcName?]> = {
   退回: ['bad', 'undo'],
   逾期: ['bad', 'clock'],
@@ -103,6 +102,7 @@ const STATUS_LOOK: Record<string, [string, IcName?]> = {
   待審核: ['now', 'clock'],
   待複核: ['now', 'clock'],
   已核可: ['ok', 'ok'],
+  已確認: ['ok', 'ok'],
   今天到期: ['now', 'clock'],
   未指派: ['bad', 'warn'],
 }

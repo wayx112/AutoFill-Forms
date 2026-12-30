@@ -78,8 +78,8 @@
 
 | fn | params | 需要的權限 |
 | --- | --- | --- |
-| `listForms` | 無 | 只回看得到的表。`tags`＝標籤（文字陣列），`openForm` 的 `form` 也有 |
-| `saveFormTags` | `no, tags[], was[]`。`was`＝打開時看到的標籤：只套用這次加的和拿掉的，別人同時加的會留著。回 `{ no, tags }`；一個超過 20 個字、一張表超過 10 個回 `bad_tag` | `forms.manage` |
+| `listForms` | 無 | 只回看得到的表。`tag`＝標籤，這張表怎麼做：`凱琳`、`填寫`、`上傳`；`openForm` 的 `form` 也有。只用來標示和篩選，不改做法 |
+| `saveFormTag` | `no, tag`（`凱琳`、`填寫`、`上傳`，其他回 `bad_tag`）。回 `{ no, tag }`。沒選過的自己判斷：在凱琳做的是 `凱琳`，其他是 `填寫` | `forms.manage` |
 | `openForm`、`listRecords` | `no`（序號或網址代號） | 看得到這張表 |
 | `myRecords` | 無 | 登入即可。自己填過的紀錄（含草稿），最近更新的在前，最多 200 筆；欄位和 `listRecords` 相同 |
 | `openRecord` | `{ id }`、`{ no, pa }` 或 `{ no, cycle, label }` | 看得到這張表 |
@@ -96,6 +96,16 @@
 | `overview` | 無 | `overview.view` |
 | `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
 | `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, folder, files: [{ name, dir, year, date, size, url }] }` |
+
+### 在凱琳系統做的表單
+
+「導入系統」標 ⅴ、有「凱琳連結」（`http` 或 `https` 開頭）、沒有自己的「欄位設定」的表單。內容在凱琳，這裡只記誰在什麼時候按了「確認完成」。
+
+- `listForms` 每一列、`openForm` 和 `openRecord` 的 `form` 多 `kai`：`{ url, fn }`（連結、凱琳對應功能），其他表單是 null。`myTodo` 的卡片和 `overview` 的列是 `kai: true`。
+- 系統設定「表單頁顯示凱琳表單」＝是才會列出來、才能確認；「凱琳表單也提醒」＝否時不列待辦。
+- 按確認就是 `saveRecord`，`action` 只收 `submit`，`data` 固定是 `{ done: ["已完成"] }`。狀態直接變成「確認」：不用審核、不進審核清單、不輸出檔案。
+- 取消確認就是 `deleteRecord`，自己按的可以自己取消。
+- 應完成日早於 `KAI_FROM`（`Data.gs`）的不列待辦、不算逾期。
 
 ### 以前的紀錄
 
@@ -159,7 +169,7 @@
 | | `saveDuty(title, rows[], perm)`、`renameDuty(from, to)` | `duties.manage`；`perm` 另外要 `perms.manage` |
 | | `addDuty(title, rows[], perm)`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
 | | `deleteDuty(title)`：人員的職務和它的權限一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
-| 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`（標籤送 `tags`、`tagsWas`，規則和 `saveFormTags` 一樣；標籤不算在 `rev` 裡）、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
+| 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`（標籤送 `tag`，規則和 `saveFormTag` 一樣；標籤不算在 `rev` 裡）、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |
 | | `undoInfo(id)`、`undoChange(id, rev)`，見「還原」 | 和原本做那件事一樣 |

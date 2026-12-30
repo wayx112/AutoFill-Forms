@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import type { FormConfigItem } from '@/api/types'
 import { Empty, Ic, Pills, Row } from '@/components/ui/kit'
-import { Tags } from '@/features/forms/Tags'
+import { Tag } from '@/features/forms/Tags'
 import { names } from '@/lib/format'
 import { PhoneFind, Pick } from './PhoneFind'
 
 /** 最常要處理的三種缺漏 */
 const LACK: [string, string, (f: FormConfigItem) => boolean][] = [
   ['fill', '沒人填', (f) => !f.assignees.length],
-  ['page', '沒填寫頁', (f) => !f.hasSchema],
+  ['page', '沒填寫頁', (f) => !f.hasSchema && !f.kai],
   ['tpl', '沒範本', (f) => !f.tpl],
 ]
 
@@ -102,7 +102,8 @@ export function FormsPhone({
                 <>
                   <span>{[f.item, f.no].filter(Boolean).join('・')}</span>
                   <span>{f.schedText || f.cycles.join('、') || '沒設週期'}</span>
-                  {!f.hasSchema ? <span className="st now">沒有填寫頁</span> : !f.ready && <span className="st now">停用中</span>}
+                  <Tag t={f.tag} />
+                  {f.kai ? <span>開凱琳連結</span> : !f.hasSchema ? <span className="st now">沒有填寫頁</span> : !f.ready && <span className="st now">停用中</span>}
                 </>
               }
               onClick={() => onOpen(f)}
@@ -118,7 +119,6 @@ export function FormsPhone({
                 )}
                 {f.reviewers.length > 0 && <span>審核：{names(f.reviewers)}</span>}
               </span>
-              <Tags list={f.tags} />
             </Row>
           ))}
         </ul>

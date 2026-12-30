@@ -87,8 +87,19 @@ export interface Mark {
   label?: string
 }
 
+/** 標籤：這張表怎麼做 */
+export type FormTag = '凱琳' | '填寫' | '上傳'
+
+/** 資料在凱琳系統的表單：連結，和對應的功能名稱 */
+export interface Kai {
+  url: string
+  fn: string
+}
+
 export interface TodoCardItem {
   no: string
+  /** 在凱琳系統做，回來按確認 */
+  kai?: boolean
   name: string
   cycle: string
   label: string
@@ -114,7 +125,7 @@ export interface TodoData {
   later: TodoCardItem[]
   draft: TodoCardItem[]
   back: TodoCardItem[]
-  events: { no: string; name: string; cycle: string; item?: string }[]
+  events: { no: string; name: string; cycle: string; item?: string; kai?: boolean }[]
   reviews: number
 }
 
@@ -130,9 +141,10 @@ export interface FormListItem {
   event: boolean
   mine: boolean
   sys?: boolean
+  kai?: Kai | null
   note?: string
-  /** 沒有這一欄＝後端還是舊版，先不給寫 */
-  tags?: string[]
+  /** 沒有這一欄＝後端還是舊版，先不顯示 */
+  tag?: FormTag
 }
 
 export interface OpenFormData {
@@ -182,6 +194,7 @@ export interface OpenRecordData {
     item?: string
     cycles?: string[]
     reviewers?: string[]
+    kai?: Kai | null
   }
   rec: {
     id?: string
@@ -264,6 +277,7 @@ export interface OverviewData {
     name: string
     cycles: string[]
     ready: boolean
+    kai?: boolean
     event: boolean
     count?: number
     cur: { label: string; status: string }[]
@@ -335,6 +349,8 @@ export interface FormConfigItem {
   resp: string
   sup: string
   sys: boolean
+  /** 有凱琳連結：在凱琳做，回來按確認 */
+  kai?: boolean
   hasSchema: boolean
   ready: boolean
   tpl?: string
@@ -350,8 +366,8 @@ export interface FormConfigItem {
     md?: string
   }
   schedText?: string
-  /** 沒有這一欄＝後端還是舊版，先不給寫 */
-  tags?: string[]
+  /** 沒有這一欄＝後端還是舊版，先不顯示 */
+  tag?: FormTag
   assign?: { fill: string; review: string } | null
   assignees: string[]
   reviewers: string[]

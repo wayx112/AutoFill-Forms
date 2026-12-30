@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, storage } from '@/api/client'
 import { myRecords } from '@/api/flow'
-import type { BootData, FormListItem } from '@/api/types'
-import { Empty, Fail, Ic, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
-import { Tips } from '@/components/ui/Tips'
+import type { BootData, FormListItem, FormTag } from '@/api/types'
+import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
 import { OldForms } from './OldFiles'
-import { countTags, Tags, TagSheet } from './Tags'
+import { Tag, TagPick, TAGS } from './Tags'
 
 interface FormsViewProps {
   boot: BootData
@@ -23,7 +22,6 @@ const PICK_KEY = 'rf_formsf'
 export const pickForms = (pick: string) => storage.set(PICK_KEY, { pick })
 
 const isNewcomer = (f: FormListItem) => f.cycles.includes('新入住')
-const verb = (f: FormListItem) => (f.tags?.length ? '改標籤' : '寫標籤')
 
 export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   const [q, setQ] = useState('')
@@ -70,9 +68,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     () => storage.get<{ pick?: string }>(PICK_KEY)?.pick || (boot.who.level < 3 ? '我負責的' : '全部'),
   )
   useEffect(() => pickForms(pick), [pick])
-  const [tag, setTag] = useState('')
-  const [editing, setEditing] = useState<FormListItem | null>(null)
-  const box = useRef<HTMLTableElement>(null)
+  const [tag, setTag] = useState<FormTag | ''>('')
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listForms'],
     queryFn: () => apiCall<FormListItem[]>('listForms'),
@@ -89,13 +85,9 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     [ON_DEMAND]: (f) => f.ready && f.event && !isNewcomer(f),
     [CLOSED]: (f) => !f.ready,
   }
-  const tags = countTags(list)
-  /** 選的標籤被拿掉了，就回到看全部 */
-  const only = tags.find(([t]) => t.toLowerCase() === tag.toLowerCase())?.[0] || ''
-  const hasTag = (f: FormListItem) => !only || !!f.tags?.some((t) => t.toLowerCase() === only.toLowerCase())
   const found = (f: FormListItem) =>
-    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles, ...(f.tags || [])].join(' ').toLowerCase().includes(kw)
-  const hit = (f: FormListItem) => found(f) && hasTag(f)
+    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles, f.tag, f.kai?.fn].join(' ').toLowerCase().includes(kw)
+  const hit = (f: FormListItem) => found(f) && (!tag || f.tag === tag)
   const options = Object.keys(kinds)
     .map((v) => ({ v, n: list.filter((f) => kinds[v](f) && hit(f)).length }))
     .filter((o) => o.v !== CLOSED || o.n || pick === CLOSED)
@@ -103,20 +95,19 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
   const rows = list.filter((f) => kinds[cur](f) && hit(f))
   const open = (f: FormListItem) => onNavigate(`form/${boot.aliases?.[f.no] || f.no}`)
   const who = (f: FormListItem) => names(f.assignees, f.resp || '—')
-  const canTag = !!boot.perms?.['forms.manage'] && list.some((f) => f.tags)
-  const tagCol = canTag || tags.length > 0
-  const nameOf = (f: FormListItem) => `${f.name}${f.sys === false ? '（凱琳已有）' : ''}`
+  const hasTags = list.some((f) => f.tag)
+  const canTag = !!boot.perms?.['forms.manage']
 
   return (
     <>
       <div className="bar kinds">
         <Pills label="篩選表單" value={cur} options={options} onChange={setPick} />
-        {tags.length > 0 && (
-          <select className="in" aria-label="依標籤篩選" value={only} onChange={(e) => setTag(e.target.value)}>
+        {hasTags && (
+          <select className="in" aria-label="依標籤篩選" value={tag} onChange={(e) => setTag(e.target.value as FormTag | '')}>
             <option value="">所有標籤</option>
-            {tags.map(([t]) => (
+            {TAGS.map((t) => (
               <option key={t} value={t}>
-                {t}（{list.filter((f) => kinds[cur](f) && found(f) && f.tags?.some((x) => x.toLowerCase() === t.toLowerCase())).length}）
+                {t}（{list.filter((f) => kinds[cur](f) && found(f) && f.tag === t).length}）
               </option>
             ))}
           </select>
@@ -130,36 +121,29 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
             {rows.map((f) => (
               <Row
                 key={f.no}
-                title={nameOf(f)}
+                title={f.name}
                 onClick={() => open(f)}
                 info={
                   <>
                     <span>{f.cycles.join('、')}</span>
                     {f.item && <span>項次 {f.item}</span>}
+                    {!canTag && <Tag t={f.tag} />}
                     {!f.ready && <span>{CLOSED}</span>}
                   </>
                 }
-                side={
-                  canTag && (
-                    <button type="button" className="btn step" aria-label={`${verb(f)}：${f.name}`} onClick={() => setEditing(f)}>
-                      <Ic n="tag" />
-                    </button>
-                  )
-                }
-              >
-                <Tags list={f.tags} />
-              </Row>
+                side={canTag && f.tag && <TagPick form={f} can />}
+              />
             ))}
           </ul>
           <div className="card">
-            <table ref={box} className="dt">
+            <table className="dt">
               <thead>
                 <tr>
                   <th>項次</th>
                   <th>表單</th>
                   <th>週期</th>
                   <th>負責</th>
-                  {tagCol && <th>標籤</th>}
+                  {hasTags && <th>標籤</th>}
                 </tr>
               </thead>
               <tbody>
@@ -167,39 +151,24 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                   <tr key={f.no} onClick={() => open(f)}>
                     <td className="q nw">{f.item || '—'}</td>
                     <td>
-                      <button type="button">{nameOf(f)}</button>
+                      <button type="button">{f.name}</button>
                     </td>
                     <td className="q nw">{f.cycles.join('、')}</td>
                     <td className="q" title={f.assignees.join('、')}>
                       {f.ready ? who(f) : CLOSED}
                     </td>
-                    {tagCol && (
+                    {hasTags && (
                       <td onClick={canTag ? (e) => e.stopPropagation() : undefined}>
-                        <span className="tagcell">
-                          <Tags list={f.tags} />
-                          {canTag && (
-                            <button
-                              type="button"
-                              className="btn step"
-                              data-tip={verb(f)}
-                              aria-label={`${verb(f)}：${f.name}`}
-                              onClick={() => setEditing(f)}
-                            >
-                              <Ic n="tag" />
-                            </button>
-                          )}
-                        </span>
+                        <TagPick form={f} can={canTag} />
                       </td>
                     )}
                   </tr>
                 ))}
               </tbody>
             </table>
-            {canTag && <Tips box={box} />}
           </div>
         </>
       )}
-      {editing && <TagSheet form={editing} used={tags.map(([t]) => t)} onClose={() => setEditing(null)} />}
     </>
   )
 }

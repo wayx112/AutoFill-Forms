@@ -391,19 +391,15 @@ div.item { background: none; padding: 0; }
 .chip button::after { content: ""; position: absolute; inset: min(0px, (2.125rem - 44px) / 2) -4px min(0px, (2.125rem - 44px) / 2) min(0px, 2.125rem - 40px); }
 .chip .u-svg { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
 
-/* 表單的標籤：清單上只是小字，不能點 */
-.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.tags > span { padding: .0625rem .625rem; border-radius: var(--pill); background: var(--soft); color: var(--ink); font-size: .9375rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
-.lrow > .tags { grid-column: 1; margin-top: 4px; }
-.head > .tags { margin-top: 10px; }
-.fc-title + .tags { margin-top: 4px; }
-.tagcell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* 字放大、視窗又窄時，四個字的標籤也排得下一行 */
-.tagcell > .tags { min-width: 5.25rem; }
-.tagcell > .btn { flex: none; margin-block: -6px; margin-left: auto; }
-/* 「用過的」：點一下就加上，和已經加上的分得開 */
-.btn.tagadd { min-height: 2.125rem; padding: 0 .875rem 0 .625rem; gap: 3px; font-size: .9375rem; }
-.btn.tagadd .u-svg { width: .9375rem; height: .9375rem; }
+/* 表單的標籤（凱琳、填寫、上傳）：能改的人看到的是選單，其他人看到的是字 */
+.tag { display: inline-block; flex: none; padding: .0625rem .625rem; border: 0; border-radius: var(--pill); background-color: var(--soft); color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+select.tag { appearance: none; min-height: 2.25rem; padding: 0 2rem 0 .875rem; background-color: var(--fill); font-weight: 600; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23918780' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .625rem center; background-size: 1rem; cursor: pointer; }
+select.tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select.tag:disabled { opacity: .6; cursor: progress; }
+@media (pointer: coarse) { select.tag { min-height: 44px; } }
+.dt select.tag { margin-block: -4px; }
+.tagline { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--mute); font-size: .9375rem; }
+span.tagline { margin: 0; }
 
 /* 從清單選、也可以自己打：打字時選單縮成同一格右邊的箭頭 */
 .pick-type { position: relative; }
@@ -437,6 +433,10 @@ div.item { background: none; padding: 0; }
 .bulk .prow .sub { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .bulk .why { display: block; font-size: 1rem; overflow-wrap: anywhere; }
 .see { padding: 12px 16px; margin-bottom: 18px; }
+/* 在凱琳做的表：說明、連結、確認 */
+.kai p { margin: 0; }
+.kai .t2 + p { margin-top: 2px; }
+.kai .acts { margin: 12px 0 4px; }
 .see .names { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 600; }
 /* 職級說明：手機上職位一行、說明一行 */
 .levels { margin: 0; font-size: 1rem; }

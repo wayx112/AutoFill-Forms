@@ -82,6 +82,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
       onClick={() => onNavigate(hrefOf(c))}
       info={
         <>
+          {c.kai && <span>在凱琳做</span>}
           <span>{c.cycle}</span>
           <span>{Array.isArray(c.group) ? `${dayText(c.group.at(-1))}起` : periodText(c.label)}</span>
           {c.summary && <span>{c.summary}</span>}
@@ -89,7 +90,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           {Array.isArray(c.group) ? (
             <span className="st bad">
               <Ic n="warn" />
-              {c.group.length} 天沒填
+              {c.group.length} 天沒{c.kai ? '確認' : '填'}
             </span>
           ) : (
             k === '逾期' && !!c.days && <St s={`逾期 ${-c.days} 天`} />
@@ -185,7 +186,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
           {t.events.length > 0 && (
             <Group title="你負責的，有需要時填" n={t.events.length}>
               {(allEvents ? t.events : few(t.events)).map((e) => (
-                <Row key={e.no} title={e.name} info={e.cycle} onClick={() => onNavigate(`new/${aliasOf(e.no)}`)} />
+                <Row key={e.no} title={e.name} info={e.kai ? `在凱琳做，${e.cycle}` : e.cycle} onClick={() => onNavigate(`new/${aliasOf(e.no)}`)} />
               ))}
               {!allEvents && t.events.length > FEW + 1 && (
                 <Row title={`看全部 ${t.events.length} 張`} onClick={() => setAllEvents(true)} />

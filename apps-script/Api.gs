@@ -68,7 +68,7 @@ function apiTable_() { return {
   // 管理 › 表單
   listFormConfig: { run: listFormConfig, p: [], read: 1, perm: 'forms.manage' },
   saveFormConfig: { run: saveFormConfig, perm: 'forms.manage' },
-  saveFormTags: { run: saveFormTags, perm: 'forms.manage' },
+  saveFormTag: { run: saveFormTag, perm: 'forms.manage' },
   addFormItem: { run: addFormItem, perm: 'forms.manage' },
   deleteFormItem: { run: deleteFormItem, perm: 'forms.delete' },
   getFieldRules: { run: getFieldRules, p: ['no'], read: 1, perm: 'forms.manage' },
@@ -222,7 +222,7 @@ var ERRORS_ = {
   duty_used: '還有表單的負責單位或督促單位是這個職務，不能移除。請先到「表單設定」改掉。',
   no_name: '請填表單名稱。',
   bad_item: '項次代碼格式不對，請填像 A7 這樣的代碼，或留白。',
-  bad_tag: '標籤一個最多 20 個字，一張表最多 10 個。',
+  bad_tag: '標籤只能選「凱琳」「填寫」「上傳」。',
   dup_item: '已有同名同項次的表單。',
   has_records: '這張表單已有填寫紀錄，不能刪除，請改用「停用」。',
   bad_schema: '表單欄位設定不正確，請檢查區段與欄位代號。',
@@ -270,7 +270,7 @@ function boot(withTodo) {
     features: { flow: true, perms: true, myRecords: true, undo: true }      // 前端看這裡決定用新的還是舊的做法
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
-  forms_().forEach(function (f) { if (f.sys && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
+  forms_().forEach(function (f) { if ((f.sys || f.ready) && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
   if (withTodo) out.todo = myTodo();
   return out;
 }
