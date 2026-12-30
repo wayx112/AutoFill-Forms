@@ -1,19 +1,30 @@
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiCall, formatError } from '@/api/client'
-import type { FormConfigItem, FormListItem, FormTag } from '@/api/types'
+import type { BootData, FormConfigItem, FormListItem, FormTag, TagColor } from '@/api/types'
+import { Ask, Err } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 
 /** 標籤：這張表怎麼做。和後端 Data.gs 的 TAGS 一樣 */
 export const TAGS: FormTag[] = ['凱琳', '填寫', '上傳']
 
+const COLORS: TagColor[] = ['灰', '紅', '橘', '黃', '綠', '藍', '紫', '粉']
+/** 每種標籤的顏色（boot 的 opts.tagColors）；後端還是舊版時沒有，就都是灰的 */
+export const TagColors = createContext<Record<FormTag, TagColor> | undefined>(undefined)
+
 export function Tag({ t }: { t?: FormTag }) {
-  return t ? <span className="tag">{t}</span> : null
+  const colors = useContext(TagColors)
+  return t ? (
+    <span className="tag" data-c={colors?.[t]}>
+      {t}
+    </span>
+  ) : null
 }
 
 /** 直接在標籤上改，選了就存；不能改的人看到的是字 */
 export function TagPick({ form: f, can }: { form: { no: string; name: string; tag?: FormTag }; can: boolean }) {
   const qc = useQueryClient()
+  const colors = useContext(TagColors)
   /** 正在存的那一個 */
   const [next, setNext] = useState<FormTag | null>(null)
   if (!f.tag || !can) return <Tag t={f.tag} />
@@ -35,10 +46,75 @@ export function TagPick({ form: f, can }: { form: { no: string; name: string; ta
   }
 
   return (
-    <select className="tag" aria-label={`標籤：${f.name}`} value={next || f.tag} disabled={!!next} onChange={(e) => void save(e.target.value as FormTag)}>
+    <select
+      className="tag"
+      data-c={colors?.[next || f.tag]}
+      aria-label={`標籤：${f.name}`}
+      value={next || f.tag}
+      disabled={!!next}
+      onChange={(e) => void save(e.target.value as FormTag)}
+    >
       {TAGS.map((t) => (
         <option key={t}>{t}</option>
       ))}
     </select>
+  )
+}
+
+/** 改三種標籤的顏色，全部表單一起換 */
+export function TagColorsAsk({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient()
+  const now = useContext(TagColors)
+  const [picked, setPicked] = useState<Partial<Record<FormTag, TagColor>>>({})
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const of = (t: FormTag) => picked[t] || now?.[t] || '灰'
+
+  async function save() {
+    setBusy(true)
+    setErr('')
+    try {
+      const { colors } = await apiCall<{ colors: Record<FormTag, TagColor> }>('saveTagColors', { colors: picked })
+      qc.setQueriesData<BootData>({ queryKey: ['boot'] }, (b) => b && { ...b, opts: { ...b.opts, tagColors: colors } })
+      toast.success('已換標籤顏色')
+      onClose()
+    } catch (e) {
+      setErr(formatError(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Ask
+      title="標籤顏色"
+      onClose={onClose}
+      foot={
+        <>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="btn go" disabled={busy || TAGS.every((t) => of(t) === (now?.[t] || '灰'))} onClick={() => void save()}>
+            {busy ? '儲存中…' : '儲存'}
+          </button>
+        </>
+      }
+    >
+      {TAGS.map((t) => (
+        <fieldset key={t} className="tagcolor" disabled={busy}>
+          <legend>
+            <span className="tag" data-c={of(t)}>
+              {t}
+            </span>
+          </legend>
+          {COLORS.map((c) => (
+            <label key={c}>
+              <input type="radio" name={`tag-${t}`} aria-label={`${c}色`} checked={of(t) === c} onChange={() => setPicked({ ...picked, [t]: c })} />
+              <span data-c={c} />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {err && <Err>{err}</Err>}
+    </Ask>
   )
 }

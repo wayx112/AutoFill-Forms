@@ -27,6 +27,31 @@ function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
 /** 標籤：這張表怎麼做。「表單清單」的標籤欄空白（或寫了別的字）時看設定：在凱琳做的是「凱琳」，其他是「填寫」；「上傳」要自己選。只用來標示和篩選，不改表單的做法。 */
 var TAGS = ['凱琳', '填寫', '上傳'];
+/** 標籤的顏色，存在「設定」的「標籤顏色」（凱琳：藍、填寫：灰、上傳：橘）；沒寫到或寫錯的用預設。 */
+var TAG_COLOR = '標籤顏色', TAG_COLORS = ['灰', '紅', '橘', '黃', '綠', '藍', '紫', '粉'];
+function tagColors_() {
+  var out = { '凱琳': '藍', '填寫': '灰', '上傳': '橘' };
+  setting_(TAG_COLOR).split(/[、,，;；\n]+/).forEach(function (x) {
+    var p = x.split(/[：:]/), t = str_(p[0]), c = str_(p[1]);
+    if (out[t] && TAG_COLORS.indexOf(c) >= 0) out[t] = c;
+  });
+  return out;
+}
+/** 改標籤的顏色：{colors: {標籤: 顏色}}，只給要改的也可以。不放進 SETTING_EDITABLE 的原因和登入畫面一樣（Notify.gs）。 */
+function saveTagColors(o) {
+  guard_('saveTagColors');
+  var want = o && o.colors || {};
+  Object.keys(want).forEach(function (t) { if (TAGS.indexOf(t) < 0 || TAG_COLORS.indexOf(want[t]) < 0) throw new Error('bad_setting'); });
+  withLock_(function () {
+    MEMO_.settings = null;
+    var now = tagColors_(), text = function () { return TAGS.map(function (t) { return t + '：' + now[t]; }).join('、'); }, was = text(), raw = setting_(TAG_COLOR);
+    Object.keys(want).forEach(function (t) { now[t] = want[t]; });
+    if (text() === was) return;
+    saveSetting_(TAG_COLOR, text());
+    log_('設定', '', diffLine_(TAG_COLOR, was, text()), cellsUndo_('forms.manage', [{ s: SETTINGS_SHEET, k: TAG_COLOR, name: '', c: { '值': [raw, cellSum_(text())] } }]));
+  });
+  return { colors: tagColors_() };
+}
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
   var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
@@ -485,7 +510,7 @@ function myRecords() {
 function showSysOn_() { return setting_('表單頁顯示凱琳表單') === '是'; }
 function remindOn_(f) { return !!f.remind && (!!f.sys || setting_('凱琳表單也提醒') !== '否'); }
 function fillOpts_() {
-  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是', login: loginLook_() };
+  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是', login: loginLook_(), tagColors: tagColors_() };
 }
 function listForms() {
   guard_('listForms');

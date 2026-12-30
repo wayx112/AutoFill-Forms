@@ -69,6 +69,7 @@ function apiTable_() { return {
   listFormConfig: { run: listFormConfig, p: [], read: 1, perm: 'forms.manage' },
   saveFormConfig: { run: saveFormConfig, perm: 'forms.manage' },
   saveFormTag: { run: saveFormTag, perm: 'forms.manage' },
+  saveTagColors: { run: saveTagColors, perm: 'forms.manage' },
   saveReviewers: { run: saveReviewers, perm: 'forms.manage' },
   addFormItem: { run: addFormItem, perm: 'forms.manage' },
   deleteFormItem: { run: deleteFormItem, perm: 'forms.delete' },

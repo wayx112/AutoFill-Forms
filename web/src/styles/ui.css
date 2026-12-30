@@ -394,15 +394,40 @@ div.item { background: none; padding: 0; }
 .chip button::after { content: ""; position: absolute; inset: min(0px, (2.125rem - 44px) / 2) -4px min(0px, (2.125rem - 44px) / 2) min(0px, 2.125rem - 40px); }
 .chip .u-svg { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
 
-/* 表單的標籤（凱琳、填寫、上傳）：能改的人看到的是選單，其他人看到的是字 */
-.tag { display: inline-block; flex: none; padding: .0625rem .625rem; border: 0; border-radius: var(--pill); background-color: var(--soft); color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 500; line-height: 1.5; white-space: nowrap; }
-select.tag { appearance: none; min-height: 2.25rem; padding: 0 2rem 0 .875rem; background-color: var(--fill); font-weight: 600; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23918780' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .625rem center; background-size: 1rem; cursor: pointer; }
+/* 表單的標籤（凱琳、填寫、上傳）：能改的人看到的是選單，其他人看到的是字。顏色在「管理 › 表單設定」的「標籤顏色」選 */
+[data-c="紅"] { --tb: #f8dcd7; --tc: #8e2f24; }
+[data-c="橘"] { --tb: #fbe3cd; --tc: #84460f; }
+[data-c="黃"] { --tb: #f6ebb8; --tc: #6a5200; }
+[data-c="綠"] { --tb: #d8ecdb; --tc: #275c38; }
+[data-c="藍"] { --tb: #d7e6f7; --tc: #1f4f85; }
+[data-c="紫"] { --tb: #e6def5; --tc: #5a3d91; }
+[data-c="粉"] { --tb: #f9dcea; --tc: #8b2a5e; }
+[data-c="灰"] { --tb: #e6e2de; --tc: #3d3733; }
+[data-theme="dark"] [data-c="紅"] { --tb: #55302b; --tc: #ffc4b8; }
+[data-theme="dark"] [data-c="橘"] { --tb: #55391f; --tc: #ffd0a3; }
+[data-theme="dark"] [data-c="黃"] { --tb: #4a4119; --tc: #f3dd86; }
+[data-theme="dark"] [data-c="綠"] { --tb: #274532; --tc: #b0e2be; }
+[data-theme="dark"] [data-c="藍"] { --tb: #24405f; --tc: #b5d6fb; }
+[data-theme="dark"] [data-c="紫"] { --tb: #423463; --tc: #d8c7fa; }
+[data-theme="dark"] [data-c="粉"] { --tb: #542d42; --tc: #fbc0dc; }
+[data-theme="dark"] [data-c="灰"] { --tb: #45403b; --tc: #ece6e1; }
+.tag { display: inline-block; flex: none; align-self: center; padding: 0 .5rem; border: 0; border-radius: var(--pill); background-color: var(--tb, var(--soft)); color: var(--tc, var(--ink)); font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+select.tag { appearance: none; min-height: 1.75rem; padding: 0 1.5rem 0 .625rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23918780' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .4375rem center; background-size: .875rem; cursor: pointer; }
+select.tag option { background: var(--pop); color: var(--ink); }
 select.tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 select.tag:disabled { opacity: .6; cursor: progress; }
-@media (pointer: coarse) { select.tag { min-height: 44px; } }
-.dt select.tag { margin-block: -4px; }
+/* 手機看起來一樣小，上下透明的框也按得到，湊滿 44px */
+@media (pointer: coarse) { select.tag { min-height: 44px; border: solid transparent; border-width: max(0px, (44px - 1.75rem) / 2) 0; background-clip: padding-box; } }
 .tagline { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--mute); font-size: .9375rem; }
 span.tagline { margin: 0; }
+.tagcolor { display: grid; grid-template-columns: repeat(8, minmax(0, 44px)); min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.tagcolor legend { padding: 0; }
+.tagcolor legend .tag { font-size: .9375rem; }
+.tagcolor label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
+.tagcolor input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tagcolor input + span { width: 28px; height: 28px; border-radius: 50%; background: var(--tb); box-shadow: inset 0 0 0 1.5px var(--tc); }
+.tagcolor :checked + span { box-shadow: inset 0 0 0 1.5px var(--tc), 0 0 0 3px var(--pop), 0 0 0 5px var(--tc); }
+.tagcolor :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 6px; }
 
 /* 從清單選、也可以自己打：打字時選單縮成同一格右邊的箭頭 */
 .pick-type { position: relative; }

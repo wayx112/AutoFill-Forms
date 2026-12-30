@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/toast'
 import { LoginView } from '@/features/auth/LoginView'
 import { TodoView } from '@/features/todo/TodoView'
 import { FormsView } from '@/features/forms/FormsView'
+import { TagColors } from '@/features/forms/Tags'
 import { FormDetailView } from '@/features/forms/FormDetailView'
 import { OldFilesView } from '@/features/forms/OldFiles'
 import { BackBar, RecordView, type RecordQueryTarget } from '@/features/record/RecordView'
@@ -181,7 +182,7 @@ export default function App() {
   const shown = canSwipe && peek && peek !== head ? [route, peek] : [route]
 
   return (
-    <>
+    <TagColors value={boot?.opts?.tagColors}>
       <Shell
         boot={boot || getFrame(session)}
         unsure={!boot && session === kept}
@@ -225,6 +226,6 @@ export default function App() {
       </Shell>
 
       <Toaster />
-    </>
+    </TagColors>
   )
 }

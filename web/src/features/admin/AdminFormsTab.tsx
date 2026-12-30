@@ -17,7 +17,7 @@ import {
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
-import { TAGS } from '@/features/forms/Tags'
+import { TagColorsAsk, TAGS } from '@/features/forms/Tags'
 import { toast } from '@/components/ui/toast'
 import { merge } from '@/lib/merge'
 import { useRebase } from '@/lib/useRebase'
@@ -309,6 +309,7 @@ export function AdminFormsTab({
   const [addOpen, setAddOpen] = useState(false)
   /** 改審核人：從哪一張表點進來的，'' 是還沒選表單，null 是沒打開 */
   const [whoAt, setWhoAt] = useState<string | null>(null)
+  const [coloring, setColoring] = useState(false)
 
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listFormConfig'],
@@ -450,7 +451,7 @@ export function AdminFormsTab({
         </p>
 
         <div className="bar" style={{ margin: 0 }}>
-          <Find value={q} label="搜尋表單、人員、項次" onChange={setQ} />
+          <Find value={q} label="搜尋表單或人員" onChange={setQ} />
           <Pills
             label="範本篩選"
             value={tplFilter}
@@ -467,6 +468,11 @@ export function AdminFormsTab({
           <button type="button" className="btn big" onClick={() => setWhoAt('')}>
             改審核人
           </button>
+          {list.some((f) => f.tag) && (
+            <button type="button" className="btn big" onClick={() => setColoring(true)}>
+              標籤顏色
+            </button>
+          )}
           <button type="button" className="btn go big" onClick={() => setAddOpen(true)}>
             <Ic n="plus" />
             新增項次
@@ -495,6 +501,7 @@ export function AdminFormsTab({
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
           onStale={() => renew(editing.no)}
+          onColors={() => setColoring(true)}
           onOpenRules={() => {
             const target = editing
             setRulesTarget(target)
@@ -538,6 +545,8 @@ export function AdminFormsTab({
           onClose={closeWho}
         />
       )}
+
+      {coloring && <TagColorsAsk onClose={() => setColoring(false)} />}
 
       {(addOpen || asked === 'add') && (
         <AddFormItemModal
@@ -588,6 +597,7 @@ function EditFormConfigModal({
   onClose,
   onUpload,
   onStale,
+  onColors,
   onOpenRules,
   onOpenBuilder,
   onSaved,
@@ -601,6 +611,8 @@ function EditFormConfigModal({
   onUpload: (file: File) => Promise<boolean>
   /** 別人先改過：把 form 換成最新的 */
   onStale: () => Promise<void>
+  /** 打開改標籤顏色的視窗 */
+  onColors: () => void
   onOpenRules: () => void
   onOpenBuilder: () => void
   onSaved: (next: FormConfigItem[]) => void
@@ -744,14 +756,21 @@ function EditFormConfigModal({
         </div>
 
         {tag && (
-          <label className="flex flex-col gap-1">
-            <span className="text-[0.875rem] font-semibold">標籤</span>
-            <select value={tag} onChange={(e) => setTag(e.target.value as FormTag)} className="af-select">
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center justify-between">
+              <label htmlFor="fc-tag" className="text-[0.875rem] font-semibold">
+                標籤
+              </label>
+              <button type="button" className="btn sm" onClick={onColors}>
+                改顏色
+              </button>
+            </span>
+            <select id="fc-tag" value={tag} onChange={(e) => setTag(e.target.value as FormTag)} className="af-select">
               {TAGS.map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </select>
-          </label>
+          </div>
         )}
 
         {form.hasSchema && (

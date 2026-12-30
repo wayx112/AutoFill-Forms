@@ -78,6 +78,22 @@ test('標籤：操作紀錄寫得出改了什麼，可以還原；沒有改到�
   assert.strictEqual(cfg('65').tag, was);
 });
 
+test('標籤顏色：管理者改了大家都看得到，會記下來、可以還原；沒有權限或亂填會擋', () => {
+  const { api } = setup(), now = () => ({ ...api('wang', 'boot').opts.tagColors });
+  assert.deepStrictEqual(now(), { 凱琳: '藍', 填寫: '灰', 上傳: '橘' }, '沒選過時用預設');
+  assert.deepStrictEqual({ ...api('admin', 'saveTagColors', { colors: { 填寫: '綠' } }).colors }, { 凱琳: '藍', 填寫: '綠', 上傳: '橘' });
+  assert.deepStrictEqual(now(), { 凱琳: '藍', 填寫: '綠', 上傳: '橘' });
+  const log = () => api('admin', 'getLog', 300).filter(r => /^標籤顏色/.test(r[5]));
+  assert.strictEqual(log()[0][5], '標籤顏色：「凱琳：藍、填寫：灰、上傳：橘」→「凱琳：藍、填寫：綠、上傳：橘」');
+  api('admin', 'saveTagColors', { colors: { 填寫: '綠' } });
+  assert.strictEqual(log().length, 1, '沒有改到就不多記一筆');
+  api('admin', 'undoChange', { id: log()[0][6], rev: api('admin', 'undoInfo', log()[0][6]).rev });
+  assert.strictEqual(now().填寫, '灰');
+  assert.throws(() => api('wang', 'saveTagColors', { colors: { 填寫: '綠' } }), /forbidden/);
+  assert.throws(() => api('admin', 'saveTagColors', { colors: { 填寫: 'red' } }), /bad_setting/);
+  assert.throws(() => api('admin', 'saveTagColors', { colors: { 別的: '紅' } }), /bad_setting/);
+});
+
 let DatabaseSync = null;
 try { ({ DatabaseSync } = require('node:sqlite')); } catch (e) {}
 test('標籤：Worker 上存進 D1、抄回試算表；Google 端還是舊程式時，上傳範本不會把標籤弄丟', { skip: !DatabaseSync }, async () => {

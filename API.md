@@ -79,6 +79,7 @@
 | fn | params | 需要的權限 |
 | --- | --- | --- |
 | `listForms` | 無 | 只回看得到的表。`tag`＝標籤，這張表怎麼做：`凱琳`、`填寫`、`上傳`；`openForm` 的 `form` 也有。只用來標示和篩選，不改做法 |
+| `saveTagColors` | `colors`：`{ 標籤: 顏色 }`，只給要改的也可以。顏色是 `灰` `紅` `橘` `黃` `綠` `藍` `紫` `粉`，其他回 `bad_setting`。回 `{ colors }`；目前的值在 `boot` 的 `opts.tagColors` | `forms.manage` |
 | `saveFormTag` | `no, tag`（`凱琳`、`填寫`、`上傳`，其他回 `bad_tag`）。回 `{ no, tag }`。沒選過的自己判斷：在凱琳做的是 `凱琳`，其他是 `填寫` | `forms.manage` |
 | `openForm`、`listRecords` | `no`（序號或網址代號） | 看得到這張表 |
 | `myRecords` | 無 | 登入即可。自己填過的紀錄（含草稿），最近更新的在前，最多 200 筆；欄位和 `listRecords` 相同 |

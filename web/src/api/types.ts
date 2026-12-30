@@ -19,6 +19,7 @@ export interface BootOpts {
   showSys?: boolean
   /** 登入畫面用哪一種 */
   login?: string
+  tagColors?: Record<FormTag, TagColor>
 }
 
 export interface BootData {
@@ -89,6 +90,7 @@ export interface Mark {
 
 /** 標籤：這張表怎麼做 */
 export type FormTag = '凱琳' | '填寫' | '上傳'
+export type TagColor = '灰' | '紅' | '橘' | '黃' | '綠' | '藍' | '紫' | '粉'
 
 /** 資料在凱琳系統的表單：連結，和對應的功能名稱 */
 export interface Kai {
