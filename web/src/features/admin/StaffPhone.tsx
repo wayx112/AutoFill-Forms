@@ -26,8 +26,11 @@ interface StaffPhoneProps {
   onOpen: (a: StaffMember) => void
 }
 
-/** 還沒有辦法登入：沒設密碼，也沒有用 Google 登入過（只用 Google 的人不需要密碼） */
-export const noWayIn = (a: StaffMember) => !!a.role && !a.hasPw && !(a.last && a.email && !a.hasCode)
+/** 管理員填了 Gmail 就是確認過的：本人按 Google 直接登入，不用代碼。機構自己的 Google 信箱也可以，但從網址看不出來 */
+export const isGmail = (email = '') => !!window.GOOGLE_ID && /@(gmail|googlemail)\.com$/i.test(email.trim())
+
+/** 還沒有辦法登入：沒設密碼，也不能用 Google（填了 Gmail，或用 Google 登入過） */
+export const noWayIn = (a: StaffMember) => !!a.role && !a.hasPw && !(a.id && isGmail(a.email)) && !(a.last && a.email && !a.hasCode)
 
 /** 能不能登入，只說最需要知道的那一件 */
 function LoginState({ a }: { a: StaffMember }) {
