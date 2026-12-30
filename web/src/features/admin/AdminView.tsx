@@ -21,7 +21,7 @@ interface AdminViewProps {
 }
 
 export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOptsChanged }: AdminViewProps) {
-  const [adding, setAdding] = useState(false)
+  const [asked, setAsked] = useState<'' | 'add' | 'who'>('')
   const has = (key: string) => !boot.perms || !!boot.perms[key]
   const subs = adminSubs(boot.perms)
   const cur = adminSub(sub, boot.perms)
@@ -51,12 +51,19 @@ export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOp
   return (
     <>
       <BackBar phone label="管理" onClick={() => onBack('admin')}>
-        {((cur.id === 'staff' && has('staff.edit')) || cur.id === 'forms') && (
-          <button type="button" className="btn m-only" onClick={() => setAdding(true)}>
-            <Ic n="plus" />
-            {cur.id === 'staff' ? '新增人員' : '新增項次'}
-          </button>
-        )}
+        <span className="duo">
+          {cur.id === 'forms' && (
+            <button type="button" className="btn" onClick={() => setAsked('who')}>
+              改審核人
+            </button>
+          )}
+          {((cur.id === 'staff' && has('staff.edit')) || cur.id === 'forms') && (
+            <button type="button" className="btn" onClick={() => setAsked('add')}>
+              <Ic n="plus" />
+              {cur.id === 'staff' ? '新增人員' : '新增項次'}
+            </button>
+          )}
+        </span>
       </BackBar>
       {cur.id === 'perm' ? (
         <PermsView boot={boot} duty={duty} onDuties={() => onNavigate('admin/duties')} />
@@ -71,8 +78,8 @@ export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOp
             {cur.id === 'staff' && (
               <AdminStaffTab
                 can={{ edit: has('staff.edit'), pw: has('staff.password'), titles: has('duties.manage'), me: boot.who.id }}
-                adding={adding}
-                onAdded={() => setAdding(false)}
+                adding={asked === 'add'}
+                onAdded={() => setAsked('')}
               />
             )}
             {cur.id === 'duties' && (
@@ -83,8 +90,8 @@ export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOp
                 today={boot.today}
                 seeStaff={has('staff.view')}
                 canDelete={has('forms.delete')}
-                adding={adding}
-                onAdded={() => setAdding(false)}
+                asked={asked}
+                onDone={() => setAsked('')}
               />
             )}
             {cur.id === 'settings' && <AdminSettingsTab canLink={has('perms.manage')} onOptsChanged={onOptsChanged} />}
