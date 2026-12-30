@@ -48,6 +48,8 @@ export interface RecordQueryTarget {
   label?: string
   pa?: string
   isNew?: boolean
+  /** 哪個院區的；沒給就是自己的院區。pa 裡面已經有了 */
+  campus?: string
 }
 
 interface RecordViewProps {
@@ -117,7 +119,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
   })
 
   const keyOf = (r: OpenRecordData) =>
-    `rf_d_${boot.who.name}_${r.rec.id || [r.form.no, r.rec.cycle, r.rec.label].join('/')}`
+    `rf_d_${boot.who.name}_${r.rec.id || [r.form.no, r.rec.cycle, r.rec.label, ...(boot.campuses ? [r.rec.campus] : [])].join('/')}`
 
   /** 換成剛讀到的內容。kept、marks 是被別人先改過、重新讀取時要留著的 */
   function load(fetched: OpenRecordData, kept?: Kept | null, marks?: Marks | null) {
@@ -217,7 +219,9 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
   const { form: f, rec: r, can, schema, staff, prev } = rec
   const { hist, back, status, base, delta, sent, sentN } = view
   const alias = boot.aliases?.[f.no] || f.no
-  const listHash = `form/${alias}`
+  /** 看得到不只一個院區的人，要看得出這一份是哪個院區的 */
+  const campus = boot.campuses ? r.campus : ''
+  const listHash = `form/${alias}${campus ? `/${campus}` : ''}`
   // 在凱琳系統做的表沒有要填的欄位，只有連結和確認
   if (f.kai && ['', KAI_DONE].includes(status)) {
     return (
@@ -229,6 +233,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
           </h1>
           <p className="sub">
             {[
+              campus,
               !f.event && r.cycle,
               f.event && !r.id ? '新的一筆' : periodText(r.label),
               !r.id && r.due && r.due !== r.label && `${periodText(r.due)}到期`,
@@ -322,7 +327,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
           fr.onerror = () => reject(new Error('network'))
           fr.readAsDataURL(file)
         })
-        const up = await apiCall<UploadedFile>('uploadFile', { no: f.no, name: file.name, type: file.type, b64 })
+        const up = await apiCall<UploadedFile>('uploadFile', { no: f.no, campus: r.campus, name: file.name, type: file.type, b64 })
         // 上傳要一段時間，這中間可能又填了別的格子，所以接在最新的內容後面
         const cur = latest.current
         change({ ...cur, [k]: [...(Array.isArray(cur[k]) ? (cur[k] as UploadedFile[]) : []), up] })
@@ -387,7 +392,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
     setBusy(true)
     try {
       // 新的一份還沒有 id，照同一期打開，會拿到別人先開的那一份
-      const again = f.event ? { no: f.no, isNew: true } : { no: f.no, cycle: r.cycle, label: r.label }
+      const again = { no: f.no, campus: r.campus, ...(f.event ? { isNew: true } : { cycle: r.cycle, label: r.label }) }
       const now = await apiCall<OpenRecordData>('openRecord', gone ? again : r.id ? { id: r.id } : target)
       load(now, kept, marking)
       if (keyOf(now) !== old) storage.set(old, null)
@@ -425,6 +430,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
           id: r.id,
           rev: r.rev,
           no: f.no,
+          campus: r.campus,
           cycle: r.cycle,
           label: r.label,
           data: action === 'draft' ? sending : cleanForSubmit(schema, sending),
@@ -574,6 +580,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
   const cycle = f.event ? '' : r.cycle || ''
   const dueText = filling && r.due && r.due !== r.label && openStatus ? `${periodText(r.due)}到期` : ''
   const sub = [
+    campus,
     cycle,
     f.event && !r.id ? '新的一筆' : periodText(r.label),
     filling ? dueText : r.byName && `${r.byName}填寫`,

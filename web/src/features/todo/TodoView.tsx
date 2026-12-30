@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@/api/client'
 import type { BootData, ReviewItem, TodoCardItem, TodoData } from '@/api/types'
 import { Empty, Fail, Group, Ic, Loading, Pills, Row, St } from '@/components/ui/kit'
+import { CampusPills } from '@/features/campus'
 import { NEWCOMER, ON_DEMAND, pickForms } from '@/features/forms/FormsView'
 import { sendTimes } from '@/features/record/flow'
 import { dayText, periodText, weekdayText } from '@/lib/format'
@@ -30,6 +31,7 @@ const few = <T,>(list: T[]) => (list.length > FEW + 1 ? list.slice(0, FEW) : lis
 export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoViewProps) {
   const [pick, setPick] = useState<string>('全部')
   const [allEvents, setAllEvents] = useState(false)
+  const [campus, setCampus] = useState('')
   const aliasOf = (no: string) => boot.aliases?.[no] || no
 
   const { data: t, error, refetch } = useQuery({
@@ -50,12 +52,17 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
   if (error && !t) return <Fail error={error} onRetry={() => void refetch()} />
   if (!t) return <Loading title="home" />
 
+  const cards = [...t.back, ...t.overdue, ...t.today, ...t.soon, ...t.later]
+  // 選中的院區在待辦裡已經沒有了，就看全部
+  const at = cards.some((c) => c.campus === campus) ? campus : ''
+  const pickOf = (list: TodoCardItem[]) => (at ? list.filter((c) => c.campus === at) : list)
   const lists: Record<Kind, TodoCardItem[]> = {
-    退回: t.back,
-    逾期: t.overdue,
-    今天: t.today,
-    之後: [...t.soon, ...t.later],
+    退回: pickOf(t.back),
+    逾期: pickOf(t.overdue),
+    今天: pickOf(t.today),
+    之後: pickOf([...t.soon, ...t.later]),
   }
+  const drafts = pickOf(t.draft)
   const total = KINDS.reduce((n, [k]) => n + lists[k].length, 0)
   const urgent = t.back.length + t.overdue.length + t.today.length
   const reviews = queue.data || []
@@ -68,7 +75,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
 
   const hrefOf = (c: TodoCardItem) =>
     c.group
-      ? `form/${aliasOf(c.no)}`
+      ? `form/${aliasOf(c.no)}${boot.campuses && c.campus ? `/${c.campus}` : ''}`
       : c.id
         ? `rec/${c.id}`
         : c.pa
@@ -77,11 +84,12 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
 
   const card = (c: TodoCardItem, k?: Kind) => (
     <Row
-      key={`${c.no}-${c.label}-${c.id || ''}`}
+      key={`${c.no}-${c.campus || ''}-${c.label}-${c.id || ''}`}
       title={c.name}
       onClick={() => onNavigate(hrefOf(c))}
       info={
         <>
+          {boot.campuses && <span>{c.campus}</span>}
           {c.kai && <span>在凱琳做</span>}
           <span>{c.cycle}</span>
           <span>{Array.isArray(c.group) ? `${dayText(c.group.at(-1))}起` : periodText(c.label)}</span>
@@ -128,6 +136,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
             <Empty title="目前沒有要填的表單">到期前會出現在這裡。也可以到「表單中心」找表單。</Empty>
           ) : (
             <>
+              <CampusPills list={cards} order={boot.campuses} value={at} onChange={setCampus} />
               <Pills
                 label="篩選待辦"
                 value={pick}
@@ -148,12 +157,12 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
                   )}
                 </Group>
               ))}
-              {pick === '全部' && t.draft.length > 0 && (
-                <Group title="填到一半的草稿" n={t.draft.length}>
-                  {t.draft.map((c) => card(c))}
+              {pick === '全部' && drafts.length > 0 && (
+                <Group title="填到一半的草稿" n={drafts.length}>
+                  {drafts.map((c) => card(c))}
                 </Group>
               )}
-              {!shown.length && (pick !== '全部' || !t.draft.length) && (
+              {!shown.length && (pick !== '全部' || !drafts.length) && (
                 <Empty title="這一類沒有表單">點「全部」看其他待辦。</Empty>
               )}
             </>
@@ -173,6 +182,7 @@ export function TodoView({ boot, initialTodo, onNavigate, onReviewCount }: TodoV
                   onClick={() => onNavigate(`review/${r.id}`)}
                   info={
                     <>
+                      {boot.campuses && <span>{r.campus}</span>}
                       <span>{r.byName}</span>
                       <span>{periodText(r.label)}</span>
                       {sendTimes(r.history) > 1 && <span className="st now">第 {sendTimes(r.history)} 次送審</span>}

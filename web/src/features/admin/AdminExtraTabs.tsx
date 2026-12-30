@@ -14,12 +14,12 @@ import { apiCall, errorCode, formatError, LOGIN_LOOKS, storage, toLook } from '@
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
 import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
-import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { UndoAsk, UndoBtn } from '@/features/record/Undo'
 import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
+import { CampusSection } from './Campuses'
 
 /* ==================== 職務負責人 ==================== */
 type DutyCol = 'title' | 'who' | 'resp' | 'sup'
@@ -463,7 +463,6 @@ const SETTING_KEYS = [
   '提前提醒天數',
   '逾期通知主管天數',
   '每日提醒時間',
-  '啟用日期',
   '輸出資料夾ID',
   '附件資料夾ID',
   '範本資料夾ID',
@@ -563,6 +562,9 @@ export function AdminSettingsTab({
       const patch = { ...vals }
       await put(patch)
       drop(patch)
+      // 院區清單、機構名稱改了，上面的「院區」和選單也要跟著換
+      void qc.invalidateQueries({ queryKey: ['getCampuses'] })
+      onOptsChanged()
       bumpDone('saveAll')
       toast.success('設定值已儲存')
     } catch (er) {
@@ -591,6 +593,8 @@ export function AdminSettingsTab({
 
   return (
     <div className="flex flex-col gap-5">
+      <CampusSection onSaved={onOptsChanged} />
+
       {BOOL_GROUPS.map((grp) => (
         <section
           key={grp.title}
@@ -831,13 +835,6 @@ export function AdminSettingsTab({
                     </option>
                   ))}
                 </select>
-              ) : k === '啟用日期' ? (
-                <DateTimePicker
-                  kind="date"
-                  value={curVals[k] || ''}
-                  onChange={(v) => setVals({ ...vals, [k]: v })}
-                  ariaLabel="啟用日期"
-                />
               ) : (
                 <input
                   type="text"
