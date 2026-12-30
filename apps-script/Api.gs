@@ -68,6 +68,7 @@ function apiTable_() { return {
   // 管理 › 表單
   listFormConfig: { run: listFormConfig, p: [], read: 1, perm: 'forms.manage' },
   saveFormConfig: { run: saveFormConfig, perm: 'forms.manage' },
+  saveFormTags: { run: saveFormTags, perm: 'forms.manage' },
   addFormItem: { run: addFormItem, perm: 'forms.manage' },
   deleteFormItem: { run: deleteFormItem, perm: 'forms.delete' },
   getFieldRules: { run: getFieldRules, p: ['no'], read: 1, perm: 'forms.manage' },
@@ -221,6 +222,7 @@ var ERRORS_ = {
   duty_used: '還有表單的負責單位或督促單位是這個職務，不能移除。請先到「表單設定」改掉。',
   no_name: '請填表單名稱。',
   bad_item: '項次代碼格式不對，請填像 A7 這樣的代碼，或留白。',
+  bad_tag: '標籤一個最多 20 個字，一張表最多 10 個。',
   dup_item: '已有同名同項次的表單。',
   has_records: '這張表單已有填寫紀錄，不能刪除，請改用「停用」。',
   bad_schema: '表單欄位設定不正確，請檢查區段與欄位代號。',

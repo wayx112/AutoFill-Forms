@@ -31,8 +31,9 @@ import {
 } from '@/schemas/formSchema'
 import { ActionBtn, PageSkeleton, useBodyScrollLock } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
-import { Ask } from '@/components/ui/kit'
+import { Ask, Ic } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { TagSheet } from '@/features/forms/Tags'
 import { same } from '@/lib/merge'
 import { DynamicFormRenderer } from '@/features/record/DynamicFormRenderer'
 
@@ -40,6 +41,9 @@ interface FormBuilderModalProps {
   formNo: string
   formName: string
   hasTpl?: boolean
+  /** 沒給＝後端還是舊版，先不給寫 */
+  tags?: string[]
+  usedTags: string[]
   staffList?: { name: string; title: string }[]
   today: string
   onClose: () => void
@@ -87,6 +91,8 @@ export function FormBuilderModal({
   formNo,
   formName,
   hasTpl = false,
+  tags,
+  usedTags,
   staffList,
   today,
   onClose,
@@ -112,6 +118,7 @@ export function FormBuilderModal({
   /** 存檔時發現別人也改了欄位：對方最新的那一份 */
   const [clash, setClash] = useState<FormSchemaPayload | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const [tagging, setTagging] = useState(false)
 
   const readyOf = (p: FormSchemaPayload) => p.ready || !p.hasCustom
   const edited = !!payload && (!same(schema, payload.schema) || enableReady !== readyOf(payload))
@@ -122,7 +129,7 @@ export function FormBuilderModal({
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      if (e.key !== 'Escape' || document.querySelector('dialog[open], .af-modal-sheet')) return
       // 不擋掉的話，同一下 Esc 會把剛打開的提醒也關掉
       e.preventDefault()
       esc.current()
@@ -457,6 +464,13 @@ export function FormBuilderModal({
               />
               開放填寫
             </label>
+
+            {tags && (
+              <button type="button" className="btn" onClick={() => setTagging(true)}>
+                <Ic n="tag" />
+                標籤{tags.length > 0 && ` ${tags.length}`}
+              </button>
+            )}
 
             <ActionPill sm>
               {hasTpl && (
@@ -1724,6 +1738,7 @@ export function FormBuilderModal({
           <p className="sub">所以這次沒有存，你改的還在畫面上。兩個人的欄位沒辦法自動合在一起，請選一份。</p>
         </Ask>
       )}
+      {tagging && <TagSheet form={{ no: formNo, name: formName, tags }} used={usedTags} onClose={() => setTagging(false)} />}
       {leaving && (
         <Ask
           title="要放棄修改嗎？"

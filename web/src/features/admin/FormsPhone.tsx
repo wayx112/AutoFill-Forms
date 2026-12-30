@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormConfigItem } from '@/api/types'
 import { Empty, Ic, Pills, Row } from '@/components/ui/kit'
+import { Tags } from '@/features/forms/Tags'
 import { names } from '@/lib/format'
 import { PhoneFind, Pick } from './PhoneFind'
 
@@ -117,6 +118,7 @@ export function FormsPhone({
                 )}
                 {f.reviewers.length > 0 && <span>審核：{names(f.reviewers)}</span>}
               </span>
+              <Tags list={f.tags} />
             </Row>
           ))}
         </ul>

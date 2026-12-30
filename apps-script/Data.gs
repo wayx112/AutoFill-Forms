@@ -2,7 +2,7 @@
  * 表單、指派、填寫紀錄、待辦、審核、總覽。
  */
 var FORMS_SHEET = '表單清單';
-var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日'];
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日', '標籤'];
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -18,6 +18,14 @@ var ST = { draft: '草稿', sub: '送審', back: '退回', ok: '核可', chk: '�
 function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 /** 去掉【】與（）裡的補充說明，用來對應內建欄位設定。 */
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
+/** 標籤：「、」分開的文字 → 陣列。在試算表上直接改也可以，前面的 # 和重複的會拿掉。 */
+function tagsOf_(s) {
+  var seen = {};
+  return String(s == null ? '' : s).split(/[、,，;；\n]+/).map(function (x) { return x.replace(/^[\s#＃]+/, '').replace(/\s+/g, ' ').trim(); }).filter(function (x) {
+    var k = 't:' + x.toLowerCase();
+    return x && !seen[k] && (seen[k] = 1);
+  });
+}
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
   var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
@@ -47,7 +55,7 @@ function forms_() {
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
       sys: sys, remind: true, schema: schema, ready: (sys || showSysOn_()) && !!schema && str_(r['啟用填寫']) !== '否',
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
-      sched: sched, schedText: scheduleSummary_(sched)
+      sched: sched, schedText: scheduleSummary_(sched), tags: tagsOf_(r['標籤'])
     });
   });
   return (MEMO_.forms = out);
@@ -473,12 +481,12 @@ function listForms() {
   var opts = fillOpts_();
   return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
     return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, event: isEventForm_(f),
-             mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
+             tags: f.tags, mine: has_(assignees_(f), SESSION_.id), assignees: assignees_(f).map(function (p) { return p.name; }) };
   });
 }
 /** r＝正在看的那一筆：審核人只列審得到它的。沒有指定時，不限院區的人看到全部。 */
 function formMeta_(f, r) {
-  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f),
+  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, event: isEventForm_(f), tags: f.tags,
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
            assignees: assignees_(f).map(function (p) { return p.name; }),
            reviewers: (!r && can_('review.campuses') ? reviewers_(f) : reviewersFor_(f, r)).map(function (p) { return p.name; }) };
@@ -931,7 +939,7 @@ function overview() {
 }
 
 // ---------- 表單管理 ----------
-/** 一張表的設定版本代號：基本設定、欄位設定、指派任何一項改過就會變。 */
+/** 一張表的設定版本代號：基本設定、欄位設定、指派任何一項改過就會變。標籤不算：Google 端還沒一鍵更新時，兩邊算出來會不一樣。 */
 function formRev_(f) {
   var a = assignRows_()[f.no] || {};
   return revOf_([f.no, f.full, f.item, f.cycles, f.resp, f.sup, f.ready, f.tpl, f.fmt, f.sched, f.schema, str_(a['填寫人']), str_(a['審核人'])]);
@@ -941,12 +949,38 @@ function listFormConfig() {
   return forms_().map(function (f) {
     return { no: f.no, rev: formRev_(f), name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, remind: f.remind, hasSchema: !!f.schema, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, noExport: !!(f.schema && f.schema.noExport), builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
-             sched: f.sched, schedText: f.schedText,
+             sched: f.sched, schedText: f.schedText, tags: f.tags,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
   });
 }
-/** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
+/** 標籤最多幾個、一個最多幾個字：再多清單上就看不清楚。 */
+var TAG_MAX = 10, TAG_LEN = 20;
+/** 改標籤。was＝打開時看到的：只套用這次加的和拿掉的，別人同時加的會留著。沒有變就不寫。 */
+function putTags_(t, f, next, was) {
+  var low = function (l) { return l.map(function (x) { return x.toLowerCase(); }); };
+  next = tagsOf_([].concat(next).join('、')); was = was == null ? f.tags : tagsOf_([].concat(was).join('、'));
+  var want = low(next), had = low(was), now = low(f.tags);
+  var out = f.tags.filter(function (x, i) { return had.indexOf(now[i]) < 0 || want.indexOf(now[i]) >= 0; })
+    .concat(next.filter(function (x, i) { return had.indexOf(want[i]) < 0 && now.indexOf(want[i]) < 0; }));
+  if (out.join('、') === f.tags.join('、')) return;
+  if (out.length > TAG_MAX || out.some(function (x) { return x.length > TAG_LEN; })) throw new Error('bad_tag');
+  t.sh.getRange(f.row, t.col['標籤']).setNumberFormat('@').setValue(out.join('、'));
+}
+/** 只改一張表的標籤（表單中心用）：{no, tags, was}，回傳改完的 {no, tags}。 */
+function saveFormTags(o) {
+  guard_('saveFormTags');
+  o = o || {};
+  return withLock_(function () {
+    var f = formOf_(o.no), t = table_(FORMS_SHEET, FORM_EXTRA), seen = watch_(t, f.row);
+    putTags_(t, f, o.tags || [], o.was);
+    seen = seen();
+    if (seen.items.length) log_('標籤', f.name, seen.lines.join('；'), cellsUndo_('forms.manage', seen.items));
+    MEMO_ = {};
+    return { no: f.no, tags: formOf_(f.no).tags };
+  });
+}
+/** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人、標籤。 */
 function saveFormConfig(o) {
   guard_('saveFormConfig');
   o = o || {};
@@ -987,6 +1021,7 @@ function saveFormConfig(o) {
       t.sh.getRange(f.row, t.col['每月幾號']).setNumberFormat('@').setValue(sc.dom);
       t.sh.getRange(f.row, t.col['每年月日']).setNumberFormat('@').setValue(sc.md);
     }
+    if (o.tags != null) putTags_(t, f, o.tags, o.tagsWas);
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
       var row = cur ? cur._row : newRow_(at.sh);

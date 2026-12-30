@@ -16,6 +16,7 @@ import {
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
+import { countTags, tagDraft, TagField, tagsIn } from '@/features/forms/Tags'
 import { toast } from '@/components/ui/toast'
 import { merge } from '@/lib/merge'
 import { useRebase } from '@/lib/useRebase'
@@ -378,12 +379,13 @@ export function AdminFormsTab({
   const kw = q.trim().toLowerCase()
   const found = (f: FormConfigItem) =>
     !kw ||
-    [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' ')]
+    [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' '), ...(f.tags || [])]
       .join(' ')
       .toLowerCase()
       .includes(kw)
   const hits = scope.filter(found)
   const rows = hits.filter((f) => !tplFilter || (tplFilter === 'yes') === !!f.tpl)
+  const usedTags = countTags(list).map(([t]) => t)
   const closeAdd = () => {
     setAddOpen(false)
     onAdded()
@@ -413,13 +415,15 @@ export function AdminFormsTab({
         fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '')
         fr.readAsDataURL(file)
       })
-      const nextList = await apiCall<FormConfigItem[]>('uploadTemplate', {
+      const sent = await apiCall<FormConfigItem[]>('uploadTemplate', {
         no,
         name: file.name,
         type: file.type,
         b64,
       })
-      if (Array.isArray(nextList)) {
+      if (Array.isArray(sent)) {
+        // 這份清單是 Google 端回的，還沒一鍵更新時沒有標籤：用原本的補上
+        const nextList = sent.map((f) => (f.tags ? f : { ...f, tags: list?.find((x) => x.no === f.no)?.tags }))
         qc.setQueryData(['listFormConfig'], nextList)
         const after = nextList.find((x) => String(x.no) === String(no))
         setEditing((cur) => (cur && after && cur.no === after.no ? after : cur))
@@ -504,6 +508,7 @@ export function AdminFormsTab({
           canDelete={canDelete}
           dutyTitles={dutyTitles}
           staffList={staffList}
+          usedTags={usedTags}
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
           onStale={() => renew(editing.no)}
@@ -558,6 +563,8 @@ export function AdminFormsTab({
           formNo={builderTarget.no}
           formName={builderTarget.name}
           hasTpl={!!builderTarget.tpl}
+          tags={list.find((f) => f.no === builderTarget.no)?.tags}
+          usedTags={usedTags}
           staffList={staffList
             .filter((s) => s.on)
             .map((s) => ({ name: s.name, title: s.title || s.role || '' }))}
@@ -582,6 +589,7 @@ function EditFormConfigModal({
   canDelete,
   dutyTitles,
   staffList,
+  usedTags,
   onClose,
   onUpload,
   onStale,
@@ -593,6 +601,7 @@ function EditFormConfigModal({
   canDelete: boolean
   dutyTitles: string[]
   staffList: StaffMember[]
+  usedTags: string[]
   onClose: () => void
   onUpload: (file: File) => Promise<boolean>
   /** 別人先改過：把 form 換成最新的 */
@@ -625,6 +634,9 @@ function EditFormConfigModal({
   const [scDom, setScDom] = useState(sc.dom || '')
   const [scMd, setScMd] = useState(sc.md || '')
   const [fmt, setFmt] = useState(form.fmt || 'PDF')
+  const [tags, setTags] = useState(() => tagDraft(form.tags))
+  /** 打開時的標籤：後端只套用這次加的和拿掉的 */
+  const [tagsWas] = useState(form.tags)
   const [delConfirm, setDelConfirm] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -684,6 +696,7 @@ function EditFormConfigModal({
         fill: fillPeople.join('、'),
         review: reviewPeople.join('、'),
         fmt,
+        ...(tagsWas && { tags: tagsIn(tags), tagsWas }),
         sched: {
           start: scStart.trim(),
           interval: scN.trim() ? `${scN.trim()}${scU}` : '',
@@ -739,6 +752,13 @@ function EditFormConfigModal({
             <CycleSelectField value={cycle} onChange={setCycle} />
           </div>
         </div>
+
+        {tagsWas && (
+          <div className="flex flex-col gap-1">
+            <span className="text-[0.875rem] font-semibold">標籤</span>
+            <TagField value={tags} used={usedTags} onChange={setTags} />
+          </div>
+        )}
 
         {form.hasSchema && (
           <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">

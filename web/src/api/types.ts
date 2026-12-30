@@ -131,6 +131,8 @@ export interface FormListItem {
   mine: boolean
   sys?: boolean
   note?: string
+  /** 沒有這一欄＝後端還是舊版，先不給寫 */
+  tags?: string[]
 }
 
 export interface OpenFormData {
@@ -348,6 +350,8 @@ export interface FormConfigItem {
     md?: string
   }
   schedText?: string
+  /** 沒有這一欄＝後端還是舊版，先不給寫 */
+  tags?: string[]
   assign?: { fill: string; review: string } | null
   assignees: string[]
   reviewers: string[]

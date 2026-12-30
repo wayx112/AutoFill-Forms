@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, formatError } from '@/api/client'
-import type { BootData, ExportFileItem, OpenFormData } from '@/api/types'
+import type { BootData, ExportFileItem, FormListItem, OpenFormData } from '@/api/types'
 import { Empty, Fail, Ic, Loading, Row, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
 import { FolderLink, useOldForms } from './OldFiles'
+import { countTags, Tags, TagSheet } from './Tags'
 
 interface FormDetailViewProps {
   boot: BootData
@@ -24,6 +25,9 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
     queryKey: ['openForm', formNo],
     queryFn: () => apiCall<OpenFormData>('openForm', formNo),
   })
+  const [tagging, setTagging] = useState(false)
+  // 按下去才讀：別張表用過的標籤，讓人直接點
+  const { data: forms } = useQuery({ queryKey: ['listForms'], queryFn: () => apiCall<FormListItem[]>('listForms'), enabled: tagging })
   const old = useOldForms(!!boot.features?.old).data?.find((f) => f.no === x?.form.no)
   const back = <BackBar onClick={() => onBack('forms')} />
 
@@ -83,6 +87,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
           審核
         </p>
         {f.note && <p className="note">{f.note}</p>}
+        <Tags list={f.tags} />
         <div className="acts">
           {x.canFill && (f.event || cur) && (
             <button
@@ -100,6 +105,12 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
             </button>
           )}
           <FolderLink url={x.folder} />
+          {f.tags && boot.perms?.['forms.manage'] && (
+            <button type="button" className="btn" onClick={() => setTagging(true)}>
+              <Ic n="tag" />
+              {f.tags.length ? '改標籤' : '寫標籤'}
+            </button>
+          )}
           {f.monthExport && (!boot.perms || boot.perms['records.export']) && (
             <>
               <input
@@ -167,6 +178,7 @@ export function FormDetailView({ boot, formNo, onNavigate, onBack }: FormDetailV
           </div>
         </>
       )}
+      {tagging && <TagSheet form={f} used={countTags(forms || []).map(([t]) => t)} onClose={() => setTagging(false)} />}
       {files && <FilesAsk files={files} onClose={() => setFiles(null)} />}
     </>
   )

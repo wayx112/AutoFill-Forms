@@ -221,6 +221,8 @@ select.in { appearance: none; padding-right: 2.5rem; background-image: url("data
 .bar select.in { flex: none; width: auto; max-width: 100%; }
 .bar .pills { margin: 0; }
 .bar .btn[aria-pressed=true] { background: var(--fill2); }
+/* 表單中心的分類：手機上照樣佔滿一行，標籤選單排在下一行 */
+@media (max-width: 599.98px) { .bar.kinds .pills { flex: 1 0 100%; } }
 .unit { display: flex; align-items: center; gap: 10px; }
 .unit .in { max-width: 11rem; }
 
@@ -388,6 +390,18 @@ div.item { background: none; padding: 0; }
 .chip button { position: relative; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .chip button::after { content: ""; position: absolute; inset: min(0px, (2.125rem - 44px) / 2) -4px min(0px, (2.125rem - 44px) / 2) min(0px, 2.125rem - 40px); }
 .chip .u-svg { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
+
+/* 表單的標籤：清單上只是小字，不能點 */
+.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.tags > span { padding: .0625rem .625rem; border-radius: var(--pill); background: var(--soft); color: var(--ink); font-size: .9375rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.lrow > .tags { grid-column: 1; margin-top: 4px; }
+.head > .tags { margin-top: 10px; }
+.fc-title + .tags { margin-top: 4px; }
+.tagcell { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tagcell > .btn { flex: none; margin-block: -6px; margin-left: auto; }
+/* 「用過的」：點一下就加上，和已經加上的分得開 */
+.btn.tagadd { min-height: 2.125rem; padding: 0 .875rem 0 .625rem; gap: 3px; font-size: .9375rem; }
+.btn.tagadd .u-svg { width: .9375rem; height: .9375rem; }
 
 /* 從清單選、也可以自己打：打字時選單縮成同一格右邊的箭頭 */
 .pick-type { position: relative; }

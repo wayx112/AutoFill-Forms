@@ -138,7 +138,10 @@ export function ModalShell({
     const onKey = (e: KeyboardEvent) => {
       // 疊了好幾層時只關最上面那一層；問「要不要放棄」時交給對話框自己處理
       const all = document.querySelectorAll('.af-modal-sheet')
-      if (e.key === 'Escape' && all[all.length - 1] === ref.current && !document.querySelector('dialog[open]')) esc.current()
+      if (e.key !== 'Escape' || all[all.length - 1] !== ref.current || document.querySelector('dialog[open]')) return
+      // 不擋掉的話，同一下 Esc 會把剛打開的「要放棄修改嗎？」也關掉
+      e.preventDefault()
+      esc.current()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
