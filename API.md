@@ -96,6 +96,16 @@
 | `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
 | `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, folder, files: [{ name, dir, year, date, size, url }] }` |
 
+### 在凱琳系統做的表單
+
+「導入系統」標 ⅴ、有「凱琳連結」（`http` 或 `https` 開頭）、沒有自己的「欄位設定」的表單。內容在凱琳，這裡只記誰在什麼時候按了「確認完成」。
+
+- `listForms` 每一列、`openForm` 和 `openRecord` 的 `form` 多 `kai`：`{ url, fn }`（連結、凱琳對應功能），其他表單是 null。`myTodo` 的卡片和 `overview` 的列是 `kai: true`。
+- 系統設定「表單頁顯示凱琳表單」＝是才會列出來、才能確認；「凱琳表單也提醒」＝否時不列待辦。
+- 按確認就是 `saveRecord`，`action` 只收 `submit`，`data` 固定是 `{ done: ["已完成"] }`。狀態直接變成「確認」：不用審核、不進審核清單、不輸出檔案。
+- 取消確認就是 `deleteRecord`，自己按的可以自己取消。
+- 應完成日早於 `KAI_FROM`（`Data.gs`）的不列待辦、不算逾期。
+
 ### 以前的紀錄
 
 網站啟用前就填好的檔案（Word、Excel、PDF、照片）。清單在 D1 的 `old_files`，內容在 Google 雲端硬碟的「以前的紀錄」資料夾；檔名和內容有個資，不能放進 repo 或 `docs/`。沒有任何檔案、或這個人沒有 `records.old` 時，`boot` 的 `features.old` 是 false，前端不顯示。

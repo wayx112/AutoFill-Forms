@@ -437,6 +437,10 @@ div.item { background: none; padding: 0; }
 .who-of .btn { flex: none; }
 .who-next { margin: 10px 0 0; font-size: 1rem; font-weight: 600; line-height: 1.5; }
 .see { padding: 12px 16px; margin-bottom: 18px; }
+/* 在凱琳做的表：說明、連結、確認 */
+.kai p { margin: 0; }
+.kai .t2 + p { margin-top: 2px; }
+.kai .acts { margin: 12px 0 4px; }
 .see .names { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 600; }
 /* 職級說明：手機上職位一行、說明一行 */
 .levels { margin: 0; font-size: 1rem; }

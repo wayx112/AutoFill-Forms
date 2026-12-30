@@ -126,7 +126,7 @@ const FormRow = memo(function FormRow({
       </td>
       <td>
         <StatusPill
-          status={f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
+          status={f.kai ? '凱琳連結' : f.hasSchema ? (f.ready ? '啟用' : '停用') : '尚未建立'}
         />
       </td>
       <td>

@@ -226,6 +226,7 @@ function dailyJob() {
       // 含下一期：才能提前提醒
       var ahead = ymd_(addDays_(parseYmd_(today), before));
       schedulePeriodsBetween_(f, c, from, ahead, 400).forEach(function (p) {
+        if (f.kai && p.due < KAI_FROM) return;
         var r = recFor_(f.no, c, p.label);
         if (isDone_(r)) return;
         var d = daysBetween_(today, p.due), kind = '';
