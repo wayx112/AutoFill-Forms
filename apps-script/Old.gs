@@ -11,8 +11,7 @@ var OLD_MAX = 25 * 1024 * 1024;
 /** 這個人可以看哪些表單的舊檔案；各有幾個由 Cloudflare 補上。 */
 function oldForms() {
   guard_('oldForms');
-  var can = can_('records.folder');
-  return forms_().filter(canSee_).map(function (f) { var o = oldForm_(f); o.canFolder = can; return o; });
+  return forms_().filter(canSee_).map(oldForm_);
 }
 /** 一張表單的舊檔案；檔案清單由 Cloudflare 補上。 */
 function oldFiles(no) {
@@ -56,7 +55,7 @@ function oldGet_(id) {
 }
 /** 把雲端硬碟的資料夾和網站的清單對起來（Cloudflare 每 10 分鐘呼叫一次）。
  *  known＝清單裡已經有的 { 檔案代號: 表單序號 }。只看每張表單資料夾的第一層，再下一層的不管。
- *  回傳 root（最外層「以前的紀錄」）、folders（每張表單的資料夾代號，還沒有的先建好）、files（直接放進資料夾的新檔案）、moved（換到別張表單的）、gone（丟到垃圾桶的）。 */
+ *  回傳 folders（每張表單的資料夾代號，還沒有的先建好）、files（直接放進資料夾的新檔案）、moved（換到別張表單的）、gone（丟到垃圾桶的）。 */
 function oldScan_(known) {
   var folders = {}, owner = {}, byName = {}, files = [], moved = [], gone = [];
   driveList_("'" + oldRoot_().getId() + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name,createdTime')
@@ -82,7 +81,7 @@ function oldScan_(known) {
         files.push({ id: x.sha256Checksum, no: owner[dir], name: x.name, year: oldYear_(x.name, date), date: date, size: Number(x.size), type: x.mimeType, file: x.id });
       });
   }
-  return { root: oldRoot_().getId(), folders: folders, files: files, moved: moved, gone: gone };
+  return { folders: folders, files: files, moved: moved, gone: gone };
 }
 /** 年度：檔名有寫就用檔名的（2025、20250304、114年、1140304），沒有就用最後修改的年份。 */
 function oldYear_(name, date) {

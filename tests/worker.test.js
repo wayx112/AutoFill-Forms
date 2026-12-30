@@ -1225,7 +1225,6 @@ test('以前的紀錄：264 張表單的資料夾一次掃得完；掃不成會�
   assert.strictEqual(await why(), 'ok');
   const dir = Object.fromEntries((await rows('SELECT no, folder FROM old_folders')).map(x => [x.no, x.folder]));
   assert.strictEqual(Object.keys(dir).length, 264);
-  assert.deepStrictEqual((await rows("SELECT v FROM kv WHERE k = 'oldRoot'")).map(x => x.v), [gas.run('oldRoot_().getId()')], '最外層的資料夾也記下來');
   assert.ok(dir['1'].endsWith('宣導資\u6599'), '相容字換成標準字');
   // 檔案多到要換頁：換頁的代號很長，和資料夾代號加起來也不能超過 2 KB
   for (let i = 0; i < 20; i++) gas.ctx.DriveApp.getFolderById(dir[String(250 + i % 15)]).createFile(gas.ctx.Utilities.newBlob([i + 1], 'application/pdf', i + '.pdf'));
@@ -1365,17 +1364,8 @@ test('雲端資料夾的連結：副主任以上預設有，可以在職位權�
   const link = 'https://drive.google.com/drive/folders/abc-1';
   assert.deepStrictEqual(await url('wang'), [true, link]);
   assert.deepStrictEqual(await url('chen', 'oldFiles'), [true, link]);
-  // 「以前的紀錄」清單：每張表單的資料夾，和最外層的資料夾
-  await w.env.DB.prepare("INSERT INTO old_files (id, no, name, dir, year, date, size, type, file) VALUES ('x', '211', 'a.pdf', '', 2025, '2025-01-01', 1, 'application/pdf', 'f')").run();
-  const list = async who => [(await w.call(who, 'oldForms', {})).map(f => [f.no, f.folder]), (await w.call(who, 'boot', {})).oldFolder];
-  assert.deepStrictEqual(await list('chen'), [[['211', link]], ''], '還沒掃描過，不知道最外層是哪一個');
-  await w.env.DB.prepare("INSERT INTO kv (k, v) VALUES ('oldRoot', 'top')").run();
-  assert.deepStrictEqual(await list('chen'), [[['211', link]], 'https://drive.google.com/drive/folders/top']);
   const p = await w.call('admin', 'getPerms', {});
   assert.ok(!p.grant['填寫者'].includes('records.folder'));
   await w.call('admin', 'savePerms', { rev: p.rev, grant: { 副主任: p.grant['副主任'].filter(k => k !== 'records.folder') } });
   assert.deepStrictEqual(await url('wang'), [false, '']);
-  const q = await w.call('admin', 'getPerms', {}), boss = (await w.call('chen', 'boot', {})).who.role;
-  await w.call('admin', 'savePerms', { rev: q.rev, grant: { [boss]: q.grant[boss].filter(k => k !== 'records.folder') } });
-  assert.deepStrictEqual(await list('chen'), [[['211', '']], undefined], '沒有權限就沒有網址');
 });

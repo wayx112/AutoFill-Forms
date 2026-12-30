@@ -93,7 +93,7 @@
 | `approveMany` | `{ items: [{ id, rev }] }`，一次最多 20 份，`rev` 必填。回 `{ done: [{ id, status }], skip: [{ id, code, msg }] }`，不能核可的跳過，不影響其他份 | `review.bulk`，每一份再照 `reviewRecord` 的規則檢查 |
 | `recordChanges` | `id` | 看得到這張表。這一份每次改了什麼，見「還原」 |
 | `overview` | 無 | `overview.view` |
-| `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, folder, n, from, to }` |
+| `oldForms` | 無 | `records.old`。有以前的紀錄、而且看得到的表：`{ no, alias, name, item, n, from, to }` |
 | `oldFiles` | `no`（序號或網址代號） | `records.old`，而且看得到這張表。`{ no, name, folder, files: [{ name, dir, year, date, size, url }] }` |
 
 ### 以前的紀錄
@@ -106,7 +106,7 @@
 
 ### 表單的雲端資料夾
 
-`openForm`、`oldFiles` 和 `oldForms` 每一列的 `folder` 是這張表單在 Google 雲端硬碟的資料夾網址；`boot` 的 `oldFolder` 是最外層的「以前的紀錄」（代號由 `_oldScan` 記在 D1 `kv` 的 `oldRoot`）。沒有 `records.folder`、或資料夾還沒建好時是空字串，前端不顯示按鍵。這只是連結：對方的 Google 帳號有沒有被分享，要在雲端硬碟設定。
+`openForm` 和 `oldFiles` 回傳的 `folder` 是這張表單在 Google 雲端硬碟的資料夾網址。沒有 `records.folder`、或資料夾還沒建好時是空字串，前端不顯示按鍵。這只是連結：對方的 Google 帳號有沒有被分享，要在雲端硬碟設定。
 
 ### 核可後自動存檔
 

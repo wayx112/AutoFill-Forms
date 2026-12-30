@@ -19,7 +19,6 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
   if (error && !list) return <Fail error={error} onRetry={() => void refetch()} />
   if (!list) return <Loading />
   const kw = q.trim().toLowerCase()
-  const folders = list.some((f) => f.folder)
   const rows = list.filter((f) => !kw || `${f.name} ${f.item}`.toLowerCase().includes(kw))
   if (!rows.length) return <Empty title={kw ? `找不到「${q.trim()}」` : '沒有你可以看的紀錄'}>{kw ? '換個關鍵字試試。' : null}</Empty>
   return (
@@ -30,7 +29,6 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
             key={f.no}
             title={f.name}
             onClick={() => onNavigate(`old/${f.alias}`)}
-            side={f.folder ? <FolderLink url={f.folder} of={f.name} /> : undefined}
             info={
               <>
                 <span>{f.n} 個檔案</span>
@@ -49,7 +47,6 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
               <th>表單</th>
               <th>年度</th>
               <th>檔案</th>
-              {folders && <th>雲端</th>}
             </tr>
           </thead>
           <tbody>
@@ -61,13 +58,6 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
                 </td>
                 <td className="q nw">{years(f.from, f.to)}</td>
                 <td className="q nw">{f.n} 個</td>
-                {folders && (
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <span>
-                      <FolderLink url={f.folder} of={f.name} />
-                    </span>
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>
@@ -77,13 +67,12 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
   )
 }
 
-/** 直接打開雲端資料夾。沒有權限（職位權限的「打開表單的雲端資料夾」）就沒有網址，也不顯示。
- *  清單的每一列用小的，給表單名稱（of）讓報讀軟體分得出是哪一個 */
-export const FolderLink = ({ url, of }: { url?: string; of?: string }) =>
+/** 直接打開這張表單的雲端資料夾。沒有權限（職位權限的「打開表單的雲端資料夾」）就沒有網址，也不顯示 */
+export const FolderLink = ({ url }: { url?: string }) =>
   url ? (
-    <a className={of ? 'btn sm' : 'btn'} href={url} target="_blank" rel="noopener noreferrer" aria-label={of && `打開 ${of} 的雲端資料夾`}>
+    <a className="btn" href={url} target="_blank" rel="noopener noreferrer">
       <Ic n="folder" />
-      {of ? '資料夾' : '雲端資料夾'}
+      雲端資料夾
     </a>
   ) : null
 

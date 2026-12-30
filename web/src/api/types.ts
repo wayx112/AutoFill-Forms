@@ -43,8 +43,6 @@ export interface BootData {
   features?: Features
   /** 每一項權限有沒有（新版後端提供）；沒給就照 can 判斷 */
   perms?: Record<string, boolean>
-  /** 最外層「以前的紀錄」雲端資料夾的網址；沒有權限或還沒建好就沒有 */
-  oldFolder?: string
 }
 
 export interface Features {
@@ -66,8 +64,6 @@ export interface OldForm {
   alias: string
   name: string
   item: string
-  /** 和 OpenFormData 的相同 */
-  folder?: string
   n: number
   from: number
   to: number

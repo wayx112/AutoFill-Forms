@@ -5,7 +5,7 @@ import { myRecords } from '@/api/flow'
 import type { BootData, FormListItem } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
-import { FolderLink, OldForms } from './OldFiles'
+import { OldForms } from './OldFiles'
 
 interface FormsViewProps {
   boot: BootData
@@ -46,10 +46,7 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
           onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
         />
       )}
-      <div className={tab === 'old' ? 'bar' : undefined}>
-        <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
-        {tab === 'old' && <FolderLink url={boot.oldFolder} />}
-      </div>
+      <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
       {tab === 'mine' ? (
         <Mine q={q} onNavigate={onNavigate} />
       ) : tab === 'old' ? (

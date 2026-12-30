@@ -5,7 +5,7 @@
 // 需要 Google 服務的功能（輸出、上傳、日曆、系統設定）轉給 Apps Script 執行。
 import { makeGas } from './gas.js';
 import { googleUser } from './google.js';
-import { folderUrl, hasOld, OLD_FNS, oldAdd, oldFile, oldList, oldScan, rootUrl } from './old.js';
+import { folderUrl, hasOld, OLD_FNS, oldAdd, oldFile, oldList, oldScan } from './old.js';
 import { fileApproved } from './filed.js';
 import { Book, applyOps, applyFromGas, gridOf, keepPerms, mirrorOps, pendOf, pruneUndo, STALE } from './shim.js';
 
@@ -214,10 +214,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   } else res = await run(() => gas.api(q.tok, fn, args));
   if (!err && OLD_FNS.has(fn)) res = await oldList(env, fn, res, origin);
   if (!err && res && res.canFolder) res.folder = await folderUrl(env, fn === 'openForm' ? res.form.no : res.no);
-  if (!err && fn === 'boot') {
-    res.features.old = !!res.perms['records.old'] && await hasOld(env);
-    if (res.features.old && res.perms['records.folder']) res.oldFolder = await rootUrl(env);
-  }
+  if (!err && fn === 'boot') res.features.old = !!res.perms['records.old'] && await hasOld(env);
 
   let ch = NO_CHANGE();
   // Google 端已經執行完的不能重做；這裡最多只差補欄位標題，下次呼叫會再補。
