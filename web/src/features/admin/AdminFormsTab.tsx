@@ -447,7 +447,7 @@ export function AdminFormsTab({
 
       <div className="w-only flex flex-col gap-4">
         <p className="note">
-          「未對應」表示負責單位對不到任何同仁。點審核人可以直接換人；點其他地方可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
+          「未對應」表示負責單位對不到任何同仁。標籤和審核人可以直接改；點其他地方可設定負責人、排程與填寫限制，或用電腦端「欄位建構器」視覺化設計填寫頁。
         </p>
 
         <div className="bar" style={{ margin: 0 }}>

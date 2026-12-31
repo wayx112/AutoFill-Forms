@@ -6,7 +6,7 @@ import { TplUploadBtn } from '@/components/ui/ActionPill'
 import { StatusPill } from '@/components/ui/Adaptive'
 import { Ic } from '@/components/ui/kit'
 import { Tips } from '@/components/ui/Tips'
-import { Tag } from '@/features/forms/Tags'
+import { Tag, TagPick } from '@/features/forms/Tags'
 
 export const TPL_ACCEPT = '.doc,.docx,.odt,.xls,.xlsx,.pdf,.png,.jpg,.jpeg'
 
@@ -118,7 +118,7 @@ const FormRow = memo(function FormRow({
           <span className="fc-name" title={f.name}>
             {f.name}
           </span>
-          <Tag t={f.tag} />
+          {near ? <TagPick form={f} /> : <Tag t={f.tag} />}
         </div>
       </td>
       <td title={`${f.cycles.join('、')}${f.schedText ? `（${f.schedText}）` : ''}`}>

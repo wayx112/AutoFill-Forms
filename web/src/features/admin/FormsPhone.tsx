@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormConfigItem } from '@/api/types'
 import { Empty, Ic, Pills, Row } from '@/components/ui/kit'
-import { Tag } from '@/features/forms/Tags'
+import { TagPick } from '@/features/forms/Tags'
 import { names } from '@/lib/format'
 import { PhoneFind, Pick } from './PhoneFind'
 
@@ -102,11 +102,11 @@ export function FormsPhone({
                 <>
                   <span>{[f.item, f.no].filter(Boolean).join('・')}</span>
                   <span>{f.schedText || f.cycles.join('、') || '沒設週期'}</span>
-                  <Tag t={f.tag} />
                   {f.kai ? <span>開凱琳連結</span> : !f.hasSchema ? <span className="st now">沒有填寫頁</span> : !f.ready && <span className="st now">停用中</span>}
                 </>
               }
               onClick={() => onOpen(f)}
+              side={f.tag && <TagPick form={f} />}
             >
               <span className="info">
                 {f.assignees.length ? (
