@@ -77,6 +77,7 @@ function load(seed) {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => signed(crypto.createHash('sha256').update(typeof s === 'string' ? s : bytesOf(s)).digest()),
       computeHmacSha256Signature: (s, k) => signed(crypto.createHmac('sha256', k).update(s).digest()),
+      pbkdf2Sha256: (pw, salt, iter) => crypto.pbkdf2Sync(String(pw), String(salt), iter, 32, 'sha256').toString('base64'),
       base64Encode: b => bytesOf(b).toString('base64'),
       base64EncodeWebSafe: b => bytesOf(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64Decode: s => signed(Buffer.from(s, 'base64')),
@@ -87,7 +88,7 @@ function load(seed) {
       const files = {}, dirs = {}; let n = 0;
       const iter = l => ({ hasNext: () => l.length > 0, next: () => l.shift() });
       const up = id => iter(dirs[id] ? [folder(dirs[id])] : []);
-      const file = id => ({ getId: () => id, getUrl: () => 'https://drive/' + id, getName: () => files[id].name, getMimeType: () => files[id].mime, getBlob: () => files[id].blob, getParents: () => up(id),
+      const file = id => ({ getId: () => id, getUrl: () => 'https://drive.google.com/file/d/' + id + '/view', getName: () => files[id].name, getMimeType: () => files[id].mime, getBlob: () => files[id].blob, getParents: () => up(id),
         getAs: t => ({ b: files[id].blob.b, t, n: '', setName(x) { this.n = x; return this; } }),
         makeCopy: (nm, to) => to.createFile({ ...files[id].blob, n: nm }),
         getDescription: () => files[id].desc || '', setDescription(d) { files[id].desc = d; return this; },
@@ -112,6 +113,15 @@ function load(seed) {
       const q = new URL(url).searchParams.get('q'), real = q.replace(/'[^']*' in parents/g, `'${'x'.repeat(33)}' in parents`);
       if (url.length - encodeURIComponent(q).length + encodeURIComponent(real).length > 2048) throw new Error('Limit Exceeded: URLFetch URL Length.');
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(ctx.DriveApp._list(new URL(url))) };
+      }
+      if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files')) {
+        let parent = 'ROOT';
+        try {
+          const s = bytesOf(o && o.payload || []).toString('utf8'), m = /"parents":\["([^"]+)"\]/.exec(s);
+          if (m) parent = m[1];
+        } catch (e) {}
+        ctx.DriveApp._files.DOC1 = { name: 'DOC1', mime: 'application/vnd.google-apps.document', blob: { b: [], t: 'application/vnd.google-apps.document', n: 'DOC1' } };
+        ctx.DriveApp._dirs.DOC1 = parent;
       }
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'DOC1', mimeType: 'application/vnd.google-apps.document' }) }; } },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },

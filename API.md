@@ -42,6 +42,7 @@
 | `boot` | `withTodo` | 身分、`perms`、選單、設定；`withTodo: true` 順便帶首頁待辦 |
 | `myTodo` | 無 | 首頁待辦 |
 | `changePassword` | `oldPw, newPw` | 回傳新的 `token` |
+| `logout` | 無 | 在伺服器端立即撤銷目前帳號先前發出的登入憑證 |
 
 用 Google 帳號登入（只在 Cloudflare 上有，Apps Script 沒有這個功能）：
 

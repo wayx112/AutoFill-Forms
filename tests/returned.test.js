@@ -133,7 +133,7 @@ test('留言：填寫人在送審、退回時可以，核可後和草稿不行�
 });
 
 test('歷程的差異：長文字看得到改的地方、附件寫檔名、項目帶組名、空的換空的不算', () => {
-  const s = setup(), long = '一'.repeat(77), pic = u => [{ name: 'image.jpg', id: u, url: 'https://x/' + u }];
+  const s = setup(), long = '一'.repeat(77), pic = u => [{ name: 'image.jpg', id: u, url: 'https://drive.google.com/file/d/' + u + '/view' }];
   const sent = s.send({ ...FULL, note: long, pic: pic('F1'), chk: { c: { v: '合格' } } }), id = sent.rec.id;
   s.ok('chen', 'reviewRecord', { id, ok: false, comment: '補' });
   const r = s.send({ ...sent.data, note: long + '，結果正常。', pic: pic('F2'), many: [], chk: { c: { v: '不合格', note: '鬆了' }, b: { v: '', note: '' } } }, { id });

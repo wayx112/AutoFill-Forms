@@ -1,7 +1,7 @@
 // 在 Cloudflare Workers 上模擬 Apps Script 用到的 Google 服務，讓 apps-script/*.gs 原封不動地執行。
 // 試算表＝D1 的 rows 表（每列一筆），指令碼屬性＝kv 表。一次呼叫：先把需要的工作表全部讀進記憶體，
 // 程式照常讀寫，最後把改過的列一次寫回 D1（commit），並整理出要抄回 Google 試算表的內容（mirrorOps）。
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, pbkdf2Sync, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 
 export const FULL = ['員工', '表單清單', '指派', '設定', '系統職位'];
@@ -279,6 +279,7 @@ export class Book {
         DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
         computeDigest: (alg, s) => signed(createHash('sha256').update(String(s), 'utf8').digest()),
         computeHmacSha256Signature: (s, k) => signed(hmac(s, k)),
+        pbkdf2Sha256: (pw, salt, iter) => pbkdf2Sync(String(pw), String(salt), iter, 32, 'sha256').toString('base64'),
         base64Encode: b => bytes(b).toString('base64'),
         base64EncodeWebSafe: b => bytes(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
         base64Decode: s => signed(Buffer.from(s, 'base64')),
@@ -428,7 +429,7 @@ export async function mirrorOps(db, ch) {
     ops.push({ t: 'rows', sheet: REC, ver, head: h, put, del: ch.recDel.filter(k => !put.some(r => String(r[0]) === k)) });
   }
   // 紀錄裡有外面輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，抄到試算表時才不會被執行
-  const text = v => (typeof v === 'string' && /^['=+-]/.test(v) ? "'" + v : v);
+  const text = v => (typeof v === 'string' && (/^[\s]*['=+\-@]|^[\t\r]/.test(v)) ? "'" + v : v);
   Object.keys(ch.append).forEach(n => ops.push({ t: 'append', sheet: n, rows: ch.append[n].map(r => r.map(text)) }));
   return ops;
 }

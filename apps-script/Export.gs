@@ -219,10 +219,37 @@ function convert_(docId, folder, name, fmt, mark) {
   return out;
 }
 
+function inFolder_(file, rootId) {
+  if (!file || !rootId) return false;
+  try { if (typeof file.isTrashed === 'function' && file.isTrashed()) return false; } catch (e) {}
+  var seen = {}, queue = [file], depth = 0;
+  while (queue.length && depth++ < 4) {
+    var next = [];
+    for (var i = 0; i < queue.length; i++) {
+      var it = queue[i].getParents();
+      while (it && it.hasNext()) {
+        var p = it.next(), pid = p.getId();
+        if (pid === rootId) return true;
+        if (!seen[pid]) { seen[pid] = 1; next.push(p); }
+      }
+    }
+    queue = next;
+  }
+  return false;
+}
+/** 範本檔必須位於「範本資料夾ID」底下（最多四層子資料夾），避免以任意 Drive ID 讀取部署者其他檔案。 */
+function tplAllowed_(fileId) {
+  var df;
+  try { df = DriveApp.getFileById(String(fileId || '')); } catch (e) { throw new Error('no_file'); }
+  var root = settingFolder_('範本資料夾ID', '例行表單範本');
+  if (!inFolder_(df, root.getId())) throw new Error('no_file');
+  return df;
+}
+
 /** 把一份紀錄做成檔案，放進 folder。做到一半失敗也會把暫存的 Google 文件收掉。 */
 function makeFiles_(f, r, folder, name, fmt, mark) {
   var data = dataOf_(r), tpl = f.tpl && (f.tplType || '文件') === '文件', doc = tpl ? null : DocumentApp.create(name + '（暫存）');
-  var tmp = tpl ? DriveApp.getFileById(f.tpl).makeCopy(name + '（暫存）', folder).getId() : doc.getId();
+  var tmp = tpl ? tplAllowed_(f.tpl).makeCopy(name + '（暫存）', folder).getId() : doc.getId();
   try {
     doc = tpl ? fillTemplate_(f, r, data, DocumentApp.openById(tmp)) : buildDoc_(f, r, data, doc);
     doc.saveAndClose();
@@ -301,16 +328,28 @@ function exportMonth(no, ym, fmt, campus) {
   return files;
 }
 
-/** 附件上傳（照片、掃描檔，10 MB 以內）。o.campus＝哪個院區的紀錄；第一個以外的院區各放一個子資料夾。 */
+var UPLOAD_TYPES_ = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/;
+/** 依檔案開頭位元組（Magic Bytes）確認真實格式與宣告 MIME 相符，避免偽造副檔名或夾帶 SVG／HTML。 */
+function matchMagic_(bytes, type) {
+  var u = function (i) { return bytes[i] & 0xff; };
+  if (type === 'application/pdf') return bytes.length >= 5 && u(0) === 0x25 && u(1) === 0x50 && u(2) === 0x44 && u(3) === 0x46 && u(4) === 0x2d;
+  if (type === 'image/png') return bytes.length >= 8 && u(0) === 0x89 && u(1) === 0x50 && u(2) === 0x4e && u(3) === 0x47 && u(4) === 0x0d && u(5) === 0x0a && u(6) === 0x1a && u(7) === 0x0a;
+  if (type === 'image/jpeg') return bytes.length >= 3 && u(0) === 0xff && u(1) === 0xd8 && u(2) === 0xff;
+  if (type === 'image/gif') return bytes.length >= 6 && u(0) === 0x47 && u(1) === 0x49 && u(2) === 0x46 && u(3) === 0x38 && (u(4) === 0x37 || u(4) === 0x39) && u(5) === 0x61;
+  if (type === 'image/webp') return bytes.length >= 12 && u(0) === 0x52 && u(1) === 0x49 && u(2) === 0x46 && u(3) === 0x46 && u(8) === 0x57 && u(9) === 0x45 && u(10) === 0x42 && u(11) === 0x50;
+  return false;
+}
+/** 附件上傳（照片、掃描檔，10 MB 以內；僅限 JPEG／PNG／GIF／WebP／PDF，並驗檔頭）。 */
 function uploadFile(o) {
   guard_('uploadFile');
   o = o || {};
   var f = formOf_(o.no);
   if (!canFill_(f, o.campus ? askCampus_(o.campus) : null)) throw new Error('forbidden');
+  var type = String(o.type || '').toLowerCase().trim();
+  if (!UPLOAD_TYPES_.test(type)) throw new Error('bad_type');
   var bytes = Utilities.base64Decode(String(o.b64 || ''));
   if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('too_big');
-  var type = String(o.type || 'application/octet-stream');
-  if (!/^(image\/|application\/pdf$)/.test(type)) throw new Error('bad_type');
+  if (!matchMagic_(bytes, type)) throw new Error('bad_type');
   var root = settingFolder_('附件資料夾ID', '例行表單附件');
   var folder = folderByName_(root, (f.item ? f.item + '_' : '') + f.name), sub = campusSuffix_(o.campus || askCampus_(''));
   if (sub) folder = folderByName_(folder, sub);
