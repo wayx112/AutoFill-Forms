@@ -9,6 +9,7 @@ import { KAI_DONE, KaiBox } from '@/features/record/KaiBox'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
 import { FolderLink, oldPeriods, useOldFiles, useOldForms } from './OldFiles'
+import { TagPick } from './Tags'
 
 /** 以前的檔案先列幾期，其他的按「看全部」才出現 */
 const OLD_FIRST = 12
@@ -165,6 +166,12 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
           {f.kai ? '負責' : `填寫，${names(f.reviewers, f.sup || '主管')}審核`}
         </p>
         {f.note && <p className="note">{f.note}</p>}
+        {f.tag && (
+          <p className="tagline">
+            標籤
+            <TagPick form={f} can={!!boot.perms?.['forms.manage']} />
+          </p>
+        )}
         {places.length > 0 && (
           <Pills label="看哪個院區" value={here} options={places.map((v) => ({ v }))} onChange={(c) => onReplace(`form/${alias}/${c}`)} />
         )}

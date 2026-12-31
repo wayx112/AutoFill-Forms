@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCall, errorCode, formatError } from '@/api/client'
 import type {
+  FormTag,
   DutiesPageData,
   StaffPageData,
   FieldRuleItem,
@@ -16,6 +17,7 @@ import {
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Fail, Foot, Ic, Loading, Pills, Search as Find } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/Sheet'
+import { TagColorsAsk, TAGS } from '@/features/forms/Tags'
 import { toast } from '@/components/ui/toast'
 import { merge } from '@/lib/merge'
 import { useRebase } from '@/lib/useRebase'
@@ -307,6 +309,7 @@ export function AdminFormsTab({
   const [addOpen, setAddOpen] = useState(false)
   /** 改審核人：從哪一張表點進來的，'' 是還沒選表單，null 是沒打開 */
   const [whoAt, setWhoAt] = useState<string | null>(null)
+  const [coloring, setColoring] = useState(false)
 
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listFormConfig'],
@@ -347,7 +350,7 @@ export function AdminFormsTab({
   const kw = q.trim().toLowerCase()
   const found = (f: FormConfigItem) =>
     !kw ||
-    [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' ')]
+    [f.no, f.item, f.name, f.cycles.join(' '), f.assignees.join(' '), f.reviewers.join(' '), f.tag]
       .join(' ')
       .toLowerCase()
       .includes(kw)
@@ -392,13 +395,15 @@ export function AdminFormsTab({
         fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '')
         fr.readAsDataURL(file)
       })
-      const nextList = await apiCall<FormConfigItem[]>('uploadTemplate', {
+      const sent = await apiCall<FormConfigItem[]>('uploadTemplate', {
         no,
         name: file.name,
         type: file.type,
         b64,
       })
-      if (Array.isArray(nextList)) {
+      if (Array.isArray(sent)) {
+        // 這份清單是 Google 端回的，還沒一鍵更新時沒有標籤：用原本的補上
+        const nextList = sent.map((f) => (f.tag ? f : { ...f, tag: list?.find((x) => x.no === f.no)?.tag }))
         qc.setQueryData(['listFormConfig'], nextList)
         const after = nextList.find((x) => String(x.no) === String(no))
         setEditing((cur) => (cur && after && cur.no === after.no ? after : cur))
@@ -446,7 +451,7 @@ export function AdminFormsTab({
         </p>
 
         <div className="bar" style={{ margin: 0 }}>
-          <Find value={q} label="搜尋表單、人員、項次" onChange={setQ} />
+          <Find value={q} label="搜尋表單或人員" onChange={setQ} />
           <Pills
             label="範本篩選"
             value={tplFilter}
@@ -463,6 +468,11 @@ export function AdminFormsTab({
           <button type="button" className="btn big" onClick={() => setWhoAt('')}>
             改審核人
           </button>
+          {list.some((f) => f.tag) && (
+            <button type="button" className="btn big" onClick={() => setColoring(true)}>
+              標籤顏色
+            </button>
+          )}
           <button type="button" className="btn go big" onClick={() => setAddOpen(true)}>
             <Ic n="plus" />
             新增項次
@@ -491,6 +501,7 @@ export function AdminFormsTab({
           onClose={() => setEditing(null)}
           onUpload={(file) => handleUploadTemplate(editing.no, file)}
           onStale={() => renew(editing.no)}
+          onColors={() => setColoring(true)}
           onOpenRules={() => {
             const target = editing
             setRulesTarget(target)
@@ -535,6 +546,8 @@ export function AdminFormsTab({
         />
       )}
 
+      {coloring && <TagColorsAsk onClose={() => setColoring(false)} />}
+
       {(addOpen || asked === 'add') && (
         <AddFormItemModal
           dutyTitles={dutyTitles}
@@ -555,6 +568,7 @@ export function AdminFormsTab({
           formNo={builderTarget.no}
           formName={builderTarget.name}
           hasTpl={!!builderTarget.tpl}
+          tag={list.find((f) => f.no === builderTarget.no)?.tag}
           staffList={staffList
             .filter((s) => s.on)
             .map((s) => ({ name: s.name, title: s.title || s.role || '' }))}
@@ -583,6 +597,7 @@ function EditFormConfigModal({
   onClose,
   onUpload,
   onStale,
+  onColors,
   onOpenRules,
   onOpenBuilder,
   onSaved,
@@ -596,6 +611,8 @@ function EditFormConfigModal({
   onUpload: (file: File) => Promise<boolean>
   /** 別人先改過：把 form 換成最新的 */
   onStale: () => Promise<void>
+  /** 打開改標籤顏色的視窗 */
+  onColors: () => void
   onOpenRules: () => void
   onOpenBuilder: () => void
   onSaved: (next: FormConfigItem[]) => void
@@ -622,6 +639,8 @@ function EditFormConfigModal({
   const [scDom, setScDom] = useState(sc.dom || '')
   const [scMd, setScMd] = useState(sc.md || '')
   const [fmt, setFmt] = useState(form.fmt || 'PDF')
+  const [tag, setTag] = useState(form.tag)
+  const [tagWas] = useState(form.tag)
   const [delConfirm, setDelConfirm] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -678,6 +697,8 @@ function EditFormConfigModal({
         fill: fillPeople.join('、'),
         ...(who ? whoText(who, form.sup, tokenOf(staffList)) : { sup: form.sup, review: form.assign?.review || '' }),
         fmt,
+        // 沒有改就不送，別人剛改的才不會被蓋掉
+        ...(tag !== tagWas && { tag }),
         sched: {
           start: scStart.trim(),
           interval: scN.trim() ? `${scN.trim()}${scU}` : '',
@@ -733,6 +754,24 @@ function EditFormConfigModal({
             <CycleSelectField value={cycle} onChange={setCycle} />
           </div>
         </div>
+
+        {tag && (
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center justify-between">
+              <label htmlFor="fc-tag" className="text-[0.875rem] font-semibold">
+                標籤
+              </label>
+              <button type="button" className="btn sm" onClick={onColors}>
+                改顏色
+              </button>
+            </span>
+            <select id="fc-tag" value={tag} onChange={(e) => setTag(e.target.value as FormTag)} className="af-select">
+              {TAGS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {form.hasSchema && (
           <label className="flex cursor-pointer items-center gap-2 text-[1rem] font-semibold">

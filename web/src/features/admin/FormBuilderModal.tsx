@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { apiCall, errorCode, formatError } from '@/api/client'
-import type { FormSchemaPayload } from '@/api/types'
+import type { FormSchemaPayload, FormTag } from '@/api/types'
 import {
   extractPlaceholders,
   FIELD_TYPE_LABELS,
@@ -32,6 +32,7 @@ import { ActionBtn, PageSkeleton, useBodyScrollLock } from '@/components/ui/Adap
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { Ask } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { TagPick } from '@/features/forms/Tags'
 import { same } from '@/lib/merge'
 import { DynamicFormRenderer } from '@/features/record/DynamicFormRenderer'
 
@@ -39,6 +40,7 @@ interface FormBuilderModalProps {
   formNo: string
   formName: string
   hasTpl?: boolean
+  tag?: FormTag
   staffList?: { name: string; title: string }[]
   today: string
   onClose: () => void
@@ -86,6 +88,7 @@ export function FormBuilderModal({
   formNo,
   formName,
   hasTpl = false,
+  tag,
   staffList,
   today,
   onClose,
@@ -456,6 +459,13 @@ export function FormBuilderModal({
               />
               開放填寫
             </label>
+
+            {tag && (
+              <span className="tagline">
+                標籤
+                <TagPick form={{ no: formNo, name: formName, tag }} can />
+              </span>
+            )}
 
             <ActionPill sm>
               {hasTpl && (

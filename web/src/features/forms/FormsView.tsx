@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, storage } from '@/api/client'
 import { myRecords } from '@/api/flow'
-import type { BootData, FormListItem } from '@/api/types'
+import type { BootData, FormListItem, FormTag } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
 import { OldForms } from './OldFiles'
+import { Tag, TagPick, TAGS } from './Tags'
 
 interface FormsViewProps {
   boot: BootData
@@ -17,7 +18,6 @@ const CLOSED = '還沒開放'
 /** 不是固定時間填的兩類；首頁的「快速入口」也直接開這兩類 */
 export const NEWCOMER = '新入住'
 export const ON_DEMAND = '有需要時'
-const KAI = '凱琳'
 const PICK_KEY = 'rf_formsf'
 export const pickForms = (pick: string) => storage.set(PICK_KEY, { pick })
 
@@ -44,7 +44,7 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
         ]}
         onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
       />
-      <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
+      <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單、項次、標籤或負責的人' }[tab]} onChange={setQ} />
       {tab === 'mine' ? (
         <Mine q={q} many={!!boot.campuses} onNavigate={onNavigate} />
       ) : tab === 'old' ? (
@@ -65,6 +65,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     () => storage.get<{ pick?: string }>(PICK_KEY)?.pick || (boot.who.level < 3 ? '我負責的' : '全部'),
   )
   useEffect(() => pickForms(pick), [pick])
+  const [tag, setTag] = useState<FormTag | ''>('')
   const { data: list, error, refetch } = useQuery({
     queryKey: ['listForms'],
     queryFn: () => apiCall<FormListItem[]>('listForms'),
@@ -79,23 +80,36 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
     我負責的: (f) => f.ready && f.mine,
     [NEWCOMER]: (f) => f.ready && isNewcomer(f),
     [ON_DEMAND]: (f) => f.ready && f.event && !isNewcomer(f),
-    [KAI]: (f) => f.ready && !!f.kai,
     [CLOSED]: (f) => !f.ready,
   }
-  const hit = (f: FormListItem) =>
-    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles, f.kai ? `${KAI} ${f.kai.fn}` : ''].join(' ').toLowerCase().includes(kw)
+  const found = (f: FormListItem) =>
+    !kw || [f.name, f.item, f.resp, ...f.assignees, ...f.cycles, f.tag, f.kai?.fn].join(' ').toLowerCase().includes(kw)
+  const hit = (f: FormListItem) => found(f) && (!tag || f.tag === tag)
   const options = Object.keys(kinds)
     .map((v) => ({ v, n: list.filter((f) => kinds[v](f) && hit(f)).length }))
-    .filter((o) => ![KAI, CLOSED].includes(o.v) || o.n || pick === o.v)
+    .filter((o) => o.v !== CLOSED || o.n || pick === CLOSED)
   const cur = kinds[pick] ? pick : '全部'
   const rows = list.filter((f) => kinds[cur](f) && hit(f))
   const open = (f: FormListItem) => onNavigate(`form/${boot.aliases?.[f.no] || f.no}`)
   const who = (f: FormListItem) => names(f.assignees, f.resp || '—')
-  const nameOf = (f: FormListItem) => `${f.name}${f.kai ? '（凱琳）' : ''}`
+  const hasTags = list.some((f) => f.tag)
+  const canTag = !!boot.perms?.['forms.manage']
 
   return (
     <>
-      <Pills label="篩選表單" value={cur} options={options} onChange={setPick} />
+      <div className="bar kinds">
+        <Pills label="篩選表單" value={cur} options={options} onChange={setPick} />
+        {hasTags && (
+          <select className="in" aria-label="依標籤篩選" value={tag} onChange={(e) => setTag(e.target.value as FormTag | '')}>
+            <option value="">所有標籤</option>
+            {TAGS.map((t) => (
+              <option key={t} value={t}>
+                {t}（{list.filter((f) => kinds[cur](f) && found(f) && f.tag === t).length}）
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {!rows.length ? (
         <NotFound q={q.trim()} />
       ) : (
@@ -104,15 +118,17 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
             {rows.map((f) => (
               <Row
                 key={f.no}
-                title={nameOf(f)}
+                title={f.name}
                 onClick={() => open(f)}
                 info={
                   <>
                     <span>{f.cycles.join('、')}</span>
                     {f.item && <span>項次 {f.item}</span>}
+                    {!canTag && <Tag t={f.tag} />}
                     {!f.ready && <span>{CLOSED}</span>}
                   </>
                 }
+                side={canTag && f.tag && <TagPick form={f} can />}
               />
             ))}
           </ul>
@@ -124,6 +140,7 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                   <th>表單</th>
                   <th>週期</th>
                   <th>負責</th>
+                  {hasTags && <th>標籤</th>}
                 </tr>
               </thead>
               <tbody>
@@ -131,12 +148,17 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                   <tr key={f.no} onClick={() => open(f)}>
                     <td className="q nw">{f.item || '—'}</td>
                     <td>
-                      <button type="button">{nameOf(f)}</button>
+                      <button type="button">{f.name}</button>
                     </td>
                     <td className="q nw">{f.cycles.join('、')}</td>
                     <td className="q" title={f.assignees.join('、')}>
                       {f.ready ? who(f) : CLOSED}
                     </td>
+                    {hasTags && (
+                      <td onClick={canTag ? (e) => e.stopPropagation() : undefined}>
+                        <TagPick form={f} can={canTag} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

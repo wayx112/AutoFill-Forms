@@ -19,6 +19,7 @@ export interface BootOpts {
   showSys?: boolean
   /** 登入畫面用哪一種 */
   login?: string
+  tagColors?: Record<FormTag, TagColor>
 }
 
 export interface BootData {
@@ -95,6 +96,10 @@ export interface Mark {
   label?: string
 }
 
+/** 標籤：這張表怎麼做 */
+export type FormTag = '凱琳' | '填寫' | '上傳'
+export type TagColor = '灰' | '紅' | '橘' | '黃' | '綠' | '藍' | '紫' | '粉'
+
 /** 資料在凱琳系統的表單：連結，和對應的功能名稱 */
 export interface Kai {
   url: string
@@ -149,6 +154,8 @@ export interface FormListItem {
   sys?: boolean
   kai?: Kai | null
   note?: string
+  /** 沒有這一欄＝後端還是舊版，先不顯示 */
+  tag?: FormTag
 }
 
 /** 一張表在一個院區的情形：這一期做到哪裡、逾期幾期，或（有需要時填的表）共幾筆 */
@@ -397,6 +404,8 @@ export interface FormConfigItem {
     md?: string
   }
   schedText?: string
+  /** 沒有這一欄＝後端還是舊版，先不顯示 */
+  tag?: FormTag
   assign?: { fill: string; review: string } | null
   assignees: string[]
   reviewers: string[]
