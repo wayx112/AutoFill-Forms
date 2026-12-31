@@ -223,14 +223,7 @@ function applyOps_(ops) {
         .sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); keys.splice(i, 1); });
       if (op.ver) saveVer_(all.filter(function (id) { return !late(id); }), op.ver);              // 只會往上加，晚到的不能把版本拉回去
     } else if (op.t === 'append') {
-      (op.rows || []).forEach(function (r) {
-        var vals = r.map(function (v) { v = dec_(v); return typeof v === 'string' ? safeCell_(v) : v; });
-        var row = newRow_(sh);
-        widen_(sh, vals.length);
-        var rg = sh.getRange(row, 1, 1, vals.length);
-        rg.setNumberFormats([vals.map(fmtOf_)]);
-        rg.setValues([vals]);
-      });
+      (op.rows || []).forEach(function (r) { sh.appendRow(r.map(dec_)); });
     }
   });
   bumpCache_();

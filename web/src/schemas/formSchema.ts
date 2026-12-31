@@ -87,7 +87,7 @@ export function isFieldRequired(fd: FieldDef, allReq = false): boolean {
   return !!fd.req || (allReq && fd.type !== 'note' && fd.type !== 'files' && !/備[註注]/.test(fd.label || ''))
 }
 
-/** 檢查正規表示式是否安全（長度上限 120、禁止巢狀量詞與反向參照，避免 ReDoS）。 */
+/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 apps-script/Data.gs 的 safePattern_ 相同 */
 export function safePattern(p: string): RegExp | null {
   if (!p || p.length > 120) return null
   if (/\\[1-9]/.test(p) || /([+*]|\{\d+,?\d*\})\s*\)[+*?{]/.test(p) || /\([^)]*\|[^)]*\)[+*]|\([^)]*[+*][^)]*\)[+*?{]/.test(p)) return null

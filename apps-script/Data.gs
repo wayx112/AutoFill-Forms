@@ -293,7 +293,7 @@ function writeRec_(row, o) {
   });
 }
 
-/** 依欄位設定只留下表單有的欄位；附件欄位只接受合法的 Google 雲端硬碟連結，防止釣魚連結或惡意網址注入。 */
+/** 依欄位設定只留下表單有的欄位。附件只收雲端硬碟的連結：審核的人會去點，不能讓人塞別的網址。 */
 function cleanData_(schema, data) {
   var out = {};
   data = data || {};
@@ -353,7 +353,7 @@ function isReq_(f) {
   if (setting_('全部欄位必填') !== '是') return false;
   return f.type !== 'note' && f.type !== 'files' && !/備[註注]/.test(f.label || '');
 }
-/** 檢查正規表示式是否安全（長度上限 120、禁止巢狀量詞與反向參照，避免 ReDoS）。 */
+/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 web/src/schemas/formSchema.ts 的 safePattern 相同。 */
 function safePattern_(p) {
   p = String(p || '');
   if (!p || p.length > 120) return null;

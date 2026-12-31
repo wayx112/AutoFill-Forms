@@ -37,7 +37,7 @@ export const ERR_MESSAGES: Record<string, string> = {
   locked_rec: '這份已核可，不能再修改。',
   need_comment: '退回時請寫意見。',
   too_big: '檔案太大（上限 10 MB）。',
-  bad_type: '只能上傳圖片或 PDF。',
+  bad_type: '只能上傳照片（JPG、PNG、GIF、WebP、HEIC）或 PDF。',
   bad_pw: '密碼至少 6 個字。',
   bad_id: '帳號請用 2–40 個英文字母、數字或 . _ -。',
   dup_id: '這個帳號已經有人用了。',
@@ -249,7 +249,7 @@ export async function rpcGoogleLogin(p: { credential: string; nonce: string; cod
   return sess
 }
 
-/** 只允許安全的網頁連結協議，阻擋 javascript:／data: 等危險網址，避免 XSS 或 React 19 渲染崩潰。 */
+/** 連結只開一般網址；javascript:、data: 這類回空字串，畫面就只顯示文字 */
 export function safeHref(url: unknown): string {
   const s = String(url ?? '').trim()
   if (!s) return ''
@@ -257,14 +257,16 @@ export function safeHref(url: unknown): string {
   return ''
 }
 
-export async function rpcLogout(): Promise<void> {
-  const tok = getSession()?.token || ''
+/** 登出時請後端把這張登入憑證作廢。不等結果，也不管成不成功：沒有網路時，這台裝置照樣要能登出 */
+export function rpcLogout() {
+  const tok = getSession()?.token
   if (!tok) return
-  try {
-    await postRpc({ fn: 'logout', tok, params: {} })
-  } catch {
-    /* 網路中斷時仍照常清除本機狀態 */
-  }
+  fetch(getApiUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: 'logout', tok, params: {} }),
+    keepalive: true,
+  }).catch(() => {})
 }
 
 export async function apiCall<T = unknown>(fn: string, ...args: unknown[]): Promise<T> {

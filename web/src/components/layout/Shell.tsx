@@ -167,7 +167,7 @@ export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe,
           onClose={() => setDialog(null)}
           onPw={() => setDialog('pw')}
           onLogout={() => {
-            void rpcLogout()
+            rpcLogout()
             clearDrafts()
             storage.set('rf_frame', null)
             setSession(null)

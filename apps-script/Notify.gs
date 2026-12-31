@@ -311,6 +311,13 @@ function saveSettings(o) {
     MEMO_.settings = null;
     checkRev_(rev, settingsRev_());
     var was = Object.assign({}, settings_());
+    // 資料夾決定輸出放到哪、哪些檔案能當範本，所以要系統管理員才能改。先檢查完再開始存，不會存到一半
+    SETTING_EDITABLE.forEach(function (k) {
+      if (!/資料夾ID$/.test(k) || o[k] == null) return;
+      var v = String(o[k]).trim();
+      if (v && !/^[\w-]{10,100}$/.test(v)) throw new Error('bad_setting');
+      if (v !== (was[k] || '')) need_('perms.manage');
+    });
     SETTING_EDITABLE.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);
@@ -318,10 +325,6 @@ function saveSettings(o) {
       if (/^(日曆通知|凱琳表單也提醒|表單頁顯示凱琳表單|顯示全部打勾按鈕|全部欄位必填|按鈕留白|管理者審核需他人複核|關閉審核)$/.test(k) && !/^(是|否)$/.test(v)) throw new Error('bad_setting');
       if (/天數|時間/.test(k) && !/^\d{1,2}$/.test(v)) throw new Error('bad_setting');
       if (k === '啟用日期' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_setting');
-      if (/資料夾ID$/.test(k)) {
-        if (v && !/^[\w-]{10,100}$/.test(v)) throw new Error('bad_setting');
-        if (v !== (was[k] || '')) need_('perms.manage');
-      }
       saveSetting_(k, v);
       if ((was[k] || '') === v) return;
       items.push({ s: SETTINGS_SHEET, k: k, name: '', c: { '值': [was[k] || '', cellSum_(v)] } });

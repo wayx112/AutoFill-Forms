@@ -232,7 +232,7 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   if (!ch.pend) { book.again.rec.forEach(k => ch.recKeys.add(k)); book.again.grid.forEach(n => ch.grid.add(n)); }      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
-  // Google 登入成功後消耗該次 nonce（直到權杖過期），防止同一組 ID token 重放換發新憑證
+  // 同一張 Google 權杖只能登入一次：用過的記到它到期為止，被別人撿到也不能再拿來登入
   if (google && use.google && use.google.nonceHash) {
     const now = Date.now(), exp = Math.max(now + 60000, use.google.exp || now + 3600000);
     const claim = await env.DB.prepare(`INSERT INTO kv (k, v, exp) VALUES (?1, '1', ?2) ON CONFLICT (k) DO UPDATE SET
@@ -247,6 +247,15 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   if (fn === 'issueFirstCode' || fn === 'resetToFirstLogin') await clearTry(env.DB, res.id);
   else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));
   return json({ res }, h);
+}
+/**
+ * 沒預料到的錯誤：畫面只說「伺服器發生錯誤」，真正的原因記在 kv 的 err:<時間>，留 14 天（到期由排程清掉）。
+ * 同一分鐘只留最後一筆，不會被大量寫入。查：SELECT k, v FROM kv WHERE k LIKE 'err:%' ORDER BY k DESC
+ */
+function keepErr(db, fn, e) {
+  const now = Date.now(), v = fn.replace(/\W/g, '').slice(0, 40) + ' ' + errMsg(e).slice(0, 300);
+  console.log('server_error', v);
+  return db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind('err:' + new Date(now).toISOString().slice(0, 16), v, now + 14 * 86400e3).run().catch(() => {});
 }
 async function handleApi(req, env, ctx, h) {
   if (!originOk(env, req)) return json({ err: 'forbidden', code: 'forbidden', msg: '不允許的來源。', detail: null }, h, 403);
@@ -263,7 +272,9 @@ async function handleApi(req, env, ctx, h) {
       return r;
     } catch (e) {
       if (isStale(e) && i < TRIES) continue;
-      return json(use.fail(isStale(e) ? new Error('busy') : e), h);
+      const out = use.fail(isStale(e) ? new Error('busy') : e);
+      if (out.code === 'server_error') ctx.waitUntil(keepErr(env.DB, fn, e));
+      return json(out, h);
     }
   }
 }
@@ -279,7 +290,7 @@ async function handleSync(req, env, h) {
     }
     const c = await env.DB.prepare('SELECT sheet, COUNT(*) AS n FROM rows GROUP BY sheet').all();
     return json({ ok: true, rows: Object.fromEntries(c.results.map(x => [x.sheet, x.n])) }, h);
-  } catch (e) { console.log('sync failed', errMsg(e)); return json({ err: 'server_error' }, h, 500); }
+  } catch (e) { return json({ err: errMsg(e) }, h, 500); }
 }
 
 export default {

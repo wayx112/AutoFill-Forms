@@ -133,7 +133,9 @@ function pbkdf2Fallback_(pw, salt, iter) {
   for (var i = 1; i < iter; i++) { u = hmac(u); for (var j = 0; j < 32; j++) t[j] ^= u[j]; }
   return Utilities.base64Encode(t.map(function (x) { return x > 127 ? x - 256 : x; }));
 }
-var PBKDF2_ITER_ = 100000;
+/** 次數寫在雜湊裡，以後要調高只改這個數字，舊的照樣認得。Cloudflare 免費方案一次呼叫只有 10 毫秒的運算時間，
+ *  改密碼要算兩次；30000 次量起來和舊的算法差不多久（各約 5 毫秒），100000 次一次就要 14 毫秒，會登不進來。 */
+var PBKDF2_ITER_ = 30000;
 function pbkdf2B64_(pw, salt, iter) {
   if (typeof Utilities.pbkdf2Sha256 === 'function') return Utilities.pbkdf2Sha256(String(pw), String(salt), iter);
   return pbkdf2Fallback_(pw, salt, iter);
@@ -146,7 +148,7 @@ function verifyPw_(pw, salt, stored) {
   var m = String(stored).match(/^pbkdf2\$(\d+)\$(.+)$/);
   if (m) {
     var iter = Number(m[1]);
-    if (!iter || iter < 1000 || iter > 1000000) return false;
+    if (iter < 1000 || iter > 100000) return false;             // Cloudflare 一次最多算 100000 次
     return safeEq_(pbkdf2B64_(pw, salt, iter), m[2]);
   }
   return safeEq_(legacyHash_(pw, salt), stored);
@@ -208,9 +210,7 @@ function login(id, pw) {
 }
 /** 發登入憑證（12 小時有效）：帳號|到期|stamp|簽章。 */
 function ticket_(a, stamp) {
-  var rev = Number(props_().getProperty('rev:' + a.id) || 0);
-  var iat = Math.max(Date.now(), rev + 1);
-  var exp = iat + SESS_HOURS * 3600e3, body = [a.id, exp, stamp].join('|');
+  var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, stamp].join('|');
   return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
 }
 /** 憑證裡的記號，和現在的不同就失效：用密碼登入的看密碼有沒有重設過；用 Google 登入的（g: 開頭）再加上 Email 有沒有換過。 */
@@ -429,20 +429,27 @@ function firstLogin(id, code, newPw) {
     return ticket_(cur, stamp_({ salt: salt }));
   });
 }
-/** 驗證登入憑證：簽章正確、沒過期、未登出撤銷、帳號仍在職、密碼沒被重設過（用 Google 登入的，Email 也沒換過）。 */
+/** 驗證登入憑證：簽章正確、沒過期、沒登出過、帳號仍在職、密碼沒被重設過（用 Google 登入的，Email 也沒換過）。 */
 function session_(tok) {
   var p = String(tok || '').split('|');
   if (p.length !== 4 || !(Number(p[1]) >= Date.now()) || !safeEq_(sign_(p.slice(0, 3).join('|')), p[3])) return null;
   var a = acctOf_(p[0]);
   if (!a || !a.on || !a.level || !safeEq_(stamp_(a, p[2].indexOf('g:') === 0), p[2])) return null;
-  var rev = Number(props_().getProperty('rev:' + a.id) || 0);
-  if (rev && Number(p[1]) - SESS_HOURS * 3600e3 < rev) return null;
+  if (outs_(a.id).indexOf(outMark_(p)) >= 0) return null;
+  TOKEN_ = p;
   return sessionOf_(a);
 }
-/** 登出：立即撤銷此帳號在此刻之前發出的所有登入憑證。 */
+/** 這次呼叫用的登入憑證（拆開的四段），登出時用。 */
+var TOKEN_ = null;
+/** 登出過的憑證記在指令碼屬性 out:<帳號>，寫成「到期.簽章前 16 碼」，逗號分開。到期的本來就不能用，讀的時候略過、下次登出時清掉。 */
+function outs_(id) {
+  return String(props_().getProperty('out:' + id) || '').split(',').filter(function (x) { return Number(x.split('.')[0]) > Date.now(); });
+}
+function outMark_(p) { return p[1] + '.' + p[3].slice(0, 16); }
+/** 登出：這一張登入憑證馬上失效。同一個人在別台裝置上的登入不受影響；要全部登出就重設密碼。 */
 function logout() {
   guard_('logout');
-  props_().setProperty('rev:' + SESSION_.id, String(Date.now()));
+  if (TOKEN_) props_().setProperty('out:' + SESSION_.id, outs_(SESSION_.id).concat(outMark_(TOKEN_)).slice(-200).join(','));
   return { ok: true };
 }
 function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, campus: a.campus, email: a.email }; }

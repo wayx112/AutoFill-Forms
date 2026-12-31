@@ -53,7 +53,8 @@ export async function oldFile(url, env, callGas) {
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'none'; sandbox",
+    // PDF 不加：有的瀏覽器會因此打不開內建的 PDF 檢視
+    ...(f.type === 'application/pdf' ? {} : { 'Content-Security-Policy': "default-src 'none'; sandbox" }),
     'Referrer-Policy': 'no-referrer',
     'X-Robots-Tag': 'noindex'
   } });

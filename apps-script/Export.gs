@@ -237,12 +237,14 @@ function inFolder_(file, rootId) {
   }
   return false;
 }
-/** 範本檔必須位於「範本資料夾ID」底下（最多四層子資料夾），避免以任意 Drive ID 讀取部署者其他檔案。 */
+/**
+ * 範本檔要在「範本資料夾ID」底下（最多四層子資料夾），不然填任何一個檔案代號都能讀到機構雲端硬碟裡的檔案。
+ * 直接比對設定裡的代號，不呼叫 settingFolder_：它打不開資料夾時會另開一個新的並改掉設定，之後每張表單都會輸出不了。
+ */
 function tplAllowed_(fileId) {
-  var df;
+  var df, root = setting_('範本資料夾ID') || settingFolder_('範本資料夾ID', '例行表單範本').getId();
   try { df = DriveApp.getFileById(String(fileId || '')); } catch (e) { throw new Error('no_file'); }
-  var root = settingFolder_('範本資料夾ID', '例行表單範本');
-  if (!inFolder_(df, root.getId())) throw new Error('no_file');
+  if (!inFolder_(df, root)) throw new Error('tpl_out');
   return df;
 }
 
@@ -328,8 +330,8 @@ function exportMonth(no, ym, fmt, campus) {
   return files;
 }
 
-var UPLOAD_TYPES_ = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/;
-/** 依檔案開頭位元組（Magic Bytes）確認真實格式與宣告 MIME 相符，避免偽造副檔名或夾帶 SVG／HTML。 */
+var UPLOAD_TYPES_ = /^(image\/(jpeg|png|gif|webp|heic|heif)|application\/pdf)$/;
+/** 看檔案開頭的位元組，確認真的是它說的格式，不是改了名字的 SVG 或網頁。 */
 function matchMagic_(bytes, type) {
   var u = function (i) { return bytes[i] & 0xff; };
   if (type === 'application/pdf') return bytes.length >= 5 && u(0) === 0x25 && u(1) === 0x50 && u(2) === 0x44 && u(3) === 0x46 && u(4) === 0x2d;
@@ -337,9 +339,10 @@ function matchMagic_(bytes, type) {
   if (type === 'image/jpeg') return bytes.length >= 3 && u(0) === 0xff && u(1) === 0xd8 && u(2) === 0xff;
   if (type === 'image/gif') return bytes.length >= 6 && u(0) === 0x47 && u(1) === 0x49 && u(2) === 0x46 && u(3) === 0x38 && (u(4) === 0x37 || u(4) === 0x39) && u(5) === 0x61;
   if (type === 'image/webp') return bytes.length >= 12 && u(0) === 0x52 && u(1) === 0x49 && u(2) === 0x46 && u(3) === 0x46 && u(8) === 0x57 && u(9) === 0x45 && u(10) === 0x42 && u(11) === 0x50;
+  if (/^image\/hei[cf]$/.test(type)) return bytes.length >= 12 && /^ftyp(hei|hev|mif|msf)/.test([4, 5, 6, 7, 8, 9, 10].map(function (i) { return String.fromCharCode(u(i)); }).join(''));     // iPhone 和部分 Android 手機的照片
   return false;
 }
-/** 附件上傳（照片、掃描檔，10 MB 以內；僅限 JPEG／PNG／GIF／WebP／PDF，並驗檔頭）。 */
+/** 附件上傳（照片、掃描檔，10 MB 以內）。o.campus＝哪個院區的紀錄；第一個以外的院區各放一個子資料夾。 */
 function uploadFile(o) {
   guard_('uploadFile');
   o = o || {};

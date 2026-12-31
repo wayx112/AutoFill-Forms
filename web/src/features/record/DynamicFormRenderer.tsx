@@ -271,7 +271,7 @@ function Field(p: FieldProps) {
             加照片或 PDF
             <input
               type="file"
-              accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+              accept="image/*,application/pdf"
               multiple
               className="sr-only"
               onChange={(e) => {
