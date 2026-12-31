@@ -218,7 +218,12 @@ export function FormsTable({ rows, all, ...now }: { rows: FormConfigItem[]; all:
       <table className="w-full border-collapse text-left text-[0.9375rem]">
         <thead>
           <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-[0.875rem] text-[var(--mute)]">
-            <th className="px-4 py-3">表單</th>
+            <th className="px-4 py-3">
+              <div className="fc-title">
+                <span className="fc-name">表單</span>
+                <span className="fc-tagh">標籤</span>
+              </div>
+            </th>
             <th className="px-4 py-3">週期</th>
             <th className="px-4 py-3">填寫頁</th>
             <th className="px-4 py-3">填寫人</th>
