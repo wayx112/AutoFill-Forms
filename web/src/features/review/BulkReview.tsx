@@ -20,10 +20,13 @@ export function Bad({ list }: { list?: string[] }) {
 /** 一鍵審核：勾好的一次核可。有異常的先不勾，要自己決定 */
 export function BulkReview({
   list,
+  many,
   approve,
   onClose,
 }: {
   list: ReviewItem[]
+  /** 看得到不只一個院區，要寫明每一份是哪個院區的 */
+  many: boolean
   approve: (items: ReviewItem[], onStep: (n: number) => void) => Promise<ApproveManyResult>
   onClose: () => void
 }) {
@@ -87,7 +90,7 @@ export function BulkReview({
               <li key={x.id}>
                 <b>{r?.name}</b>
                 <span className="sub">
-                  {r && `${periodText(r.label)}，${r.byName}`}
+                  {r && [many && r.campus, periodText(r.label), r.byName].filter(Boolean).join('，')}
                 </span>
                 <span>{x.code === 'conflict' ? '剛剛有人改過或審過，這次先不核可。' : x.msg}</span>
               </li>
@@ -153,6 +156,7 @@ export function BulkReview({
               <span>
                 <b>{r.name}</b>
                 <span className="sub">
+                  {many && <span>{r.campus}</span>}
                   <span>{periodText(r.label)}</span>
                   <span>{r.byName}</span>
                   {r.status === '待複核' && <St s={r.status} />}

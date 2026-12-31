@@ -115,3 +115,18 @@ test('操作紀錄的還原：確認整筆拿掉', () => {
   h.api(admin, 'undoChange', { id: u.id, rev: info.rev });
   assert.strictEqual(h.api(lee, 'openRecord', { no: '65', cycle: '每日', label: h.today }).rec.id, '');
 });
+
+test('院區分開：每個院區各自確認，總部的人確認時要先說是哪個院區的', () => {
+  const h = setup(), sh = h.sheets['員工'], head = sh.d[0];
+  const set = (name, c, v) => { sh.set(sh.d.findIndex(r => r[0] === name) + 1, head.indexOf(c) + 1, v); h.run('bumpCache_()'); };
+  h.run("saveSetting_('院區清單', '民雄、大林')"); h.run("saveSetting_('啟用日期（大林）', ymd_(addDays_(new Date(), -3)))");
+  set('王小明', '院區', '總部');
+  const lee = h.tok('lee'), wang = h.tok('wang'), done = tok => h.api(tok, 'openForm', '65', '民雄').periods[0].status;
+  h.api(lee, 'saveRecord', { no: '65', cycle: '每日', label: h.today, data: DONE, action: 'submit' });
+  assert.strictEqual(done(wang), '確認');
+  assert.deepStrictEqual(h.api(wang, 'openForm', '65').places.map(p => [p.campus, p.cur.status]), [['民雄', '確認'], ['大林', '']]);
+  assert.deepStrictEqual(h.api(wang, 'myTodo').today.filter(c => c.no === '65').map(c => c.campus), ['大林'], '民雄確認過了，只剩大林');
+  assert.throws(() => h.api(wang, 'saveRecord', { no: '65', cycle: '每日', label: h.today, data: DONE, action: 'submit' }), /need_campus/);
+  h.api(wang, 'saveRecord', { no: '65', campus: '大林', cycle: '每日', label: h.today, data: DONE, action: 'submit' });
+  assert.ok(!h.api(wang, 'myTodo').today.some(c => c.no === '65'));
+});

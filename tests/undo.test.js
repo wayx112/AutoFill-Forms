@@ -287,7 +287,7 @@ test('還原填寫內容：只改回那一次改的欄位；處理過程留下�
   assert.strictEqual(list.length, 3);
   assert.deepStrictEqual(list.map(x => x.can), [true, true, true]);
   assert.strictEqual(list[2].what, '新的一份');
-  assert.ok(!JSON.stringify(list).includes('09:15'), '清單不帶內容');
+  assert.ok(!JSON.stringify(list.map(({ at, ...x }) => x)).includes('09:15'), '清單不帶內容');   // 時間不算：剛好在 09:15 跑也要過
   undo(mid[6], 'wang');
   const now = api('wang', 'openRecord', { id });
   assert.strictEqual(now.data[a], d[a], '改回來');

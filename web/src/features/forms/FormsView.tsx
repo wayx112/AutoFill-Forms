@@ -46,7 +46,7 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
       />
       <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
       {tab === 'mine' ? (
-        <Mine q={q} onNavigate={onNavigate} />
+        <Mine q={q} many={!!boot.campuses} onNavigate={onNavigate} />
       ) : tab === 'old' ? (
         <OldForms q={q} onNavigate={onNavigate} />
       ) : (
@@ -148,13 +148,13 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
   )
 }
 
-function Mine({ q, onNavigate }: { q: string; onNavigate: (hash: string) => void }) {
+function Mine({ q, many, onNavigate }: { q: string; /** 填過不只一個院區的，要寫明 */ many: boolean; onNavigate: (hash: string) => void }) {
   const { data: list, error, refetch } = useQuery({ queryKey: ['myRecords'], queryFn: myRecords })
   if (error && !list) return <Fail error={error} onRetry={() => void refetch()} />
   if (!list) return <Loading />
   if (!list.length) return <Empty title="還沒有紀錄">送審過的表單會出現在這裡。</Empty>
   const kw = q.trim().toLowerCase()
-  const rows = list.filter((r) => !kw || `${r.name} ${r.label} ${periodText(r.label)}`.toLowerCase().includes(kw))
+  const rows = list.filter((r) => !kw || `${r.name} ${(many && r.campus) || ''} ${r.label} ${periodText(r.label)}`.toLowerCase().includes(kw))
   if (!rows.length) return <NotFound q={q.trim()} />
   return (
     <>
@@ -166,6 +166,7 @@ function Mine({ q, onNavigate }: { q: string; onNavigate: (hash: string) => void
             onClick={() => onNavigate(`rec/${r.id}`)}
             info={
               <>
+                {many && <span>{r.campus}</span>}
                 <span>{periodText(r.label)}</span>
                 <St s={r.status} />
               </>
@@ -178,6 +179,7 @@ function Mine({ q, onNavigate }: { q: string; onNavigate: (hash: string) => void
           <thead>
             <tr>
               <th>表單</th>
+              {many && <th>院區</th>}
               <th>期別</th>
               <th>狀態</th>
             </tr>
@@ -188,6 +190,7 @@ function Mine({ q, onNavigate }: { q: string; onNavigate: (hash: string) => void
                 <td>
                   <button type="button">{r.name}</button>
                 </td>
+                {many && <td className="q nw">{r.campus}</td>}
                 <td className="q nw">{periodText(r.label)}</td>
                 <td className="nw">
                   <St s={r.status} />

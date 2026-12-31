@@ -322,11 +322,11 @@ test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄�
   const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
   assert.ok(schema);
   let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
-  // 還原成升級前：標題只有 4 個內容欄，big 也只有 4 格
+  // 還原成升級前：標題只有 4 個內容欄、沒有「院區」，big 也只有 4 格
   const row = async r => env.DB.prepare("SELECT v, big FROM rows WHERE sheet = '填寫紀錄' AND r = ?").bind(r).first();
   const head = JSON.parse((await row(1)).v), old = await row(2);
-  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -4))).run();
-  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -4)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -5))).run();
+  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -5)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
   const opened = await go('wang', 'openRecord', { id: rec.id });
   assert.strictEqual(opened.data.time, '08:00');
   assert.strictEqual(opened.base, null);
@@ -1132,7 +1132,7 @@ test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連�
   assert.deepStrictEqual(forms.map(f => [f.no, f.n, f.from, f.to]), [['211', 1, 2025, 2025]], '只列有檔案的表單');
   const page = (await call('chen', 'oldFiles', { no: forms[0].alias })).res;
   assert.strictEqual(page.files.length, 1);
-  assert.ok(!('id' in page.files[0]) && !('file' in page.files[0]));
+  assert.ok(!('id' in page.files[0]) && !('file' in page.files[0]) && !('cycle' in page));
   const get = (url, more) => worker.fetch(new Request(url), Object.assign({}, env, more), {});
   const r = await get(page.files[0].url);
   assert.strictEqual(r.status, 200);
@@ -1187,6 +1187,7 @@ test('以前的紀錄：每張表單都有資料夾；直接放進去、搬動�
   assert.deepStrictEqual(await now(), [a + `,${A},2024,2026-12-02`, b + `,${A},2025,2026-12-02`, c + `,${A},2026,2026-12-02`, d + `,${B},2024,2024-01-01`]);
   const f = (await post({ fn: 'oldFiles', tok, params: { no: A } })).res.files;
   assert.strictEqual(f.length, 3);
+  assert.deepStrictEqual(Object.fromEntries(f.map(x => [x.name, x.at && x.at.label])), { '113年會議.pdf': '2024', '20250304.pdf': '2025-Q1', '簽到表.pdf': null }, '從檔名看出是哪一期');
   const r = await worker.fetch(new Request(f.find(x => x.year === 2025).url), env, {});
   assert.deepStrictEqual([r.status, ...Buffer.from(await r.arrayBuffer())], [200, 2], '放進去的檔案打得開');
   await scan();

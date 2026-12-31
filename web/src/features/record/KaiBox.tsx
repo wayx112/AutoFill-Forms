@@ -16,7 +16,7 @@ interface KaiBoxProps {
   form: { no: string; name: string; event?: boolean }
   kai: Kai
   /** 要確認的那一期；還沒確認過就沒有 id */
-  rec: { id?: string; rev?: string; cycle?: string; label?: string; status?: string; byName?: string; submitted?: string }
+  rec: { id?: string; rev?: string; campus?: string; cycle?: string; label?: string; status?: string; byName?: string; submitted?: string }
   canFill: boolean
   canDel?: boolean
   /** 確認或取消之後 */
@@ -57,6 +57,7 @@ export function KaiBox({ title, form: f, kai, rec: r, canFill, canDel, onDone }:
           id: r.id,
           rev: r.rev,
           no: f.no,
+          campus: r.campus,
           cycle: r.cycle,
           label: r.label,
           data: { done: ['已完成'] },

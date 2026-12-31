@@ -43,13 +43,26 @@ export const PEOPLE = [
   { id: 'wang', name: '王小明', title: '副主任', role: '系統管理員', level: 5, says: '王小明（系統管理員）' },
   { id: 'lee', name: '李小華', title: '社工行政', role: '填寫者', level: 1, says: '李小華（填寫者）' },
   { id: 'chen', name: '陳主任', title: '主任', role: '主任', level: 3, says: '陳主任（主任）' },
+  { id: 'ma', name: '馬執行長', title: '執行長', role: '管理員', level: 4, says: '馬執行長（總部，看得到每個院區）' },
 ]
+/** 院區：馬執行長在總部，其他人都在第一個院區。start 空白＝還沒啟用 */
+const HQ = '總部'
+const CAMPUSES = [
+  { name: '民雄', org: '', start: '2026-12-01' },
+  { name: '大林', org: '', start: '2026-12-14' },
+  { name: '虎尾', org: '', start: '' },
+  { name: '斗南', org: '', start: '' },
+]
+const MAIN = CAMPUSES[0].name
+const campusOf = () => (me.id === 'ma' ? HQ : MAIN)
+/** 看得到不只一個院區的人才有 */
+const seen = () => (me.level >= 4 ? CAMPUSES.map((c) => c.name) : null)
 interface DemoStaff extends Partial<StaffMember> {
   name: string
   title: string
 }
 const STAFF: DemoStaff[] = [
-  ...PEOPLE.map(({ id, name, title, role }) => ({ id, name, title, role, dept: '行政組', email: `${id}@example.com`, last: '2026-12-22 08:30' })),
+  ...PEOPLE.map(({ id, name, title, role }) => ({ id, name, title, role, dept: '行政組', campus: id === 'ma' ? HQ : MAIN, email: `${id}@example.com`, last: '2026-12-22 08:30' })),
   { name: '張美玲', title: '照服員', last: '2026-12-21 16:05', email: 'chang@example.com' },
   { name: '林護理師', title: '護理師', last: '2026-12-22 07:55', email: 'lin@example.com', titles: '護理師、感染管制人員' },
   { name: '黃照服員', title: '照服員', hasPw: false },
@@ -59,6 +72,7 @@ const STAFF: DemoStaff[] = [
   { name: '劉照服員', title: '照服員', last: '2026-11-30 09:12' },
   { name: '鄭總務', title: '總務', dept: '行政組', last: '2026-12-18 10:20', email: 'cheng@example.com', titles: '總務、防火管理人、設備維護人員' },
   { name: '郭營養師', title: '營養師', dept: '行政組', email: 'kuo@example.com' },
+  { name: '高護理師', title: '護理師', campus: '大林', last: '2026-12-21 16:20' },
   { name: '趙司機', title: '司機', dept: '行政組', role: '' },
   { name: '孫照服員', title: '照服員', on: false, last: '2026-10-31 17:30' },
 ]
@@ -69,6 +83,7 @@ interface Rec {
   id: string
   rev: string
   no: string
+  campus: string
   cycle: string
   label: string
   due: string
@@ -148,7 +163,7 @@ function sample(no: string, date: string, by: string): RecordData {
 }
 
 let seq = 100
-const rec = (no: string, label: string, status: string, byName: string, history: RecordHistoryItem[], data?: RecordData, base?: RecordData): Rec => {
+const rec = (no: string, label: string, status: string, byName: string, history: RecordHistoryItem[], data?: RecordData, base?: RecordData, campus = MAIN): Rec => {
   const cycle = META[no][0]
   const sent = [...history].reverse().find((x) => x.act === '送審')
   const judged = [...history].reverse().find((x) => /退回$|核可$/.test(x.act || ''))
@@ -157,6 +172,7 @@ const rec = (no: string, label: string, status: string, byName: string, history:
     id: `demo${++seq}`,
     rev: 'v0',
     no,
+    campus,
     cycle,
     label,
     due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '',
@@ -223,6 +239,9 @@ const seedRecs = (): Rec[] => [
     ['55', '2026-12-10', '李小華', '12-10 15:00', '12-11 09:30'],
     ['223', '2026-07-08', '王小明', '07-08 15:00', '07-09 09:00'],
   ].map(([no, label, by, a, b]) => rec(no, label, '核可', by, [h(a, by, '送審'), h(b, '陳主任', '核可')])),
+  // 大林的
+  rec('10', '2026-12', '核可', '高護理師', [h('12-19 10:10', '高護理師', '送審'), h('12-19 15:00', '馬執行長', '核可')], undefined, undefined, '大林'),
+  rec('183', '2026-12-21', '送審', '高護理師', [h('12-21 16:20', '高護理師', '送審')], undefined, undefined, '大林'),
 ]
 let recs = seedRecs()
 const perms = { ...samplePerms(), rev: 'p1' }
@@ -245,34 +264,39 @@ const find = (id: string) => recs.find((r) => r.id === id) || fail('no_rec')
 /** 以前的紀錄：表單、檔案數、從哪一年到哪一年 */
 const OLD: [string, number, number, number][] = [
   ['9', 24, 2021, 2024],
-  ['88', 3, 2023, 2023],
-  ['170', 1, 2022, 2022],
+  ['88', 6, 2019, 2023],
+  ['170', 4, 2022, 2022],
 ]
 const folderOf = (no: string) => (perms.grant[me.role]?.includes('records.folder') ? `#demo-folder-${no}` : '')
 const formInfo = (no: string) => {
   const [cycle, item, fill, review] = META[no]
   return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true }
 }
-const canReview = (r: Rec) => r.status === '送審' && r.byName !== me.name && (META[r.no][3].includes(me.name) || me.level >= 3)
+const canReview = (r: Rec) => mine(r) && r.status === '送審' && r.byName !== me.name && (META[r.no][3].includes(me.name) || me.level >= 3)
 const queue = () => recs.filter(canReview)
+/** 看得到這一份的院區 */
+const mine = (r: Rec) => !seen() || seen()!.includes(r.campus)
 
 /** 退回當下的內容要留著，重新送審時才比對得出改了哪裡 */
-function openRecord(q: { id?: string; no?: string; cycle?: string; label?: string; pa?: string; isNew?: boolean }) {
+function openRecord(q: { id?: string; no?: string; cycle?: string; label?: string; pa?: string; isNew?: boolean; campus?: string }) {
   const no = q.id ? find(q.id).no : String(q.no)
+  // 期別代號裡面有院區：「大林@2026-12」
+  if (q.pa?.includes('@')) [q.campus, q.pa] = q.pa.split('@')
+  const campus = q.id ? find(q.id).campus : q.campus || (campusOf() === HQ ? fail('need_campus') : campusOf())
   if (!FORMS[no]) fail('no_form')
   const cycle = META[no][0]
   const label = q.label || q.pa || (EVENT.has(cycle) ? '' : periodsOf(cycle)[0][0])
-  const r = q.id ? find(q.id) : EVENT.has(cycle) ? undefined : recs.find((x) => x.no === no && x.label === label)
+  const r = q.id ? find(q.id) : EVENT.has(cycle) ? undefined : recs.find((x) => x.no === no && x.campus === campus && x.label === label)
   const info = formInfo(no)
   const fill = info.mine || me.level >= 3
   const own = r?.by === me.id
   const open = !r || ['草稿', '退回', ''].includes(r.status)
-  const prev = recs.find((x) => x.no === no && x.id !== r?.id && x.status === '核可' && x.label < (r?.label || label || '9'))
+  const prev = recs.find((x) => x.no === no && x.campus === campus && x.id !== r?.id && x.status === '核可' && x.label < (r?.label || label || '9'))
   return {
     form: info,
     schema: FORMS[no].schema,
     staff: STAFF.filter((s) => s.on !== false),
-    rec: r ? meta(r) : { id: '', no, cycle, label, due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '', status: '' },
+    rec: r ? meta(r) : { id: '', no, campus, cycle, label, due: periodsOf(cycle).find((p) => p[0] === label)?.[1] || '', status: '' },
     data: clone(r?.data || {}),
     base: r?.base ? clone(r.base) : r?.status === '退回' ? clone(r.data) : null,
     prev: prev ? { label: prev.label, by: prev.byName, data: clone(prev.data) } : null,
@@ -408,6 +432,7 @@ interface SaveIn {
   id?: string
   rev?: string
   no: string
+  campus?: string
   cycle?: string
   label?: string
   data: RecordData
@@ -427,10 +452,11 @@ function saveRecord(o: SaveIn) {
   let r = o.id ? find(o.id) : undefined
   const was = r ? recNow(r.id) : null
   // 新的一份：別人已經先開了同一期也算衝突
-  const taken = r || (EVENT.has(META[o.no][0]) ? undefined : recs.find((x) => x.no === o.no && x.label === o.label))
+  const campus = o.campus || MAIN
+  const taken = r || (EVENT.has(META[o.no][0]) ? undefined : recs.find((x) => x.no === o.no && x.campus === campus && x.label === o.label))
   if (taken) fresh(taken, o.rev)
   if (!r) {
-    r = rec(o.no, o.label || TODAY, '草稿', me.name, [], data)
+    r = rec(o.no, o.label || TODAY, '草稿', me.name, [], data, undefined, campus)
     recs.unshift(r)
   }
   const old = r.data
@@ -482,12 +508,12 @@ function myTodo() {
     periodsOf(cycle)
       .slice(0, 2)
       .forEach(([label, due], i) => {
-        const r = recs.find((x) => x.no === no && x.label === label)
+        const r = recs.find((x) => x.no === no && x.campus === MAIN && x.label === label)
         // 退回的只給原本填的人改
         if (r && (r.status === '退回' ? r.by !== me.id : r.status !== '草稿')) return
         // 上一期只留「環境清潔」這張當逾期的例子
         if (i && no !== '199') return
-        const card: Record<string, unknown> = { no, name: f.name, item: f.item, cycle, label, pa: label, due, status: r?.status || '', id: r?.id, days: daysLeft(due) }
+        const card: Record<string, unknown> = { no, name: f.name, item: f.item, campus: MAIN, cycle, label, pa: label, due, status: r?.status || '', id: r?.id, days: daysLeft(due) }
         const back = [...(r?.history || [])].reverse().find((x) => x.act === '退回')
         if (back && r?.status !== '草稿') {
           const m = back.marks?.[0]
@@ -506,34 +532,72 @@ function myTodo() {
   return { ...out, reviews: queue().length }
 }
 
-function openForm(no: string) {
+function openForm(no: string, campus?: string) {
   if (!FORMS[no]) fail('no_form')
   const f = formInfo(no)
-  const mine = recs.filter((r) => r.no === no)
+  const at = campus || campusOf()
+  if (at === HQ) {
+    const [label] = periodsOf(f.cycles[0])[0]
+    return {
+      form: { ...f, monthExport: false },
+      canFill: true,
+      periods: [],
+      records: [],
+      places: CAMPUSES.map((c) => {
+        const own = recs.filter((r) => r.no === no && r.campus === c.name)
+        const cur = { cycle: f.cycles[0], label, status: own.find((r) => r.label === label)?.status || '' }
+        return { campus: c.name, start: c.start, cur: f.event ? null : cur, late: 0, count: own.length }
+      }),
+    }
+  }
+  const mine = recs.filter((r) => r.no === no && r.campus === at)
+  const started = !!CAMPUSES.find((c) => c.name === at)?.start
   return {
     form: { ...f, monthExport: false },
+    campus: at,
     canFill: f.mine || me.level >= 3,
     folder: folderOf(no),
     periods: f.event
       ? []
       : periodsOf(f.cycles[0]).map(([label, due]) => {
           const r = mine.find((x) => x.label === label)
-          return { cycle: f.cycles[0], label, due, pa: label, status: r?.status || '', id: r?.id, by: r?.byName, late: due < TODAY && !['送審', '核可'].includes(r?.status || '') && no === '199' }
+          return { cycle: f.cycles[0], label, due, pa: `${at}@${label}`, status: r?.status || '', id: r?.id, by: r?.byName, late: started && due < TODAY && !['送審', '核可'].includes(r?.status || '') && no === '199' }
         }),
     records: f.event ? mine.map(meta) : [],
   }
 }
 
-function overview() {
+function overviewOf(campus: string) {
+  const own = recs.filter((r) => r.campus === campus)
+  const start = CAMPUSES.find((c) => c.name === campus)?.start || ''
   const rows = Object.keys(META).map((no) => {
     const f = formInfo(no)
     const [label] = periodsOf(f.cycles[0])[0]
-    const r = recs.find((x) => x.no === no && x.label === label)
-    const late = no === '199' && !recs.some((x) => x.no === '199' && x.label === '2026-12-21') ? 1 : 0
-    return { ...f, count: recs.filter((x) => x.no === no).length, cur: f.event ? [] : [{ label, status: r?.status || '' }], late }
+    const r = own.find((x) => x.no === no && x.label === label)
+    const late = start && no === '199' && !own.some((x) => x.no === '199' && x.label === '2026-12-21') ? 1 : 0
+    return { ...f, count: own.filter((x) => x.no === no).length, cur: f.event ? [] : [{ label, status: r?.status || '' }], late }
   })
-  return { rows, tot: { forms: rows.length, done: 0, late: 0, unassigned: 0, review: 0 } }
+  const regular = rows.filter((r) => !r.event)
+  const tot = {
+    forms: rows.length,
+    regular: regular.length,
+    done: regular.filter((r) => ['送審', '核可'].includes(r.cur[0].status)).length,
+    late: rows.reduce((n, r) => n + r.late, 0),
+    unassigned: 0,
+    review: own.filter((r) => r.status === '送審').length,
+  }
+  return { campus, start, rows, tot }
 }
+function overview(campus?: string) {
+  const places = seen()?.map(overviewOf).map((o) => ({ campus: o.campus, start: o.start, tot: o.start ? o.tot : null }))
+  return { ...overviewOf(campus || (campusOf() === HQ ? MAIN : campusOf())), places }
+}
+const campusPage = () => ({
+  rev: JSON.stringify(CAMPUSES),
+  org: settings.機構名稱,
+  hq: staffList().filter((s) => s.campus === HQ).length,
+  list: CAMPUSES.map((c) => ({ ...c, people: staffList().filter((s) => s.on && s.campus === c.name).length })),
+})
 
 /* ---------- 管理頁只給看，不能存 ---------- */
 const staffList = (): StaffMember[] =>
@@ -553,7 +617,7 @@ const config = () => [
 const DUTIES = { 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }
 const ADMIN: Record<string, (...a: never[]) => unknown> = {
   listAccounts: staffList,
-  listStaffPage: () => ({ list: staffList(), campuses: ['民雄', '大林', '虎尾', '斗南'], org: '示範機構', duties: Object.keys(DUTIES) }),
+  listStaffPage: () => ({ list: staffList(), campuses: [...CAMPUSES.map((c) => c.name), HQ], hq: HQ, org: '示範機構', duties: Object.keys(DUTIES) }),
   listDuties: () => ({
     duties: Object.entries(DUTIES).map(([title, resp]) => ({ title, resp, sup: title === '主任' ? 14 : 0, people: staffList().filter((s) => s.on && s.titles.split('、').includes(title)).map((s) => s.row) })),
     // 帳號、職位、Email 刻意不給，和新版後端一樣
@@ -573,6 +637,12 @@ const ADMIN: Record<string, (...a: never[]) => unknown> = {
     quota: 100,
     trigger: true,
   }),
+  getCampuses: campusPage,
+  saveCampus: ({ campus, rev, ...next }: { campus: string; rev: string; org?: string; start?: string }) => {
+    if (rev !== campusPage().rev) fail('conflict')
+    Object.assign(CAMPUSES.find((c) => c.name === campus) || fail('no_campus'), next)
+    return campusPage()
+  },
   getLog: () => [
     ...changes.map((c) => [c.at, c.byId, c.by, c.act, c.target, c.what, c.id, doneIds().has(c.id) ? '1' : '']),
     [`${TODAY} 09:20:11`, 'lee', '李小華', '送審', '提供感官刺激及認知功能訓練紀錄 2026-12-22', ''],
@@ -587,7 +657,9 @@ const API: Record<string, (...a: never[]) => unknown> = {
   firstLogin: () => session(),
   changePassword: () => ({ token: me.id }),
   boot: () => ({
-    who: { id: me.id, name: me.name, role: me.role, level: me.level, titles: [me.title] },
+    who: { id: me.id, name: me.name, role: me.role, level: me.level, titles: [me.title], campus: campusOf() },
+    campuses: seen(),
+    hq: campusOf() === HQ,
     org: '雙福寶佛門老人長期照顧機構',
     opts: { tickAll: true, login: settings.登入畫面 },
     can: { review: me.level >= 2, overview: me.level >= 3, admin: Object.values(ADMIN_PERMS).some((k) => perms.grant[me.role]?.includes(k)) },
@@ -616,14 +688,26 @@ const API: Record<string, (...a: never[]) => unknown> = {
     return out
   },
   reviewQueue: () => queue().map((r) => ({ ...meta(r), bad: badItems(FORMS[r.no].schema, r.data) })),
-  reviewHistory: () => recs.filter((r) => ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
+  reviewHistory: () => recs.filter((r) => mine(r) && ['核可', '退回'].includes(r.status)).sort((a, b) => ((a.reviewed || '') < (b.reviewed || '') ? 1 : -1)).map(meta),
   overview,
   oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], n, from, to })),
   oldFiles: (no: string) => {
     const [, n, from, to] = OLD.find((x) => x[0] === no) || fail('no_form')
+    const cycle = META[no][0]
     const files = Array.from({ length: n }, (_, i) => {
       const year = to - Math.floor((i * (to - from + 1)) / n)
-      return { name: `示範檔案 ${i + 1}.${['pdf', 'docx', 'jpg'][i % 3]}`, dir: `示範資料夾/${year - 1911} 年`, year, date: `${year}-05-20`, size: 40_000 + i * 270_000, url: `#demo-old-${i}` }
+      const mm = String(12 - ((i * 2) % 12)).padStart(2, '0')
+      // 最後一個當作檔名沒寫時間的
+      const [label, says] = i === n - 1 ? ['', '沒寫日期'] : cycle === '每年' ? [`${year}`, `${year - 1911}年度`] : cycle === '每月' ? [`${year}-${mm}`, `${year - 1911}年${mm}月`] : [`${year}-${mm}-08`, `${year - 1911}${mm}08`]
+      return {
+        name: `示範檔案 ${says}.${['pdf', 'docx', 'jpg'][i % 3]}`,
+        dir: `示範資料夾/${year - 1911} 年`,
+        year,
+        date: `${year}-05-20`,
+        size: 40_000 + i * 270_000,
+        at: label ? { label, end: `${label}-31`.slice(0, 10) } : null,
+        url: `#demo-old-${i}`,
+      }
     })
     return { no, name: FORMS[no].name, folder: folderOf(no), files }
   },

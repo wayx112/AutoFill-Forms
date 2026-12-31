@@ -8,6 +8,8 @@ on:
     branches: [main, claude/project-thread-vvwvgy]
     paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: worker-deploy
 jobs:
   deploy:
