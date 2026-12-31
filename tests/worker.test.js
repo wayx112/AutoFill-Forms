@@ -681,7 +681,7 @@ test('每個功能都自己檢查登入', () => {
   const dir = path.join(__dirname, '../apps-script');
   const names = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^function (\w+)\(/gm)].map(m => m[1])).filter(n => !n.endsWith('_'));
   // Google 自己叫的（排程、觸發、開網頁）和登入前就要能用的
-  const open = ['doGet', 'doPost', 'include', 'onEdit', 'onSheetEdit', 'onSheetChange', 'dailyJob', 'setup', 'login', 'firstLogin', 'api'];
+  const open = ['doGet', 'doPost', 'onEdit', 'onSheetEdit', 'onSheetChange', 'dailyJob', 'setup', 'login', 'firstLogin', 'api'];
   const h = load({}), left = names.filter(n => !open.includes(n));
   assert.ok(left.length > 40, left.join());
   for (const n of left) {

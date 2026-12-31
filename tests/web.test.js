@@ -219,7 +219,7 @@ test('職位權限：換成最新的一份時，還沒存的勾選留著，上�
   assert.ok(!has(rebaseGrant(from, off, to2), '副主任', 'review.check'));
 });
 
-test('上一步：同一格連續打字算一步，選字到一半不斷開，點選各算一步；退錯了可以重做', { skip: !ts }, async () => {
+test('上一步：同一格連續打字算一步，選字到一半不斷開，點選各算一步；退錯了可以重做', { skip: skipAll }, async () => {
   const { Steps } = await import('../web/src/lib/steps.ts');
   const s = new Steps(), a = { field: 'a', word: 0 };
   let cur = {}, t = 0;
@@ -241,7 +241,7 @@ test('上一步：同一格連續打字算一步，選字到一半不斷開，�
   assert.deepStrictEqual([s.more, s.size], [0, 2], '又打了新的就不能重做；重做之後打的字是新的一步');
 });
 
-test('上一步：中間存過草稿，只改回那一步的格子，後端補的列代號和別的格子留著', { skip: !ts }, async () => {
+test('上一步：中間存過草稿，只改回那一步的格子，後端補的列代號和別的格子留著', { skip: skipAll }, async () => {
   const { Steps } = await import('../web/src/lib/steps.ts');
   const s = new Steps(), rows = [{ _id: 'r1', x: '甲' }];
   s.add({ rows }, { rows: [...rows, { x: '乙' }] });

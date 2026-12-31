@@ -7,7 +7,6 @@
  *   每月幾號      1–31（每月／多月表用，例如 15）
  *   每年月日      M/D 或 MM-DD（每年／多年表用，例如 3/31）
  */
-var SCHED_COLS = ['最初填寫日期', '排程間隔', '每月幾號', '每年月日'];
 var RRULE_DOW_ = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 var UNIT_LABEL_ = { day: '天', week: '週', month: '月', year: '年' };
 

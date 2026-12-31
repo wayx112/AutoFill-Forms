@@ -6,7 +6,6 @@ import {
   COMMENT_MAX,
   commentRecord,
   deleteRecord,
-  foldMarks,
   NOTE_MAX,
   saveRecord,
   sendBackRecord,
@@ -246,7 +245,6 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
       </>
     )
   }
-  const flowOn = !!boot.features?.flow
   const openStatus = ['', '草稿', '退回'].includes(status)
   // 別人被退回的表先只能看，按「接手修改」才改：一存檔，填寫人就會換成自己
   const others = status === '退回' && !!r.by && r.by !== boot.who.id
@@ -419,7 +417,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
     }
     setLocked(action !== 'draft')
     // 新加的列先補上代號，畫面和送出的是同一份，存檔途中再改也認得出是同一列
-    const sending = flowOn ? withRowIds(schema, data) : data
+    const sending = withRowIds(schema, data)
     if (sending !== data) {
       setData(sending)
       latest.current = sending
@@ -538,12 +536,8 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
       })
       return
     }
-    if (!flowOn && foldMarks(m.why.trim(), list).length > COMMENT_MAX) {
-      toast.error(`退回意見合起來超過 ${COMMENT_MAX} 字，請寫短一點`)
-      return
-    }
     void run(
-      () => sendBackRecord(r.id!, m.why.trim(), list, flowOn, r.rev),
+      () => sendBackRecord(r.id!, m.why.trim(), list, r.rev),
       (u) => afterReview(u, `已退回給${r.byName}${list.length ? '，對方會看到你標的地方' : ''}`),
     )
   }
@@ -840,7 +834,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
             {status === '核可' && !r.reviewer && '　免審核'}
           </>
         )}
-        {boot.features?.undo && !!r.id && !editing && !marking && (
+        {!!r.id && !editing && !marking && (
           <>
             <span className="gap"> </span>
             <button type="button" className="btn sm" onClick={() => setDialog('changes')}>
@@ -1021,7 +1015,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
             {base &&
               (now.length ? (
                 <>
-                  <p className="sub">這次改了 {now.length} 處{flowOn ? '，審核的人會直接看到這些' : ''}。</p>
+                  <p className="sub">這次改了 {now.length} 處，審核的人會直接看到這些。</p>
                   <DiffList list={now} />
                 </>
               ) : (
@@ -1147,8 +1141,7 @@ export function RecordView({ boot, target, onBack, embedded, onReviewed, onHold,
           }
         >
           <p className="sub">
-            「{f.name}」{periodText(r.label)}。
-            {boot.features?.undo ? '刪除後要救回來，請系統管理員到「操作紀錄」還原。' : '刪除後不能復原。'}
+            「{f.name}」{periodText(r.label)}。刪除後要救回來，請系統管理員到「操作紀錄」還原。
           </p>
         </Ask>
       )}

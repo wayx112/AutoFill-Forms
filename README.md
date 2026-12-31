@@ -136,7 +136,9 @@ Windows 可執行 `scripts/一鍵更新.ps1`。
 ## 本機測試
 
 ```bash
-npm test          # 期別計算與後端流程測試
+npm --prefix web ci   # 第一次，或 web/package-lock.json 有變時：照鎖定的版本裝套件
+npm test          # 期別計算、後端流程、前端函式測試（要 Node 22.18 以上；沒裝 web/ 的套件時，前端那幾項會略過）
+npm run typecheck # 前端型別檢查，也會抓出沒用到的變數和 import
 npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wang／chen／lee，密碼 pass1234）
 npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後端，產生 web/demo-dist/index.html，直接打開就能點
 ```
