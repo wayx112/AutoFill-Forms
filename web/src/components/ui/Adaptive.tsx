@@ -20,11 +20,6 @@ export function useBodyScrollLock() {
   }, [])
 }
 
-export interface SegOption {
-  value: string
-  label: ReactNode
-}
-
 /** 雙福寶標準膠囊按鈕（純 CSS，無 WebGL 負擔） */
 export function ActionBtn({
   variant = 'primary',
@@ -37,7 +32,6 @@ export function ActionBtn({
   type = 'button',
 }: {
   variant?: 'primary' | 'tinted' | 'clear' | 'danger' | 'ok'
-  size?: 'sm' | 'md' | 'lg'
   className?: string
   children?: ReactNode
   icon?: ReactNode
@@ -59,49 +53,6 @@ export function ActionBtn({
       {children}
       {iconPosition !== 'start' && icon}
     </button>
-  )
-}
-
-/** 分段切換（含平滑滑動膠囊底色） */
-export function SegmentedTabs({
-  ariaLabel,
-  value,
-  onChange,
-  options,
-  className = '',
-}: {
-  ariaLabel: string
-  value: string
-  onChange: (v: string) => void
-  options: SegOption[]
-  size?: 'sm' | 'md' | 'lg'
-  highlightClassName?: string
-  className?: string
-}) {
-  const idx = options.findIndex((o) => o.value === value)
-  return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={`af-seg${idx < 0 ? ' noi' : ''} ${className}`.trim()}
-      style={{ '--n': Math.max(options.length, 1), '--i': Math.max(idx, 0) } as React.CSSProperties}
-    >
-      {options.map((opt) => {
-        const active = opt.value === value
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-pressed={active}
-            onClick={() => onChange(opt.value)}
-          >
-            {opt.label}
-          </button>
-        )
-      })}
-    </div>
   )
 }
 

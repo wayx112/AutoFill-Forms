@@ -18,7 +18,7 @@ import { Empty, Fail, Foot, Ic, Loading, Pills, Row, Search as Find, Seg } from 
 import { ModalShell } from '@/components/ui/Sheet'
 import { toast } from '@/components/ui/toast'
 import { UndoAsk, UndoBtn } from '@/features/record/Undo'
-import { dayText, names, periodText, splitTarget, stampText, weekdayText } from '@/lib/format'
+import { dayText, names, splitTarget, stampText, weekdayText } from '@/lib/format'
 import { CampusSection } from './Campuses'
 
 /* ==================== 職務負責人 ==================== */
@@ -905,7 +905,7 @@ export function AdminSettingsTab({
             )}
           </div>
           <div className="mt-4 flex justify-end">
-            <ActionBtn variant="primary" size="md" onClick={() => setCalModal(null)}>
+            <ActionBtn variant="primary" onClick={() => setCalModal(null)}>
               關閉
             </ActionBtn>
           </div>

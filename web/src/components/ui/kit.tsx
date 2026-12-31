@@ -557,16 +557,6 @@ export function Fail({ error, onRetry }: { error: unknown; onRetry?: () => void 
   )
 }
 
-/** 還沒接上後端、只能看不能存的地方，一定要掛這一條 */
-export function DemoNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="demo-note" role="note">
-      <Ic n="warn" />
-      <span>{children}</span>
-    </p>
-  )
-}
-
 export function Err({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <p className="err" id={id} role="alert">

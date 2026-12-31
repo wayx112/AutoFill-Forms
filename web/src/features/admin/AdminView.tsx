@@ -66,7 +66,7 @@ export function AdminView({ boot, sub, duty, onNavigate, onBack, onReplace, onOp
         </span>
       </BackBar>
       {cur.id === 'perm' ? (
-        <PermsView boot={boot} duty={duty} onDuties={() => onNavigate('admin/duties')} />
+        <PermsView duty={duty} onDuties={() => onNavigate('admin/duties')} />
       ) : (
         <>
           <div className="head">

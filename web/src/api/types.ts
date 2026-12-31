@@ -45,21 +45,13 @@ export interface BootData {
   /** 總部的人：沒有自己的院區，打開表單要先選是哪個院區的 */
   hq?: boolean
   todo?: TodoData
-  /** 新版後端才有的功能；沒給就當作還沒接上，畫面走原本的做法 */
+  /** 不是每個人都有的功能。後端另外還會給 flow、perms、myRecords、undo（永遠是 true），是給沒重新整理的舊畫面看的 */
   features?: Features
   /** 每一項權限有沒有（新版後端提供）；沒給就照 can 判斷 */
   perms?: Record<string, boolean>
 }
 
 export interface Features {
-  /** 退回時可以標出位置、openRecord 會給退回當下的內容（base） */
-  flow?: boolean
-  /** 細分的職位權限可以讀寫 */
-  perms?: boolean
-  /** 有 myRecords（我送出過的紀錄） */
-  myRecords?: boolean
-  /** 修改可以還原（undoInfo、undoChange、recordChanges） */
-  undo?: boolean
   /** 有以前的紀錄可以看（oldForms、oldFiles），而且這個人有權限 */
   old?: boolean
 }

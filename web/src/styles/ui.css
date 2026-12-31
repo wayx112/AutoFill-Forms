@@ -186,8 +186,6 @@ button.who { cursor: pointer; }
 .sk.s { width: 7rem; height: 1.125rem; margin: 4px 0 .5rem; border-radius: var(--pill); }
 .slow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 2px 12px; color: var(--mute); }
 @keyframes sk { to { opacity: .45; } }
-.demo-note { display: flex; gap: 8px; align-items: baseline; margin: 0 0 16px; padding: 12px 16px; border: 1px dashed var(--border); border-radius: var(--r); font-size: 1rem; line-height: 1.5; }
-.demo-note .u-svg { position: relative; top: .2rem; width: 1.125rem; height: 1.125rem; }
 
 /* 寬螢幕的表格；窄螢幕用上面的清單 */
 /* 兩條分開寫：寫在一起時壓縮工具會包成 :is()，權重變高，寬螢幕就蓋不過來 */
@@ -307,7 +305,6 @@ span.tick { box-shadow: none !important; background: none; cursor: default; }
 .tbl .cl { display: block; font-size: 1rem; color: var(--mute); margin-bottom: 3px; }
 .tbl .tick .cl { margin: 0; color: inherit; font-size: inherit; }
 .tbl td.rm { grid-column: 1 / -1; }
-.rowmsg { margin: 0; font-weight: 600; }
 /* 退回的意見：卡片時寫在那一列裡，排成表格時集中在表格上面 */
 .rownotes { display: none; }
 .tbl th .cmt { font-weight: 400; }
@@ -637,7 +634,6 @@ div.item { background: none; padding: 0; }
   .f:not(.cards) > .tbl thead th:first-child, .f:not(.cards) > .tbl thead th.l { text-align: left; }
   .f:not(.cards) > .tbl tbody th { white-space: nowrap; padding-right: 10px; }
   .f:not(.cards) > .tbl tbody th .btn { display: none; }
-  .f:not(.cards) > .tbl .rowmsg { white-space: normal; }
   .f:not(.cards) > .tbl .cmt { display: none; }
   .f:not(.cards) > .rownotes { display: block; }
   .f:not(.cards) > .tbl .cl { display: none; }

@@ -25,9 +25,8 @@ const isNewcomer = (f: FormListItem) => f.cycles.includes('新入住')
 
 export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
   const [q, setQ] = useState('')
-  const hasMine = !!boot.features?.myRecords
   const hasOld = !!boot.features?.old
-  const tab = sub === 'mine' && hasMine ? 'mine' : sub === 'old' && hasOld ? 'old' : 'forms'
+  const tab = sub === 'mine' ? 'mine' : sub === 'old' && hasOld ? 'old' : 'forms'
   return (
     <>
       <div className="head">
@@ -35,18 +34,16 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
           表單中心
         </h1>
       </div>
-      {(hasMine || hasOld) && (
-        <Pills
-          label="看表單或紀錄"
-          value={tab}
-          options={[
-            { v: 'forms', t: '表單' },
-            ...(hasMine ? [{ v: 'mine', t: '我的紀錄' }] : []),
-            ...(hasOld ? [{ v: 'old', t: '以前的紀錄' }] : []),
-          ]}
-          onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
-        />
-      )}
+      <Pills
+        label="看表單或紀錄"
+        value={tab}
+        options={[
+          { v: 'forms', t: '表單' },
+          { v: 'mine', t: '我的紀錄' },
+          ...(hasOld ? [{ v: 'old', t: '以前的紀錄' }] : []),
+        ]}
+        onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
+      />
       <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單名稱、項次或負責的人' }[tab]} onChange={setQ} />
       {tab === 'mine' ? (
         <Mine q={q} many={!!boot.campuses} onNavigate={onNavigate} />
