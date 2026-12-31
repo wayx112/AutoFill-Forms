@@ -1132,7 +1132,7 @@ test('以前的紀錄：檔案存到雲端硬碟；要有權限才拿得到連�
   assert.deepStrictEqual(forms.map(f => [f.no, f.n, f.from, f.to]), [['211', 1, 2025, 2025]], '只列有檔案的表單');
   const page = (await call('chen', 'oldFiles', { no: forms[0].alias })).res;
   assert.strictEqual(page.files.length, 1);
-  assert.ok(!('id' in page.files[0]) && !('file' in page.files[0]));
+  assert.ok(!('id' in page.files[0]) && !('file' in page.files[0]) && !('cycle' in page));
   const get = (url, more) => worker.fetch(new Request(url), Object.assign({}, env, more), {});
   const r = await get(page.files[0].url);
   assert.strictEqual(r.status, 200);
@@ -1187,6 +1187,7 @@ test('以前的紀錄：每張表單都有資料夾；直接放進去、搬動�
   assert.deepStrictEqual(await now(), [a + `,${A},2024,2026-12-02`, b + `,${A},2025,2026-12-02`, c + `,${A},2026,2026-12-02`, d + `,${B},2024,2024-01-01`]);
   const f = (await post({ fn: 'oldFiles', tok, params: { no: A } })).res.files;
   assert.strictEqual(f.length, 3);
+  assert.deepStrictEqual(Object.fromEntries(f.map(x => [x.name, x.at && x.at.label])), { '113年會議.pdf': '2024', '20250304.pdf': '2025-Q1', '簽到表.pdf': null }, '從檔名看出是哪一期');
   const r = await worker.fetch(new Request(f.find(x => x.year === 2025).url), env, {});
   assert.deepStrictEqual([r.status, ...Buffer.from(await r.arrayBuffer())], [200, 2], '放進去的檔案打得開');
   await scan();
