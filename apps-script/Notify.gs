@@ -158,11 +158,12 @@ function syncCalendar() {
 }
 
 // ---------- Email ----------
-function mail_(to, subject, lines) {
+/** campus＝這封信是哪個院區的，信頭用那個院區的名稱。 */
+function mail_(to, subject, lines, campus) {
   if (!to) return;
   var url = appUrl_();
   var html = '<div style="font-family:\'Noto Sans TC\',\'Microsoft JhengHei\',sans-serif;font-size:15px;line-height:1.6;color:#333">' +
-    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + setting_('機構名稱') + '｜' + APP_TITLE + '</div>' +
+    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + campusOrg_(campus || '') + '｜' + APP_TITLE + '</div>' +
     lines.map(function (l) { return '<p style="margin:8px 0">' + l + '</p>'; }).join('') +
     (url ? '<p><a href="' + url + '" style="display:inline-block;background:#e07b7f;color:#333;padding:8px 16px;border-radius:6px;text-decoration:none;font-weight:700">開啟例行表單系統</a></p>' : '') +
     '</div>';
@@ -172,17 +173,18 @@ function mail_(to, subject, lines) {
 function escH_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function notifyReviewers_(f, r) {
   if (!useMail_() || !r) return;
-  reviewersFor_(f, r).forEach(function (p) {
-    if (p.email && p.id !== SESSION_.id) mail_(p.email, f.name + ' ' + r.label + ' 待審核', [escH_(r.byName) + ' 已送審「' + escH_(f.name) + '」' + escH_(r.label) + '，請登入審核。']);
+  var campus = campusOf_(r), at = campusTag_(campus);
+  reviewersFor_(f, campus).forEach(function (p) {
+    if (p.email && p.id !== SESSION_.id) mail_(p.email, f.name + ' ' + r.label + at + ' 待審核', [escH_(r.byName) + ' 已送審「' + escH_(f.name) + '」' + escH_(r.label + at) + '，請登入審核。'], campus);
   });
 }
 function notifyReturned_(f, r) {
   if (!useMail_() || !r) return;
-  var h = lastBack_(r), marks = (h && h.marks) || [];
+  var h = lastBack_(r), marks = (h && h.marks) || [], campus = campusOf_(r), at = campusTag_(campus);
   fixersOf_(f, r).forEach(function (p) {
-    if (p.email && p.id !== r.reviewerId) mail_(p.email, f.name + ' ' + r.label + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label) + ' 被 ' + escH_(r.reviewer) + ' 退回。']
+    if (p.email && p.id !== r.reviewerId) mail_(p.email, f.name + ' ' + r.label + at + ' 被退回', ['「' + escH_(f.name) + '」' + escH_(r.label + at) + ' 被 ' + escH_(r.reviewer) + ' 退回。']
     .concat(h && h.msg || !marks.length ? ['意見：' + escH_(h ? h.msg : r.comment)] : [])
-    .concat(marks.map(function (m, i) { return (i + 1) + '. ' + escH_(m.label) + '：' + escH_(m.text); })));
+    .concat(marks.map(function (m, i) { return (i + 1) + '. ' + escH_(m.label) + '：' + escH_(m.text); })), campus);
   });
 }
 
@@ -190,11 +192,11 @@ function notifyReturned_(f, r) {
 /** 每天早上：逾期檢查、Email 提醒、日曆參與者同步。由 installTriggers 安裝的時間觸發執行。 */
 /** 每晚把「已核准／已退回」的紀錄整份寫到「審核歷史」工作表（全部，依審核時間新到舊）。 */
 var REVIEW_SHEET = '審核歷史';
-var REVIEW_HEAD = ['審核時間', '表單序號', '表單名稱', '期別', '結果', '填寫人', '審核人', '審核意見', '紀錄ID'];
+var REVIEW_HEAD = ['審核時間', '表單序號', '表單名稱', '期別', '結果', '填寫人', '審核人', '審核意見', '紀錄ID', '院區'];
 function syncReviewSheet_() {
   var recs = recRows_().filter(function (r) { return (r.status === ST.ok || r.status === ST.back) && r.reviewed; });
   recs.sort(function (a, b) { return a.reviewed < b.reviewed ? 1 : a.reviewed > b.reviewed ? -1 : 0; });
-  var vals = recs.map(function (r) { return [String(r.reviewed), r.no, r.name, r.label, r.status, r.byName, r.reviewer, r.comment, r.id]; });
+  var vals = recs.map(function (r) { return [String(r.reviewed), r.no, r.name, r.label, r.status, r.byName, r.reviewer, r.comment, r.id, campusOf_(r)]; });
   var sh = ss_().getSheetByName(REVIEW_SHEET) || ss_().insertSheet(REVIEW_SHEET);
   sh.clear();
   sh.getRange(1, 1, 1, REVIEW_HEAD.length).setValues([REVIEW_HEAD]).setFontWeight('bold');
@@ -216,33 +218,34 @@ function dailyJob() {
   });
   if (skip) return;
   try { syncReviewSheet_(); } catch (e) { log_('審核歷史同步失敗', '', String(e)); }
-  var today = today_(), start = startDate_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
+  var today = today_(), before = Number(setting_('提前提醒天數')) || 3, boss = Number(setting_('逾期通知主管天數')) || 3;
   var perPerson = {}, perBoss = {}, lateCount = 0;
-  forms_().forEach(function (f) {
+  // 每個院區各自算，還沒開始的院區不提醒
+  openCampuses_().forEach(function (campus) { forms_().forEach(function (f) {
     if (!remindOn_(f)) return;
     fixedCycles_(f).forEach(function (c) {
-      var daily = CYCLE_DEF[c].kind === 'day', from = start;
+      var daily = CYCLE_DEF[c].kind === 'day', from = campusStart_(campus);
       if (daily) { var lb = ymd_(addDays_(parseYmd_(today), -7)); if (lb > from) from = lb; }
       // 含下一期：才能提前提醒
       var ahead = ymd_(addDays_(parseYmd_(today), before));
       schedulePeriodsBetween_(f, c, from, ahead, 400).forEach(function (p) {
         if (f.kai && p.due < KAI_FROM) return;
-        var r = recFor_(f.no, c, p.label);
+        var r = recFor_(f.no, c, p.label, campus);
         if (isDone_(r)) return;
         var d = daysBetween_(today, p.due), kind = '';
         if (d < 0) { kind = 'late'; lateCount++; }
         else if (!daily && (d === before || d === 0)) kind = d === 0 ? 'today' : 'soon';
         if (!kind) return;
-        var item = { f: f, p: p, d: d, kind: kind, st: r ? r.status : '' };
-        (r && r.status === ST.back ? fixersOf_(f, r) : assignees_(f)).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
-        if (kind === 'late' && -d >= boss) reviewers_(f).forEach(function (b) { (perBoss[b.id || b.name] = perBoss[b.id || b.name] || { who: b, list: [] }).list.push(item); });
+        var item = { f: f, p: p, d: d, kind: kind, st: r ? r.status : '', campus: campus };
+        (r && r.status === ST.back ? fixersOf_(f, r) : assigneesFor_(f, campus)).forEach(function (a) { (perPerson[a.id || a.name] = perPerson[a.id || a.name] || { who: a, list: [] }).list.push(item); });
+        if (kind === 'late' && -d >= boss) reviewersFor_(f, campus).forEach(function (b) { (perBoss[b.id || b.name] = perBoss[b.id || b.name] || { who: b, list: [] }).list.push(item); });
       });
     });
-  });
+  }); });
   if (useMail_()) {
     var line = function (x) {
       var tag = x.kind === 'late' ? '<b style="color:#b3261e">逾期 ' + (-x.d) + ' 天</b>' : x.kind === 'today' ? '<b>今天到期</b>' : x.d + ' 天後到期';
-      return '・' + escH_(x.f.name) + '　' + escH_(x.p.label) + '　' + tag + (x.st === ST.back ? '（已退回）' : x.st === ST.draft ? '（草稿未送審）' : '');
+      return '・' + escH_(x.f.name) + '　' + escH_(x.p.label + campusTag_(x.campus)) + '　' + tag + (x.st === ST.back ? '（已退回）' : x.st === ST.draft ? '（草稿未送審）' : '');
     };
     Object.keys(perPerson).forEach(function (k) {
       var o = perPerson[k];
@@ -254,7 +257,7 @@ function dailyJob() {
       var o = perBoss[k];
       if (!o.who.email) return;
       mail_(o.who.email, '同仁有 ' + o.list.length + ' 份表單逾期超過 ' + boss + ' 天', ['以下表單逾期超過 ' + boss + ' 天尚未送審：'].concat(o.list.map(function (x) {
-        return line(x) + '　負責：' + escH_(assignees_(x.f).map(function (p) { return p.name; }).join('、') || '未指派');
+        return line(x) + '　負責：' + escH_(assigneesFor_(x.f, x.campus).map(function (p) { return p.name; }).join('、') || '未指派');
       })));
     });
   }

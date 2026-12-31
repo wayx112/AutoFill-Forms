@@ -322,11 +322,11 @@ test('Worker：升級前的資料庫沒有「退回時內容」欄，舊紀錄�
   const { schema } = await go('wang', 'openForm', { no: '211' }).then(() => go('wang', 'openRecord', { no: '211', cycle: '每日', label: boot.today }));
   assert.ok(schema);
   let rec = (await go('wang', 'saveRecord', { no: '211', cycle: '每日', label: boot.today, action: 'draft', data: { time: '08:00' } })).rec;
-  // 還原成升級前：標題只有 4 個內容欄，big 也只有 4 格
+  // 還原成升級前：標題只有 4 個內容欄、沒有「院區」，big 也只有 4 格
   const row = async r => env.DB.prepare("SELECT v, big FROM rows WHERE sheet = '填寫紀錄' AND r = ?").bind(r).first();
   const head = JSON.parse((await row(1)).v), old = await row(2);
-  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -4))).run();
-  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -4)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
+  await env.DB.prepare("UPDATE rows SET v = ? WHERE sheet = '填寫紀錄' AND r = 1").bind(JSON.stringify(head.slice(0, -5))).run();
+  await env.DB.prepare("UPDATE rows SET v = ?, big = ? WHERE sheet = '填寫紀錄' AND r = 2").bind(JSON.stringify(JSON.parse(old.v).slice(0, -5)), JSON.stringify(JSON.parse(old.big).slice(0, 4))).run();
   const opened = await go('wang', 'openRecord', { id: rec.id });
   assert.strictEqual(opened.data.time, '08:00');
   assert.strictEqual(opened.base, null);

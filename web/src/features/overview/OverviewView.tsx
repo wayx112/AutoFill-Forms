@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiCall, storage } from '@/api/client'
 import type { BootData, FormListItem, OverviewData } from '@/api/types'
 import { Empty, Fail, Loading, Meter, Pills, Row, Search, St } from '@/components/ui/kit'
@@ -16,10 +16,20 @@ const isDone = (r: OvRow) => r.cur.length > 0 && r.cur.every((c) => ['送審', '
 export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   const [pick, setPick] = useState(() => storage.get<{ pick?: string }>('rf_ovf')?.pick || '全部')
   const [q, setQ] = useState('')
-  useEffect(() => storage.set('rf_ovf', { pick }), [pick])
-  const { data: o, error, refetch } = useQuery({
-    queryKey: ['overview'],
-    queryFn: () => apiCall<OverviewData>('overview'),
+  /** 看哪個院區的；空白＝自己的院區 */
+  const [campus, setCampus] = useState(() => (boot.campuses && storage.get<{ campus?: string }>('rf_ovf')?.campus) || '')
+  const asked = campus && boot.campuses?.includes(campus) ? campus : ''
+  useEffect(() => storage.set('rf_ovf', { pick, campus }), [pick, campus])
+  const {
+    data: o,
+    error,
+    refetch,
+    isPlaceholderData: stale,
+  } = useQuery({
+    queryKey: ['overview', asked],
+    queryFn: () => apiCall<OverviewData>('overview', asked || undefined),
+    // 換院區時先留著原本的畫面（不能按），下面的才不會跳
+    placeholderData: keepPreviousData,
   })
   // 看得到總覽、但不能看全部表單的人：打不開的那幾張只顯示進度，不能點
   const some = !!boot.perms && !boot.perms['forms.viewAll']
@@ -35,10 +45,10 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
       <h1 className="t1" tabIndex={-1}>
         總覽
       </h1>
-      <p className="sub">全機構各表單這一期的完成情形</p>
+      <p className="sub">{(!boot.campuses && o?.campus) || '全機構'}各表單這一期的完成情形</p>
     </div>
   )
-  if (error && !o) {
+  if (error && (!o || stale)) {
     return (
       <>
         {head}
@@ -62,7 +72,8 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   const rows = kinds[cur].filter(
     (r) => !kw || [r.name, r.item, ...r.cycles, ...r.assignees].join(' ').toLowerCase().includes(kw),
   )
-  const go = (r: OvRow) => onNavigate(`form/${boot.aliases?.[r.no] || r.no}`)
+  const here = asked || o.campus || ''
+  const go = (r: OvRow) => onNavigate(`form/${boot.aliases?.[r.no] || r.no}${o.places ? `/${here}` : ''}`)
   const period = (r: OvRow) => (r.event ? r.cycles.join('、') : r.cur.map((c) => periodText(c.label)).join('、'))
   const state = (r: OvRow) => (
     <>
@@ -82,71 +93,102 @@ export function OverviewView({ boot, onNavigate }: OverviewViewProps) {
   return (
     <>
       {head}
-      <div className="card see">
-        <b>
-          {regular.length} 張定期表單，{done} 張已送審{all.some((r) => r.kai) ? '、核可或確認' : '或核可'}
-        </b>
-        <Meter done={done} total={regular.length} full />
-      </div>
-      <Pills
-        label="篩選總覽"
-        value={cur}
-        options={Object.keys(kinds).map((v) => ({ v, n: kinds[v].length }))}
-        onChange={setPick}
-      />
-      <Search value={q} label="搜尋表單、項次或負責的人" onChange={setQ} />
-      {!rows.length ? (
-        <Empty title={kw ? `找不到「${q.trim()}」` : '這一類沒有表單'}>點「全部」看其他表單。</Empty>
-      ) : (
-        <>
-          <ul className="rows card narrow">
-            {rows.map((r) => (
-              <Row
-                key={r.no}
-                title={r.name}
-                onClick={canOpen(r.no) ? () => go(r) : undefined}
-                info={
+      {o.places ? (
+        <ul className="rows card places" aria-label="各院區這一期的完成情形">
+          {o.places.map((p) => (
+            <Row
+              key={p.campus}
+              title={p.campus}
+              current={p.campus === here}
+              onClick={() => setCampus(p.campus)}
+              info={
+                p.tot ? (
                   <>
-                    <span>{period(r)}</span>
-                    {state(r)}
-                    {!r.assignees.length && <St s="未指派" />}
+                    <span>
+                      完成 {p.tot.done}／{p.tot.regular} 張
+                    </span>
+                    {p.tot.late > 0 && <St s={`逾期 ${p.tot.late} 期`} />}
+                    {p.tot.review > 0 && <span>待審核 {p.tot.review} 份</span>}
                   </>
-                }
-              />
-            ))}
-          </ul>
-          <div className="card">
-            <table className="dt">
-              <thead>
-                <tr>
-                  <th>項次</th>
-                  <th>表單</th>
-                  <th>這一期</th>
-                  <th>狀態</th>
-                  <th>負責</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.no} className={canOpen(r.no) ? '' : 'still'} onClick={canOpen(r.no) ? () => go(r) : undefined}>
-                    <td className="q nw">{r.item || '—'}</td>
-                    <td>
-                      {canOpen(r.no) ? <button type="button">{r.name}</button> : <b>{r.name}</b>}
-                    </td>
-                    <td className="q nw">{period(r)}</td>
-                    <td className="nw">
-                      <span style={{ display: 'grid', justifyItems: 'start' }}>{state(r)}</span>
-                    </td>
-                    <td className="q" title={r.assignees.join('、')}>
-                      {r.assignees.length ? names(r.assignees) : <St s="未指派" />}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+                ) : (
+                  <span>還沒啟用</span>
+                )
+              }
+            >
+              {p.tot && <Meter done={p.tot.done} total={p.tot.regular || 0} full />}
+            </Row>
+          ))}
+        </ul>
+      ) : (
+        <div className="card see">
+          <b>
+            {regular.length} 張定期表單，{done} 張已送審{all.some((r) => r.kai) ? '、核可或確認' : '或核可'}
+          </b>
+          <Meter done={done} total={regular.length} full />
+        </div>
       )}
+      <div inert={stale} className={stale ? 'stale' : undefined}>
+        {o.places && <h2 className="t2 of">{here}的表單</h2>}
+        <Pills
+          label="篩選總覽"
+          value={cur}
+          options={Object.keys(kinds).map((v) => ({ v, n: kinds[v].length }))}
+          onChange={setPick}
+        />
+        <Search value={q} label="搜尋表單、項次或負責的人" onChange={setQ} />
+        {!rows.length ? (
+          <Empty title={kw ? `找不到「${q.trim()}」` : '這一類沒有表單'}>點「全部」看其他表單。</Empty>
+        ) : (
+          <>
+            <ul className="rows card narrow">
+              {rows.map((r) => (
+                <Row
+                  key={r.no}
+                  title={r.name}
+                  onClick={canOpen(r.no) ? () => go(r) : undefined}
+                  info={
+                    <>
+                      <span>{period(r)}</span>
+                      {state(r)}
+                      {!r.assignees.length && <St s="未指派" />}
+                    </>
+                  }
+                />
+              ))}
+            </ul>
+            <div className="card">
+              <table className="dt">
+                <thead>
+                  <tr>
+                    <th>項次</th>
+                    <th>表單</th>
+                    <th>這一期</th>
+                    <th>狀態</th>
+                    <th>負責</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.no} className={canOpen(r.no) ? '' : 'still'} onClick={canOpen(r.no) ? () => go(r) : undefined}>
+                      <td className="q nw">{r.item || '—'}</td>
+                      <td>
+                        {canOpen(r.no) ? <button type="button">{r.name}</button> : <b>{r.name}</b>}
+                      </td>
+                      <td className="q nw">{period(r)}</td>
+                      <td className="nw">
+                        <span style={{ display: 'grid', justifyItems: 'start' }}>{state(r)}</span>
+                      </td>
+                      <td className="q" title={r.assignees.join('、')}>
+                        {r.assignees.length ? names(r.assignees) : <St s="未指派" />}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
     </>
   )
 }

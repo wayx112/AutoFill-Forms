@@ -333,12 +333,13 @@ function planPerms_(p, roles) {
 function planRec_(p, u, d) {
   var f = forms_().filter(function (x) { return x.no === d.no; })[0], r = recOf_(d.id);
   if (!f || !f.schema) { p.why = 'no_form'; return; }
-  if (!canSee_(f)) throw new Error('forbidden');
+  if (!canSee_(f) || r && !canSeeRec_(f, r)) throw new Error('forbidden');
   if (u.type === 'recDel') {
-    if (!can_('records.deleteAny')) throw new Error('forbidden');
     var cyc = cellText_(d.row['週期']), lb = cellText_(d.row['期別']).replace(/^'/, '');
+    var was = { campus: cellText_(d.row['院區'] || ''), by: cellText_(d.row['填寫人帳號']), byName: cellText_(d.row['填寫人']) };
+    if (!can_('records.deleteAny') || !myCampus_(was)) throw new Error('forbidden');
     if (r) p.why = 'undo_same';
-    else if (isFixedCycle_(cyc) && recFor_(d.no, cyc, lb)) p.why = 'undo_period';
+    else if (isFixedCycle_(cyc) && recFor_(d.no, cyc, lb, campusOf_(was))) p.why = 'undo_period';
     p.lines.push({ text: diffLine_('整份紀錄', '已刪除', '救回來（' + cellText_(d.row['狀態']) + '，' + cellText_(d.row['填寫人']) + '填寫）') });
     p.go = function () {
       var t = recTable_(), o = Object.assign({}, d.row, { json: typeof d.json === 'string' ? d.json : JSON.stringify(d.json), base: d.base ? JSON.stringify(d.base) : '' });
@@ -436,8 +437,8 @@ function recordChanges(id) {
   var r = recOf_(id);
   if (!r) throw new Error('no_rec');
   var f = formOf_(r.no);
-  if (!canSee_(f)) throw new Error('forbidden');
-  var all = can_('records.editAny'), edit = canEdit_(f, r) && !isLocked_(r.status) || (r.status === ST.sub || r.status === ST.chk) && canCoedit_(f, r);
+  if (!canSeeRec_(f, r)) throw new Error('forbidden');
+  var all = can_('records.editAny') && myCampus_(r), edit = canEdit_(f, r) && !isLocked_(r.status) || (r.status === ST.sub || r.status === ST.chk) && canCoedit_(f, r);
   var list = rows_(table_(UNDO_SHEET, UNDO_HEAD)).filter(function (x) { return str_(x['紀錄ID']) === r.id && str_(x['類型']) !== 'recDel'; }).reverse().slice(0, 50);
   var off = undone_(list.map(function (x) { return [str_(x['編號']), str_(x['還原自'])]; }));
   return list.map(function (x) {

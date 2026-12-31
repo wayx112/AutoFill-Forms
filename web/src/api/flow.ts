@@ -16,6 +16,8 @@ export interface SaveArgs {
   /** 打開時的版本；新的一份是空字串 */
   rev?: string
   no: string
+  /** 哪個院區的；開新的一份時才有用 */
+  campus?: string
   cycle?: string
   label?: string
   data: RecordData

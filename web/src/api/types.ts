@@ -28,6 +28,8 @@ export interface BootData {
     role: string
     level: number
     titles?: string[]
+    /** 自己的院區，或「總部」 */
+    campus?: string
   }
   org: string
   opts: BootOpts
@@ -38,6 +40,10 @@ export interface BootData {
   }
   today: string
   aliases: Record<string, string>
+  /** 看得到不只一個院區的人才有：看得到哪幾個。有的時候，清單和紀錄要寫明是哪個院區的 */
+  campuses?: string[] | null
+  /** 總部的人：沒有自己的院區，打開表單要先選是哪個院區的 */
+  hq?: boolean
   todo?: TodoData
   /** 不是每個人都有的功能。後端另外還會給 flow、perms、myRecords、undo（永遠是 true），是給沒重新整理的舊畫面看的 */
   features?: Features
@@ -100,6 +106,7 @@ export interface TodoCardItem {
   /** 在凱琳系統做，回來按確認 */
   kai?: boolean
   name: string
+  campus?: string
   cycle: string
   label: string
   item?: string
@@ -144,11 +151,25 @@ export interface FormListItem {
   note?: string
 }
 
+/** 一張表在一個院區的情形：這一期做到哪裡、逾期幾期，或（有需要時填的表）共幾筆 */
+export interface CampusPlace {
+  campus: string
+  /** 從哪一天開始用；空白＝還沒開始 */
+  start: string
+  cur: { cycle: string; label: string; status: string } | null
+  late: number
+  count: number
+}
+
 export interface OpenFormData {
   form: FormListItem & {
     reviewers: string[]
     monthExport?: boolean
   }
+  /** 這是哪個院區的 */
+  campus?: string
+  /** 還沒選院區時才有：各院區的情形，periods 和 records 是空的 */
+  places?: CampusPlace[]
   canFill: boolean
   /** 這張表單的雲端資料夾；沒有權限或還沒建好是空字串 */
   folder?: string
@@ -197,6 +218,7 @@ export interface OpenRecordData {
     id?: string
     /** 打開時的版本，存檔、審核、刪除要送回去，後端才知道中間有沒有別人改過 */
     rev?: string
+    campus?: string
     cycle?: string
     label?: string
     due?: string
@@ -236,6 +258,7 @@ export interface OpenRecordData {
 export interface ReviewItem {
   id: string
   name: string
+  campus?: string
   label: string
   summary?: string
   status: string
@@ -255,19 +278,27 @@ export interface MyRecordItem {
   id: string
   no: string
   name: string
+  campus?: string
   label: string
   status: string
   updated?: string
 }
 
+export interface OverviewTotal {
+  forms: number
+  /** 定期的表單有幾張 */
+  regular?: number
+  done: number
+  late: number
+  unassigned: number
+  review: number
+}
 export interface OverviewData {
-  tot: {
-    forms: number
-    done: number
-    late: number
-    unassigned: number
-    review: number
-  }
+  /** 下面這些是哪個院區的 */
+  campus?: string
+  /** 看得到不只一個院區的人才有；tot 是 null＝還沒開始 */
+  places?: { campus: string; start: string; tot: OverviewTotal | null }[]
+  tot: OverviewTotal
   rows: {
     no: string
     item: string
@@ -305,7 +336,10 @@ export interface StaffMember {
 
 export interface StaffPageData {
   list: StaffMember[]
+  /** 可以選的院區，最後一個是「總部」 */
   campuses: string[]
+  /** 「總部」這個院區的名稱 */
+  hq?: string
   org?: string
   /** 全部職務的名稱，由高到低 */
   duties?: string[]
@@ -390,6 +424,17 @@ export interface SettingsPageData {
   calendar?: string
   quota: number
   worker?: string
+}
+
+/** 系統設定的「院區」 */
+export interface CampusSettings {
+  /** 讀到的版本，存檔時送回去，後端才知道中間有沒有別人改過 */
+  rev: string
+  /** 共用的機構名稱；院區自己沒填的時候用這個 */
+  org: string
+  /** 總部有幾個人 */
+  hq: number
+  list: { name: string; org: string; start: string; people: number }[]
 }
 
 export interface ExportFileItem {

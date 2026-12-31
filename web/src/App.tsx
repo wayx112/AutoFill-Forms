@@ -140,7 +140,11 @@ export default function App() {
     const head = parts[0] || 'todo'
     if (head === 'forms') return <FormsView boot={b} sub={parts[1]} onNavigate={navigate} />
     if (head === 'form' && parts[1]) {
-      return <FormDetailView boot={b} formNo={parts[1]} onNavigate={navigate} onBack={goBack} />
+      return <FormDetailView boot={b} formNo={parts[1]} campus={parts[2]} onNavigate={navigate} onReplace={replace} onBack={goBack} />
+    }
+    // 總部的人沒有自己的院區，新增一筆要先選是哪個院區的
+    if (head === 'new' && b.hq && !parts[2]) {
+      return <FormDetailView boot={b} formNo={parts[1]} isNew onNavigate={navigate} onReplace={replace} onBack={goBack} />
     }
     if (head === 'old' && parts[1]) return <OldFilesView formNo={parts[1]} at={parts[2]} onNavigate={navigate} onBack={goBack} />
     if (head === 'fill' || head === 'new' || head === 'rec') {
@@ -148,7 +152,7 @@ export default function App() {
         head === 'rec'
           ? { id: parts[1] }
           : head === 'new'
-            ? { no: parts[1], isNew: true }
+            ? { no: parts[1], isNew: true, campus: parts[2] }
             : parts.length >= 4
               ? { no: parts[1], cycle: parts[2], label: parts[3] }
               : { no: parts[1], pa: parts[2] }
@@ -203,7 +207,8 @@ export default function App() {
           const aside = r !== route
           return (
             <div
-              key={['review', 'forms'].includes(first) ? first : r}
+              // 審核的兩份之間、同一張表的兩個院區之間切換，還是同一頁
+              key={['review', 'forms'].includes(first) ? first : first === 'form' ? r.split('/', 2).join('/') : r}
               className={aside ? 'wrap peek' : 'af-enter wrap'}
               inert={aside}
             >
