@@ -4,7 +4,7 @@
  * 沒有範本就用系統內建的統一格式。
  *
  * 範本佔位符：
- *   {{機構名稱}} {{表單名稱}} {{期別}} {{填寫人}} {{填寫日期}} {{審核人}} {{審核日期}} {{審核意見}}
+ *   {{機構名稱}} {{院區}} {{表單名稱}} {{期別}} {{填寫人}} {{填寫日期}} {{審核人}} {{審核日期}} {{審核意見}}
  *   {{欄位代碼}}            單選／文字等：填入內容；複選用「、」連接
  *   {{欄位代碼:框}}         單選／複選：所有選項以 ■／□ 列出（仿紙本）
  *   {{檢查項目代碼.項目代碼}}   checklist 某一項的結果；{{….項目代碼.說明}} 該項說明
@@ -45,7 +45,7 @@ function text_(fd, v) {
   if (typeof v === 'object') return '';
   return String(v) + (fd.unit ? ' ' + fd.unit : '');
 }
-function nameOf_(f, r) { return [f.item, f.name, r.label].filter(function (x) { return x; }).join('_').replace(/[\\\/:*?"<>|\n]/g, ' '); }
+function nameOf_(f, r) { return [f.item, f.name, r.label, campusSuffix_(campusOf_(r))].filter(function (x) { return x; }).join('_').replace(/[\\\/:*?"<>|\n]/g, ' '); }
 
 // ---------- 內建格式 ----------
 function buildDoc_(f, r, data, doc) {
@@ -60,7 +60,7 @@ function buildDoc_(f, r, data, doc) {
     p.editAsText().setFontSize(size).setBold(!!bold);
     return p;
   };
-  body.getParagraphs()[0].setText(setting_('機構名稱')).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setFontSize(13).setBold(true);
+  body.getParagraphs()[0].setText(campusOrg_(campusOf_(r))).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setFontSize(13).setBold(true);
   head(f.name, 18, true);
   var meta = [(isFixedCycle_(r.cycle) ? '期別：' : '日期：') + r.label];
   if (r.due && isFixedCycle_(r.cycle)) meta.push('應完成日：' + r.due);
@@ -183,7 +183,8 @@ function fillTemplate_(f, r, data, doc) {
       }
     });
   });
-  put('機構名稱', setting_('機構名稱'));
+  put('機構名稱', campusOrg_(campusOf_(r)));
+  put('院區', campusOf_(r));
   put('表單名稱', f.name);
   put('期別', r.label);
   put('填寫人', r.byName);
@@ -235,7 +236,7 @@ function exportRecord(id, fmt) {
   var r = recOf_(id);
   if (!r) throw new Error('no_rec');
   var f = formOf_(r.no);
-  if (!canSee_(f)) throw new Error('forbidden');
+  if (!canSeeRec_(f, r)) throw new Error('forbidden');
   fmt = /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt;
   var files = makeFiles_(f, r, outFolder_(f, r.label), nameOf_(f, r), fmt);
   withLock_(function () {
@@ -247,22 +248,23 @@ function exportRecord(id, fmt) {
   return files;
 }
 
-/** 每日表的月彙整：項目 × 日期一張表（✓ 正常、✗ 異常），下方列出異常說明。ym＝'2027-01'。 */
-function exportMonth(no, ym, fmt) {
+/** 每日表的月彙整：項目 × 日期一張表（✓ 正常、✗ 異常），下方列出異常說明。ym＝'2027-01'；campus＝哪個院區的，沒給就是自己的院區。 */
+function exportMonth(no, ym, fmt, campus) {
   guard_('exportMonth');
   var f = formOf_(no);
   if (!canSee_(f)) throw new Error('forbidden');
   if (!f.schema || !f.schema.monthExport) throw new Error('no_month');
+  campus = needCampus_(campus);
   if (!/^\d{4}-\d{2}$/.test(String(ym))) throw new Error('bad_period');
   var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), days = new Date(y, m, 0).getDate();
   var fd = null;
   (f.schema.sections || []).forEach(function (s) { (s.fields || []).forEach(function (x) { if (x.type === 'checklist' && !fd) fd = x; }); });
   var byDay = {};
-  recRows_().forEach(function (r) { if (r.no === f.no && r.label.slice(0, 7) === ym) byDay[Number(r.label.slice(8, 10))] = r; });
-  var name = [f.item, f.name, ym + '月彙整'].filter(function (x) { return x; }).join('_');
+  recRows_().forEach(function (r) { if (r.no === f.no && r.label.slice(0, 7) === ym && campusOf_(r) === campus) byDay[Number(r.label.slice(8, 10))] = r; });
+  var name = [f.item, f.name, ym + '月彙整', campusSuffix_(campus)].filter(function (x) { return x; }).join('_');
   var doc = DocumentApp.create(name + '（暫存）'), body = doc.getBody();
   body.setPageWidth(842).setPageHeight(595).setMarginLeft(24).setMarginRight(24).setMarginTop(28).setMarginBottom(28);
-  body.getParagraphs()[0].setText(setting_('機構名稱')).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(12);
+  body.getParagraphs()[0].setText(campusOrg_(campus)).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(12);
   body.appendParagraph(f.name + '（' + y + ' 年 ' + m + ' 月）').setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(16);
   var head = ['項目'], rows = [];
   for (var d = 1; d <= days; d++) head.push(String(d));
@@ -299,18 +301,19 @@ function exportMonth(no, ym, fmt) {
   return files;
 }
 
-/** 附件上傳（照片、掃描檔，10 MB 以內）。 */
+/** 附件上傳（照片、掃描檔，10 MB 以內）。o.campus＝哪個院區的紀錄；第一個以外的院區各放一個子資料夾。 */
 function uploadFile(o) {
   guard_('uploadFile');
   o = o || {};
   var f = formOf_(o.no);
-  if (!canFill_(f)) throw new Error('forbidden');
+  if (!canFill_(f, o.campus ? askCampus_(o.campus) : null)) throw new Error('forbidden');
   var bytes = Utilities.base64Decode(String(o.b64 || ''));
   if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('too_big');
   var type = String(o.type || 'application/octet-stream');
   if (!/^(image\/|application\/pdf$)/.test(type)) throw new Error('bad_type');
   var root = settingFolder_('附件資料夾ID', '例行表單附件');
-  var folder = folderByName_(root, (f.item ? f.item + '_' : '') + f.name);
+  var folder = folderByName_(root, (f.item ? f.item + '_' : '') + f.name), sub = campusSuffix_(o.campus || askCampus_(''));
+  if (sub) folder = folderByName_(folder, sub);
   var name = String(o.name || 'file').replace(/[\\\/:*?"<>|]/g, ' ').slice(0, 120);
   var file = folder.createFile(Utilities.newBlob(bytes, type, today_() + '_' + name));
   log_('上傳附件', f.name, file.getName());

@@ -4,12 +4,13 @@ import { swapPage, type Swap } from './motion'
 /** 跟 ReviewView 的左右兩欄用同一個寬度 */
 const WIDE = '(min-width: 1180px)'
 
-/** 這一頁在第幾層：主選單 0、表單說明、以前的紀錄和管理的分頁 1、填寫和單筆紀錄 2 */
+/** 這一頁在第幾層：主選單 0、表單說明、以前的紀錄和管理的分頁 1、選好院區的表單 1.5、填寫和單筆紀錄 2 */
 function level(route: string): number {
-  const [head, sub] = route.split('/')
+  const [head, sub, third] = route.split('/')
   if (head === 'fill' || head === 'new' || head === 'rec') return 2
   // 窄螢幕的審核，點一份會打開整頁
   if (head === 'review' && sub && sub !== 'hist' && !window.matchMedia(WIDE).matches) return 2
+  if (head === 'form' && third) return 1.5
   // 電腦版的左邊選單直接列出管理的項目，換過去就像換主選單
   return head === 'form' || head === 'old' || (head === 'admin' && sub && !isWide()) ? 1 : 0
 }

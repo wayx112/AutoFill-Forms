@@ -81,6 +81,7 @@ button.who { cursor: pointer; }
 .head { margin: 4px 0 16px; }
 .head .sub { margin-top: 4px; }
 .head > .acts { margin-top: 12px; }
+.head > .pills { margin: 12px 0 0; }
 /* 接在一行字後面的小按鍵：用空格隔開，換行時才會靠左對齊 */
 .head .sub .gap { word-spacing: .375em; }
 .head .sub .btn.sm { margin: 2px 0; }
@@ -377,6 +378,16 @@ div.item { background: none; padding: 0; }
 .meter { display: block; height: 5px; margin-top: 5px; max-width: 9rem; border-radius: 9px; background: var(--soft); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
 .meter.full { max-width: none; height: 8px; }
+/* 總覽的各院區：點了是換下面的清單，不是打開另一頁，所以沒有箭頭 */
+.places { margin-bottom: 22px; }
+.places .chev { display: none; }
+.places .lrow { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; }
+.places .lrow .info, .places .meter { grid-column: 2; }
+.places .meter { width: 100%; max-width: 22rem; height: 6px; margin: 4px 0; }
+.places .lrow[aria-current=true] .meter { background: var(--fill2); }
+.t2.of { margin: 0 2px 10px; }
+/* 換院區時，新的還沒讀到之前先留著原本的內容 */
+.stale { opacity: .45; transition: opacity .15s .15s; }
 .panel { display: none; }
 .sum { padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--border); }
 .sum b { display: flex; align-items: center; gap: 8px; }

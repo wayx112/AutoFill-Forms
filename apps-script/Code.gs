@@ -81,15 +81,19 @@ function rows_(t, lazyCols) {
   var data;
   if (t.grid) { data = t.grid.slice(1); t.grid = null; }
   else {
-    // lazyCols：很大的欄（填寫紀錄的內容）如果都排在最右邊，就不讀，要用時再讀單列
+    // lazyCols：很大的欄（填寫紀錄的內容）如果排在一起，就跳過不讀，要用時再讀單列。它們右邊的欄（後來才加的）另外讀
     var n = t.sh.getLastRow(), w = t.w, cut = (lazyCols || []).map(function (h) { return t.col[h] || 0; });
-    var first = Math.min.apply(null, cut.length ? cut : [0]);
-    if (first > 1 && cut.every(function (c) { return c >= first; }) && t.head.slice(first - 1).every(function (h) { return !h || lazyCols.indexOf(h) >= 0; })) {
-      w = first - 1; t.lazy = lazyCols;
+    var first = Math.min.apply(null, cut.length ? cut : [0]), last = Math.max.apply(null, cut.concat([0])), rest = 0;
+    if (first > 1 && t.head.slice(first - 1, last).every(function (h) { return !h || lazyCols.indexOf(h) >= 0; })) {
+      w = first - 1; rest = t.w - last; t.lazy = lazyCols;
     }
     // 在 Cloudflare 上整張表一起讀時本來就沒有內容欄（shim.js 只先讀用得到的那幾列），欄位不在最右邊也一樣要用時再讀
     if (first > 0 && cache_().off) t.lazy = lazyCols;
     data = n < 2 ? [] : t.sh.getRange(2, 1, n - 1, w).getValues();
+    if (rest > 0 && data.length) {
+      var gap = []; for (var g = w; g < last; g++) gap.push('');
+      t.sh.getRange(2, last + 1, n - 1, rest).getValues().forEach(function (r, i) { data[i] = data[i].concat(gap, r); });
+    }
     if (CACHE_ON_) cachePutGrid_(t.name, [t.head].concat(data));
   }
   var H = t.head, m = H.length;
@@ -206,8 +210,8 @@ var SETTING_NOTES = {
   '逾期通知主管天數': '逾期超過幾天另外通知審核主管',
   '日曆ID': '空白＝自動建立「例行表單提醒」日曆',
   '輸出資料夾ID': '空白＝在試算表所在資料夾自動建立「例行表單輸出」',
-  '啟用日期': '從這天開始計算待辦，之前的期別不算逾期',
-  '院區清單': '人員頁可選的院區，用「、」分隔'
+  '啟用日期': '從這天開始計算待辦，之前的期別不算逾期。各院區另外在「院區」設定',
+  '院區清單': '用「、」分隔，第一個是主要的院區。「總部」不用寫，它看得到全部院區'
 };
 function settings_() {
   if (MEMO_.settings) return MEMO_.settings;

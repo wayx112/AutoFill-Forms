@@ -1,18 +1,28 @@
 // 本機預覽：用模擬的 Google 服務跑後端，開 http://localhost:8787 看打包版網頁（或搭配 web/ 的 Vite 開發伺服器代理 /api）。
+// 帳號見下面的 IDS，密碼都是 pass1234。
 // 執行：TZ=Asia/Taipei node tests/preview.js
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { load, FORMS, STAFF } = require('./harness');
 
-const h = load({ '表單清單': FORMS, '員工': STAFF });
+// 四個院區：民雄和大林已經啟用，虎尾、斗南還沒。林大同在總部，看得到全部
+const MORE = [
+  ['周大林', '主任', '主任室', '是', '主任', '主任', ''],
+  ['徐大林', '總務', '行政組', '是', '防火管理人、護理師', '填寫者', ''],
+  ['何虎尾', '護理師', '護理組', '是', '護理師', '填寫者', ''],
+];
+const IDS = { 張大明: 'admin', 林大同: 'hq', 陳小美: 'chen', 王小明: 'wang', 李小華: 'lee', 周大林: 'chou', 徐大林: 'hsu', 何虎尾: 'ho' };
+const h = load({ '表單清單': FORMS, '員工': STAFF.slice(0, 8).map(r => (r[0] === '林大同' ? r.map((v, i) => (i === 4 ? '執行長、防火管理人' : v)) : r)).concat(MORE) });
 h.run('staffTable_()');
 const sh = h.sheets['員工'], head = sh.d[0];
-[['張大明', 'admin'], ['陳小美', 'chen'], ['王小明', 'wang'], ['李小華', 'lee']].forEach(([n, id]) => {
-  const r = sh.d.findIndex(x => x[0] === n) + 1;
-  sh.set(r, head.indexOf('帳號') + 1, id); sh.set(r, head.indexOf('密碼') + 1, 'pass1234');
+Object.entries(IDS).forEach(([n, id]) => {
+  const r = sh.d.findIndex(x => x[0] === n) + 1, set = (c, v) => sh.set(r, head.indexOf(c) + 1, v);
+  set('帳號', id); set('密碼', 'pass1234'); set('院區', id === 'hq' ? '總部' : (/大林$|虎尾$/.exec(n) || ['民雄'])[0]);
 });
+h.run("saveSetting_('院區清單', '民雄、大林、虎尾、斗南')");
 h.run("saveSetting_('啟用日期', ymd_(addDays_(new Date(), -20)))");
+h.run("saveSetting_('啟用日期（大林）', ymd_(addDays_(new Date(), -5)))");
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

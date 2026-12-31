@@ -31,27 +31,27 @@ function apiTable_() { return {
   changePassword: { run: changePassword, p: ['oldPw', 'newPw'], perm: null },
   // 表單中心、填寫頁
   listForms: { run: listForms, p: [], read: 1, perm: null },
-  openForm: { run: openForm, p: ['no'], read: 1, perm: null },
+  openForm: { run: openForm, p: ['no', 'campus'], read: 1, perm: null },
   myRecords: { run: myRecords, p: [], read: 1, perm: null },
-  listRecords: { run: listRecords, p: ['no'], read: 1, perm: null },
+  listRecords: { run: listRecords, p: ['no', 'campus'], read: 1, perm: null },
   // 網站啟用前的舊檔案：這裡只看權限，檔案清單由 Cloudflare 補（worker/src/old.js）
   oldForms: { run: oldForms, p: [], read: 1, perm: 'records.old' },
   oldFiles: { run: oldFiles, p: ['no'], read: 1, perm: 'records.old' },
   openRecord: { run: openRecord, read: 1, perm: null },
-  newRecord: { run: newRecord, p: ['no'], read: 1, perm: null },
+  newRecord: { run: newRecord, p: ['no', 'campus'], read: 1, perm: null },
   saveRecord: { run: saveRecord, perm: null },
   deleteRecord: { run: deleteRecord, p: ['id', 'rev'], perm: null },
   recordChanges: { run: recordChanges, p: ['id'], read: 1, perm: null },
   uploadFile: { run: uploadFile, perm: null },
   exportRecord: { run: exportRecord, p: ['id', 'fmt'], perm: 'records.export' },
-  exportMonth: { run: exportMonth, p: ['no', 'ym', 'fmt'], perm: 'records.export' },
+  exportMonth: { run: exportMonth, p: ['no', 'ym', 'fmt', 'campus'], perm: 'records.export' },
   // 審核（沒有審核權的人，清單回空陣列）
   reviewQueue: { run: reviewQueue, p: [], read: 1, perm: null },
   reviewHistory: { run: reviewHistory, p: [], read: 1, perm: null },
   reviewRecord: { run: reviewRecord, p: ['id', 'ok', 'comment', 'marks', 'rev'], perm: null },
   approveMany: { run: approveMany, perm: 'review.bulk' },
   // 總覽
-  overview: { run: overview, p: [], read: 1, perm: 'overview.view' },
+  overview: { run: overview, p: ['campus'], read: 1, perm: 'overview.view' },
   // 管理 › 人員
   listAccounts: { run: listAccounts, p: [], read: 1, perm: 'staff.view' },
   listStaffPage: { run: listStaffPage, p: [], read: 1, perm: 'staff.view' },
@@ -86,6 +86,9 @@ function apiTable_() { return {
   undoChange: { run: undoChange, perm: null },
   getSettings: { run: getSettings, p: [], read: 1, perm: 'settings.manage' },
   saveSettings: { run: saveSettings, perm: 'settings.manage' },
+  // 每個院區自己的名稱和啟用日期（Campus.gs）
+  getCampuses: { run: getCampuses, p: [], read: 1, perm: 'settings.manage' },
+  saveCampus: { run: saveCampus, perm: 'settings.manage' },
   saveLoginLook: { run: saveLoginLook, p: ['look'], perm: 'settings.manage' },
   syncCalendar: { run: syncCalendar, p: [], perm: 'settings.manage' },
   installTriggers: { run: installTriggers, p: [], perm: 'settings.manage' },
@@ -185,6 +188,9 @@ var ERRORS_ = {
   no_form: '找不到這張表單。',
   no_schema: '這張表單還沒有建立填寫頁。',
   no_rec: '找不到這筆紀錄，可能已被刪除。',
+  need_campus: '請先選是哪個院區的。沒有看到選院區的畫面，請重新整理。',
+  no_campus: '找不到這個院區，請重新整理。',
+  campus_only: '你只看得到自己的院區，不能把人改到總部或別的院區。',
   no_period: '找不到這一期，可能已經變更週期設定。',
   bad_period: '期別不正確。',
   locked_rec: '這份已核可或正在複核，不能再修改。',
@@ -262,9 +268,13 @@ function boot(withTodo) {
   guard_('boot');
   var s = SESSION_, perms = myPerms_();
   var admin = PERMS_.some(function (p) { return p.group === '管理' && perms[p.key]; });
+  var mine = myCampuses_(), hq = isHq_(s);
+  if (!seesMain_()) perms['records.old'] = perms['records.folder'] = false;               // 舊檔案和核可存檔的資料夾是第一個院區的
   var out = {
-    who: { id: s.id, name: s.name, role: s.role, roles: s.roles, level: s.level, titles: s.titles },
-    org: setting_('機構名稱'),
+    who: { id: s.id, name: s.name, role: s.role, roles: s.roles, level: s.level, titles: s.titles, campus: hq ? HQ_ : campusBy_(s) },
+    org: hq ? setting_('機構名稱') : campusOrg_(campusBy_(s)),
+    // 看得到不只一個院區的人才有：畫面上要能選院區。hq＝總部的人，填表前要先選
+    campuses: mine.length > 1 ? mine : null, hq: hq,
     opts: fillOpts_(),
     perms: perms,
     // 主選單要不要顯示；細項看 perms
