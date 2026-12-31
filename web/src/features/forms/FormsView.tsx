@@ -122,9 +122,9 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                 onClick={() => open(f)}
                 info={
                   <>
+                    {!canTag && <Tag t={f.tag} />}
                     <span>{f.cycles.join('、')}</span>
                     {f.item && <span>項次 {f.item}</span>}
-                    {!canTag && <Tag t={f.tag} />}
                     {!f.ready && <span>{CLOSED}</span>}
                   </>
                 }
@@ -138,9 +138,9 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                 <tr>
                   <th>項次</th>
                   <th>表單</th>
+                  {hasTags && <th>標籤</th>}
                   <th>週期</th>
                   <th>負責</th>
-                  {hasTags && <th>標籤</th>}
                 </tr>
               </thead>
               <tbody>
@@ -150,15 +150,15 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                     <td>
                       <button type="button">{f.name}</button>
                     </td>
-                    <td className="q nw">{f.cycles.join('、')}</td>
-                    <td className="q" title={f.assignees.join('、')}>
-                      {f.ready ? who(f) : CLOSED}
-                    </td>
                     {hasTags && (
                       <td onClick={canTag ? (e) => e.stopPropagation() : undefined}>
                         <TagPick form={f} can={canTag} />
                       </td>
                     )}
+                    <td className="q nw">{f.cycles.join('、')}</td>
+                    <td className="q" title={f.assignees.join('、')}>
+                      {f.ready ? who(f) : CLOSED}
+                    </td>
                   </tr>
                 ))}
               </tbody>

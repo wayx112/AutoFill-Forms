@@ -435,6 +435,10 @@ body.roomy .btn {
 #fcl td:nth-child(1) { grid-column: 1 / -1; grid-row: 1; font-size: calc(18px * var(--k, 1)); color: var(--ink); line-height: 1.4; }
 .fc-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .fc-code { flex: none; font-size: calc(15px * var(--k, 1)); font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 標籤的欄名：和下面的標籤一樣寬，才對得齊 */
+.fc-tagh { flex: none; min-width: 2.625rem; text-align: center; }
+#fcl th .fc-title { font-size: calc(15px * var(--k, 1)); }
+#fcl th .fc-name { font-weight: inherit; }
 .fc-name { min-width: 0; flex: 1 1 auto; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fcl td:nth-child(2) { grid-column: 1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
 #fcl td:nth-child(3) { grid-column: 2; grid-row: 2; justify-self: start; }
