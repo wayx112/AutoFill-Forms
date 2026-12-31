@@ -292,6 +292,7 @@ export function AdminStaffTab({ can, adding, onAdded }: { can: StaffCan; adding:
           list={list}
           can={can}
           campuses={camps}
+          hq={pg.hq}
           deptsAll={deptsAll}
           duties={pg.duties || []}
           onClose={closeEdit}
@@ -450,6 +451,7 @@ function StaffEditModal({
   list,
   can,
   campuses,
+  hq,
   deptsAll,
   duties,
   onClose,
@@ -460,6 +462,8 @@ function StaffEditModal({
   list: StaffMember[]
   can: StaffCan
   campuses: string[]
+  /** 「總部」這個院區的名稱 */
+  hq?: string
   deptsAll: string[]
   /** 全部職務，由高到低 */
   duties: string[]
@@ -735,6 +739,9 @@ function StaffEditModal({
                   </option>
                 ))}
               </select>
+              {!!hq && campus === hq && (
+                <span className="text-[0.875rem] text-[var(--mute)]">看得到每個院區的資料。填表時先選是哪個院區的，負責的職務每個院區都算在內。</span>
+              )}
             </label>
             <div className="flex flex-col gap-1">
               <label htmlFor="staff-dept" className="text-[0.9375rem] font-semibold">

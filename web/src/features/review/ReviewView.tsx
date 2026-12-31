@@ -5,6 +5,7 @@ import { approveMany, type ApproveManyResult } from '@/api/flow'
 import type { BootData, ReviewItem } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
+import { CampusPills, inCampus } from '@/features/campus'
 import { sendTimes } from '@/features/record/flow'
 import { RecordView } from '@/features/record/RecordView'
 import { periodText, stampText } from '@/lib/format'
@@ -43,21 +44,24 @@ export function ReviewView({ boot, sub, onNavigate, onReplace, onBack, onReviewC
   /** 「一鍵審核」的權限：可以不打開就核可 */
   const quick = !!boot.perms?.['review.bulk']
   const [bulk, setBulk] = useState(false)
+  const [campus, setCampus] = useState('')
   /** 在清單上直接核可的：'…'＝送出中，其他＝核可後的狀態。那一列先留在原位，下面的才不會往上跑、讓人按錯 */
   const [passed, setPassed] = useState<Record<string, string>>({})
   const line = useRef<Promise<unknown>>(Promise.resolve())
   const hist = sub === 'hist'
   const hold = useRef(false)
-  const { data: list, error, refetch } = useQuery({
+  const { data: all, error, refetch } = useQuery({
     queryKey: ['reviewQueue'],
     queryFn: () => apiCall<ReviewItem[]>('reviewQueue'),
   })
+  /** 選了一個院區，就只看、只審那個院區的 */
+  const list = all && inCampus(all, campus)
   const keyOf = (r: ReviewItem) => `${r.id} ${r.rev}`
   /** 真的還在等我的 */
   const todo = list?.filter((r) => !passed[keyOf(r)])
   const sending = Object.values(passed).includes('…')
-  const n = todo?.length
-  const over = !!list?.length && !n && !sending
+  const n = all?.filter((r) => !passed[keyOf(r)]).length
+  const over = !!all?.length && !n && !sending
   useEffect(() => {
     if (n != null) onReviewCount(n)
   }, [n, onReviewCount])
@@ -173,6 +177,7 @@ export function ReviewView({ boot, sub, onNavigate, onReplace, onBack, onReviewC
           }
           info={
             <>
+              {boot.campuses && <span>{r.campus}</span>}
               <span>{periodText(r.label)}</span>
               <span>{r.byName}</span>
               {sendTimes(r.history) > 1 && <span className="st now">第 {sendTimes(r.history)} 次送審</span>}
@@ -205,7 +210,7 @@ export function ReviewView({ boot, sub, onNavigate, onReplace, onBack, onReviewC
             onNavigate(v === 'hist' ? 'review/hist' : 'review')
           }}
         />
-        {quick && !hist && !!n && (
+        {quick && !hist && !!todo?.length && (
           <button
             type="button"
             className="btn go"
@@ -219,8 +224,19 @@ export function ReviewView({ boot, sub, onNavigate, onReplace, onBack, onReviewC
           </button>
         )}
       </div>
+      {!hist && (
+        <CampusPills
+          list={(all || []).filter((r) => !passed[keyOf(r)])}
+          order={boot.campuses}
+          value={campus}
+          onChange={(c) => {
+            if (hold.current) return toast.info('退回還沒送出。先按「取消」或「退回」')
+            setCampus(c)
+          }}
+        />
+      )}
       {hist ? (
-        <History onNavigate={onNavigate} />
+        <History many={!!boot.campuses} onNavigate={onNavigate} />
       ) : error && !list ? (
         <Fail error={error} onRetry={() => void refetch()} />
       ) : !list ? (
@@ -250,12 +266,12 @@ export function ReviewView({ boot, sub, onNavigate, onReplace, onBack, onReviewC
       ) : (
         rows
       )}
-      {bulk && <BulkReview list={todo || []} approve={approve} onClose={() => setBulk(false)} />}
+      {bulk && <BulkReview list={todo || []} many={!!boot.campuses} approve={approve} onClose={() => setBulk(false)} />}
     </>
   )
 }
 
-function History({ onNavigate }: { onNavigate: (hash: string) => void }) {
+function History({ many, onNavigate }: { /** 有不只一個院區的，要寫明 */ many: boolean; onNavigate: (hash: string) => void }) {
   const [q, setQ] = useState('')
   const { data: list, error, refetch } = useQuery({
     queryKey: ['reviewHistory'],
@@ -268,11 +284,11 @@ function History({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const rows = list.filter(
     (r) =>
       !kw ||
-      [r.name, r.label, periodText(r.label), r.status, r.byName, r.reviewer, r.comment].join(' ').toLowerCase().includes(kw),
+      [r.name, r.campus, r.label, periodText(r.label), r.status, r.byName, r.reviewer, r.comment].join(' ').toLowerCase().includes(kw),
   )
   return (
     <>
-      <Search value={q} label="搜尋表單、填寫的人、審核的人或意見" onChange={setQ} />
+      <Search value={q} label={many ? '搜尋表單、院區、填寫或審核的人' : '搜尋表單、填寫的人、審核的人或意見'} onChange={setQ} />
       {!rows.length ? (
         <Empty title={`找不到「${q.trim()}」`}>換個關鍵字試試。</Empty>
       ) : (
@@ -285,6 +301,7 @@ function History({ onNavigate }: { onNavigate: (hash: string) => void }) {
                 onClick={() => onNavigate(`rec/${r.id}`)}
                 info={
                   <>
+                    {many && <span>{r.campus}</span>}
                     <span>{periodText(r.label)}</span>
                     <span>{r.byName}</span>
                     <St s={r.status} />
@@ -298,6 +315,7 @@ function History({ onNavigate }: { onNavigate: (hash: string) => void }) {
               <thead>
                 <tr>
                   <th>表單</th>
+                  {many && <th>院區</th>}
                   <th>期別</th>
                   <th>結果</th>
                   <th>填寫</th>
@@ -311,6 +329,7 @@ function History({ onNavigate }: { onNavigate: (hash: string) => void }) {
                       <button type="button">{r.name}</button>
                       {r.comment && <div className="note">{r.comment}</div>}
                     </td>
+                    {many && <td className="q nw">{r.campus}</td>}
                     <td className="q nw">{periodText(r.label)}</td>
                     <td className="nw">
                       <St s={r.status} />

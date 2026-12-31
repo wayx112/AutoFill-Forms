@@ -7,6 +7,7 @@
  *   - 一個人可以有多個職位，權限取聯集。不做個人例外。
  *   - 職務（護理長、志工隊長…）也可以有權限：在「職務負責人」打開「也加到職位權限」，那一格就多一個「職務：名稱」。
  *     職務預設什麼都沒有，只會在職位之外多給；{} ＝已經列在職位權限頁，還沒有勾。
+ *   - 這裡管「能做什麼」，「看得到哪些院區」在 Campus.gs，兩邊都要有才行。
  *   - 每次呼叫都重新讀設定判斷；網頁拿到的 perms 只用來決定顯示什麼，不是安全界線。
  */
 var PERM_SETTING = '職位權限';
@@ -26,7 +27,7 @@ var PERMS_ = [
   { key: 'review.coedit', group: '審核', label: '審核時代為修改', lv: 2, needs: 'review.do' },
   { key: 'review.all', group: '審核', label: '審核全部表單', lv: 3, needs: 'review.do' },
   { key: 'review.historyAll', group: '審核', label: '查看全部審核紀錄', lv: 3, needs: 'review.do' },
-  { key: 'review.campuses', group: '審核', label: '審核其他院區的紀錄', lv: 4, needs: 'review.do' },   // 沒有的人，上面幾項都只限自己院區
+  { key: 'review.campuses', group: '審核', label: '看和審核其他院區的資料', lv: 4, needs: 'review.do' },   // 沒有的人，看、填、審都只限自己院區；院區是「總部」的人不用這一項（Campus.gs）
   { key: 'review.self', group: '審核', label: '審核自己填寫的紀錄', lv: 4, needs: 'review.do' },
   { key: 'review.check', group: '審核', label: '複核', lv: 4, needs: 'review.do' },
   { key: 'review.bulk', group: '審核', label: '一鍵審核（一次核可多份）', lv: 2, needs: 'review.do' },
@@ -100,7 +101,7 @@ function hasMore_(keys) { return PERMS_.some(function (p) { return permits_(keys
 /** 系統管理員可以動任何帳號；其他人只能動自己，和職位比自己低、權限也不超過自己的帳號（不然重設對方密碼就能用對方的權限）。 */
 function needRank_(a) {
   if (isTop_() || a.id && a.id === SESSION_.id) return;
-  if (a.level >= SESSION_.level || hasMore_(keysOf_(a))) throw new Error('forbidden');
+  if (a.level >= SESSION_.level || hasMore_(keysOf_(a)) || allCampus_(a) && !allCampus_(SESSION_)) throw new Error('forbidden');
 }
 /** 系統管理員以外的人，新給的職位要比自己低，也不能帶有自己沒有的權限（避免幫自己升級）。原本就有的職位不算。 */
 function checkNewRoles_(next, had) {
