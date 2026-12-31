@@ -21,13 +21,13 @@ export function Tag({ t }: { t?: FormTag }) {
   ) : null
 }
 
-/** 直接在標籤上改，選了就存；不能改的人看到的是字 */
-export function TagPick({ form: f, can }: { form: { no: string; name: string; tag?: FormTag }; can: boolean }) {
+/** 直接在標籤上改，選了就存。只放在管理頁；表單中心和表單頁只看，用 Tag */
+export function TagPick({ form: f }: { form: { no: string; name: string; tag?: FormTag } }) {
   const qc = useQueryClient()
   const colors = useContext(TagColors)
   /** 正在存的那一個 */
   const [next, setNext] = useState<FormTag | null>(null)
-  if (!f.tag || !can) return <Tag t={f.tag} />
+  if (!f.tag) return null
 
   async function save(tag: FormTag) {
     setNext(tag)
@@ -52,6 +52,8 @@ export function TagPick({ form: f, can }: { form: { no: string; name: string; ta
       aria-label={`標籤：${f.name}`}
       value={next || f.tag}
       disabled={!!next}
+      // 清單的一整列點了會打開設定，選標籤時不要
+      onClick={(e) => e.stopPropagation()}
       onChange={(e) => void save(e.target.value as FormTag)}
     >
       {TAGS.map((t) => (

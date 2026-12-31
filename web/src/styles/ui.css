@@ -143,6 +143,9 @@ button.who { cursor: pointer; }
 .rows { margin: 0; padding: 0; list-style: none; }
 .lrow { text-decoration: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 13px 14px 13px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rows > li + li { border-top: 1px solid var(--line); }
+/* 表單中心的清單：每一格只有一行，放不下的用「…」，滑鼠停著看得到全部 */
+.one :is(.lrow b, .lrow .info > span:not(.tag), .dt td, .dt td > button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.one .lrow .info { flex-wrap: nowrap; }
 .rows > li:first-child .lrow { border-radius: var(--r) var(--r) 0 0; }
 .rows > li:last-child .lrow { border-radius: 0 0 var(--r) var(--r); }
 .rows > li:only-child .lrow { border-radius: var(--r); }
@@ -767,6 +770,10 @@ span.tagline { margin: 0; }
   .log-r[aria-expanded=true] .what { grid-column: 4; }
   .log-x { grid-column: 4; padding: 0 1rem 8px 0; }
   .dt .nw { white-space: nowrap; }
+  /* 名稱那一欄拿剩下的寬度，其他欄照內容，太長的也不會把名稱擠掉 */
+  .one .dt td { max-width: min(14rem, 14vw); }
+  .one .dt td:has(> button) { width: 100%; max-width: 0; }
+  .one .dt td > button { display: block; max-width: 100%; }
   .m-only { display: none !important; }
   .mx thead th { position: sticky; top: 0; z-index: 1; padding: 14px 8px; background: var(--card); font-weight: 700; border-bottom: 1px solid var(--line); }
   .mx thead th:first-child { border-radius: var(--r) 0 0 0; }

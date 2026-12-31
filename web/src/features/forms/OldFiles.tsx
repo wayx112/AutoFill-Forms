@@ -54,7 +54,9 @@ export function OldForms({ q, onNavigate }: { q: string; onNavigate: (hash: stri
               <tr key={f.no} onClick={() => onNavigate(`old/${f.alias}`)}>
                 <td className="q nw">{f.item || '—'}</td>
                 <td>
-                  <button type="button">{f.name}</button>
+                  <button type="button" title={f.name}>
+                    {f.name}
+                  </button>
                 </td>
                 <td className="q nw">{years(f.from, f.to)}</td>
                 <td className="q nw">{f.n} 個</td>

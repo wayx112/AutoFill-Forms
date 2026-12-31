@@ -6,7 +6,7 @@ import type { BootData, FormListItem, FormTag } from '@/api/types'
 import { Empty, Fail, Loading, Pills, Row, Search, St } from '@/components/ui/kit'
 import { names, periodText } from '@/lib/format'
 import { OldForms } from './OldFiles'
-import { Tag, TagPick, TAGS } from './Tags'
+import { Tag, TAGS } from './Tags'
 
 interface FormsViewProps {
   boot: BootData
@@ -45,13 +45,15 @@ export function FormsView({ boot, sub, onNavigate }: FormsViewProps) {
         onChange={(v) => onNavigate(v === 'forms' ? v : `forms/${v}`)}
       />
       <Search value={q} label={{ mine: '搜尋表單名稱或期別', old: '搜尋表單名稱或項次', forms: '搜尋表單、項次、標籤或負責的人' }[tab]} onChange={setQ} />
-      {tab === 'mine' ? (
-        <Mine q={q} many={!!boot.campuses} onNavigate={onNavigate} />
-      ) : tab === 'old' ? (
-        <OldForms q={q} onNavigate={onNavigate} />
-      ) : (
-        <Forms q={q} boot={boot} onNavigate={onNavigate} />
-      )}
+      <div className="one">
+        {tab === 'mine' ? (
+          <Mine q={q} many={!!boot.campuses} onNavigate={onNavigate} />
+        ) : tab === 'old' ? (
+          <OldForms q={q} onNavigate={onNavigate} />
+        ) : (
+          <Forms q={q} boot={boot} onNavigate={onNavigate} />
+        )}
+      </div>
     </>
   )
 }
@@ -93,7 +95,6 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
   const open = (f: FormListItem) => onNavigate(`form/${boot.aliases?.[f.no] || f.no}`)
   const who = (f: FormListItem) => names(f.assignees, f.resp || '—')
   const hasTags = list.some((f) => f.tag)
-  const canTag = !!boot.perms?.['forms.manage']
 
   return (
     <>
@@ -122,13 +123,12 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                 onClick={() => open(f)}
                 info={
                   <>
-                    {!canTag && <Tag t={f.tag} />}
+                    <Tag t={f.tag} />
                     <span>{f.cycles.join('、')}</span>
                     {f.item && <span>項次 {f.item}</span>}
                     {!f.ready && <span>{CLOSED}</span>}
                   </>
                 }
-                side={canTag && f.tag && <TagPick form={f} can />}
               />
             ))}
           </ul>
@@ -148,14 +148,18 @@ function Forms({ q, boot, onNavigate }: { q: string; boot: BootData; onNavigate:
                   <tr key={f.no} onClick={() => open(f)}>
                     <td className="q nw">{f.item || '—'}</td>
                     <td>
-                      <button type="button">{f.name}</button>
+                      <button type="button" title={f.name}>
+                        {f.name}
+                      </button>
                     </td>
                     {hasTags && (
-                      <td onClick={canTag ? (e) => e.stopPropagation() : undefined}>
-                        <TagPick form={f} can={canTag} />
+                      <td>
+                        <Tag t={f.tag} />
                       </td>
                     )}
-                    <td className="q nw">{f.cycles.join('、')}</td>
+                    <td className="q nw" title={f.cycles.join('、')}>
+                      {f.cycles.join('、')}
+                    </td>
                     <td className="q" title={f.assignees.join('、')}>
                       {f.ready ? who(f) : CLOSED}
                     </td>
@@ -210,7 +214,9 @@ function Mine({ q, many, onNavigate }: { q: string; /** 填過不只一個院區
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onNavigate(`rec/${r.id}`)}>
                 <td>
-                  <button type="button">{r.name}</button>
+                  <button type="button" title={r.name}>
+                    {r.name}
+                  </button>
                 </td>
                 {many && <td className="q nw">{r.campus}</td>}
                 <td className="q nw">{periodText(r.label)}</td>

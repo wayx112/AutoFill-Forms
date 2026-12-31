@@ -463,7 +463,7 @@ export function FormBuilderModal({
             {tag && (
               <span className="tagline">
                 標籤
-                <TagPick form={{ no: formNo, name: formName, tag }} can />
+                <TagPick form={{ no: formNo, name: formName, tag }} />
               </span>
             )}
 
