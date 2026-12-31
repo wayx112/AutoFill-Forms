@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@/api/client'
-import type { OldForm, OldFormFiles } from '@/api/types'
+import type { OldFile, OldForm, OldFormFiles } from '@/api/types'
 import { Empty, Fail, Ic, Loading, Row, Search } from '@/components/ui/kit'
 import { BackBar } from '@/features/record/RecordView'
-import { fullDay } from '@/lib/format'
+import { fullDay, periodText } from '@/lib/format'
 
 /** 網站啟用前就填好的檔案：哪些表單有、各有幾個 */
 export const useOldForms = (on = true) =>
@@ -76,19 +76,50 @@ export const FolderLink = ({ url }: { url?: string }) =>
     </a>
   ) : null
 
-/** 一張表單以前的檔案。連結十分鐘就失效，所以停在這一頁時每五分鐘換一次新的 */
-export function OldFilesView({ formNo, onBack }: { formNo: string; onBack: (fallback: string) => void }) {
-  const [q, setQ] = useState('')
-  const [year, setYear] = useState('')
-  const { data: x, error, refetch } = useQuery({
+/** 一張表單以前的檔案。連結十分鐘就失效，所以停在頁面上時每五分鐘換一次新的 */
+export const useOldFiles = (formNo = '') =>
+  useQuery({
     queryKey: ['oldFiles', formNo],
     queryFn: () => apiCall<OldFormFiles>('oldFiles', formNo),
+    enabled: !!formNo,
     staleTime: 0,
-    gcTime: 0,
+    gcTime: 60_000,
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: 'always',
   })
-  const back = <BackBar onClick={() => onBack('forms/old')} />
+
+export interface OldPeriod {
+  label: string
+  end: string
+  files: OldFile[]
+}
+/** 看得出是哪一期的檔案，同一期放在一起，新的在前面 */
+export function oldPeriods(files: OldFile[] = []): OldPeriod[] {
+  const by = new Map<string, OldPeriod>()
+  for (const f of files) {
+    if (!f.at) continue
+    const p = by.get(f.at.label)
+    if (p) p.files.push(f)
+    else by.set(f.at.label, { ...f.at, files: [f] })
+  }
+  const list = [...by.values()].sort((a, b) => (a.end < b.end ? 1 : a.end > b.end ? -1 : 0))
+  for (const p of list) p.files.sort((a, b) => byName(a.name, b.name))
+  return list
+}
+
+interface OldFilesViewProps {
+  formNo: string
+  /** 只看這一期；沒有就是全部 */
+  at?: string
+  onNavigate: (hash: string) => void
+  onBack: (fallback: string) => void
+}
+
+export function OldFilesView({ formNo, at, onNavigate, onBack }: OldFilesViewProps) {
+  const [q, setQ] = useState('')
+  const [year, setYear] = useState('')
+  const { data: x, error, refetch } = useOldFiles(formNo)
+  const back = <BackBar onClick={() => onBack(at ? `form/${formNo}` : 'forms/old')} />
   if (error && !x) {
     return (
       <>
@@ -100,9 +131,10 @@ export function OldFilesView({ formNo, onBack }: { formNo: string; onBack: (fall
   if (!x) return <>{back}<Loading title /></>
 
   const kw = q.trim().toLowerCase()
-  const list = [...new Set(x.files.map((f) => f.year))]
+  const files = at ? x.files.filter((f) => f.at?.label === at) : x.files
+  const list = [...new Set(files.map((f) => f.year))]
   // 同一個資料夾的放在一起，檔名照數字排（2 在 10 前面）
-  const rows = x.files
+  const rows = files
     .filter((f) => (!year || String(f.year) === year) && (!kw || `${f.name} ${f.dir}`.toLowerCase().includes(kw)))
     .sort((a, b) => b.year - a.year || byName(a.dir, b.dir) || byName(a.name, b.name))
   return (
@@ -112,14 +144,19 @@ export function OldFilesView({ formNo, onBack }: { formNo: string; onBack: (fall
         <h1 className="t1" tabIndex={-1}>
           {x.name}
         </h1>
-        <p className="sub">以前的紀錄，共 {x.files.length} 個檔案，打開要等幾秒。</p>
-        {x.folder && (
+        <p className="sub">以前的紀錄，{at && `${periodText(at)}，`}共 {files.length} 個檔案，打開要等幾秒。</p>
+        {(at || x.folder) && (
           <div className="acts">
+            {at && (
+              <button type="button" className="btn" onClick={() => onNavigate(`old/${formNo}`)}>
+                看全部 {x.files.length} 個
+              </button>
+            )}
             <FolderLink url={x.folder} />
           </div>
         )}
       </div>
-      {x.files.length > 1 && (
+      {files.length > 1 && (
         <div className="bar">
           <Search value={q} label="搜尋檔名或資料夾" onChange={setQ} />
           {list.length > 1 && (
