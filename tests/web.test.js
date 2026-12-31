@@ -114,7 +114,7 @@ test('標記的列或欄位不在了：用退回當時的名稱', { skip: skipAl
 });
 
 test('欄位設定檢查不過：說明是中文，並指出是哪一欄', { skip: skipAll }, async () => {
-  const { FormSchemaZ, schemaErrorText } = await import('../web/src/schemas/formSchema.ts');
+  const { FormSchemaZ, schemaErrorText } = await import('../web/src/schemas/formCheck.ts');
   const say = raw => schemaErrorText(FormSchemaZ.safeParse(raw).error, raw);
   const one = (...fields) => ({ sections: [{ title: '基本資料', fields }] });
   const good = { k: 'a', label: '日期', type: 'date' };

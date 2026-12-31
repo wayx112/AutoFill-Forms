@@ -86,7 +86,6 @@ export function AdaptiveInput({
   disabled?: boolean
   name?: string
   id?: string
-  size?: 'sm' | 'md' | 'lg'
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
   maxLength?: number
   start?: ReactNode

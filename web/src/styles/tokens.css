@@ -49,7 +49,6 @@
   --popborder: #e3dfda;
   --cardline: #e3dfda;
   --segsel: #ffffff;
-  --segink: #2f2a27;
 
   /* 版面用的面。Liquid Glass 的材質在 glass.css */
   --nav: #ffffff;
@@ -97,7 +96,6 @@
   --popborder: #4a423d;
   --cardline: #3b3531;
   --segsel: #554c46;
-  --segink: #f1ece8;
 
   --nav: #1b1817;
   --bar: #1b1817;

@@ -21,14 +21,13 @@ import {
   extractPlaceholders,
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
-  FormSchemaZ,
-  schemaErrorText,
   nextFieldNumber,
   type FieldDef,
   type FieldType,
   type FormSchema,
   type RecordData,
 } from '@/schemas/formSchema'
+import { FormSchemaZ, schemaErrorText } from '@/schemas/formCheck'
 import { ActionBtn, PageSkeleton, useBodyScrollLock } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
 import { Ask } from '@/components/ui/kit'

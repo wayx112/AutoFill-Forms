@@ -218,7 +218,7 @@
 
 ## 還原
 
-`boot.features.undo` 是 `true` 才有。程式在 `apps-script/Undo.gs`。
+程式在 `apps-script/Undo.gs`。`boot.features.undo` 固定是 `true`，給還沒重新整理的舊畫面看（`flow`、`perms`、`myRecords` 也一樣），現在的前端只看 `old`。
 
 `getLog` 每一列是 `[時間, 帳號, 姓名, 動作, 對象, 說明, 還原編號, 已還原]`：還原編號是空字串就不能還原，已還原是 `'1'` 或空字串。`recordChanges(id)` 回傳 `[{ id, at, by, act, what, done, can }]`，新的在前，最多 50 筆。
 
