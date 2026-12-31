@@ -21,9 +21,83 @@ function oldFiles(no) {
   if (!canSee_(f) || !seesMain_()) throw new Error('forbidden');
   var o = oldForm_(f);
   o.canFolder = can_('records.folder'); o.folder = '';
+  o.cycle = fixedCycles_(f)[0] || '';      // Cloudflare 補檔案時給 oldPeriod_ 用
   return o;
 }
 function oldForm_(f) { return { no: f.no, alias: formAlias_(f.no), name: f.name, item: f.item }; }
+
+/**
+ * 從檔名看出一個舊檔案是哪一期：回傳 { label, end }（格式同 periodOf_），看不出來就是 null。
+ * 只認寫清楚的：完整日期、年加月、年加季、上下半年、年度；西元和民國都可以。
+ * 寫了兩個年份、範圍不清楚、只有流水號的都不猜。
+ */
+function oldPeriod_(name, dir, cycle) {
+  var span = oldSpan_(name, dir);
+  if (!span || Number(span[0].slice(0, 4)) > new Date().getFullYear() + 1) return null;      // 119 開頭的多半是消防，不是民國 119 年
+  // 比表單的週期細（每年的表、檔名寫到哪一天）就算進那一期；比較粗就照檔名寫的
+  var hit = [cycle, '每月', '每二月', '每季', '每半年', '每年'].filter(isFixedCycle_).map(function (c) { return periodOf_(c, span[0]); })
+    .filter(function (p, i) { return p.end >= span[1] && ((i === 0 && isFixedCycle_(cycle)) || (p.start === span[0] && p.end === span[1])); })[0];
+  if (hit) return { label: hit.label, end: hit.end };
+  if (span[0] === span[1]) return { label: span[0], end: span[1] };
+  return { label: span[0].slice(0, 7) + '~' + span[1].slice(5, 7), end: span[1] };
+}
+/** 檔名寫的是哪一天到哪一天。檔名沒寫時間，才看它放的那個資料夾。 */
+function oldSpan_(name, dir) {
+  var s = oldText_(name).replace(/\.[a-z]{3,4}$/, ''), dirs = oldText_(dir).split('/').reverse(), doc = /公文/.test(dir);
+  s = s.replace(/^(line_album_.*)_\d{6}_\d+$/, '$1');                    // LINE 相簿最後的 6 碼是下載那天
+  var a = textSpan_(s, dirs, doc);
+  if (a !== undefined) return a;
+  var f = textSpan_(dirs[0].replace(/^(1[01]\d)(?=[\u4e00-\u9fff])(?!年)/, '$1年'), [], doc) || null;
+  var m = /^(1[01]\d)(?=[\u4e00-\u9fff])|[-_](1[01]\d)$/.exec(s);         // 112跌倒統計、活動計畫-110
+  if (m && !doc) {
+    var y = Number(m[1] || m[2]) + 1911;
+    if (f) return f[0].slice(0, 4) === String(y) ? f : null;
+    return [y + '-01-01', y + '-12-31'];
+  }
+  // 資料夾只寫年度的，檔名又有自己的意思，不算確定；相機流水號的照片才算
+  return f && (f[0].slice(5) !== '01-01' || f[1].slice(5) !== '12-31' || /^(s__|img_?|dsc\w?)?[\d_ ()-]+$/.test(s)) ? f : null;
+}
+function oldText_(v) { return String(v || '').normalize('NFKC').toLowerCase(); }
+/** 一段文字寫的時間：[開始, 結束]；沒寫是 undefined，寫了但不清楚是 null。只寫月份或季時，年份看 dirs；doc = 公文，前面的數字是文號不是日期。 */
+function textSpan_(s, dirs, doc) {
+  var Y = '(?<!\\d)(20[12]\\d|1[01]\\d)', YEAR = Y + '\\s*-?\\s*(?:年|(?=\\D{0,2}[上下]半年|第?[一二三四1-4]季))';
+  var all = function (v, re) { var out = [], r = new RegExp(re, 'g'), m; while ((m = r.exec(v))) out.push(m); return out; };
+  var uniq = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+  var ad = function (y) { return Number(y) < 1000 ? Number(y) + 1911 : Number(y); };
+  var months = function (y, a, b) { return [ymd_(new Date(y, a - 1, 1)), ymd_(new Date(y, b, 0))]; };
+  var RANGE = new RegExp(Y + '\\s*年?度?\\s*[-~至到、]\\s*(20[12]\\d|1[01]\\d|\\d\\d(?=\\D*$))(?!\\d)');      // 108-111年度、2017-18
+  if (RANGE.test(s)) return null;
+
+  var q = /第?([一二三四1-4])季/.exec(s), h = /([上下])半年/.exec(s), part = null;
+  if (q) { var n = '一二三四'.indexOf(q[1]) + 1 || Number(q[1]); part = [n * 3 - 2, n * 3]; }
+  else if (h) part = h[1] === '上' ? [1, 6] : [7, 12];
+
+  var days = uniq((doc ? [] : all(s, Y + '(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])(?!\\d)')).concat(all(s, Y + '\\s*[.\\-/年]\\s*(1[0-2]|0?[1-9])\\s*[.\\-/月]\\s*(3[01]|[12]\\d|0?[1-9])(?!\\d|\\s*月)'))
+    .map(function (m) { return new Date(ad(m[1]), m[2] - 1, m[3]); }).map(ymd_)).sort();
+  if (days.length > 1) return null;
+  if (days.length) {                                                    // 1090115-第4季會議：開會在隔年初，算前一年的第 4 季
+    var d = days[0], dy = Number(d.slice(0, 4));
+    return part ? months(part[0] > Number(d.slice(5, 7)) ? dy - 1 : dy, part[0], part[1]) : [d, d];
+  }
+
+  var ym = (doc ? [] : all(s, Y + '(0[1-9]|1[0-2])(?!\\d)')).concat(all(s, Y + '\\s*(?:年度?|\\.)?\\s*(1[0-2]|0?[1-9])\\s*(?=月|[-~至到]\\s*\\d+\\s*月)'));
+  var ys = uniq(all(s, YEAR).concat(all(s, '(?<!\\d)(20[12]\\d)(?!\\d)'), all(s, '^(1[01]\\d)(?=[-_ ])'), ym).map(function (m) { return ad(m[1]); }));
+  if (ys.length > 1) return null;
+  var r = /(?<!\d)(1[0-2]|0?[1-9])\s*月?份?\s*[-~_至到]\s*(1[0-2]|0?[1-9])\s*月/.exec(s);
+  var ms = uniq(all(s, '(?<!\\d)(1[0-2]|0?[1-9])\\s*月(?!\\s*\\d)').map(function (m) { return Number(m[1]); }).concat(ym.map(function (m) { return Number(m[2]); })));
+  if (!r && ms.length > 1) return null;
+  if (r) part = Number(r[2]) > Number(r[1]) ? [Number(r[1]), Number(r[2])] : null;
+  else if (ms.length) part = [ms[0], ms[0]];
+  if (r && !part) return null;
+  var y = ys[0];
+  if (!y && !part) return undefined;
+  if (!y) dirs.some(function (d) {
+    var l = uniq(all(d, YEAR).concat(all(d, '^(20[12]\\d|1[01]\\d)$')).map(function (m) { return ad(m[1]); }));
+    if (l.length === 1 && !RANGE.test(d)) y = l[0];
+    return l.length;
+  });
+  return !y ? null : part ? months(y, part[0], part[1]) : months(y, 1, 12);
+}
 
 // ---------- Google 雲端硬碟（只有帶同步金鑰的 Cloudflare 能呼叫，見 Sync.gs 的 syncPost_） ----------
 function oldRoot_() {

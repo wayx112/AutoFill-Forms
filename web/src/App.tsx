@@ -146,7 +146,7 @@ export default function App() {
     if (head === 'new' && b.hq && !parts[2]) {
       return <FormDetailView boot={b} formNo={parts[1]} isNew onNavigate={navigate} onReplace={replace} onBack={goBack} />
     }
-    if (head === 'old' && parts[1]) return <OldFilesView formNo={parts[1]} onBack={goBack} />
+    if (head === 'old' && parts[1]) return <OldFilesView formNo={parts[1]} at={parts[2]} onNavigate={navigate} onBack={goBack} />
     if (head === 'fill' || head === 'new' || head === 'rec') {
       const target: RecordQueryTarget =
         head === 'rec'

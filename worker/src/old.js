@@ -14,8 +14,8 @@ const text = (msg, status) => new Response(msg, { status, headers: { 'Content-Ty
 
 export const OLD_FNS = new Set(['oldForms', 'oldFiles']);
 
-/** 後端程式已經依權限挑出看得到的表單，這裡補上檔案。 */
-export async function oldList(env, fn, res, origin) {
+/** 後端程式已經依權限挑出看得到的表單，這裡補上檔案。periodOf：Old.gs 的 oldPeriod_，從檔名看出是哪一期。 */
+export async function oldList(env, fn, res, origin, periodOf) {
   if (fn === 'oldForms') {
     const n = (await env.DB.prepare('SELECT no, COUNT(*) AS n, MIN(year) AS a, MAX(year) AS b FROM old_files GROUP BY no').all()).results;
     const by = new Map(n.map(x => [x.no, x]));
@@ -23,7 +23,8 @@ export async function oldList(env, fn, res, origin) {
   }
   const exp = Date.now() + LINK_MS;
   const list = (await env.DB.prepare('SELECT id, name, dir, year, date, size FROM old_files WHERE no = ? ORDER BY year DESC').bind(res.no).all()).results;
-  return { ...res, files: list.map(({ id, ...x }) => ({ ...x, url: `${origin}/old?id=${id}&exp=${exp}&sig=${sign(env, id, exp)}` })) };
+  const { cycle, ...form } = res;
+  return { ...form, files: list.map(({ id, ...x }) => ({ ...x, at: periodOf(x.name, x.dir, cycle), url: `${origin}/old?id=${id}&exp=${exp}&sig=${sign(env, id, exp)}` })) };
 }
 /** 有沒有放進任何舊檔案；沒有就不顯示這個功能。 */
 export const hasOld = env => env.DB.prepare('SELECT 1 AS x FROM old_files LIMIT 1').first().then(x => !!x, () => false);

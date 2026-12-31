@@ -74,13 +74,23 @@ export interface OldForm {
   from: number
   to: number
 }
+export interface OldFile {
+  name: string
+  dir: string
+  year: number
+  date: string
+  size: number
+  /** 檔名寫得清楚才有：期別（格式和 OpenFormData 的 label 相同）和最後一天 */
+  at?: { label: string; end: string } | null
+  /** 十分鐘後失效 */
+  url: string
+}
 export interface OldFormFiles {
   no: string
   name: string
   /** 和 OpenFormData 的相同 */
   folder?: string
-  /** url 十分鐘後失效 */
-  files: { name: string; dir: string; year: number; date: string; size: number; url: string }[]
+  files: OldFile[]
 }
 
 /** 退回時標的位置：欄位、檢查表的一項，或表格的一列（固定列用列號，可加列的用那一列的 _id） */

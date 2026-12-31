@@ -1,8 +1,62 @@
+<img src="docs/favicon.svg" alt="" width="72">
+
 # 例行表單系統
 
 雙福寶佛門老人長期照顧機構的例行性表單網站：同仁用自己的帳號登入，只看到自己負責的表單，在網頁上填寫、存草稿、送審，主管核可或退回，最後依格式輸出 PDF／Word 到雲端硬碟。每張表依週期排成 Google 日曆的重複事件提醒負責人，每天早上另做逾期檢查。
 
-整個系統是一個綁定在「例行表單系統」Google 試算表上的 Apps Script 網頁應用程式，資料、範本與輸出檔都留在機構自己的 Google 帳號裡。
+畫面放在 GitHub Pages，日常讀寫由 Cloudflare Worker + D1 處理；綁定在「例行表單系統」Google 試算表上的 Apps Script 負責輸出、上傳、日曆和寄信。試算表、範本與輸出檔都在機構自己的 Google 帳號裡。
+
+**[開啟網站](https://wayx112.github.io/AutoFill-Forms/)**（要有機構發的帳號）｜[資安與風險](#資安與風險)｜[回報問題](https://github.com/wayx112/AutoFill-Forms/issues/new/choose)｜[API](API.md)｜[介面設計規範](DESIGN.md)｜[版本對照表](VERSION-HISTORY.md)
+
+## 畫面
+
+以下都是示範版的假資料，人名也是假的。
+
+![首頁：被退回、逾期、今天到期的表單排在最前面](.github/images/home.webp)
+
+![審核：左邊是等你審核的表單，右邊看內容和修改過程](.github/images/review.webp)
+
+| 手機首頁 | 手機填寫 | 手機審核 |
+| --- | --- | --- |
+| ![手機首頁](.github/images/phone-home.webp) | ![手機填寫表單](.github/images/phone-fill.webp) | ![手機審核](.github/images/phone-review.webp) |
+
+## 功能
+
+| 誰 | 可以做什麼 |
+| --- | --- |
+| 填寫的人 | 首頁先列出被退回、逾期和今天到期的表單；填到一半可以存草稿，送審前會檢查漏填；被退回時直接標出要改的地方 |
+| 審核的人 | 核可、退回並指出是哪一格、代為修改；沒有異常的可以一鍵審核；總覽看全部表單這一期的進度 |
+| 管理的人 | 人員、職務和權限；每張表的欄位、範本和排程；操作紀錄 180 天內可以還原 |
+| 系統自動做 | 依週期排進 Google 日曆、每天檢查逾期、核可後把 PDF／Word 存到表單的雲端資料夾 |
+
+## 架構
+
+```mermaid
+flowchart LR
+  U["同仁的手機、電腦"] -->|開啟網站| P["GitHub Pages<br/>畫面（React）"]
+  U -->|"HTTPS，帶登入憑證"| W["Cloudflare Worker<br/>登入、權限、讀寫"]
+  W <--> D[("Cloudflare D1<br/>主要資料庫")]
+  W <-->|同步金鑰| G["Google Apps Script<br/>輸出、上傳、日曆、寄信"]
+  G <--> S[("Google 試算表<br/>可直接編輯的副本")]
+  G --> V["Google 雲端硬碟<br/>範本、附件、輸出檔"]
+  G --> C["Google 日曆"]
+```
+
+這個程式庫只放程式和空白範本。填寫的內容和人員資料存在 Cloudflare D1 和機構自己的 Google 帳號。
+
+## 資安與風險
+
+系統裡有住民和同仁的個人資料。下面是主要的風險、系統已經做的，和使用的人要配合的。發現漏洞請看 [SECURITY.md](SECURITY.md)，不要寫在公開的 issue。
+
+| 風險 | 系統怎麼擋 | 要配合的 |
+| --- | --- | --- |
+| 帳號被別人猜到或盜用 | 連續輸入錯誤會先鎖住；首次登入代碼只能用一次，7 天到期；登入 12 小時後失效；密碼不存原文 | 密碼長一點，不要和別的網站一樣；不共用帳號 |
+| 看到不該看的資料 | 每次呼叫都在伺服器端重新檢查登入、職位和表單，畫面上藏起來的按鍵不算防護 | 定期看一次「管理 › 職位權限」，只給需要的 |
+| 離職的人還進得來 | 改成不在職、刪除或重設密碼後，舊的登入馬上失效 | 離職當天就在「管理 › 人員」處理 |
+| 共用電腦留下資料 | 按登出會清掉這台裝置上的登入和草稿 | 用完一定要登出 |
+| 檔案連結外流 | 「以前的紀錄」的連結要登入、有權限才拿得到，10 分鐘後失效 | 雲端資料夾只分享給指定的人，不要開「知道連結的人都能看」 |
+| 資料被改錯或刪掉 | 兩個人同時改會提醒；操作紀錄記下誰改了什麼，180 天內可以還原 | 發現不對就到「管理 › 操作紀錄」還原 |
+| 個資或金鑰放進公開的程式庫 | 金鑰只放在 GitHub Secrets、Cloudflare 和 Apps Script 的指令碼屬性；GitHub 會擋下常見格式的金鑰 | 提交前檢查截圖、測試資料和說明，人名一律用假的 |
 
 ## 檔案
 
@@ -20,7 +74,14 @@
 | `apps-script/Export.gs` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
 | `apps-script/Filed.gs` | 核可後自動存檔到表單的雲端資料夾 |
 | `apps-script/Notify.gs` | Google 日曆同步、Email 提醒、每日排程 |
-| `apps-script/Index.html` | 網頁畫面（沿用 Resident Services System 的版型與雙福寶色彩） |
+| `apps-script/Undo.gs` | 從操作紀錄還原 |
+| `apps-script/Schedule.gs` | 每張表單自己的排程 |
+| `apps-script/Old.gs` | 以前的紀錄：雲端硬碟的檔案 |
+| `apps-script/Sync.gs` | 和 Cloudflare 互相同步 |
+| `apps-script/Index.html` | 舊網址的跳轉頁 |
+| `web/` | 網站畫面的原始碼（React + TypeScript + Vite） |
+| `docs/` | `web/` 建置出來的網站，GitHub Pages 直接用，不要手改 |
+| `worker/` | Cloudflare Worker（見最後一段） |
 | `tests/` | 本機測試（模擬 Google 服務）與預覽伺服器 |
 
 ## 試算表工作表
@@ -64,13 +125,13 @@
 
 ```bash
 clasp login
-scripts/deploy.sh init 1jYtogf7DFX650vfaL_6Kqd_Sei331xHT-yoX6-_GHzc   # 只做一次：建立綁定在試算表上的專案
+scripts/deploy.sh init <試算表ID>   # 只做一次：建立綁定在試算表上的專案
 scripts/deploy.sh                                                     # 推送並更新網頁部署（網址不變）
 ```
 
 Windows 可執行 `scripts/一鍵更新.ps1`。
 
-網站入口是 GitHub Pages（`docs/index.html`）：畫面直接從 GitHub 載入，資料用 `fetch` 呼叫 Apps Script 的 `doPost`（JSON API，權限判斷同 `api()`）。`docs/index.html` 由 `scripts/build-pages.js` 從 `apps-script/Index.html` 產生，改畫面後要重新產生並 commit（部署腳本會自動產生，`npm test` 會檢查）。舊的 iframe 外框保留在 `docs/iframe.html`。網頁部署設定為「以我的身分執行、任何人皆可存取」，登入由系統自己的帳號密碼把關。接上 Cloudflare 之後，Apps Script 的 /exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。
+網站入口是 GitHub Pages（`docs/`）：畫面的原始碼在 `web/`（React + TypeScript），由 `node scripts/build-pages.js`（或 `npm run pages`）建置成 `docs/`，改畫面後要重新建置並一起 commit（一鍵更新會自動建置，`npm test` 會檢查版本號）。資料用 `fetch` 呼叫 Cloudflare Worker（網址在 `scripts/.worker-url`）。Apps Script 的網頁部署設定為「以我的身分執行、任何人皆可存取」，但是接上 Cloudflare 之後，/exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。舊的 iframe 外框保留在 `docs/iframe.html`。
 
 ## 本機測試
 
@@ -90,6 +151,6 @@ npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後�
 
 - 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
 - 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
-- 部署：GitHub Actions（`.github/workflows/worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
+- 部署：GitHub Actions（`.github/workflows/deploy-worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
 - 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。GitHub Pages 用的 API 網址在 `scripts/.worker-url`。
 - 本機測試：`cd worker && npm install && npx wrangler d1 execute autofill-forms --local --file schema.sql && npx wrangler dev`（`.dev.vars` 放 `SYNC_KEY`、`GAS_URL`、`ALLOW_ORIGINS="*"`）。

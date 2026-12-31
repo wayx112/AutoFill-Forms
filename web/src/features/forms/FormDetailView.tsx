@@ -8,7 +8,23 @@ import { CampusPick } from '@/features/campus'
 import { KAI_DONE, KaiBox } from '@/features/record/KaiBox'
 import { BackBar, FilesAsk } from '@/features/record/RecordView'
 import { dayText, names, periodText } from '@/lib/format'
-import { FolderLink, useOldForms } from './OldFiles'
+import { FolderLink, oldPeriods, useOldFiles, useOldForms } from './OldFiles'
+
+/** 以前的檔案先列幾期，其他的按「看全部」才出現 */
+const OLD_FIRST = 12
+
+interface FormRow {
+  key: string
+  title: string
+  info: string
+  state?: string
+  by?: string
+  /** 站內的頁面，或開新分頁的檔案 */
+  go?: string
+  href?: string
+  /** 排順序用的最後一天 */
+  end: string
+}
 
 interface FormDetailViewProps {
   boot: BootData
@@ -28,6 +44,7 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
   const [month, setMonth] = useState(boot.today.slice(0, 7))
   const [exporting, setExporting] = useState(false)
   const [files, setFiles] = useState<ExportFileItem[] | null>(null)
+  const [allOld, setAllOld] = useState(false)
   const {
     data: x,
     error,
@@ -39,7 +56,13 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
     // 換院區時先留著原本的畫面（不能按），名稱和按鍵的位置才不會跳
     placeholderData: keepPreviousData,
   })
-  const old = useOldForms(!!boot.features?.old).data?.find((f) => f.no === x?.form.no)
+  /** 看得到不只一個院區的人才有：現在看的是哪一個 */
+  const places = boot.campuses || []
+  const here = campus || x?.campus || ''
+  // 以前的檔案都是第一個院區的，看別的院區時不列
+  const oldForm = useOldForms(!!boot.features?.old).data?.find((f) => f.no === x?.form.no)
+  const old = !places.length || here === places[0] ? oldForm : undefined
+  const oldFiles = useOldFiles(old?.alias).data?.files
   const back = <BackBar onClick={() => onBack('forms')} />
 
   if (error && (!x || stale)) {
@@ -73,11 +96,10 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
       </>
     )
   }
-  /** 看得到不只一個院區的人才有：現在看的是哪一個 */
-  const places = boot.campuses || []
-  const here = campus || x.campus || ''
   const at = places.length ? `/${here}` : ''
-  const rows = f.event
+  const past = oldPeriods(oldFiles)
+  const pastLabels = new Set(past.map((p) => p.label))
+  const own: FormRow[] = f.event
     ? x.records.map((r) => ({
         key: r.id,
         title: r.summary || periodText(r.label),
@@ -85,15 +107,34 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
         state: r.status,
         by: r.byName,
         go: `rec/${r.id}`,
+        end: '9',
       }))
-    : x.periods.map((p) => ({
-        key: `${p.cycle}-${p.label}`,
-        title: periodText(p.label),
-        info: `${dayText(p.due)}到期`,
-        state: p.late && !p.status ? '逾期' : p.status || (f.kai ? '還沒確認' : ''),
-        by: p.by,
-        go: p.id ? `rec/${p.id}` : `fill/${alias}/${p.pa || `${p.cycle}/${p.label}`}`,
-      }))
+    : x.periods
+        // 以前的檔案已經有這一期，網站上那一期又還沒填：只留有檔案的那一列
+        .filter((p, i) => !i || p.id || p.late || !pastLabels.has(p.label))
+        .map((p) => ({
+          key: `${p.cycle}-${p.label}`,
+          title: periodText(p.label),
+          info: `${dayText(p.due)}到期`,
+          state: p.late && !p.status ? '逾期' : p.status || (f.kai ? '還沒確認' : ''),
+          by: p.by,
+          go: p.id ? `rec/${p.id}` : `fill/${alias}/${p.pa || `${p.cycle}/${p.label}`}`,
+          end: p.due,
+        }))
+  const olds: FormRow[] = (allOld ? past : past.slice(0, OLD_FIRST)).map((p) => {
+    const n = p.files.length
+    const name = p.files[0].name.replace(/\.\w{2,4}$/, '')
+    return {
+      key: `old-${p.label}`,
+      title: !f.event ? periodText(p.label) : n > 1 ? `${name} 等 ${n} 個檔案` : name,
+      info: f.event ? periodText(p.label) : '',
+      state: n > 1 && !f.event ? `以前的檔案 ${n} 個` : '以前的檔案',
+      ...(n > 1 ? { go: `old/${old?.alias}/${p.label}` } : { href: p.files[0].url }),
+      end: p.end,
+    }
+  })
+  const rows = [...own, ...olds]
+  if (olds.length) rows.sort((a, b) => (a.end < b.end ? 1 : a.end > b.end ? -1 : 0))
   const cur = x.periods[0]
   // 在凱琳做的表：這一期直接在這裡打開、確認，不用再點進去一頁
   const kaiRec =
@@ -138,8 +179,7 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
               {f.event ? '新增一筆' : cur.status ? '打開這一期' : '填寫這一期'}
             </button>
           )}
-          {/* 以前的檔案都是第一個院區的 */}
-          {old && (!at || here === places[0]) && (
+          {old && (
             <button type="button" className="btn" onClick={() => onNavigate(`old/${old.alias}`)}>
               以前的紀錄 {old.n} 個
             </button>
@@ -188,7 +228,8 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
                 <Row
                   key={r.key}
                   title={r.title}
-                  onClick={() => onNavigate(r.go)}
+                  href={r.href}
+                  onClick={() => r.go && onNavigate(r.go)}
                   info={
                     <>
                       {r.info && <span>{r.info}</span>}
@@ -211,9 +252,15 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.key} onClick={() => onNavigate(r.go)}>
+                    <tr key={r.key} onClick={() => r.go && onNavigate(r.go)}>
                       <td>
-                        <button type="button">{r.title}</button>
+                        {r.href ? (
+                          <a href={r.href} target="_blank" rel="noopener noreferrer">
+                            {r.title}
+                          </a>
+                        ) : (
+                          <button type="button">{r.title}</button>
+                        )}
                       </td>
                       <td className="q nw">{r.info.replace('到期', '') || '—'}</td>
                       <td className="nw">
@@ -225,6 +272,13 @@ export function FormDetailView({ boot, formNo, campus, isNew, onNavigate, onRepl
                 </tbody>
               </table>
             </div>
+            {!allOld && past.length > OLD_FIRST && (
+              <div className="acts" style={{ marginTop: 14 }}>
+                <button type="button" className="btn" onClick={() => setAllOld(true)}>
+                  看以前的全部 {past.length} {f.event ? '筆' : '期'}
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

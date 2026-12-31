@@ -264,8 +264,8 @@ const find = (id: string) => recs.find((r) => r.id === id) || fail('no_rec')
 /** 以前的紀錄：表單、檔案數、從哪一年到哪一年 */
 const OLD: [string, number, number, number][] = [
   ['9', 24, 2021, 2024],
-  ['88', 3, 2023, 2023],
-  ['170', 1, 2022, 2022],
+  ['88', 6, 2019, 2023],
+  ['170', 4, 2022, 2022],
 ]
 const folderOf = (no: string) => (perms.grant[me.role]?.includes('records.folder') ? `#demo-folder-${no}` : '')
 const formInfo = (no: string) => {
@@ -693,9 +693,21 @@ const API: Record<string, (...a: never[]) => unknown> = {
   oldForms: () => OLD.map(([no, n, from, to]) => ({ no, alias: no, name: FORMS[no].name, item: META[no][1], n, from, to })),
   oldFiles: (no: string) => {
     const [, n, from, to] = OLD.find((x) => x[0] === no) || fail('no_form')
+    const cycle = META[no][0]
     const files = Array.from({ length: n }, (_, i) => {
       const year = to - Math.floor((i * (to - from + 1)) / n)
-      return { name: `示範檔案 ${i + 1}.${['pdf', 'docx', 'jpg'][i % 3]}`, dir: `示範資料夾/${year - 1911} 年`, year, date: `${year}-05-20`, size: 40_000 + i * 270_000, url: `#demo-old-${i}` }
+      const mm = String(12 - ((i * 2) % 12)).padStart(2, '0')
+      // 最後一個當作檔名沒寫時間的
+      const [label, says] = i === n - 1 ? ['', '沒寫日期'] : cycle === '每年' ? [`${year}`, `${year - 1911}年度`] : cycle === '每月' ? [`${year}-${mm}`, `${year - 1911}年${mm}月`] : [`${year}-${mm}-08`, `${year - 1911}${mm}08`]
+      return {
+        name: `示範檔案 ${says}.${['pdf', 'docx', 'jpg'][i % 3]}`,
+        dir: `示範資料夾/${year - 1911} 年`,
+        year,
+        date: `${year}-05-20`,
+        size: 40_000 + i * 270_000,
+        at: label ? { label, end: `${label}-31`.slice(0, 10) } : null,
+        url: `#demo-old-${i}`,
+      }
     })
     return { no, name: FORMS[no].name, folder: folderOf(no), files }
   },
