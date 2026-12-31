@@ -43,6 +43,7 @@ export function periodText(v?: string): string {
   if ((m = /^\d{4}-W(\d\d)$/.exec(s))) return `${pre}第 ${Number(m[1])} 週`
   if ((m = /^\d{4}-W(\d\d)~W(\d\d)$/.exec(s))) return `${pre}第 ${Number(m[1])} 到 ${Number(m[2])} 週`
   if (/^\d{4}$/.test(s)) return `${s} 年`
+  if ((m = /^(\d{4})~(\d{4})$/.exec(s))) return `${m[1]} 到 ${m[2]} 年`
   return s
 }
 
