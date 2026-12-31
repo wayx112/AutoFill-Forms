@@ -131,12 +131,10 @@ export const FormSchemaZ = z
           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${at}：${miss[1]}`, path: ['sections', si, 'fields', fi, miss[0]] })
         }
         if (fd.pattern) {
-          try {
-            new RegExp(fd.pattern)
-          } catch {
+          if (!safePattern(fd.pattern)) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: `欄位「${fd.label || fd.k}」的正規表示式格式有誤`,
+              message: `欄位「${fd.label || fd.k}」的正規表示式格式有誤或過於複雜`,
               path: ['sections', si, 'fields', fi, 'pattern'],
             })
           }
@@ -242,6 +240,17 @@ export function isFieldRequired(fd: FieldDef, allReq = false): boolean {
   return !!fd.req || (allReq && fd.type !== 'note' && fd.type !== 'files' && !/備[註注]/.test(fd.label || ''))
 }
 
+/** 檢查正規表示式是否安全（長度上限 120、禁止巢狀量詞與反向參照，避免 ReDoS）。 */
+export function safePattern(p: string): RegExp | null {
+  if (!p || p.length > 120) return null
+  if (/\\[1-9]/.test(p) || /([+*]|\{\d+,?\d*\})\s*\)[+*?{]/.test(p) || /\([^)]*\|[^)]*\)[+*]|\([^)]*[+*][^)]*\)[+*?{]/.test(p)) return null
+  try {
+    return new RegExp(p)
+  } catch {
+    return null
+  }
+}
+
 export function fieldRuleMessage(fd: FieldDef, v: unknown, today: string): string {
   if (isEmptyVal(v) || fd.type === 'note' || fd.type === 'files') return ''
   const lab = `「${fd.label}」`
@@ -264,11 +273,8 @@ export function fieldRuleMessage(fd: FieldDef, v: unknown, today: string): strin
   if (fd.maxLen && [...v].length > fd.maxLen) return `${lab}最多 ${fd.maxLen} 字`
   if (fd.digits && !/^\d+$/.test(v)) return `${lab}只能填數字`
   if (fd.pattern) {
-    try {
-      if (!new RegExp(fd.pattern).test(v)) return fd.patternMsg || `${lab}格式不對`
-    } catch {
-      return ''
-    }
+    const re = safePattern(fd.pattern)
+    if (re && !re.test(v)) return fd.patternMsg || `${lab}格式不對`
   }
   return ''
 }

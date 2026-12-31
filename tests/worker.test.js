@@ -876,13 +876,18 @@ test('Worker：登入畫面不用登入就讀得到，換的時候不經過 Goog
 const crypto = require('node:crypto');
 const KEYS = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), BADKEYS = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const NONCE = 'n'.repeat(43), CLIENT = 'test-client.apps.googleusercontent.com';
+const tokenNonces = new Map();
+let nonceSeq = 0;
 const b64 = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
-/** 假的 Google 權杖。o 改內容，h 改標頭，key 換簽章的鑰匙。 */
+/** 假的 Google 權杖。o 改內容，h 改標頭，key 換簽章的鑰匙。每次產生不重複的 nonce，模擬正式前端行為。 */
 function idToken(email, o, h, key) {
+  const rawNonce = 'n' + String(++nonceSeq).padStart(42, '0');
   const now = Math.floor(Date.now() / 1000);
   const body = b64(Object.assign({ alg: 'RS256', kid: 'k1', typ: 'JWT' }, h)) + '.' + b64(Object.assign({ iss: 'https://accounts.google.com', aud: CLIENT, sub: '1', email, email_verified: true,
-    nonce: crypto.createHash('sha256').update(NONCE).digest('hex'), iat: now, exp: now + 3600 }, o));
-  return body + '.' + crypto.sign('sha256', Buffer.from(body), key || KEYS.privateKey).toString('base64url');
+    nonce: crypto.createHash('sha256').update(rawNonce).digest('hex'), iat: now, exp: now + 3600 }, o));
+  const tok = body + '.' + crypto.sign('sha256', Buffer.from(body), key || KEYS.privateKey).toString('base64url');
+  tokenNonces.set(tok, rawNonce);
+  return tok;
 }
 /** 有設用戶端 ID 的 Worker；emails＝{帳號: Email}，直接寫進員工。 */
 async function startGoogle(t, emails) {
@@ -900,9 +905,12 @@ async function startGoogle(t, emails) {
     assert.ok(r.res, r.err);
   };
   for (const [name, email] of Object.entries(emails || {})) await save(name, { email });
-  const google = (credential, nonce) => w.post({ fn: 'googleLogin', params: { credential, nonce: nonce || NONCE } });
+  const google = (credential, nonce) => w.post({ fn: 'googleLogin', params: { credential, nonce: nonce ?? (tokenNonces.get(credential) || NONCE) } });
   /** 第一次用：帶代碼（id 可以不填） */
-  const link = (email, code, id, o) => w.post({ fn: 'googleLogin', params: { credential: idToken(email, o), nonce: NONCE, code, id } });
+  const link = (email, code, id, o) => {
+    const credential = idToken(email, o);
+    return w.post({ fn: 'googleLogin', params: { credential, nonce: tokenNonces.get(credential), code, id } });
+  };
   const issue = async id => (await w.post('issueFirstCode', [id], tok)).res.code;
   const who = async id => (await w.post('listAccounts', [], tok)).res.find(a => a.id === id);
   const why = async () => (await w.post('getLog', [50], tok)).res.filter(r => r[3] === '登入失敗').map(r => r[4] + ' ' + r[5]);
@@ -1060,7 +1068,10 @@ test('第一次用 Google 登入：已經接上的人填別人的帳號，不會
 
 test('第一次用 Google 登入：只輸入代碼最多猜 5 次，換 Google 帳號、換來源、同時送都一樣；之後要連帳號一起填', { skip: !DatabaseSync }, async t => {
   const w = await startGoogle(t), c1 = await w.issue('wang'), c2 = await w.issue('chen'), bad = other(c1, c2);
-  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => w.post({ fn: 'googleLogin', params: { credential: idToken('g' + i + '@gmail.com'), nonce: NONCE, code: bad } }, '2.2.2.' + i)));
+  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => {
+    const credential = idToken('g' + i + '@gmail.com');
+    return w.post({ fn: 'googleLogin', params: { credential, nonce: tokenNonces.get(credential), code: bad } }, '2.2.2.' + i);
+  }));
   assert.deepStrictEqual(count(many), { wrong_code: 5, code_id: 15 });
   assert.strictEqual((await w.why()).filter(x => /代碼不對/.test(x)).length, 5, '每一次都記在操作紀錄');
   assert.strictEqual((await w.link('wang@gmail.com', c1)).err, 'code_id', '對的代碼也要說是哪個帳號');

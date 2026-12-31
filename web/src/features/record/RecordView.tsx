@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, apiCall, errorCode, formatError, storage } from '@/api/client'
+import { ApiError, apiCall, errorCode, formatError, safeHref, storage } from '@/api/client'
 import {
   approveRecord,
   COMMENT_MAX,
@@ -1218,13 +1218,20 @@ export function FilesAsk({ files, onClose }: { files: ExportFileItem[]; onClose:
     >
       <p className="sub">檔案已存到雲端「例行表單輸出」資料夾。</p>
       <ul className="lst">
-        {files.map((x) => (
-          <li key={x.url}>
-            <a className="link" href={x.url} target="_blank" rel="noopener noreferrer">
-              {x.name}
-            </a>
-          </li>
-        ))}
+        {files.map((x) => {
+          const href = safeHref(x.url)
+          return (
+            <li key={x.url}>
+              {href ? (
+                <a className="link" href={href} target="_blank" rel="noopener noreferrer">
+                  {x.name}
+                </a>
+              ) : (
+                <span>{x.name}</span>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </Ask>
   )

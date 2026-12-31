@@ -67,12 +67,89 @@ function hiddenAcct_(a) { return a.dept === ADMIN_DEPT_; }
 /** 可以被選、被指派、被通知的人：在職、且不在隱藏部門。 */
 function pickable_() { return staff_().filter(function (a) { return a.on && !hiddenAcct_(a); }); }
 
-function hash_(pw, salt) {
+function safeEq_(a, b) {
+  a = String(a == null ? '' : a); b = String(b == null ? '' : b);
+  if (a.length !== b.length) return false;
+  var d = 0;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function legacyHash_(pw, salt) {
   var h = salt + '|' + pw;
   for (var i = 0; i < 1000; i++) {
     h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + salt, Utilities.Charset.UTF_8));
   }
   return h;
+}
+/** 純 JS PBKDF2-HMAC-SHA256（僅在沒有原生 pbkdf2 的 Apps Script 環境下做相容後援）。 */
+function pbkdf2Fallback_(pw, salt, iter) {
+  var enc = function (s) {
+    var out = [], i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        var c2 = s.charCodeAt(++i), cp = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00);
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      } else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return out;
+  };
+  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var sha = function (msg) {
+    var l = msg.length, m = msg.slice(); m.push(0x80);
+    while ((m.length % 64) !== 56) m.push(0);
+    var hi = Math.floor(l / 0x20000000), lo = (l << 3) >>> 0;
+    m.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], w = new Array(64);
+    for (var o = 0; o < m.length; o += 64) {
+      for (var i = 0; i < 16; i++) w[i] = ((m[o+i*4]<<24)|(m[o+i*4+1]<<16)|(m[o+i*4+2]<<8)|m[o+i*4+3]) >>> 0;
+      for (i = 16; i < 64; i++) {
+        var s0 = ((w[i-15]>>>7)|(w[i-15]<<25)) ^ ((w[i-15]>>>18)|(w[i-15]<<14)) ^ (w[i-15]>>>3);
+        var s1 = ((w[i-2]>>>17)|(w[i-2]<<15)) ^ ((w[i-2]>>>19)|(w[i-2]<<13)) ^ (w[i-2]>>>10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+      }
+      var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7));
+        var ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        var S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10));
+        var maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0;
+        h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+      }
+      H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+      H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+    }
+    var out = [];
+    for (i = 0; i < 8; i++) out.push((H[i]>>>24)&255, (H[i]>>>16)&255, (H[i]>>>8)&255, H[i]&255);
+    return out;
+  };
+  var key = enc(String(pw)); if (key.length > 64) key = sha(key);
+  while (key.length < 64) key.push(0);
+  var ipad = key.map(function (x) { return x ^ 0x36; }), opad = key.map(function (x) { return x ^ 0x5c; });
+  var hmac = function (msg) { return sha(opad.concat(sha(ipad.concat(msg)))); };
+  var u = hmac(enc(String(salt)).concat([0, 0, 0, 1])), t = u.slice();
+  for (var i = 1; i < iter; i++) { u = hmac(u); for (var j = 0; j < 32; j++) t[j] ^= u[j]; }
+  return Utilities.base64Encode(t.map(function (x) { return x > 127 ? x - 256 : x; }));
+}
+var PBKDF2_ITER_ = 100000;
+function pbkdf2B64_(pw, salt, iter) {
+  if (typeof Utilities.pbkdf2Sha256 === 'function') return Utilities.pbkdf2Sha256(String(pw), String(salt), iter);
+  return pbkdf2Fallback_(pw, salt, iter);
+}
+function hash_(pw, salt) {
+  return 'pbkdf2$' + PBKDF2_ITER_ + '$' + pbkdf2B64_(pw, salt, PBKDF2_ITER_);
+}
+function verifyPw_(pw, salt, stored) {
+  if (!salt || !stored) return false;
+  var m = String(stored).match(/^pbkdf2\$(\d+)\$(.+)$/);
+  if (m) {
+    var iter = Number(m[1]);
+    if (!iter || iter < 1000 || iter > 1000000) return false;
+    return safeEq_(pbkdf2B64_(pw, salt, iter), m[2]);
+  }
+  return safeEq_(legacyHash_(pw, salt), stored);
 }
 /** 員工表裡新填的密碼：加密存起來，密碼格改成「已設定」。 */
 function hashPlain_() {
@@ -116,7 +193,7 @@ function login(id, pw) {
   if (fails >= 10 || all >= 1000) throw new Error('locked');
   var a = acctOf_(id);
   if (a && a.plain) { hashPlain_(); a = acctOf_(id); }
-  var why = !a ? 'no_account' : !a.on ? 'off_duty' : !a.salt || !a.hash ? 'no_pw' : !pw || hash_(pw, a.salt) !== a.hash ? 'wrong_pw' : '';
+  var why = !a ? 'no_account' : !a.on ? 'off_duty' : !a.salt || !a.hash ? 'no_pw' : !pw || !verifyPw_(pw, a.salt, a.hash) ? 'wrong_pw' : '';
   if (why) {
     c.put(fk, String(fails + 1), 600);
     c.put('lf_all', String(all + 1), 600);
@@ -131,7 +208,9 @@ function login(id, pw) {
 }
 /** 發登入憑證（12 小時有效）：帳號|到期|stamp|簽章。 */
 function ticket_(a, stamp) {
-  var exp = Date.now() + SESS_HOURS * 3600e3, body = [a.id, exp, stamp].join('|');
+  var rev = Number(props_().getProperty('rev:' + a.id) || 0);
+  var iat = Math.max(Date.now(), rev + 1);
+  var exp = iat + SESS_HOURS * 3600e3, body = [a.id, exp, stamp].join('|');
   return { token: body + '|' + sign_(body), id: a.id, name: a.name, role: a.role, exp: exp };
 }
 /** 憑證裡的記號，和現在的不同就失效：用密碼登入的看密碼有沒有重設過；用 Google 登入的（g: 開頭）再加上 Email 有沒有換過。 */
@@ -210,7 +289,7 @@ function gen4Code_() {
 /** 代碼在員工表裡存成「鹽|簽章」。只有 4 位數，普通雜湊一試就試得出來，所以用只有後端知道的金鑰簽。 */
 function codeSig_(code, salt) { return sign_('code|' + salt + '|' + code); }
 function codeSalt_(a) { return a.codeHash.split('|')[0]; }
-function codeIs_(a, code) { return /^\d{4}$/.test(code) && a.codeHash === codeSalt_(a) + '|' + codeSig_(code, codeSalt_(a)); }
+function codeIs_(a, code) { return /^\d{4}$/.test(code) && safeEq_(a.codeHash, codeSalt_(a) + '|' + codeSig_(code, codeSalt_(a))); }
 /** 現在還能用代碼的人。 */
 function codesNow_() { return staff_().filter(function (a) { return a.on && a.id && a.level && a.codeHash && parseTs_(a.codeExp) > Date.now(); }); }
 function clearFirstCode_(t, row) {
@@ -349,13 +428,21 @@ function firstLogin(id, code, newPw) {
     return ticket_(cur, stamp_({ salt: salt }));
   });
 }
-/** 驗證登入憑證：簽章正確、沒過期、帳號仍在職、密碼沒被重設過（用 Google 登入的，Email 也沒換過）。 */
+/** 驗證登入憑證：簽章正確、沒過期、未登出撤銷、帳號仍在職、密碼沒被重設過（用 Google 登入的，Email 也沒換過）。 */
 function session_(tok) {
   var p = String(tok || '').split('|');
-  if (p.length !== 4 || Number(p[1]) < Date.now() || sign_(p.slice(0, 3).join('|')) !== p[3]) return null;
+  if (p.length !== 4 || !(Number(p[1]) >= Date.now()) || !safeEq_(sign_(p.slice(0, 3).join('|')), p[3])) return null;
   var a = acctOf_(p[0]);
-  if (!a || !a.on || !a.level || stamp_(a, p[2].indexOf('g:') === 0) !== p[2]) return null;
+  if (!a || !a.on || !a.level || !safeEq_(stamp_(a, p[2].indexOf('g:') === 0), p[2])) return null;
+  var rev = Number(props_().getProperty('rev:' + a.id) || 0);
+  if (rev && Number(p[1]) - SESS_HOURS * 3600e3 < rev) return null;
   return sessionOf_(a);
+}
+/** 登出：立即撤銷此帳號在此刻之前發出的所有登入憑證。 */
+function logout() {
+  guard_('logout');
+  props_().setProperty('rev:' + SESSION_.id, String(Date.now()));
+  return { ok: true };
 }
 function sessionOf_(a) { return { id: a.id, name: a.name, role: a.role, roles: a.roles, level: a.level, titles: a.titles, campus: a.campus, email: a.email }; }
 
@@ -365,7 +452,7 @@ function changePassword(oldPw, newPw) {
   newPw = String(newPw || '');
   if (newPw.length < 6) throw new Error('bad_pw');
   var a = acctOf_(SESSION_.id);
-  if (!a || hash_(String(oldPw || ''), a.salt) !== a.hash) throw new Error('bad_login');
+  if (!a || !verifyPw_(String(oldPw || ''), a.salt, a.hash)) throw new Error('bad_login');
   return withLock_(function () {
     var t = staffTable_(), salt = Utilities.getUuid().replace(/-/g, '');
     t.sh.getRange(a.row, t.col['密碼雜湊']).setNumberFormat('@').setValue(hash_(newPw, salt));

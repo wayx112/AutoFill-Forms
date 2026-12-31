@@ -17,6 +17,25 @@ interface Trip {
 const TRIP = 'rf_google'
 const LIMIT = 10 * 60_000
 
+function readTrip(): Trip | null {
+  try {
+    const raw = sessionStorage.getItem(TRIP)
+    if (raw) return JSON.parse(raw) as Trip
+  } catch {
+    /* ignore */
+  }
+  return storage.get<Trip>(TRIP)
+}
+function writeTrip(v: Trip | null) {
+  try {
+    if (v == null) sessionStorage.removeItem(TRIP)
+    else sessionStorage.setItem(TRIP, JSON.stringify(v))
+  } catch {
+    storage.set(TRIP, v)
+  }
+  if (v == null) storage.set(TRIP, null)
+}
+
 /** 剛從 Google 回來的結果；credential 是空的＝沒有完成（按了取消、放太久、不是從這裡出發的） */
 let back: { credential: string; nonce: string; want: Want } | null = null
 
@@ -26,8 +45,8 @@ export function takeGoogleReturn() {
   const token = q.get('id_token') || ''
   if (!q.get('state') || !(token || q.has('error'))) return
   history.replaceState(null, '', '#login')
-  const trip = storage.get<Trip>(TRIP)
-  storage.set(TRIP, null)
+  const trip = readTrip()
+  writeTrip(null)
   const mine = !!trip && trip.state === q.get('state') && Date.now() - trip.at < LIMIT
   if (mine && token) {
     back = { credential: token, nonce: trip.nonce, want: trip.want }
@@ -66,7 +85,7 @@ export async function goGoogle(want: Want) {
   if (/\bLine\/|\bFBA[NV]\b|Instagram|; wv\)/.test(ua)) throw new Error('google_app')
   const nonce = hex(crypto.getRandomValues(new Uint8Array(32)).buffer)
   const trip: Trip = { nonce, state: crypto.randomUUID(), at: Date.now(), want }
-  storage.set(TRIP, trip)
+  writeTrip(trip)
   location.assign(
     'https://accounts.google.com/o/oauth2/v2/auth?' +
       new URLSearchParams({

@@ -249,6 +249,24 @@ export async function rpcGoogleLogin(p: { credential: string; nonce: string; cod
   return sess
 }
 
+/** 只允許安全的網頁連結協議，阻擋 javascript:／data: 等危險網址，避免 XSS 或 React 19 渲染崩潰。 */
+export function safeHref(url: unknown): string {
+  const s = String(url ?? '').trim()
+  if (!s) return ''
+  if (/^https?:\/\//i.test(s) || /^(\/|\.\/)/.test(s)) return s
+  return ''
+}
+
+export async function rpcLogout(): Promise<void> {
+  const tok = getSession()?.token || ''
+  if (!tok) return
+  try {
+    await postRpc({ fn: 'logout', tok, params: {} })
+  } catch {
+    /* 網路中斷時仍照常清除本機狀態 */
+  }
+}
+
 export async function apiCall<T = unknown>(fn: string, ...args: unknown[]): Promise<T> {
   const tok = getSession()?.token || ''
   try {

@@ -10,7 +10,7 @@ import {
   Save,
   Search,
 } from 'lucide-react'
-import { apiCall, errorCode, formatError, LOGIN_LOOKS, storage, toLook } from '@/api/client'
+import { apiCall, errorCode, formatError, LOGIN_LOOKS, safeHref, storage, toLook } from '@/api/client'
 import type { DutiesPageData, DutyItem, SettingsPageData, SyncCalendarResult } from '@/api/types'
 import { ActionBtn, AdaptiveInput, StatusPill } from '@/components/ui/Adaptive'
 import { ActionPill, ActionPillBtn } from '@/components/ui/ActionPill'
@@ -666,9 +666,9 @@ export function AdminSettingsTab({
         <div className="mt-2 divide-y divide-[var(--line)]">
           <div className="py-3">
             <div className="text-[1rem] font-semibold">網站網址</div>
-            {s.url ? (
+            {safeHref(s.url) ? (
               <a
-                href={s.url}
+                href={safeHref(s.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block break-all text-[0.875rem] text-[var(--mute)] underline underline-offset-4"

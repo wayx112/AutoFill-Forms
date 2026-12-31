@@ -8,6 +8,8 @@ on:
     paths: ['apps-script/**', '.github/workflows/deploy-apps-script.yml']
   workflow_dispatch:
 concurrency: apps-script-deploy
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -30,7 +32,7 @@ jobs:
           node-version: 22
       - name: 安裝 clasp
         if: steps.chk.outputs.skip != '1'
-        run: npm install -g @google/clasp
+        run: npm install -g @google/clasp@2.4.2
       - name: 憑證與專案設定（不寫入倉庫）
         if: steps.chk.outputs.skip != '1'
         run: |

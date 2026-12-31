@@ -9,6 +9,8 @@ on:
     paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 concurrency: worker-deploy
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest

@@ -29,7 +29,7 @@ function workerConf_() {
 }
 function keyOk_(k) {
   var c = workerConf_();
-  if (!c.key || typeof k !== 'string' || k.length !== c.key.length) return false;
+  if (!c.key || c.key.length < 20 || typeof k !== 'string' || k.length !== c.key.length) return false;
   var d = 0;
   for (var i = 0; i < k.length; i++) d |= k.charCodeAt(i) ^ c.key.charCodeAt(i);
   return d === 0;
@@ -223,7 +223,14 @@ function applyOps_(ops) {
         .sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); keys.splice(i, 1); });
       if (op.ver) saveVer_(all.filter(function (id) { return !late(id); }), op.ver);              // 只會往上加，晚到的不能把版本拉回去
     } else if (op.t === 'append') {
-      (op.rows || []).forEach(function (r) { sh.appendRow(r.map(dec_)); });
+      (op.rows || []).forEach(function (r) {
+        var vals = r.map(function (v) { v = dec_(v); return typeof v === 'string' ? safeCell_(v) : v; });
+        var row = newRow_(sh);
+        widen_(sh, vals.length);
+        var rg = sh.getRange(row, 1, 1, vals.length);
+        rg.setNumberFormats([vals.map(fmtOf_)]);
+        rg.setValues([vals]);
+      });
     }
   });
   bumpCache_();
@@ -279,7 +286,7 @@ function connectWorker(o) {
   guard_('connectWorker');
   o = o || {};
   var url = String(o.url || '').trim().replace(/\/+$/, ''), key = String(o.key || '').trim() || workerConf_().key;
-  if (!/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(url)) throw new Error('bad_setting');
+  if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[\w.-]*)*$/i.test(url) || /^https:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(url)) throw new Error('bad_setting');
   if (key.length < 20) throw new Error('bad_setting');
   props_().setProperty('workerUrl', url);
   props_().setProperty('syncKey', key);

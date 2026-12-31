@@ -19,7 +19,7 @@ function appUrl_() {
   return u;
 }
 function noteLog_(how, to, what) {
-  try { table_(NOTE_SHEET, NOTE_HEAD).sh.appendRow([now_(), how, to, String(what).slice(0, 500)]); } catch (e) {}
+  try { table_(NOTE_SHEET, NOTE_HEAD).sh.appendRow([now_(), safeCell_(how, 60), safeCell_(to, 200), safeCell_(what, 500)]); } catch (e) {}
 }
 
 // ---------- 日曆 ----------
@@ -160,11 +160,11 @@ function syncCalendar() {
 // ---------- Email ----------
 function mail_(to, subject, lines) {
   if (!to) return;
-  var url = appUrl_();
+  var url = appUrl_(), safeUrl = /^https:\/\//i.test(url) ? escH_(url) : '';
   var html = '<div style="font-family:\'Noto Sans TC\',\'Microsoft JhengHei\',sans-serif;font-size:15px;line-height:1.6;color:#333">' +
-    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + setting_('機構名稱') + '｜' + APP_TITLE + '</div>' +
+    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + escH_(setting_('機構名稱')) + '｜' + escH_(APP_TITLE) + '</div>' +
     lines.map(function (l) { return '<p style="margin:8px 0">' + l + '</p>'; }).join('') +
-    (url ? '<p><a href="' + url + '" style="display:inline-block;background:#e07b7f;color:#333;padding:8px 16px;border-radius:6px;text-decoration:none;font-weight:700">開啟例行表單系統</a></p>' : '') +
+    (safeUrl ? '<p><a href="' + safeUrl + '" style="display:inline-block;background:#e07b7f;color:#333;padding:8px 16px;border-radius:6px;text-decoration:none;font-weight:700">開啟例行表單系統</a></p>' : '') +
     '</div>';
   MailApp.sendEmail({ to: to, subject: '【例行表單】' + subject, htmlBody: html, name: APP_TITLE });
   noteLog_('Email', to, subject);
@@ -314,6 +314,10 @@ function saveSettings(o) {
       if (/^(日曆通知|凱琳表單也提醒|表單頁顯示凱琳表單|顯示全部打勾按鈕|全部欄位必填|按鈕留白|管理者審核需他人複核|關閉審核)$/.test(k) && !/^(是|否)$/.test(v)) throw new Error('bad_setting');
       if (/天數|時間/.test(k) && !/^\d{1,2}$/.test(v)) throw new Error('bad_setting');
       if (k === '啟用日期' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_setting');
+      if (/資料夾ID$/.test(k)) {
+        if (v && !/^[\w-]{10,100}$/.test(v)) throw new Error('bad_setting');
+        if (v !== (was[k] || '')) need_('perms.manage');
+      }
       saveSetting_(k, v);
       if ((was[k] || '') === v) return;
       items.push({ s: SETTINGS_SHEET, k: k, name: '', c: { '值': [was[k] || '', cellSum_(v)] } });

@@ -265,6 +265,8 @@ var STAFF_UNDO = ['姓名', '職稱', '部門', '院區', '帳號', '系統職�
 function planStaff_(p, u, d) {
   var t = staffTable_(), row = findItem_(t, d);
   if (!row) { p.why = 'undo_gone'; return; }
+  var cur = staff_().filter(function (a) { return a.row === row; })[0];
+  if (cur) needRank_(cur);
   var now = rowNow_(t, row), back = {}, val = function (h) { return cellText_(h in back ? back[h] : now[h]); };
   Object.keys(d.c).forEach(function (h) {
     if (cellText_(now[h]) === cellText_(d.c[h][0])) return;

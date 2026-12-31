@@ -45,5 +45,5 @@ export async function googleUser(p, clientId) {
   if (ISS.indexOf(c.iss) < 0 || c.aud !== clientId || !(Number(c.exp) * 1000 > Date.now()) || c.nonce !== sum) throw fail();
   const email = String(c.email || '').trim().toLowerCase();
   if (!email || String(c.email_verified) !== 'true') throw fail();
-  return { email, own: /@(gmail|googlemail)\.com$/.test(email) || !!c.hd };
+  return { email, own: /@(gmail|googlemail)\.com$/.test(email) || !!c.hd, exp: Number(c.exp) * 1000, nonceHash: sum };
 }
