@@ -3,7 +3,7 @@
  * 人名、住民都是假的，請不要放真的資料。
  */
 import master from '../../../forms/表單欄位總表.json'
-import type { Mark, RecordHistoryItem, StaffMember } from '@/api/types'
+import type { FormTag, Mark, RecordHistoryItem, TagColor, StaffMember } from '@/api/types'
 import { badItems, type FieldDef, type FormSchema, type RecordData } from '@/schemas/formSchema'
 import { ApiError, formatError } from '@/api/client'
 import type { ApproveManyResult } from '@/api/flow'
@@ -38,6 +38,7 @@ const META: Record<string, [string, string, string[], string[]]> = {
   262: ['每年', 'D9', ['李小華', '王小明'], ['陳主任']],
 }
 const EVENT = new Set(['發生時', '新入住'])
+const TAGS: Record<string, FormTag> = { 226: '上傳' }
 
 export const PEOPLE = [
   { id: 'wang', name: '王小明', title: '副主任', role: '系統管理員', level: 5, says: '王小明（系統管理員）' },
@@ -270,7 +271,7 @@ const OLD: [string, number, number, number][] = [
 const folderOf = (no: string) => (perms.grant[me.role]?.includes('records.folder') ? `#demo-folder-${no}` : '')
 const formInfo = (no: string) => {
   const [cycle, item, fill, review] = META[no]
-  return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true }
+  return { no, name: FORMS[no].name, item, cycles: [cycle], resp: '', assignees: fill, reviewers: review, ready: true, event: EVENT.has(cycle), mine: fill.includes(me.name), sys: true, tag: TAGS[no] || '填寫' }
 }
 const canReview = (r: Rec) => mine(r) && r.status === '送審' && r.byName !== me.name && (META[r.no][3].includes(me.name) || me.level >= 3)
 const queue = () => recs.filter(canReview)
@@ -371,7 +372,8 @@ function trackRec(act: string, id: string, was: Rec | null) {
     }
   }, id)
 }
-const settings: Record<string, string> = { 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否', 登入畫面: '滿版蓮花' }
+const settings: Record<string, string> = { 標籤顏色: '凱琳：藍、填寫：灰、上傳：橘', 機構名稱: '示範機構', 通知方式: '日曆', 提前提醒天數: '3', 逾期通知主管天數: '3', 每日提醒時間: '7', 院區清單: '民雄、大林、虎尾、斗南', 啟用日期: '2026-12-01', 顯示全部打勾按鈕: '是', 全部欄位必填: '否', 按鈕留白: '否', 日曆通知: '是', 凱琳表單也提醒: '是', 表單頁顯示凱琳表單: '否', 管理者審核需他人複核: '否', 關閉審核: '否', 登入畫面: '滿版蓮花' }
+const tagColors = () => Object.fromEntries(settings.標籤顏色.split('、').map((x) => x.split('：'))) as Record<FormTag, TagColor>
 function trackSetting(k: string, was: string) {
   const now = settings[k]
   track('設定', '', `${k}：「${was}」→「${now}」`, () => ({
@@ -612,7 +614,7 @@ const config = () => [
   ...[
     ['201', 'A7', '示範：滅火器自主檢查表', true],
     ['202', 'B3', '示範：凱琳已經有的表', false],
-  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '' })),
+  ].map(([no, item, name, sys]) => ({ no, item, name, sys, cycles: ['每月'], resp: '', sup: '', assignees: sys ? ['鄭總務'] : [], reviewers: ['陳主任'], hasSchema: false, ready: false, fmt: 'PDF', assign: null, tpl: '', tplName: '', tag: TAGS[String(no)] || (sys ? '填寫' : '凱琳') })),
 ]
 const DUTIES = { 主任: 1, 副主任: 2, 護理長: 3, 護理師: 9, 照服員: 6, 社工行政: 5, 總務: 4, 防火管理人: 3, 感染管制人員: 2, 藥品管理人員: 1, 復健師: 2, 志工隊長: 0 }
 const ADMIN: Record<string, (...a: never[]) => unknown> = {
@@ -637,6 +639,7 @@ const ADMIN: Record<string, (...a: never[]) => unknown> = {
     quota: 100,
     trigger: true,
   }),
+  saveFormTag: ({ no, tag }: { no: string; tag: FormTag }) => ({ no, tag: (TAGS[no] = tag) }),
   getCampuses: campusPage,
   saveCampus: ({ campus, rev, ...next }: { campus: string; rev: string; org?: string; start?: string }) => {
     if (rev !== campusPage().rev) fail('conflict')
@@ -661,7 +664,7 @@ const API: Record<string, (...a: never[]) => unknown> = {
     campuses: seen(),
     hq: campusOf() === HQ,
     org: '雙福寶佛門老人長期照顧機構',
-    opts: { tickAll: true, login: settings.登入畫面 },
+    opts: { tickAll: true, login: settings.登入畫面, tagColors: tagColors() },
     can: { review: me.level >= 2, overview: me.level >= 3, admin: Object.values(ADMIN_PERMS).some((k) => perms.grant[me.role]?.includes(k)) },
     today: TODAY,
     aliases: {},
@@ -726,6 +729,12 @@ const API: Record<string, (...a: never[]) => unknown> = {
       .map((c) => ({ id: c.id, at: c.at, by: c.by, act: c.act, what: c.what, done: doneIds().has(c.id), can: me.level >= 5 || !c.what.includes('→') })),
   uploadFile: ({ name }: { name: string }) => ({ id: `f${++seq}`, name, url: '#demo-file' }),
   exportRecord: () => fail('rule_bad:示範版不會真的輸出檔案。'),
+  saveTagColors: ({ colors }: { colors: Partial<Record<FormTag, TagColor>> }) => {
+    const was = settings.標籤顏色
+    settings.標籤顏色 = Object.entries({ ...tagColors(), ...colors }).map((x) => x.join('：')).join('、')
+    if (was !== settings.標籤顏色) trackSetting('標籤顏色', was)
+    return { colors: tagColors() }
+  },
   saveLoginLook: (look: string) => {
     const was = settings.登入畫面
     settings.登入畫面 = look

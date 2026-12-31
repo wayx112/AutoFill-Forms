@@ -2,7 +2,7 @@
  * 表單、指派、填寫紀錄、待辦、審核、總覽。
  */
 var FORMS_SHEET = '表單清單';
-var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日'];
+var FORM_EXTRA = ['啟用填寫', '欄位設定', '範本檔ID', '輸出格式', '範本檔名', '範本類型', '最初填寫日期', '排程間隔', '每月幾號', '每年月日', '標籤'];
 var ASSIGN_SHEET = '指派';
 var ASSIGN_HEAD = ['表單序號', '表單名稱', '填寫人', '審核人', '備註'];
 var REC_SHEET = '填寫紀錄';
@@ -25,6 +25,33 @@ var KAI_SCHEMA = { noExport: true, sections: [{ title: '完成確認', fields: [
 function firstLine_(s) { return String(s || '').split('\n')[0].trim(); }
 /** 去掉【】與（）裡的補充說明，用來對應內建欄位設定。 */
 function baseName_(s) { return String(s || '').replace(/【[^】]*】/g, '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
+/** 標籤：這張表怎麼做。「表單清單」的標籤欄空白（或寫了別的字）時看設定：在凱琳做的是「凱琳」，其他是「填寫」；「上傳」要自己選。只用來標示和篩選，不改表單的做法。 */
+var TAGS = ['凱琳', '填寫', '上傳'];
+/** 標籤的顏色，存在「設定」的「標籤顏色」（凱琳：藍、填寫：灰、上傳：橘）；沒寫到或寫錯的用預設。 */
+var TAG_COLOR = '標籤顏色', TAG_COLORS = ['灰', '紅', '橘', '黃', '綠', '藍', '紫', '粉'];
+function tagColors_() {
+  var out = { '凱琳': '藍', '填寫': '灰', '上傳': '橘' };
+  setting_(TAG_COLOR).split(/[、,，;；\n]+/).forEach(function (x) {
+    var p = x.split(/[：:]/), t = str_(p[0]), c = str_(p[1]);
+    if (out[t] && TAG_COLORS.indexOf(c) >= 0) out[t] = c;
+  });
+  return out;
+}
+/** 改標籤的顏色：{colors: {標籤: 顏色}}，只給要改的也可以。不放進 SETTING_EDITABLE 的原因和登入畫面一樣（Notify.gs）。 */
+function saveTagColors(o) {
+  guard_('saveTagColors');
+  var want = o && o.colors || {};
+  Object.keys(want).forEach(function (t) { if (TAGS.indexOf(t) < 0 || TAG_COLORS.indexOf(want[t]) < 0) throw new Error('bad_setting'); });
+  withLock_(function () {
+    MEMO_.settings = null;
+    var now = tagColors_(), text = function () { return TAGS.map(function (t) { return t + '：' + now[t]; }).join('、'); }, was = text(), raw = setting_(TAG_COLOR);
+    Object.keys(want).forEach(function (t) { now[t] = want[t]; });
+    if (text() === was) return;
+    saveSetting_(TAG_COLOR, text());
+    log_('設定', '', diffLine_(TAG_COLOR, was, text()), cellsUndo_('forms.manage', [{ s: SETTINGS_SHEET, k: TAG_COLOR, name: '', c: { '值': [raw, cellSum_(text())] } }]));
+  });
+  return { colors: tagColors_() };
+}
 function forms_() {
   if (MEMO_.forms) return MEMO_.forms;
   var t = table_(FORMS_SHEET, ['序號', '週期', '其他週期', '評鑑項次', '表單名稱', '負責單位', '督促協助單位', '導入系統', '備註'].concat(FORM_EXTRA));
@@ -43,6 +70,7 @@ function forms_() {
     // page＝在本系統填的頁面，管理頁看這個；schema＝打開、存檔實際用的，凱琳的表是 KAI_SCHEMA
     var page = schema;
     if (kai) schema = KAI_SCHEMA;
+    var autoTag = kai || !sys && !page ? '凱琳' : '填寫', ownTag = str_(r['標籤']);
     // 評鑑項次代碼（A1、B8…）若誤放在週期或其他週期欄，搬到項次欄；週期只留真正的週期名稱。
     var itemCodes = [], cycles = [];
     [str_(r['週期']), str_(r['其他週期'])].forEach(function (v) {
@@ -59,7 +87,7 @@ function forms_() {
       resp: str_(r['負責單位']), sup: str_(r['督促協助單位']), note: str_(r['備註']),
       sys: sys, kai: kai, remind: true, page: page, schema: schema, ready: (sys || showSysOn_()) && !!schema && str_(r['啟用填寫']) !== '否',
       tpl: str_(r['範本檔ID']), tplName: str_(r['範本檔名']), tplType: str_(r['範本類型']), fmt: str_(r['輸出格式']) || 'PDF',
-      sched: sched, schedText: scheduleSummary_(sched)
+      sched: sched, schedText: scheduleSummary_(sched), autoTag: autoTag, tag: TAGS.indexOf(ownTag) < 0 ? autoTag : ownTag
     });
   });
   return (MEMO_.forms = out);
@@ -495,13 +523,13 @@ function myRecords() {
 function showSysOn_() { return setting_('表單頁顯示凱琳表單') === '是'; }
 function remindOn_(f) { return !!f.remind && (!!f.sys || setting_('凱琳表單也提醒') !== '否'); }
 function fillOpts_() {
-  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是', login: loginLook_() };
+  return { remindSys: setting_('凱琳表單也提醒') !== '否', showSys: setting_('表單頁顯示凱琳表單') === '是', tickAll: setting_('顯示全部打勾按鈕') !== '否', allReq: setting_('全部欄位必填') === '是', roomy: setting_('按鈕留白') === '是', login: loginLook_(), tagColors: tagColors_() };
 }
 function listForms() {
   guard_('listForms');
   var opts = fillOpts_();
   return forms_().filter(function (f) { return (f.sys || opts.showSys) && canSee_(f); }).map(function (f) {
-    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, kai: f.kai, event: isEventForm_(f),
+    return { no: f.no, name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, ready: f.ready, sys: !!f.sys, kai: f.kai, tag: f.tag, event: isEventForm_(f),
              mine: myCampuses_().some(function (c) { return has_(assigneesFor_(f, c), SESSION_.id); }), assignees: namesIn_(f) };
   });
 }
@@ -512,7 +540,7 @@ function namesIn_(f, campus) {
 }
 /** campus＝正在看哪個院區的；空的時候（總部的人還沒選）列出全部。 */
 function formMeta_(f, campus) {
-  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, kai: f.kai, event: isEventForm_(f),
+  return { no: f.no, alias: formAlias_(f.no), name: f.name, full: f.full, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, note: f.note, kai: f.kai, tag: f.tag, event: isEventForm_(f),
            fmt: f.fmt, monthExport: !!(f.schema && f.schema.monthExport),
            assignees: namesIn_(f, campus),
            reviewers: (campus || !campuses_()[0] ? reviewersFor_(f, campus) : reviewers_(f)).map(function (p) { return p.name; }) };
@@ -1006,7 +1034,7 @@ function overviewOf_(campus) {
 }
 
 // ---------- 表單管理 ----------
-/** 一張表的設定版本代號：基本設定、欄位設定、指派任何一項改過就會變。 */
+/** 一張表的設定版本代號：基本設定、欄位設定、指派任何一項改過就會變。標籤不算：Google 端還沒一鍵更新時，兩邊算出來會不一樣。 */
 function formRev_(f) {
   var a = assignRows_()[f.no] || {};
   return revOf_([f.no, f.full, f.item, f.cycles, f.resp, f.sup, f.ready, f.tpl, f.fmt, f.sched, f.page, str_(a['填寫人']), str_(a['審核人'])]);
@@ -1016,12 +1044,30 @@ function listFormConfig() {
   return forms_().map(function (f) {
     return { no: f.no, rev: formRev_(f), name: f.name, item: f.item, cycles: f.cycles, resp: f.resp, sup: f.sup, sys: f.sys, kai: !!f.kai, remind: f.remind, hasSchema: !!f.schema && !f.kai, ready: f.ready,
              tpl: f.tpl, tplName: f.tplName, tplType: f.tplType, fmt: f.fmt, noExport: !!(f.schema && f.schema.noExport), builtIn: !!(FORM_DEFS[f.name] || FORM_DEFS[baseName_(f.name)]),
-             sched: f.sched, schedText: f.schedText,
+             sched: f.sched, schedText: f.schedText, tag: f.tag,
              assign: (assignRows_()[f.no] ? { fill: str_(assignRows_()[f.no]['填寫人']), review: str_(assignRows_()[f.no]['審核人']) } : null),
              assignees: assignees_(f).map(function (p) { return p.name; }), reviewers: reviewers_(f).map(function (p) { return p.name; }) };
   });
 }
-/** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人。 */
+/** 改標籤。和自動判斷的一樣就留空白，之後改了凱琳的設定會跟著變。 */
+function putTag_(t, f, tag) {
+  if (TAGS.indexOf(tag) < 0) throw new Error('bad_tag');
+  if (tag !== f.tag) t.sh.getRange(f.row, t.col['標籤']).setNumberFormat('@').setValue(tag === f.autoTag ? '' : tag);
+}
+/** 只改一張表的標籤：{no, tag}，回傳改完的 {no, tag}。 */
+function saveFormTag(o) {
+  guard_('saveFormTag');
+  o = o || {};
+  return withLock_(function () {
+    var f = formOf_(o.no), t = table_(FORMS_SHEET, FORM_EXTRA), seen = watch_(t, f.row);
+    putTag_(t, f, o.tag);
+    seen = seen();
+    if (seen.items.length) log_('標籤', f.name, f.tag + '→' + o.tag, cellsUndo_('forms.manage', seen.items));
+    MEMO_ = {};
+    return { no: f.no, tag: formOf_(f.no).tag };
+  });
+}
+/** 存一張表的設定：名稱、項次（組別）、週期、負責／督促單位、啟用填寫、範本檔ID、輸出格式、指定填寫人／審核人、標籤。 */
 function saveFormConfig(o) {
   guard_('saveFormConfig');
   o = o || {};
@@ -1062,6 +1108,7 @@ function saveFormConfig(o) {
       t.sh.getRange(f.row, t.col['每月幾號']).setNumberFormat('@').setValue(sc.dom);
       t.sh.getRange(f.row, t.col['每年月日']).setNumberFormat('@').setValue(sc.md);
     }
+    if (o.tag != null) putTag_(t, f, o.tag);
     if (o.fill != null || o.review != null) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD), cur = assignRows_()[f.no];
       var row = cur ? cur._row : newRow_(at.sh);

@@ -81,8 +81,10 @@
 
 | fn | params | 需要的權限 |
 | --- | --- | --- |
-| `listForms` | 無 | 只回看得到的表 |
+| `listForms` | 無 | 只回看得到的表。`tag`＝標籤，這張表怎麼做：`凱琳`、`填寫`、`上傳`；`openForm` 的 `form` 也有。只用來標示和篩選，不改做法 |
 | `openForm`、`listRecords` | `no`（序號或網址代號）、`campus`（見「院區」） | 看得到這張表 |
+| `saveTagColors` | `colors`：`{ 標籤: 顏色 }`，只給要改的也可以。顏色是 `灰` `紅` `橘` `黃` `綠` `藍` `紫` `粉`，其他回 `bad_setting`。回 `{ colors }`；目前的值在 `boot` 的 `opts.tagColors` | `forms.manage` |
+| `saveFormTag` | `no, tag`（`凱琳`、`填寫`、`上傳`，其他回 `bad_tag`）。回 `{ no, tag }`。沒選過的自己判斷：在凱琳做的是 `凱琳`，其他是 `填寫` | `forms.manage` |
 | `myRecords` | 無 | 登入即可。自己填過的紀錄（含草稿），最近更新的在前，最多 200 筆；欄位和 `listRecords` 相同 |
 | `openRecord` | `{ id }`、`{ no, pa }` 或 `{ no, cycle, label, campus }` | 看得到這張表 |
 | `newRecord` | `no, campus` | 看得到這張表 |
@@ -185,7 +187,7 @@
 | | `saveDuty(title, rows[], perm)`、`renameDuty(from, to)` | `duties.manage`；`perm` 另外要 `perms.manage` |
 | | `addDuty(title, rows[], perm)`：`rows` 可以不給，沒有人、沒有表單也會留著（存在設定的「職務清單」）。已經有的回 `dup_title` | `duties.manage` |
 | | `deleteDuty(title)`：人員的職務和它的權限一起拿掉；還有表單的負責單位或督促單位是它就回 `duty_used` | `duties.manage` |
-| 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
+| 表單 | `listFormConfig`、`saveFormConfig(no, rev, …)`（標籤送 `tag`，規則和 `saveFormTag` 一樣；標籤不算在 `rev` 裡）、`addFormItem(…)`、`getFormSchema(no)`、`saveFormSchema(no, rev, schema, enableReady)`、`getFieldRules(no)`、`saveFieldRules(no, rev, rules)`、`uploadTemplate(no, name, type, b64)`、`parseTemplateSchema(no)` | `forms.manage` |
 | | `saveReviewers(forms[{ no, rev }], duties[] 或 rows[])`：一次改一張或很多張的審核人，見下面的規則 | `forms.manage` |
 | | `deleteFormItem(no)` | `forms.delete` |
 | 操作紀錄 | `getLog(n)` | `logs.view` |

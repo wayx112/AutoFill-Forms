@@ -68,6 +68,8 @@ function apiTable_() { return {
   // 管理 › 表單
   listFormConfig: { run: listFormConfig, p: [], read: 1, perm: 'forms.manage' },
   saveFormConfig: { run: saveFormConfig, perm: 'forms.manage' },
+  saveFormTag: { run: saveFormTag, perm: 'forms.manage' },
+  saveTagColors: { run: saveTagColors, perm: 'forms.manage' },
   saveReviewers: { run: saveReviewers, perm: 'forms.manage' },
   addFormItem: { run: addFormItem, perm: 'forms.manage' },
   deleteFormItem: { run: deleteFormItem, perm: 'forms.delete' },
@@ -229,6 +231,7 @@ var ERRORS_ = {
   no_reviewer: '選的人沒有審核權。請改選別人，或先到「職位權限」開「審核」。',
   no_name: '請填表單名稱。',
   bad_item: '項次代碼格式不對，請填像 A7 這樣的代碼，或留白。',
+  bad_tag: '標籤只能選「凱琳」「填寫」「上傳」。',
   dup_item: '已有同名同項次的表單。',
   has_records: '這張表單已有填寫紀錄，不能刪除，請改用「停用」。',
   bad_schema: '表單欄位設定不正確，請檢查區段與欄位代號。',
