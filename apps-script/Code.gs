@@ -236,12 +236,18 @@ function saveSetting_(k, v) {
 // ---------- 修改紀錄 ----------
 var LOG_SHEET = '修改紀錄';
 var LOG_HEAD = ['時間', '帳號', '姓名', '動作', '對象', '說明', '還原編號', '還原自'];
+/** 寫進試算表的文字：開頭會被當成公式的補上 '，試算表才不會執行。 */
+function safeCell_(v, n) {
+  v = String(v == null ? '' : v);
+  if (n) v = v.slice(0, n);
+  return /^[\s]*['=+\-@]|^[\t\r]/.test(v) ? "'" + v : v;
+}
 /** undo＝修改前的內容（見 Undo.gs），有給的話這一筆就能還原。 */
 function log_(action, target, detail, undo) {
   try {
     var t = table_(LOG_SHEET, LOG_HEAD);
     // 姓名、對象、說明都是人輸入的文字（例如登入失敗的帳號）：開頭像公式的加上 '，試算表才不會執行
-    var text = function (v, n) { v = String(v || '').slice(0, n); return /^['=+-]/.test(v) ? "'" + v : v; };
+    var text = safeCell_;
     if (UNDO_) { action = '還原'; detail = UNDO_.text + (detail ? '：' + detail : ''); }
     var id = '';
     if (undo) try { id = putUndo_(action, target, undo, text); } catch (e) {}

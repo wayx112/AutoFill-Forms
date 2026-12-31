@@ -42,6 +42,7 @@
 | `boot` | `withTodo` | 身分、`perms`、選單、設定；`withTodo: true` 順便帶首頁待辦 |
 | `myTodo` | 無 | 首頁待辦 |
 | `changePassword` | `oldPw, newPw` | 回傳新的 `token` |
+| `logout` | 無 | 這張登入憑證馬上失效；同一個人在別台裝置上的登入不受影響 |
 
 用 Google 帳號登入（只在 Cloudflare 上有，Apps Script 沒有這個功能）：
 

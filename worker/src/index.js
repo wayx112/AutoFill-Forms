@@ -13,9 +13,15 @@ const GAS_FNS = new Set(['exportRecord', 'exportMonth', 'uploadFile', 'uploadTem
   'getSettings', 'saveSettings', 'connectWorker']);
 const BIG_FNS = new Set(['openRecord', 'newRecord', 'saveRecord', 'reviewRecord', 'deleteRecord']);
 // 用不到填寫紀錄的功能：不讀全部紀錄。漏列只是慢一點；列錯（或以後改成會用到）也會自動補讀，不會少資料。
-const NO_REC = new Set(['login', 'firstLogin', 'googleLogin', 'changePassword', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty', 'addDuty', 'deleteDuty',
+const NO_REC = new Set(['login', 'firstLogin', 'googleLogin', 'changePassword', 'logout', 'listForms', 'listAccounts', 'listStaffPage', 'listDuties', 'saveDuty', 'renameDuty', 'addDuty', 'deleteDuty',
   'saveAccount', 'issueFirstCode', 'resetToFirstLogin', 'listFormConfig', 'saveFormConfig', 'saveFormTag', 'saveTagColors', 'saveReviewers', 'addFormItem', 'getFieldRules', 'saveFieldRules', 'getLog', 'getPerms', 'savePerms', 'saveLoginLook', 'getCampuses', 'saveCampus', ...OLD_FNS, ...GAS_FNS]);
 
+function originOk(env, req) {
+  const o = req.headers.get('Origin');
+  if (!o) return true;
+  const allow = (env.ALLOW_ORIGINS || '*').split(',').map(s => s.trim());
+  return allow.includes('*') || allow.includes(o);
+}
 function cors(env, req) {
   const o = req.headers.get('Origin') || '';
   const allow = (env.ALLOW_ORIGINS || '*').split(',').map(s => s.trim());
@@ -28,7 +34,8 @@ function cors(env, req) {
     Vary: 'Origin'
   };
 }
-const json = (o, h, status) => new Response(JSON.stringify(o), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, h) });
+const SEC_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const json = (o, h, status) => new Response(JSON.stringify(o), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, SEC_HEADERS, h) });
 const errMsg = e => String((e && e.message) || e).replace(/^Error:\s*/, '');
 function keyOk(env, k) {
   const a = String(env.SYNC_KEY || ''), b = String(k || '');
@@ -173,6 +180,8 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
     if (!use.google) {                                            // 因 STALE 重做時不用再驗一次，也不重複計次
       await checkIp(env.DB, 'tryip:' + ip);
       const user = await googleUser(p, env.GOOGLE_CLIENT_ID);
+      const used = await env.DB.prepare('SELECT 1 AS x FROM kv WHERE k = ? AND exp > ?').bind('gnonce:' + user.nonceHash, Date.now()).first();
+      if (used) throw new Error('google_failed');
       if (args[0]) { use.counted = true; await countId(args[0], true); }
       else if (code) { use.salts = gas.codeSalts(); use.live = await countCodes(env.DB, use.salts); }
       use.google = user;
@@ -223,6 +232,14 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   if (!ch.pend) { book.again.rec.forEach(k => ch.recKeys.add(k)); book.again.grid.forEach(n => ch.grid.add(n)); }      // 上面沒寫成時也要再抄
   if (ch.grid.size || ch.recKeys.size || ch.recDel.length || Object.keys(ch.append).length || book.mails.length) ctx.waitUntil(afterCommit(env, env.DB, ch, book.mails));
   if (err) { await countTry(env.DB, 'tryip:' + ip, TRY_MAX_IP); throw err; }
+  // 同一張 Google 權杖只能登入一次：用過的記到它到期為止，被別人撿到也不能再拿來登入
+  if (google && use.google && use.google.nonceHash) {
+    const now = Date.now(), exp = Math.max(now + 60000, use.google.exp || now + 3600000);
+    const claim = await env.DB.prepare(`INSERT INTO kv (k, v, exp) VALUES (?1, '1', ?2) ON CONFLICT (k) DO UPDATE SET
+      v = CASE WHEN exp <= ?3 THEN '1' ELSE '2' END,
+      exp = CASE WHEN exp <= ?3 THEN ?2 ELSE exp END RETURNING v`).bind('gnonce:' + use.google.nonceHash, exp, now).first();
+    if (!claim || claim.v !== '1') throw new Error('google_failed');
+  }
   // 用 Google 登入時，填的帳號不一定是登入的那一個：不能拿來清掉別人的次數
   if (use.counted && res.id === args[0]) await clearTry(env.DB, args[0]);
   if (use.salts) await uncountCodes(env.DB, use.salts);
@@ -231,13 +248,23 @@ async function runOnce(q, fn, env, ctx, h, use, ip, origin) {
   else if (fn === 'saveAccount' && args[0] && args[0].pw) await clearTry(env.DB, cleanId(args[0].id));
   return json({ res }, h);
 }
+/**
+ * 沒預料到的錯誤：畫面只說「伺服器發生錯誤」，真正的原因記在 kv 的 err:<時間>，留 14 天（到期由排程清掉）。
+ * 同一分鐘只留最後一筆，不會被大量寫入。查：SELECT k, v FROM kv WHERE k LIKE 'err:%' ORDER BY k DESC
+ */
+function keepErr(db, fn, e) {
+  const now = Date.now(), v = fn.replace(/\W/g, '').slice(0, 40) + ' ' + errMsg(e).slice(0, 300);
+  console.log('server_error', v);
+  return db.prepare('INSERT OR REPLACE INTO kv (k, v, exp) VALUES (?, ?, ?)').bind('err:' + new Date(now).toISOString().slice(0, 16), v, now + 14 * 86400e3).run().catch(() => {});
+}
 async function handleApi(req, env, ctx, h) {
+  if (!originOk(env, req)) return json({ err: 'forbidden', code: 'forbidden', msg: '不允許的來源。', detail: null }, h, 403);
   let q;
   try { q = JSON.parse(await req.text()); } catch (e) { q = null; }
   if (!q || typeof q !== 'object') return json({ err: 'bad_request', code: 'bad_request', msg: '送出的資料格式不正確，請重新整理再試一次。', detail: null }, h, 400);
   const fn = String(q.fn || ''), t0 = Date.now();
   // 還沒載入後端程式就失敗（例如 D1 連不上）時用這個
-  const use = { fail: e => ({ err: errMsg(e), code: 'server_error', msg: '伺服器發生錯誤，請再試一次；還是不行請聯絡系統管理員。', detail: null }) };
+  const use = { fail: () => ({ err: 'server_error', code: 'server_error', msg: '伺服器發生錯誤，請再試一次；還是不行請聯絡系統管理員。', detail: null }) };
   for (let i = 1; ; i++) {
     try {
       const r = await runOnce(q, fn, env, ctx, h, use, req.headers.get('CF-Connecting-IP') || '', new URL(req.url).origin);
@@ -245,7 +272,9 @@ async function handleApi(req, env, ctx, h) {
       return r;
     } catch (e) {
       if (isStale(e) && i < TRIES) continue;
-      return json(use.fail(isStale(e) ? new Error('busy') : e), h);
+      const out = use.fail(isStale(e) ? new Error('busy') : e);
+      if (out.code === 'server_error') ctx.waitUntil(keepErr(env.DB, fn, e));
+      return json(out, h);
     }
   }
 }

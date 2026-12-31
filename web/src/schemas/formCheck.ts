@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FIELD_TYPE_LABELS, FIELD_TYPES, type FieldType } from './formSchema'
+import { FIELD_TYPE_LABELS, FIELD_TYPES, safePattern, type FieldType } from './formSchema'
 
 /* 檢查欄位設定的規則。只有管理頁的「編輯欄位」會用到，和填寫頁用的 formSchema.ts 分開，填寫的人才不用下載 zod */
 
@@ -100,12 +100,10 @@ export const FormSchemaZ = z
           ctx.addIssue({ code: 'custom', message: `${at}：${miss[1]}`, path: ['sections', si, 'fields', fi, miss[0]] })
         }
         if (fd.pattern) {
-          try {
-            new RegExp(fd.pattern)
-          } catch {
+          if (!safePattern(fd.pattern)) {
             ctx.addIssue({
               code: 'custom',
-              message: `欄位「${fd.label || fd.k}」的正規表示式格式有誤`,
+              message: `欄位「${fd.label || fd.k}」的正規表示式格式有誤或過於複雜`,
               path: ['sections', si, 'fields', fi, 'pattern'],
             })
           }

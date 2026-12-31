@@ -87,6 +87,17 @@ export function isFieldRequired(fd: FieldDef, allReq = false): boolean {
   return !!fd.req || (allReq && fd.type !== 'note' && fd.type !== 'files' && !/備[註注]/.test(fd.label || ''))
 }
 
+/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 apps-script/Data.gs 的 safePattern_ 相同 */
+export function safePattern(p: string): RegExp | null {
+  if (!p || p.length > 120) return null
+  if (/\\[1-9]/.test(p) || /([+*]|\{\d+,?\d*\})\s*\)[+*?{]/.test(p) || /\([^)]*\|[^)]*\)[+*]|\([^)]*[+*][^)]*\)[+*?{]/.test(p)) return null
+  try {
+    return new RegExp(p)
+  } catch {
+    return null
+  }
+}
+
 export function fieldRuleMessage(fd: FieldDef, v: unknown, today: string): string {
   if (isEmptyVal(v) || fd.type === 'note' || fd.type === 'files') return ''
   const lab = `「${fd.label}」`
@@ -109,11 +120,8 @@ export function fieldRuleMessage(fd: FieldDef, v: unknown, today: string): strin
   if (fd.maxLen && [...v].length > fd.maxLen) return `${lab}最多 ${fd.maxLen} 字`
   if (fd.digits && !/^\d+$/.test(v)) return `${lab}只能填數字`
   if (fd.pattern) {
-    try {
-      if (!new RegExp(fd.pattern).test(v)) return fd.patternMsg || `${lab}格式不對`
-    } catch {
-      return ''
-    }
+    const re = safePattern(fd.pattern)
+    if (re && !re.test(v)) return fd.patternMsg || `${lab}格式不對`
   }
   return ''
 }

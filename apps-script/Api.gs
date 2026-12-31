@@ -29,6 +29,7 @@ function apiTable_() { return {
   boot: { run: boot, p: ['withTodo'], read: 1, perm: null },
   myTodo: { run: myTodo, p: [], read: 1, perm: null },
   changePassword: { run: changePassword, p: ['oldPw', 'newPw'], perm: null },
+  logout: { run: logout, p: [], perm: null },
   // 表單中心、填寫頁
   listForms: { run: listForms, p: [], read: 1, perm: null },
   openForm: { run: openForm, p: ['no', 'campus'], read: 1, perm: null },
@@ -155,12 +156,13 @@ var FROM_WORKER_ = false;
 function closed_() { if (!FROM_WORKER_ && workerConf_().url) throw new Error('moved'); }
 
 function doPost(e) {
-  var out;
+  var out, internal = false;
   try {
     var q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!q || typeof q !== 'object') throw new Error('bad_request');
-    out = q.key ? syncPost_(q) : { res: publicCall_(q) };
-  } catch (err) { out = fail_(err); }
+    if (q.key) { internal = keyOk_(q.key); out = syncPost_(q); }
+    else out = { res: publicCall_(q) };
+  } catch (err) { out = fail_(err, internal); }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -209,7 +211,7 @@ var ERRORS_ = {
   undo_missing: '還原後必填欄位會變成空白，請先還原「送審」那一筆：',
   broken_rec: '這份紀錄的內容讀不出來，先不要退回，請通知系統管理員。',
   too_big: '檔案或內容太大（檔案上限 10 MB）。',
-  bad_type: '只能上傳圖片或 PDF。',
+  bad_type: '只能上傳照片（JPG、PNG、GIF、WebP、HEIC）或 PDF。',
   no_account: '找不到這個人員，請重新整理。',
   off_duty: '這個人員不在職。',
   self_reset: '不能重設自己的密碼，請找另一位系統管理員。',
@@ -240,6 +242,7 @@ var ERRORS_ = {
   no_parse: '無法從範本解析出欄位。',
   bad_tpl_type: '範本只能是 Word、Excel、PDF 或圖片。',
   no_file: '找不到這個雲端硬碟檔案，或沒有權限開啟。',
+  tpl_out: '範本檔不在「範本資料夾」裡。請把檔案移進那個資料夾，或到表單設定重新上傳範本。',
   convert_failed: '範本轉檔失敗，請再試一次。',
   bad_setting: '設定值格式不正確。',
   bad_perm: '沒有這個權限項目，請重新整理。',
@@ -253,13 +256,13 @@ var ERRORS_ = {
   gas_bad_reply: 'Google 端沒有正常回應，請稍後再試。'
 };
 /** 例外 → 回傳內容。err 保留舊格式（例如 'missing:日期、時間'），新前端用 code 判斷、用 msg 顯示。 */
-function fail_(e) {
+function fail_(e, internal) {
   var raw = String((e && e.message) || e).replace(/^Error:\s*/, '');
   var m = raw.match(/^([a-z_]+)(?::([\s\S]*))?$/), text = m && own_(ERRORS_, m[1]);
   var code = text ? m[1] : 'server_error';
   if (!text) text = ERRORS_.server_error;
   else if (/：$/.test(text)) text += m[2] || '';
-  return { err: raw, code: code, msg: text, detail: (e && e.detail) || null };
+  return { err: code === 'server_error' && !internal ? 'server_error' : raw, code: code, msg: text, detail: (e && e.detail) || null };
 }
 
 // ---------- 開站 ----------

@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { apiCall, clearDrafts, formatError, getAppVersion, setSession, storage } from '@/api/client'
+import { apiCall, clearDrafts, formatError, getAppVersion, rpcLogout, setSession, storage } from '@/api/client'
 import type { BootData } from '@/api/types'
 import { Ask, Err, Ic, Menu, NavIc, Seg, useDrag, useSlide, type NavName } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
@@ -167,6 +167,7 @@ export function Shell({ boot, unsure, current, sub, reviewCount, offline, swipe,
           onClose={() => setDialog(null)}
           onPw={() => setDialog('pw')}
           onLogout={() => {
+            rpcLogout()
             clearDrafts()
             storage.set('rf_frame', null)
             setSession(null)

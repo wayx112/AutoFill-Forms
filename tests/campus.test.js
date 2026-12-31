@@ -309,3 +309,15 @@ test('每天的提醒信：各院區分開寄，還沒開始的院區不寄', ()
   assert.ok(to(mails).includes('wang@example.com') && to(mails).includes('hsu@example.com'));
   assert.ok(to(mails).includes('chou@example.com'), '逾期太久通知大林自己的主任');
 });
+
+test('刪除和上傳附件也分院區：主任有「刪除別人未核可的紀錄」也刪不到別院區的，附件不能放進別院區的資料夾', () => {
+  const s = setup(), mine = submit(s, 'wang', 1), other = submit(s, 'hsu', 2), p = s.call('admin', 'getPerms');
+  s.call('admin', 'savePerms', { rev: p.rev, grant: { 主任: p.grant['主任'].concat('records.deleteAny') } });
+  assert.throws(() => s.call('chen', 'deleteRecord', other), /forbidden/);
+  assert.ok(s.call('chen', 'deleteRecord', mine));
+  assert.ok(s.call('chou', 'deleteRecord', other));
+  const pic = { no: '211', name: 'a.png', type: 'image/png', b64: Buffer.from('\x89PNG\r\n\x1a\n0', 'latin1').toString('base64') };
+  assert.throws(() => s.call('wang', 'uploadFile', { ...pic, campus: '大林' }), /forbidden/);
+  assert.ok(s.call('wang', 'uploadFile', { ...pic, campus: '民雄' }).id);
+  assert.ok(s.call('hsu', 'uploadFile', { ...pic, campus: '大林' }).id);
+});

@@ -19,7 +19,7 @@ function appUrl_() {
   return u;
 }
 function noteLog_(how, to, what) {
-  try { table_(NOTE_SHEET, NOTE_HEAD).sh.appendRow([now_(), how, to, String(what).slice(0, 500)]); } catch (e) {}
+  try { table_(NOTE_SHEET, NOTE_HEAD).sh.appendRow([now_(), safeCell_(how, 60), safeCell_(to, 200), safeCell_(what, 500)]); } catch (e) {}
 }
 
 // ---------- 日曆 ----------
@@ -161,11 +161,11 @@ function syncCalendar() {
 /** campus＝這封信是哪個院區的，信頭用那個院區的名稱。 */
 function mail_(to, subject, lines, campus) {
   if (!to) return;
-  var url = appUrl_();
+  var url = appUrl_(), safeUrl = /^https:\/\//i.test(url) ? escH_(url) : '';
   var html = '<div style="font-family:\'Noto Sans TC\',\'Microsoft JhengHei\',sans-serif;font-size:15px;line-height:1.6;color:#333">' +
-    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + campusOrg_(campus || '') + '｜' + APP_TITLE + '</div>' +
+    '<div style="border-top:4px solid #e07b7f;padding-top:8px;color:#c25a5f;font-weight:700">' + escH_(campusOrg_(campus || '')) + '｜' + APP_TITLE + '</div>' +
     lines.map(function (l) { return '<p style="margin:8px 0">' + l + '</p>'; }).join('') +
-    (url ? '<p><a href="' + url + '" style="display:inline-block;background:#e07b7f;color:#333;padding:8px 16px;border-radius:6px;text-decoration:none;font-weight:700">開啟例行表單系統</a></p>' : '') +
+    (safeUrl ? '<p><a href="' + safeUrl + '" style="display:inline-block;background:#e07b7f;color:#333;padding:8px 16px;border-radius:6px;text-decoration:none;font-weight:700">開啟例行表單系統</a></p>' : '') +
     '</div>';
   MailApp.sendEmail({ to: to, subject: '【例行表單】' + subject, htmlBody: html, name: APP_TITLE });
   noteLog_('Email', to, subject);
@@ -311,6 +311,13 @@ function saveSettings(o) {
     MEMO_.settings = null;
     checkRev_(rev, settingsRev_());
     var was = Object.assign({}, settings_());
+    // 資料夾決定輸出放到哪、哪些檔案能當範本，所以要系統管理員才能改。先檢查完再開始存，不會存到一半
+    SETTING_EDITABLE.forEach(function (k) {
+      if (!/資料夾ID$/.test(k) || o[k] == null) return;
+      var v = String(o[k]).trim();
+      if (v && !/^[\w-]{10,100}$/.test(v)) throw new Error('bad_setting');
+      if (v !== (was[k] || '')) need_('perms.manage');
+    });
     SETTING_EDITABLE.forEach(function (k) {
       if (o[k] == null) return;
       var v = String(o[k]).trim().slice(0, 200);

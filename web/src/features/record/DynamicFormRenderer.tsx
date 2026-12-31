@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { safeHref } from '@/api/client'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { Flip, Ic, Opt } from '@/components/ui/kit'
 import { fullDay } from '@/lib/format'
@@ -361,18 +362,25 @@ function Field(p: FieldProps) {
 function FileList({ files, onRemove }: { files: UploadedFile[]; onRemove?: (i: number) => void }) {
   return (
     <ul className="files">
-      {files.map((f, i) => (
-        <li key={`${f.url}-${i}`}>
-          <a className="link" href={f.url} target="_blank" rel="noopener noreferrer">
-            {f.name}
-          </a>
-          {onRemove && (
-            <button type="button" className="btn quiet" aria-label={`移除 ${f.name}`} onClick={() => onRemove(i)}>
-              移除
-            </button>
-          )}
-        </li>
-      ))}
+      {files.map((f, i) => {
+        const href = safeHref(f.url)
+        return (
+          <li key={`${f.url}-${i}`}>
+            {href ? (
+              <a className="link" href={href} target="_blank" rel="noopener noreferrer">
+                {f.name}
+              </a>
+            ) : (
+              <span>{f.name}</span>
+            )}
+            {onRemove && (
+              <button type="button" className="btn quiet" aria-label={`移除 ${f.name}`} onClick={() => onRemove(i)}>
+                移除
+              </button>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

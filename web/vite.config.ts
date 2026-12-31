@@ -61,11 +61,15 @@ export default defineConfig(({ command, mode }) => ({
       name: 'inject-autofill-runtime',
       transformIndexHtml(html) {
         const apiUrl = command === 'serve' || mode === 'demo' ? '/api' : defaultApiUrl
-        const preconnect =
-          command === 'build' && defaultApiUrl
-            ? `<link rel="preconnect" href="${new URL(defaultApiUrl).origin}">`
-            : ''
+        const apiOrigin = command === 'build' && defaultApiUrl ? new URL(defaultApiUrl).origin : ''
+        const preconnect = apiOrigin ? `<link rel="preconnect" href="${apiOrigin}">` : ''
+        const connectSrc = ["'self'", apiOrigin, 'https://script.google.com', 'https://script.googleusercontent.com'].filter(Boolean).join(' ')
+        const csp =
+          mode === 'demo'
+            ? ''
+            : `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src ${connectSrc}; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />`
         return html
+          .replace('<!--__CSP__-->', csp)
           .replace('<!--__PRECONNECT__-->', preconnect)
           .replace(
             '<!--__RUNTIME_CONFIG__-->',

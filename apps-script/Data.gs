@@ -215,7 +215,7 @@ function canEdit_(f, r, campus) {
   return !r || r.status !== ST.sub || !r.by || r.by === SESSION_.id || reviewOff_() || has_(assigneesFor_(f, campus), SESSION_.id) || canCoedit_(f, r);
 }
 function isLocked_(status) { return (status === ST.ok || status === ST.chk) && !can_('records.editAny'); }
-function canDelete_(rec) { return rec.status !== ST.ok && (rec.by === SESSION_.id || can_('records.deleteAny') && myCampus_(rec)); }
+function canDelete_(rec) { return rec.status !== ST.ok && rec.status !== ST.chk && (rec.by === SESSION_.id || can_('records.deleteAny') && myCampus_(rec)); }
 /** 紀錄的版本代號：存檔、送審、核可、退回都會變；留言和輸出不會。空字串＝還沒有紀錄。 */
 function recRev_(r) {
   return r ? revOf_([r.id, r.status, r.by, r.updated, r.submitted, r.reviewerId, r.reviewed, r.checked, r.comment, r.label, dataOf_(r)]) : '';
@@ -293,7 +293,7 @@ function writeRec_(row, o) {
   });
 }
 
-/** 依欄位設定只留下表單有的欄位。 */
+/** 依欄位設定只留下表單有的欄位。附件只收雲端硬碟的連結：審核的人會去點，不能讓人塞別的網址。 */
 function cleanData_(schema, data) {
   var out = {};
   data = data || {};
@@ -302,6 +302,20 @@ function cleanData_(schema, data) {
       if (!f.k || f.type === 'note') return;
       var v = data[f.k];
       if (v == null || v === '') return;
+      if (f.type === 'files') {
+        if (!Array.isArray(v) || v.length > 30) throw new Error('bad_request');
+        out[f.k] = v.map(function (x) {
+          if (!x || typeof x !== 'object') throw new Error('bad_request');
+          var name = String(x.name || '').trim().slice(0, 200);
+          var url = String(x.url || '').trim();
+          var id = x.id != null ? String(x.id).trim().slice(0, 120) : '';
+          if (!name || !/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) throw new Error('bad_request');
+          var item = { name: name, url: url };
+          if (id) item.id = id;
+          return item;
+        });
+        return;
+      }
       out[f.k] = JSON.parse(JSON.stringify(v));
     });
   });
@@ -339,6 +353,13 @@ function isReq_(f) {
   if (setting_('全部欄位必填') !== '是') return false;
   return f.type !== 'note' && f.type !== 'files' && !/備[註注]/.test(f.label || '');
 }
+/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 web/src/schemas/formSchema.ts 的 safePattern 相同。 */
+function safePattern_(p) {
+  p = String(p || '');
+  if (!p || p.length > 120) return null;
+  if (/\\[1-9]/.test(p) || /([+*]|\{\d+,?\d*\})\s*\)[+*?{]/.test(p) || /\([^)]*\|[^)]*\)[+*]|\([^)]*[+*][^)]*\)[+*?{]/.test(p)) return null;
+  try { return new RegExp(p); } catch (e) { return null; }
+}
 /**
  * 欄位填寫規則（與 Index.html 的 ruleMsg 相同）：min／max、int、maxLen、digits、pattern＋patternMsg、date 的 min／max 可寫 "today"。
  * 回傳錯誤文字，沒錯回傳空字串。送審時檢查；存草稿不擋。
@@ -363,7 +384,10 @@ function ruleMsg_(f, v) {
   if (typeof v !== 'string') return '';
   if (f.maxLen && Array.from(v).length > f.maxLen) return lab + '最多 ' + f.maxLen + ' 字';
   if (f.digits && !/^\d+$/.test(v)) return lab + '只能填數字';
-  if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMsg || lab + '格式不對';
+  if (f.pattern) {
+    var re = safePattern_(f.pattern);
+    if (re && !re.test(v)) return f.patternMsg || lab + '格式不對';
+  }
   return '';
 }
 /** 表格欄位的每一格照 cols 上的規則檢查（與 Index.html 的 tableRuleMsgs 相同）。 */
@@ -951,7 +975,7 @@ function deleteRecord(id, rev) {
     MEMO_.recs = null;
     var r = recOf_(id);
     if (!r) throw new Error('no_rec');
-    if (!canDelete_(r)) throw new Error('forbidden');
+    if (!canSee_(formOf_(r.no)) || !canDelete_(r)) throw new Error('forbidden');
     checkRecRev_(rev, r);
     log_('刪除', r.name + ' ' + r.label, '紀錄 ' + id + '（' + r.status + '）', dropRec_(r));
     return true;
@@ -1096,7 +1120,8 @@ function saveFormConfig(o) {
     if (o.tpl != null) {
       var id = String(o.tpl).replace(/^.*\/d\/([\w-]+).*$/, '$1').replace(/^.*[?&]id=([\w-]+).*$/, '$1').trim(), nm = '', ty = '';
       if (id) {
-        try { var df = DriveApp.getFileById(id); nm = df.getName(); ty = typeOfMime_(df.getMimeType()); } catch (e) { throw new Error('no_file'); }
+        var df = tplAllowed_(id);
+        nm = df.getName(); ty = typeOfMime_(df.getMimeType());
       }
       setTpl_(t, f.row, id, nm, ty);
     }
@@ -1193,7 +1218,9 @@ function addFormItem(o) {
     var width = Math.max.apply(null, Object.keys(t.col).map(function (k) { return t.col[k]; }).concat([head.length]));
     var line = []; for (var i = 0; i < width; i++) line.push('');
     Object.keys(vals).forEach(function (h) { if (t.col[h]) line[t.col[h] - 1] = vals[h]; });
-    t.sh.appendRow(line);
+    var newR = newRow_(t.sh);
+    widen_(t.sh, line.length);
+    t.sh.getRange(newR, 1, 1, line.length).setNumberFormat('@').setValues([line]);
     var fill = String(o.fill || '').trim(), review = String(o.review || '').trim();
     if (fill || review) {
       var at = table_(ASSIGN_SHEET, ASSIGN_HEAD);
@@ -1254,6 +1281,7 @@ function cleanRule_(fd, r) {
     if (fd.type !== 'textarea' && r.digits) out.digits = true;
     if (r.pattern) {
       try { new RegExp(String(r.pattern)); } catch (e) { bad('格式的正規表示式寫錯了'); }
+      if (!safePattern_(r.pattern)) bad('格式的正規表示式過於複雜');
       out.pattern = String(r.pattern);
       if (r.patternMsg) out.patternMsg = String(r.patternMsg).slice(0, 60);
     }
@@ -1314,9 +1342,7 @@ function validateSchema_(s) {
       var tp = fd.type || 'text';
       if (!okTypes[tp]) throw new Error('bad_schema');
       if (tp !== 'note' && !String(fd.label || '').trim()) throw new Error('bad_schema');
-      if (fd.pattern) {
-        try { new RegExp(String(fd.pattern)); } catch (e) { throw new Error('bad_schema'); }
-      }
+      if (fd.pattern && !safePattern_(fd.pattern)) throw new Error('bad_schema');
       if (tp === 'radio' || tp === 'checks' || tp === 'select') {
         if (!Array.isArray(fd.options) || !fd.options.length) throw new Error('bad_schema');
       }
@@ -1336,9 +1362,7 @@ function validateSchema_(s) {
           var ck = c && String(c.k || '').trim();
           if (!ck || colSeen[ck] || !String(c.label || '').trim()) throw new Error('bad_schema');
           colSeen[ck] = 1;
-          if (c.pattern) {
-            try { new RegExp(String(c.pattern)); } catch (e) { throw new Error('bad_schema'); }
-          }
+          if (c.pattern && !safePattern_(c.pattern)) throw new Error('bad_schema');
         });
       }
       totalFields++;
@@ -2029,8 +2053,8 @@ function parseTemplateSchema(no) {
   guard_('parseTemplateSchema');
   var f = formOf_(no);
   if (!f.tpl) throw new Error('no_tpl');
-  var mime = f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : f.tplType === 'PDF' ? 'application/pdf' : f.tplType === '圖片' ? 'image/png' : MimeType.GOOGLE_DOCS;
-  try { mime = DriveApp.getFileById(f.tpl).getMimeType() || mime; } catch (e) {}
+  var df = tplAllowed_(f.tpl);
+  var mime = df.getMimeType() || (f.tplType === '試算表' ? MimeType.GOOGLE_SHEETS : f.tplType === 'PDF' ? 'application/pdf' : f.tplType === '圖片' ? 'image/png' : MimeType.GOOGLE_DOCS);
   var schema = parseTemplateSchema_(f.tpl, mime, f.name);
   if (!schema) throw new Error('no_parse');
   return { no: f.no, name: f.name, schema: schema, count: validateSchema_(schema) };

@@ -39,7 +39,7 @@ export async function folderUrl(env, no) {
 export async function oldFile(url, env, callGas) {
   const id = url.searchParams.get('id') || '', exp = url.searchParams.get('exp') || '', sig = url.searchParams.get('sig') || '';
   if (!env.SYNC_KEY || !same(sig, sign(env, id, exp))) return text('連結不正確，請回到網站再點一次。', 403);
-  if (Date.now() > Number(exp)) return text('連結已經過期，請回到網站再點一次。', 403);
+  if (!(Number(exp) > Date.now())) return text('連結已經過期，請回到網站再點一次。', 403);
   const f = await env.DB.prepare('SELECT name, type, file FROM old_files WHERE id = ?').bind(id).first();
   if (!f) return text('找不到這個檔案，可能已經移除。', 404);
   let body;
@@ -52,6 +52,9 @@ export async function oldFile(url, env, callGas) {
     'Content-Disposition': `${SHOW.test(f.type) ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))}`,
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    // PDF 不加：有的瀏覽器會因此打不開內建的 PDF 檢視
+    ...(f.type === 'application/pdf' ? {} : { 'Content-Security-Policy': "default-src 'none'; sandbox" }),
     'Referrer-Policy': 'no-referrer',
     'X-Robots-Tag': 'noindex'
   } });
