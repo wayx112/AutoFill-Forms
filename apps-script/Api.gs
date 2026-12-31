@@ -267,7 +267,7 @@ function boot(withTodo) {
     // 主選單要不要顯示；細項看 perms
     can: { review: perms['review.do'] && !reviewOff_(), overview: perms['overview.view'], admin: admin },
     today: today_(),
-    features: { flow: true, perms: true, myRecords: true, undo: true }      // 前端看這裡決定用新的還是舊的做法
+    features: { flow: true, perms: true, myRecords: true, undo: true }      // 固定都有。只給還沒重新整理的舊畫面看，現在的前端只看 old（worker 補上）
   };
   out.aliases = {};   // 網址用的表單代號（序號 → 代號），只含這個人看得到的表
   forms_().forEach(function (f) { if ((f.sys || f.ready) && canSee_(f)) out.aliases[f.no] = formAlias_(f.no); });
