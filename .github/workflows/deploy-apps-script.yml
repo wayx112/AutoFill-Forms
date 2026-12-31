@@ -7,6 +7,8 @@ on:
     branches: [claude/project-thread-vvwvgy]
     paths: ['apps-script/**', '.github/workflows/deploy-apps-script.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: apps-script-deploy
 jobs:
   deploy:
@@ -30,7 +32,7 @@ jobs:
           node-version: 22
       - name: 安裝 clasp
         if: steps.chk.outputs.skip != '1'
-        run: npm install -g @google/clasp
+        run: npm install -g @google/clasp@3.4.1   # 固定版本：這一步之後會用到 Google 憑證
       - name: 憑證與專案設定（不寫入倉庫）
         if: steps.chk.outputs.skip != '1'
         run: |
