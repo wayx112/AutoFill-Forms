@@ -146,6 +146,11 @@
     white-space: nowrap;
   }
 
+  /* 框裡的提示字：Tailwind 預設是文字色的一半，淺色外觀對比只有 3 比 1 */
+  ::placeholder {
+    color: var(--mute);
+  }
+
   :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
@@ -177,7 +182,9 @@
 }
 .af-toast:has(button) { display: flex; align-items: center; gap: .25rem; text-align: left; }
 .af-toast button { pointer-events: auto; flex: none; margin: -.5rem -.75rem -.5rem 0; min-height: 44px; padding: 0 .75rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.af-toast.err { background: var(--coral); color: #fff; }
+.af-toast.err { background: var(--coral); color: var(--bg); text-wrap: balance; }
+.af-toast.err button { min-width: 44px; display: grid; place-items: center; }
+.af-toast.err .u-svg { top: 0; }
 .af-toast.out { animation: afToastOut .2s ease-in forwards; }
 @keyframes afToastIn { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes afToastOut { to { opacity: 0; transform: translate(-50%, 8px); } }
