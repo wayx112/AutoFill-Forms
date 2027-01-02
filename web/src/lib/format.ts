@@ -1,4 +1,4 @@
-/** 日期、期別換成白話。後端給的格式見 apps-script/Periods.gs 的 periodOf_。 */
+/** 日期、期別換成白話。後端給的格式見 apps-script/Periods.ts 的 periodOf_。 */
 
 const thisYear = () => new Date().getFullYear()
 const ymd = (y: string | number, m: string, d: string) =>

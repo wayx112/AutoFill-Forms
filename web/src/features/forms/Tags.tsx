@@ -5,7 +5,7 @@ import type { BootData, FormConfigItem, FormListItem, FormTag, TagColor } from '
 import { Ask, Err } from '@/components/ui/kit'
 import { toast } from '@/components/ui/toast'
 
-/** 標籤：這張表怎麼做。和後端 Data.gs 的 TAGS 一樣 */
+/** 標籤：這張表怎麼做。和後端 Data.ts 的 TAGS 一樣 */
 export const TAGS: FormTag[] = ['凱琳', '填寫', '上傳']
 
 const COLORS: TagColor[] = ['灰', '紅', '橘', '黃', '綠', '藍', '紫', '粉']

@@ -6,7 +6,7 @@
 
 畫面放在 GitHub Pages，日常讀寫由 Cloudflare Worker + D1 處理；綁定在「例行表單系統」Google 試算表上的 Apps Script 負責輸出、上傳、日曆和寄信。試算表、範本與輸出檔都在機構自己的 Google 帳號裡。
 
-**[開啟網站](https://wayx112.github.io/AutoFill-Forms/)**（要有機構發的帳號）｜[資安與風險](#資安與風險)｜[回報問題](https://github.com/wayx112/AutoFill-Forms/issues/new/choose)｜[API](API.md)｜[介面設計規範](DESIGN.md)｜[版本對照表](VERSION-HISTORY.md)
+**[開啟網站](https://wayx112.github.io/AutoFill-Forms/)**（要有機構發的帳號）｜[資安與風險](#資安與風險)｜[回報問題](https://github.com/wayx112/AutoFill-Forms/issues/new/choose)｜[API](API.md)｜[技術與程式語言規定](TECH-STACK.md)｜[介面設計規範](DESIGN.md)｜[版本對照表](VERSION-HISTORY.md)
 
 ## 畫面
 
@@ -63,27 +63,31 @@ flowchart LR
 
 | 檔案 | 內容 |
 | --- | --- |
+| `TECH-STACK.md` | 用哪些技術、程式只用 TypeScript 的規定 |
+| `AGENTS.md` | 給 AI 的規則（`CLAUDE.md` 也是讀這一份） |
 | `API.md` | 前後端契約：參數、權限、版本衝突、錯誤碼 |
-| `apps-script/Api.gs` | API 入口與登記表、錯誤碼、開站資料 |
-| `apps-script/Perms.gs` | 職位權限、版本檢查 |
-| `apps-script/Code.gs` | 試算表讀寫、快取、設定、修改紀錄 |
-| `apps-script/Auth.gs` | 帳號登入（密碼雜湊）、職位等級、人員管理 |
-| `apps-script/Data.gs` | 表單清單、指派、填寫紀錄、待辦、審核、總覽、表單設定 |
-| `apps-script/Campus.gs` | 院區：誰看得到哪個院區、每個院區自己的設定 |
-| `apps-script/Periods.gs` | 期別計算（每日到每三年）、日曆重複規則 |
-| `apps-script/FormDefs.gs` | 表單欄位設定（第一批 5 張範例表單） |
-| `apps-script/Export.gs` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
-| `apps-script/Filed.gs` | 核可後自動存檔到表單的雲端資料夾 |
-| `apps-script/Notify.gs` | Google 日曆同步、Email 提醒、每日排程 |
-| `apps-script/Undo.gs` | 從操作紀錄還原 |
-| `apps-script/Schedule.gs` | 每張表單自己的排程 |
-| `apps-script/Old.gs` | 以前的紀錄：雲端硬碟的檔案 |
-| `apps-script/Sync.gs` | 和 Cloudflare 互相同步 |
+| `apps-script/Api.ts` | API 入口與登記表、錯誤碼、開站資料 |
+| `apps-script/Perms.ts` | 職位權限、版本檢查 |
+| `apps-script/Code.ts` | 試算表讀寫、快取、設定、修改紀錄 |
+| `apps-script/Auth.ts` | 帳號登入（密碼雜湊）、職位等級、人員管理 |
+| `apps-script/Data.ts` | 表單清單、指派、填寫紀錄、待辦、審核、總覽、表單設定 |
+| `apps-script/Campus.ts` | 院區：誰看得到哪個院區、每個院區自己的設定 |
+| `apps-script/Periods.ts` | 期別計算（每日到每三年）、日曆重複規則 |
+| `apps-script/FormDefs.ts` | 表單欄位設定（第一批 5 張範例表單） |
+| `apps-script/Export.ts` | 輸出 PDF／Word、範本佔位符、每日表月彙整、附件上傳 |
+| `apps-script/Filed.ts` | 核可後自動存檔到表單的雲端資料夾 |
+| `apps-script/Notify.ts` | Google 日曆同步、Email 提醒、每日排程 |
+| `apps-script/Undo.ts` | 從操作紀錄還原 |
+| `apps-script/Schedule.ts` | 每張表單自己的排程 |
+| `apps-script/Old.ts` | 以前的紀錄：雲端硬碟的檔案 |
+| `apps-script/Sync.ts` | 和 Cloudflare 互相同步 |
+| `apps-script/types.d.ts` | 後端共用的型別 |
 | `apps-script/Index.html` | 舊網址的跳轉頁 |
 | `web/` | 網站畫面的原始碼（React + TypeScript + Vite） |
 | `docs/` | `web/` 建置出來的網站，GitHub Pages 直接用，不要手改 |
 | `worker/` | Cloudflare Worker（見最後一段） |
 | `tests/` | 本機測試（模擬 Google 服務）與預覽伺服器 |
+| `scripts/` | 建置和部署的小工具 |
 
 ## 試算表工作表
 
@@ -122,24 +126,24 @@ flowchart LR
 
 ## 部署
 
-需要 Node.js 與 [clasp](https://github.com/google/clasp)（`npm i -g @google/clasp`），並在 [Apps Script 設定](https://script.google.com/home/usersettings) 開啟「Google Apps Script API」。
+需要 Node.js 22.18 以上與 [clasp](https://github.com/google/clasp)（`npm i -g @google/clasp`），並在 [Apps Script 設定](https://script.google.com/home/usersettings) 開啟「Google Apps Script API」。
 
 ```bash
 clasp login
-scripts/deploy.sh init <試算表ID>   # 只做一次：建立綁定在試算表上的專案
-scripts/deploy.sh                                                     # 推送並更新網頁部署（網址不變）
+node scripts/deploy.ts init <試算表ID>   # 只做一次：建立綁定在試算表上的專案
+node scripts/deploy.ts                   # 推送並更新網頁部署（網址不變）
 ```
 
 Windows 可執行 `scripts/一鍵更新.ps1`。
 
-網站入口是 GitHub Pages（`docs/`）：畫面的原始碼在 `web/`（React + TypeScript），由 `node scripts/build-pages.js`（或 `npm run pages`）建置成 `docs/`，改畫面後要重新建置並一起 commit（一鍵更新會自動建置，`npm test` 會檢查版本號）。資料用 `fetch` 呼叫 Cloudflare Worker（網址在 `scripts/.worker-url`）。Apps Script 的網頁部署設定為「以我的身分執行、任何人皆可存取」，但是接上 Cloudflare 之後，/exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。舊的 iframe 外框保留在 `docs/iframe.html`。
+網站入口是 GitHub Pages（`docs/`）：畫面的原始碼在 `web/`（React + TypeScript），由 `node scripts/build-pages.ts`（或 `npm run pages`）建置成 `docs/`，改畫面後要重新建置並一起 commit（一鍵更新會自動建置，`npm test` 會檢查版本號）。資料用 `fetch` 呼叫 Cloudflare Worker（網址在 `scripts/.worker-url`）。Apps Script 的網頁部署設定為「以我的身分執行、任何人皆可存取」，但是接上 Cloudflare 之後，/exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。舊的 iframe 外框保留在 `docs/iframe.html`。
 
 ## 本機測試
 
 ```bash
-npm --prefix web ci   # 第一次，或 web/package-lock.json 有變時：照鎖定的版本裝套件
-npm test          # 期別計算、後端流程、前端函式測試（要 Node 22.18 以上；沒裝 web/ 的套件時，前端那幾項會略過）
-npm run typecheck # 前端型別檢查，也會抓出沒用到的變數和 import
+npm ci && npm --prefix web ci && npm --prefix worker ci   # 第一次，或 package-lock.json 有變時：照鎖定的版本裝套件
+npm test          # 期別計算、後端流程、前端函式測試，也會檢查有沒有用到 TypeScript 以外的語言（要 Node 22.18 以上）
+npm run typecheck # 全部程式的型別檢查，也會抓出沒用到的變數和 import
 npm run preview   # http://localhost:8787 預覽網頁（測試帳號 admin／wang／chen／lee，密碼 pass1234）
 npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後端，產生 web/demo-dist/index.html，直接打開就能點
 ```
@@ -148,13 +152,13 @@ npm --prefix web run demo   # 新版畫面的示範版：假資料、不連後�
 
 ## 新增表單
 
-在 `apps-script/FormDefs.gs` 加一段欄位設定（以表單清單的名稱對應），或把同格式的 JSON 貼到「表單清單」的「欄位設定」欄。欄位類型與輸出範本的佔位符寫法見各檔案開頭的說明。
+在 `apps-script/FormDefs.ts` 加一段欄位設定（以表單清單的名稱對應），或把同格式的 JSON 貼到「表單清單」的「欄位設定」欄。欄位類型與輸出範本的佔位符寫法見各檔案開頭的說明。
 
 ## Cloudflare 快速後端（worker/）
 
 日常讀寫改由 Cloudflare Worker + D1 處理（每次約 0.1–0.3 秒），Apps Script 只負責需要 Google 服務的功能（輸出 PDF／Word、上傳到雲端硬碟、日曆、寄信）。
 
-- 同一份後端程式：`worker/build.cjs` 把 `apps-script/*.gs` 打包成 `worker/src/gas.js`，`worker/src/shim.js` 用 D1 模擬試算表、屬性等服務。
+- 同一份後端程式：`worker/build.ts` 把 `apps-script/*.ts` 打包成 `worker/src/gas.js`，`worker/src/shim.ts` 用 D1 模擬試算表、屬性等服務。
 - 試算表仍是可直接編輯的副本：網站上的修改在背景抄回試算表（失敗會每 10 分鐘重試）；在試算表上改「員工、表單清單、指派、設定、系統職位」會由可安裝的 onEdit／onChange 送到 Cloudflare。
 - 部署：GitHub Actions（`.github/workflows/deploy-worker.yml`），需要 secrets `CLOUDFLARE_API_TOKEN`、`SYNC_KEY`。第一次會建立 D1（亞太區）。
 - 連接：用 Apps Script 版網站登入，到「管理 › 系統設定 › Cloudflare 快速後端」貼上 Worker 網址與同步金鑰，按「連接並同步」。GitHub Pages 用的 API 網址在 `scripts/.worker-url`。

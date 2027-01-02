@@ -87,7 +87,7 @@ export function isFieldRequired(fd: FieldDef, allReq = false): boolean {
   return !!fd.req || (allReq && fd.type !== 'note' && fd.type !== 'files' && !/備[註注]/.test(fd.label || ''))
 }
 
-/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 apps-script/Data.gs 的 safePattern_ 相同 */
+/** 格式規則能不能用：太長、一層包一層的重複（例如 (a+)+）會讓檢查卡住，回 null。和 apps-script/Data.ts 的 safePattern_ 相同 */
 export function safePattern(p: string): RegExp | null {
   if (!p || p.length > 120) return null
   if (/\\[1-9]/.test(p) || /([+*]|\{\d+,?\d*\})\s*\)[+*?{]/.test(p) || /\([^)]*\|[^)]*\)[+*]|\([^)]*[+*][^)]*\)[+*?{]/.test(p)) return null
@@ -268,7 +268,7 @@ export function checkItems(
 
 const BAD_PICK = /^(有?異常|有?不合格|有?不符合|不通過|部分通過|未改善|不確實|未確實|不良)/
 
-/** 內容裡的異常，審核的人先看這些。規則要和後端 Data.gs 的 badItems_ 一樣（審核清單、一鍵審核用那一份） */
+/** 內容裡的異常，審核的人先看這些。規則要和後端 Data.ts 的 badItems_ 一樣（審核清單、一鍵審核用那一份） */
 export function badItems(schema: FormSchema, data: RecordData): string[] {
   // 檢查表和表格都沒有異常時，才看單選題有沒有選「有異常」「不通過」這類，免得同一件事列兩次
   const picks: string[] = []

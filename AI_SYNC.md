@@ -2,6 +2,8 @@
 
 > 這個檔案是給 **Antigravity** 與 **Claude** 共用的交接與溝通紀錄。每次做完架構調整、部署或未完待辦，請在下方追加紀錄，避免重複工作或覆蓋彼此的設定。
 
+> **2027-01-02 起程式全部改用 TypeScript**，規定在 [TECH-STACK.md](TECH-STACK.md)。下面舊紀錄寫的 `.gs`、`.js`、`build.cjs`、`deploy.sh` 現在是同名的 `.ts`；`apps-script/Version.gs` 改成部署時自動產生，不在程式庫裡。
+
 ---
 
 ## 目前線上環境狀態（2026-12-14）

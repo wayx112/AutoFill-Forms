@@ -6,7 +6,7 @@ name: Deploy Cloudflare Worker
 on:
   push:
     branches: [main, claude/project-thread-vvwvgy]
-    paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
+    paths: ['worker/**', 'apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           fi
       - name: 安裝與打包
         if: steps.chk.outputs.skip != '1'
-        run: npm ci && node build.cjs
+        run: npm ci && node build.ts
       - name: D1 資料庫
         if: steps.chk.outputs.skip != '1'
         run: |

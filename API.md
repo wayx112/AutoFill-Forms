@@ -1,6 +1,6 @@
 # 後端 API 契約
 
-前端照這份文件呼叫。登記表在 `apps-script/Api.gs`，權限在 `apps-script/Perms.gs`。Cloudflare Worker 和 Apps Script 的行為相同。
+前端照這份文件呼叫。登記表在 `apps-script/Api.ts`，權限在 `apps-script/Perms.ts`。Cloudflare Worker 和 Apps Script 的行為相同。
 
 ## 呼叫方式
 
@@ -104,7 +104,7 @@
 
 ### 院區
 
-程式在 `apps-script/Campus.gs`。看得到哪些院區看這裡，看得到哪些表單、能做什麼看職位權限，兩邊都要有。
+程式在 `apps-script/Campus.ts`。看得到哪些院區看這裡，看得到哪些表單、能做什麼看職位權限，兩邊都要有。
 
 - 一個人的院區寫在員工表的「院區」，空白算第一個院區。寫「總部」的人看得到每個院區，沒有自己的院區；負責的職務，每個院區都算他一份。有 `review.campuses` 的人（預設管理員以上）也看得到每個院區，但有自己的院區。
 - 一份紀錄的院區寫在「填寫紀錄」的「院區」，開新的一份時決定，之後不變。固定週期的表，每個院區每一期各一份。`openForm` 的 `periods[].pa`（期別代號）已經包含院區。
@@ -123,14 +123,14 @@
 - 系統設定「表單頁顯示凱琳表單」＝是才會列出來、才能確認；「凱琳表單也提醒」＝否時不列待辦。
 - 按確認就是 `saveRecord`，`action` 只收 `submit`，`data` 固定是 `{ done: ["已完成"] }`。狀態直接變成「確認」：不用審核、不進審核清單、不輸出檔案。
 - 取消確認就是 `deleteRecord`，自己按的可以自己取消。
-- 應完成日早於 `KAI_FROM`（`Data.gs`）的不列待辦、不算逾期。
+- 應完成日早於 `KAI_FROM`（`Data.ts`）的不列待辦、不算逾期。
 
 ### 以前的紀錄
 
 網站啟用前就填好的檔案（Word、Excel、PDF、照片）。清單在 D1 的 `old_files`，內容在 Google 雲端硬碟的「以前的紀錄」資料夾；檔名和內容有個資，不能放進 repo 或 `docs/`。沒有任何檔案、或這個人沒有 `records.old` 時，`boot` 的 `features.old` 是 false，前端不顯示。
 
 - `url` 是 `GET /old` 的簽章連結，10 分鐘後失效；內容由 Apps Script 讀出來再轉送，不會公開雲端硬碟的連結。PDF 和圖片直接顯示，其他格式下載。
-- `at` 是從檔名看出來的期別 `{ label, end }`（`label` 格式和 `openForm` 的相同），表單頁用它把檔案排進期別清單；不清楚的是 `null`，只出現在「以前的紀錄」。每次開清單時才算，不存起來，規則在 `Old.gs` 的 `oldPeriod_`。
+- `at` 是從檔名看出來的期別 `{ label, end }`（`label` 格式和 `openForm` 的相同），表單頁用它把檔案排進期別清單；不清楚的是 `null`，只出現在「以前的紀錄」。每次開清單時才算，不存起來，規則在 `Old.ts` 的 `oldPeriod_`。
 - 放檔案進來：`POST /old`，內容是 base64，`X-Meta` 是 `encodeURIComponent(JSON)` 的 `{ id, no, name, dir, year, date, size, type }`（`id`＝內容的 SHA-256，最大 25 MB）。用臨時鑰匙（`Authorization: Bearer`；`kv` 的 `oldkey` 存它的 SHA-256 和到期時間），平常沒有鑰匙，就不能放。同一個檔案再送一次不會重複。
 - 資料夾和表單的對應：`以前的紀錄/<項次>_<表單名稱>`（沒有項次就只有名稱；項次和名稱都一樣的表單共用一個），代號存在 D1 的 `old_folders (no, folder)`。Worker 每 10 分鐘呼叫 Apps Script 的 `_oldScan`：還沒有資料夾的表單先建好，直接放進資料夾的檔案列進清單，搬到別張表單的、丟到垃圾桶的跟著改。只看資料夾的第一層；Google 文件、超過 25 MB 的、內容和清單裡一樣的不列。最後一次掃描的時間和結果記在 D1 的 `kv`（`oldScan`）。
 
@@ -142,8 +142,8 @@
 
 紀錄變成「核可」（含複核通過、關閉審核時的送審）後，自動用表單的範本和輸出格式做成檔案，放進 `以前的紀錄/<項次>_<表單名稱>/<年> 核可紀錄/`。前端不用做任何事。
 
-- 哪幾筆要做：`worker/src/shim.js` 的 `commit` 逐列看狀態，和存檔在同一筆交易寫進 D1 的 `filed`，不管是哪個功能改的。
-- 什麼時候做：Worker 每 10 分鐘的排程，一輪最多 10 筆（`worker/src/filed.js`），呼叫 Apps Script 的 `_file`（`apps-script/Filed.gs`）。失敗會隔 9 分鐘、18 分鐘…再試，最久隔一小時；第三次還失敗，操作紀錄會有「核可存檔失敗」和原因。
+- 哪幾筆要做：`worker/src/shim.ts` 的 `commit` 逐列看狀態，和存檔在同一筆交易寫進 D1 的 `filed`，不管是哪個功能改的。
+- 什麼時候做：Worker 每 10 分鐘的排程，一輪最多 10 筆（`worker/src/filed.ts`），呼叫 Apps Script 的 `_file`（`apps-script/Filed.ts`）。失敗會隔 9 分鐘、18 分鐘…再試，最久隔一小時；第三次還失敗，操作紀錄會有「核可存檔失敗」和原因。
 - 核可後又改過內容，會做一份新的換掉舊的；還原成不是核可，檔案移到垃圾桶。只動說明欄寫著這筆紀錄代號的檔案。
 - 打勾頁（`noExport`）不做檔案。附件（照片、掃描檔）留在「例行表單附件」，檔案裡只列檔名。
 
@@ -219,7 +219,7 @@
 
 ## 還原
 
-程式在 `apps-script/Undo.gs`。`boot.features.undo` 固定是 `true`，給還沒重新整理的舊畫面看（`flow`、`perms`、`myRecords` 也一樣），現在的前端只看 `old`。
+程式在 `apps-script/Undo.ts`。`boot.features.undo` 固定是 `true`，給還沒重新整理的舊畫面看（`flow`、`perms`、`myRecords` 也一樣），現在的前端只看 `old`。
 
 `getLog` 每一列是 `[時間, 帳號, 姓名, 動作, 對象, 說明, 還原編號, 已還原]`：還原編號是空字串就不能還原，已還原是 `'1'` 或空字串。`recordChanges(id)` 回傳 `[{ id, at, by, act, what, done, can }]`，新的在前，最多 50 筆。
 
@@ -291,13 +291,13 @@
 
 一個人有多個職位時，權限取聯集。沒有個人例外。
 
-**一鍵審核**：在清單上直接核可的，歷程那一筆多 `bulk: 1`，操作紀錄的說明是「一鍵審核」。哪些算異常，後端 `badItems_`（`Data.gs`）和前端 `badItems`（`formSchema.ts`）要一起改，`tests/web.test.js` 會比對兩邊。
+**一鍵審核**：在清單上直接核可的，歷程那一筆多 `bulk: 1`，操作紀錄的說明是「一鍵審核」。哪些算異常，後端 `badItems_`（`Data.ts`）和前端 `badItems`（`formSchema.ts`）要一起改，`tests/web.test.ts` 會比對兩邊。
 
 **審核的院區**：沒有 `review.campuses` 的人（預設是主任、副主任），審核、退回、審核留言、代修、複核、待審核清單和審核紀錄都只限自己院區。自己填過、審過的紀錄一定看得到。`openForm`、`openRecord` 的 `form.reviewers` 和送審通知信也只列那個院區的審核人；那個院區沒有審核人時，是同時有 `review.all` 和 `review.campuses` 的人。
 
 ## 錯誤碼
 
-完整清單和文字在 `Api.gs` 的 `ERRORS_`。前端需要特別處理的：
+完整清單和文字在 `Api.ts` 的 `ERRORS_`。前端需要特別處理的：
 
 | code | 前端要做的事 |
 | --- | --- |

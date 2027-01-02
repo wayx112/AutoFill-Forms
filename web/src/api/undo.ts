@@ -1,6 +1,6 @@
 import { apiCall } from './client'
 
-/** 還原：把某一次修改改回去。後端見 apps-script/Undo.gs。 */
+/** 還原：把某一次修改改回去。後端見 apps-script/Undo.ts。 */
 
 export interface UndoInfo {
   id: string

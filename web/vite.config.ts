@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
@@ -50,13 +51,22 @@ const oneFile = {
   },
 }
 
+/** 離線用的 Service Worker（src/sw/sw.ts）要自己一個檔、不能打包在一起：只拿掉型別，連型別留下的空白也拿掉。 */
+const swFile = {
+  name: 'service-worker',
+  generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
+    const code = stripTypeScriptTypes(fs.readFileSync(path.join(import.meta.dirname, 'src/sw/sw.ts'), 'utf8'))
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: code.replace(/^ +\n|(?<=\S) +(?=[,)])/gm, '') })
+  },
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: './',
   publicDir: mode === 'demo' ? false : 'public',
   plugins: [
     react(),
     tailwindcss(),
-    ...(mode === 'demo' ? [oneFile] : []),
+    mode === 'demo' ? oneFile : swFile,
     {
       name: 'inject-autofill-runtime',
       transformIndexHtml(html) {
