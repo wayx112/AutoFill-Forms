@@ -4,13 +4,15 @@
 
 > **2027-01-02 起程式全部改用 TypeScript**，規定在 [TECH-STACK.md](TECH-STACK.md)。下面舊紀錄寫的 `.gs`、`.js`、`build.cjs`、`deploy.sh` 現在是同名的 `.ts`；`apps-script/Version.gs` 改成部署時自動產生，不在程式庫裡。
 
+> **2027-01-02 起正式分支是 `main`**。下面舊紀錄寫的 `claude/project-thread-vvwvgy` 是以前的正式分支，不要再推送或合併到那裡。
+
 ---
 
 ## 目前線上環境狀態（2026-12-14）
 
 | 項目 | 狀態 / 值 |
 | --- | --- |
-| 預設 / GitHub Pages 分支 | `claude/project-thread-vvwvgy` |
+| 預設 / GitHub Pages 分支 | `main`（2027-01-02 起；之前是 `claude/project-thread-vvwvgy`） |
 | 網站網址（GitHub Pages） | `https://wayx112.github.io/AutoFill-Forms/` |
 | Cloudflare Worker API | `https://autofill-forms-api.twilight-wildflower-be69.workers.dev`（已測 `/health` 200 OK，`hasCache: true`，約 208 ms） |
 | Cloudflare KV Namespace | `autofill-forms-cache`（由 GitHub Actions 自動綁定） |

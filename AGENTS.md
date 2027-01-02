@@ -6,7 +6,7 @@
 2. 提交前執行 `npm run typecheck` 和 `npm test`。改了 `web/` 還要執行 `npm run pages`，把 `docs/` 一起提交。
 3. 不要手改電腦產生的檔案：`docs/`、`apps-script/dist/`、`worker/src/gas.js`。
 4. 這是公開的程式庫，不能放金鑰、真的人名、Email 或住民資料。見 [SECURITY.md](SECURITY.md)。
-5. 合併到 `claude/project-thread-vvwvgy` 就會上線，要先得到網站負責人同意，而且 GitHub 的 `test` 檢查要通過。
+5. 正式分支是 `main`。合併到 `main` 就會上線，要先得到網站負責人同意，而且 GitHub 的 `test` 檢查要通過。
 
 | 要改什麼 | 先看 |
 | --- | --- |

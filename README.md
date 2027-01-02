@@ -136,6 +136,8 @@ node scripts/deploy.ts                   # 推送並更新網頁部署（網址�
 
 Windows 可執行 `scripts/一鍵更新.ps1`。
 
+正式分支是 `main`：合併到 `main` 之後，GitHub Pages 和 Cloudflare Worker 會自動更新；Apps Script 要另外執行一鍵更新，執行前先在電腦上切到 `main` 並 `git pull`。
+
 網站入口是 GitHub Pages（`docs/`）：畫面的原始碼在 `web/`（React + TypeScript），由 `node scripts/build-pages.ts`（或 `npm run pages`）建置成 `docs/`，改畫面後要重新建置並一起 commit（一鍵更新會自動建置，`npm test` 會檢查版本號）。資料用 `fetch` 呼叫 Cloudflare Worker（網址在 `scripts/.worker-url`）。Apps Script 的網頁部署設定為「以我的身分執行、任何人皆可存取」，但是接上 Cloudflare 之後，/exec 網址只剩跳轉頁和 Cloudflare 帶金鑰的內部呼叫，不能登入或讀寫（回 `moved`）；要改回直接用 Apps Script，先刪掉指令碼屬性 `workerUrl`／`WORKER_URL`。舊的 iframe 外框保留在 `docs/iframe.html`。
 
 ## 本機測試

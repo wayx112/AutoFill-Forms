@@ -4,7 +4,7 @@ name: Deploy Apps Script (clasp)
 # 一次性設定見 AI_SYNC.md「Apps Script 線上自動部署」。
 on:
   push:
-    branches: [claude/project-thread-vvwvgy]
+    branches: [main]
     paths: ['apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-apps-script.yml']
   workflow_dispatch:
 permissions:

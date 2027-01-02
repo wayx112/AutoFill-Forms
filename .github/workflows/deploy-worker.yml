@@ -5,7 +5,7 @@
 name: Deploy Cloudflare Worker
 on:
   push:
-    branches: [main, claude/project-thread-vvwvgy]
+    branches: [main]
     paths: ['worker/**', 'apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 permissions:
