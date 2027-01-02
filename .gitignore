@@ -1,2 +1,6 @@
 node_modules/
 .clasprc.json
+web/demo-dist/
+__pycache__/
+# 由 scripts/gas.ts 產生，要推到 Google 的程式
+apps-script/dist/

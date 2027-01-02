@@ -5,9 +5,11 @@
 name: Deploy Cloudflare Worker
 on:
   push:
-    branches: [main, claude/project-thread-vvwvgy]
-    paths: ['worker/**', 'apps-script/**', '.github/workflows/deploy-worker.yml']
+    branches: [main]
+    paths: ['worker/**', 'apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: worker-deploy
 jobs:
   deploy:
@@ -19,10 +21,10 @@ jobs:
       run:
         working-directory: worker
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
       - name: 檢查金鑰
         id: chk
         run: |
@@ -32,7 +34,7 @@ jobs:
           fi
       - name: 安裝與打包
         if: steps.chk.outputs.skip != '1'
-        run: npm ci && node build.cjs
+        run: npm ci && node build.ts
       - name: D1 資料庫
         if: steps.chk.outputs.skip != '1'
         run: |

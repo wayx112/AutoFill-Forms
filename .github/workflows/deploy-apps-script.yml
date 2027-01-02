@@ -4,9 +4,11 @@ name: Deploy Apps Script (clasp)
 # 一次性設定見 AI_SYNC.md「Apps Script 線上自動部署」。
 on:
   push:
-    branches: [claude/project-thread-vvwvgy]
-    paths: ['apps-script/**', '.github/workflows/deploy-apps-script.yml']
+    branches: [main]
+    paths: ['apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-apps-script.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: apps-script-deploy
 jobs:
   deploy:
@@ -16,7 +18,7 @@ jobs:
       APPS_SCRIPT_ID: ${{ vars.APPS_SCRIPT_ID }}
       DEPLOYMENT_ID: ${{ vars.APPS_SCRIPT_DEPLOYMENT_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: 檢查設定
         id: chk
         run: |
@@ -24,19 +26,22 @@ jobs:
             echo "skip=1" >> "$GITHUB_OUTPUT"
             echo "::warning::還沒設定 CLASPRC_JSON 或 APPS_SCRIPT_ID／APPS_SCRIPT_DEPLOYMENT_ID，略過 Apps Script 部署"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.chk.outputs.skip != '1'
         with:
-          node-version: 22
+          node-version: 26
       - name: 安裝 clasp
         if: steps.chk.outputs.skip != '1'
-        run: npm install -g @google/clasp
+        run: npm install -g @google/clasp@3.4.1   # 固定版本：這一步之後會用到 Google 憑證
       - name: 憑證與專案設定（不寫入倉庫）
         if: steps.chk.outputs.skip != '1'
         run: |
           umask 077
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          printf '{"scriptId":"%s","rootDir":"."}\n' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+          printf '{"scriptId":"%s","rootDir":"dist"}\n' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+      - name: 拿掉型別，產生要推上去的程式（apps-script/dist/）
+        if: steps.chk.outputs.skip != '1'
+        run: node scripts/gas.ts
       - name: 推送程式
         if: steps.chk.outputs.skip != '1'
         working-directory: apps-script

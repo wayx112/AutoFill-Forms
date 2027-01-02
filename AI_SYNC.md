@@ -2,13 +2,17 @@
 
 > 這個檔案是給 **Antigravity** 與 **Claude** 共用的交接與溝通紀錄。每次做完架構調整、部署或未完待辦，請在下方追加紀錄，避免重複工作或覆蓋彼此的設定。
 
+> **2027-01-02 起程式全部改用 TypeScript**，規定在 [TECH-STACK.md](TECH-STACK.md)。下面舊紀錄寫的 `.gs`、`.js`、`build.cjs`、`deploy.sh` 現在是同名的 `.ts`；`apps-script/Version.gs` 改成部署時自動產生，不在程式庫裡。
+
+> **2027-01-02 起正式分支是 `main`**。下面舊紀錄寫的 `claude/project-thread-vvwvgy` 是以前的正式分支，不要再推送或合併到那裡。
+
 ---
 
 ## 目前線上環境狀態（2026-12-14）
 
 | 項目 | 狀態 / 值 |
 | --- | --- |
-| 預設 / GitHub Pages 分支 | `claude/project-thread-vvwvgy` |
+| 預設 / GitHub Pages 分支 | `main`（2027-01-02 起；之前是 `claude/project-thread-vvwvgy`） |
 | 網站網址（GitHub Pages） | `https://wayx112.github.io/AutoFill-Forms/` |
 | Cloudflare Worker API | `https://autofill-forms-api.twilight-wildflower-be69.workers.dev`（已測 `/health` 200 OK，`hasCache: true`，約 208 ms） |
 | Cloudflare KV Namespace | `autofill-forms-cache`（由 GitHub Actions 自動綁定） |
@@ -73,7 +77,7 @@
 
 **我今天做完、已上線的（Apps Script 最新 @15）**
 1. 管理 › 人員：依院區（民雄／大林／虎尾／斗南）與部門分組；員工表新增「院區」欄，設定新增「院區清單」。
-2. 管理 › 職務負責人：`listDuties`／`saveDuty`，改寫員工「對應總表職稱」（防火管理人＝許泰彬）。
+2. 管理 › 職務負責人：`listDuties`／`saveDuty`，改寫員工「對應總表職稱」（防火管理人＝張大明）。
 3. 管理 › 表單設定：`uploadTemplate`（Word→Google 文件、Excel→試算表、PDF／圖片原樣），表單清單多「範本檔名」「範本類型」兩欄；匯出只在範本是 Google 文件時套用。已列入 `GAS_ONLY`／`GAS_FNS`。
 4. 管理頁改左側選單；密碼欄眼睛圖示；全站隱藏捲軸。
 5. **你重繪的 `雙福寶標誌.svg` 已採用**：`docs/favicon.svg`（從你桌面那份複製）、`docs/favicon.png`（由 SVG 轉出 180px）、頁首改成內嵌 SVG＋網頁文字「雙福寶／長照社團法人」；`build-pages.js` 不再用 `logo.png`（檔案還在，沒刪）。
@@ -154,7 +158,7 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 
 **交給 Gemini（資料模型與邏輯，不在 PR 9）**
 1. **職務負責人要依院區分開**：每個院區都有自己的防火管理人等職稱。目前 `職務負責人` 頁（`admDuties`）只有全機構一份清單，沒有防火管理人。需要：職務依「院區」分組（或每列帶院區），表單的負責單位對應到「同院區的人」；總覽的「有表單但沒人負責」也要依院區算。
-2. 先確認 許泰彬（民雄）的「對應總表職稱」有「防火管理人」，並讓職務頁在民雄院區下顯示它。資料來源是「員工」表的「對應總表職稱」欄，邏輯在 `Data.gs` 的 `listDuties`（或同名函式）。
+2. 先確認 張大明（民雄）的「對應總表職稱」有「防火管理人」，並讓職務頁在民雄院區下顯示它。資料來源是「員工」表的「對應總表職稱」欄，邏輯在 `Data.gs` 的 `listDuties`（或同名函式）。
 3. 改完後跑 `npm test`（需 22/22），並執行 `node scripts/build-pages.js` 一起提交 `docs/index.html`。
 
 ---
@@ -453,3 +457,184 @@ Claude 這邊暫停大量修改，以下待辦交給 Gemini。PR #5（`claude/pr
 - 合併最新 `claude/project-thread-vvwvgy`（保留雙方 AI_SYNC 紀錄），PR 內容仍只有 `.github/workflows/deploy-apps-script.yml`。
 - VERSION 依 VERSIONING.md 加 Y（新功能：自動部署）→ 2.15.0；`VERSION-HISTORY.md` 補一行。
 - 設定仍需 wayde 一次性完成（見上方 2026-12-15 紀錄），未設定時 workflow 會略過。
+
+### 2026-12-17 — Antigravity：表單設定與範本上傳合併、填寫人欄縮成兩人名寬、範本圓形按鈕與動畫（v2.17.0）
+- **合併與表單欄精簡**：管理側欄移除「範本上傳」，在表單設定直接上傳範本；工具列新增「全部範本／已上傳／未上傳」篩選與「範本已上傳 N ／ 共 M 張」計數；舊的 `admin/templates` 連結導到 `admin/forms`；移除 `admTemplates()` 與 `#tl`、`.tl-*` 樣式。原本獨立的「序號」「項次」兩欄合併成固定寬度 `項次・序號`（如 `A1・7`）放在表單名稱前，使所有表單開頭垂直對齊，表格減為 6 欄且垂直置中，週期欄往前靠。
+- **範本欄樣式與動畫（膠囊＋圓形圖示鈕同列橫排，手機亦靠最右）**：
+  - 未上傳：灰色「未上傳」膠囊＋玫瑰底圓形上傳圖示鈕（`⬆`）。
+  - 已上傳：綠色「✓ 已上傳」膠囊＋灰底圓形順時針旋轉箭頭鈕（`↻` 重新上傳）。
+  - **上傳動畫**：首次上傳時箭頭從盒子往上跳出、往右轉圈圈；上傳成功後箭頭投回箱子裡 → 綠色打勾（`✓`）畫出 → 收成灰色重新上傳圖示（`↻`）；上傳失敗時紅色打叉（`✕`）畫出並微震 → 回到原按鈕；重新上傳略過跳出盒子那段，直接轉圈圈，成功／失敗同樣走打勾／打叉收尾（尊重 `prefers-reduced-motion`）。`<label role="button" tabindex="0">`，Enter／空白鍵可開選檔。
+- **欄寬（≥1180px 表格）**：填寫人、審核人固定為兩個三字人名寬（`calc(138px*var(--k,1) + 24px)`），人名 `nowrap` 不拆字，最多顯示 2 排（超過以 `…` 省略，滑過顯示完整名單）。
+- `node scripts/build-pages.js` 已跑、`npm test` 44/44。尚未部署 Apps Script（需要時跑 `scripts/一鍵更新.ps1`）。
+
+### 2026-12-18 — PR #106 審查修正（v2.18.0）
+- **代修狀態限制（`apps-script/Data.gs`）**：`saveRecord` 的 `isCoEdit` 分支在權限檢查前新增狀態驗證，僅允許「送審」或「待複核」紀錄執行代修，已核可等其他狀態一律回傳 `locked_rec`。
+- **歷程字數上限（`apps-script/Data.gs`）**：`pushHistory_` 在保留最新 50 筆之後，補上序列化長度超過 40,000 字元時逐筆移除最舊紀錄的保護（至少保留 1 筆），避免超出試算表儲存格 50,000 字元上限。
+- **表單設定對話框送出流程（`apps-script/Index.html`）**：移除 `admForms` 編輯送出的樂觀更新與提前關閉，改為等待 `saveFormConfig` 成功後才關閉視窗與重繪，失敗時保留輸入並在對話框內顯示錯誤訊息。
+- **僅傳送異動的基本欄位（`apps-script/Index.html`）**：`saveFormConfig` payload 僅在 `item`、`cycle`、`resp`、`sup` 與原值不同時才帶入，避免舊有非標準格式評鑑項次阻擋其他設定儲存。
+- **回歸測試與版本更新**：`tests/review.test.js` 新增「代修只限送審或待複核：已核可的紀錄不能代修」測試；`VERSION` 升至 `2.18.0`（同步記錄於 `VERSION-HISTORY.md`），並以 `node scripts/build-pages.js` 重建頁面與 `Version.gs`。
+
+### 2026-12-18 — 手機頁首滑動收起、人員卡片標籤同列（v2.18.1）
+- **頁首（`apps-script/Index.html`）**：600px 以下往下滑超過 8px 收起品牌列（logo、標題、帳號鈕），頁籤保持固定在最上方；往上滑或回到頂端時恢復。用 `transform` 位移避免內容跳動；帳號選單或彈窗開著時不收起；寬度回到 600px 以上自動還原。
+- **人員卡片**：600px 以下姓名／職稱在左、職位與狀態標籤在右同一列，標籤多時在右側換行；姓名最長 8 字省略。
+- 已用本機預覽（375px 深色）實測，桌機版不受影響。`npm test` 47/47。
+
+### 2026-12-18 — Antigravity：剝離「階段二」視覺化表單欄位建構器（分支 `feat/form-schema-builder`，PR #108，v2.19.0）
+- **定位與範圍**：基於最新 `claude/project-thread-vvwvgy`（合入 PR #107 v2.18.1 後）單獨剝離並實作「視覺化表單欄位建構器」，**完整保留原生單檔 `Index.html` 架構與 PR #106／#107 全部功能**（不包含 React 重寫與 Liquid Glass 動態玻璃，該實驗原型仍僅保留於本機 `feat/react-liquid-glass` 分支未推送）。
+- **後端 API（`apps-script/Data.gs`、`apps-script/Code.gs`）**：
+  - 新增 `getFormSchema(no)` 與 `saveFormSchema({ no, schema, enableReady })`（皆限系統管理員，並註冊於 `apiTable_()`；故意不放進 `READ_FNS` 以確保開啟編輯器時永遠讀取最新設定）。
+  - 沿用試算表 `表單清單` 既有 `欄位設定`、`啟用填寫` 與 `修改紀錄` 欄位，**不新增任何工作表或欄名**；因不呼叫任何 Google Drive/Calendar/Mail 服務，未加入 `GAS_ONLY` / `GAS_FNS`，於 **Cloudflare Worker D1 快速寫入** 與 Apps Script 雙端皆可直接運作。
+  - `validateSchema_` 嚴格檢查區段非空、欄位代碼唯一、選項／檢查項目／表格欄完整、正規表示式合法與總長不超過 `CHUNK`（45,000 字），不合法回傳 `bad_schema`。
+- **原生建構器介面（`apps-script/Index.html`）**：
+  - 在「管理 › 表單設定」點選任一表單開啟編輯視窗，新增「編輯表單欄位…」／「建立填寫頁…」按鈕（保留原有「填寫限制…」按鈕）。
+  - 桌機三欄／手機平板三頁籤操作：左側區段與欄位大綱（支援全 13 種欄位類型新增／上下排序／刪除）、中間欄位屬性設定（含檢查表「分組｜項目名稱」批次貼上、表格固定列與欄位設定、條件顯示 `show`、表單 `monthExport` 開關）、右側即時預覽（直接復用 `fieldHtml()`）、Word 範本佔位符一鍵複製（對齊 `Export.gs` 語法如 `{{k:框}}`、`{{k.ik.說明}}`、`{{k.ck}}`）與 JSON 匯入匯出。
+  - 支援從內建 `FORM_DEFS` 複製既有表單結構、一鍵「儲存並開放填寫」，以及偵測既有歷史紀錄時顯示保護提醒。
+- **測試與建置**：新增 `tests/schema.test.js`，執行 `node scripts/build-pages.js` 更新 `docs/index.html` 與 `apps-script/Version.gs`，全套單元測試（49/49）與本機預覽瀏覽器實測皆通過。合併後可依 CI 自動部署 Worker 與 Apps Script。
+
+### 2026-12-19 — Antigravity：表單建構器改為電腦版限定桌面創作視窗（v2.19.1）
+- **僅限電腦版操作（`apps-script/Index.html`）**：小於 `1024px` 隱藏「編輯表單欄位…／建立填寫頁…」按鈕，若於電腦版縮小視窗至 `<1024px` 則顯示電腦版限定提示。
+- **桌面創作軟體視窗風格**：改為毛玻璃遮罩上的浮動精巧視窗（最大 `1340×820px`、圓角與深陰影、46px 軟體工具列、26px 底部狀態列），視窗內採高密度桌面控制項（30px 輸入框與按鈕、12.5px 字級，不影響全站長輩填寫頁大字與 48px 觸控尺寸）。
+- **三欄 IDE 配置**：左側「大綱（240px）」＋中間「互動預覽畫布（點陣格舞台、支援桌機／手機框切換、75%/85%/100% 縮放、點選畫布欄位直接切換右側屬性）」＋右側「屬性檢視器（340px，檢查項目改兩列排版不截斷）」，頂部切換「畫布預覽／Word 佔位符／JSON」。
+
+### 2026-12-19 — Antigravity：修正審核頁切換重複刷新與膠囊按鈕緊貼（v2.19.2）
+- **停止重複刷新（`apps-script/Index.html`、`apps-script/Code.gs`）**：`route()` 在審核分頁間切換時保留 `#rvseg` 不清空整頁；`viewReview` 改以同一個 `.rv-bar` 與 `#rvbody` 就地切換（點擊當前分頁不重載、切到「已核准／已退回」改走 `fresh("reviewHistory", ...)` 並保留 `待審核` 筆數）；`Code.gs` 的 `READ_FNS` 補上 `reviewHistory: 1` 避免每次讀取觸發 `bumpCache_()`。
+- **修正膠囊按鈕黏在一起**：新增 `.rv-bar`（`gap: 12px; margin-bottom: 16px`），桌機（≥600px）`#rvseg` 收成精簡寬度（`width: max-content`）並與搜尋框及下方清單／空狀態卡片保持清晰間距。
+
+### 2026-12-19 — Antigravity：修正範本上傳 D1 同步與首次動畫、新增範本自動對應填寫格式（v2.20.0）
+- **修正上傳範本跳頁變「未上傳」（`apps-script/Sync.gs`、`worker/src/index.js`）**：
+  - 根因：Apps Script V8 中 `Range.setNumberFormat('@')` 會回傳新的 Java 代理物件（`o !== x`），導致 `capSheet_` 中 `.setNumberFormat('@').setValue(...)` 脫離 Proxy 追蹤，未標記 `CAPTURE_.grid['表單清單']`，Worker D1 因而未寫回 `範本檔ID`/`範本檔名`/`範本類型`。
+  - 修正：`capSheet_` 對 `set*` 一律回傳 `px` 並於 `captureOps_()` 先執行 `SpreadsheetApp.flush()`；Worker 在轉呼 `_call` 前若 `kv.pend` 有尚未抄回試算表的變更會先補送，避免剛新增的表單項次在 GAS 尚未落盤。
+- **新增 Word／Excel 範本自動解析對應填寫格式（`apps-script/Data.gs`、`Code.gs`、`Sync.gs`、`worker/src/index.js`、`Index.html`）**：
+  - 新增 `parseTemplateBlocks_`／`parseTemplateSchema_` 與管理 API `parseTemplateSchema(no)`（已加入 `GAS_ONLY` 與 `GAS_FNS`），支援辨識明確 `{{佔位符}}`、段落 `標籤：值`、分組檢查表、鍵值對表單格（含 `□` 選項）與明細表格。
+  - 尚未建立填寫頁的表單上傳 Word／Excel 範本時，`uploadTemplate` 會自動解析並寫入「欄位設定」與開放填寫；桌面建構器工具列亦新增「從範本解析」鈕供隨時重新解析預覽。
+- **修正首次上傳動畫（`apps-script/Index.html`）**：調整選檔後等待系統對話框收起與先釋放 220ms 主執行緒再啟動 `FileReader`，並微調 `tplTrayOut`/`tplArrLaunch` 時序，讓箭頭跳出盒子轉圈圈完整呈現。
+- **測試**：`tests/schema.test.js` 新增解析器測試與模擬 Apps Script V8 `setNumberFormat` 回傳新代理物件的 D1 `ops` 回歸測試。
+
+### 2026-12-19 — Antigravity：表單設定合併「負責單位／填寫人」與「督促協助單位／審核人」（v2.20.1）
+- **介面合併（`apps-script/Index.html`）**：表單編輯與「新增項次」視窗移除獨立的「負責單位」「督促協助單位」文字框，改為兩個統一欄位：**「填寫人（負責單位）」** 與 **「審核人（督促協助單位）」**。
+- **統一選擇器（`pickStaff`）**：同一支下拉即可選「依單位／職稱（自動對應）」、輸入自訂單位或「指定個別同仁」；選單位時即時在下方顯示對應到的同仁名單。
+- **後端相容（`apps-script/Data.gs`）**：`addFormItem` 支援選擇性傳入 `fill`／`review` 同步寫入「指派」工作表，保留所有既有試算表欄位與 API 相容性。
+
+### 2026-12-19 — Antigravity：修正 Excel 解析權限並以本機 clasp 實際部署 Apps Script（v2.20.2）
+- **根因確認**：GitHub Actions 的 `Deploy Apps Script (clasp)` 因尚未設定 `CLASPRC_JSON`、`APPS_SCRIPT_ID`、`APPS_SCRIPT_DEPLOYMENT_ID` 而每次略過（但 workflow 仍回傳綠燈），導致 Google Apps Script 線上仍停在舊版，尚未套用 v2.20.0 的 `Sync.gs` 修正與範本自動解析。
+- **修正**：`readTemplateBlocks_` 讀取 Excel（Google 試算表）範本時於 `spreadsheets.currentonly` 權限下自動改走已授權的 Drive CSV 匯出 API + `Utilities.parseCsv`；`uploadTemplate` 額外顯式標記 `CAPTURE_.grid[FORMS_SHEET] = 1`。
+- **部署**：透過本機 `scripts/一鍵更新.ps1` 執行 `clasp push --force` 與 `clasp update-deployment` 更新線上 Apps Script Web App。
+
+### 2026-12-19 — Antigravity：範本自動解析擴充支援 PDF OCR 與全 13 種題型（v2.21.0）
+- **支援 PDF／圖片自動對應填寫頁（`apps-script/Data.gs`、`Index.html`）**：上傳 PDF 或圖片範本時，保留原檔並以 Drive v3 `files.copy`（`ocrLanguage=zh-Hant`）轉成暫存 Google 文件解析段落與表格後移至垃圾桶；桌面建構器「從範本解析」按鈕同步開放 PDF／圖片範本。
+- **全 13 種題型與驗證規則解析（`parseTemplateBlocks_`）**：支援章節分區（`一、…`）、`*` 必填、起訖雙日期／雙時間拆分、字數／數值範圍／整數／純數字／手機與身分證格式、`選項：…` 下拉、`○`/`☐` 單選複選、`僅於上方勾選「…」時顯示` 條件題、`staff` 單／多選、`【填寫說明】` note、`【附件／照片】` files、分組檢核表、固定列 `✓ / ×` 與人數矩陣表、動態明細表（含 `上午／下午` 與 `☐` 欄），並自動略過紙本簽章表。
+- **測試與部署**：`tests/schema.test.js` 新增 8 區段 13 題型綜合測試與 PDF OCR 上傳測試，並同步以 `scripts/一鍵更新.ps1` 部署至 Google Apps Script。
+
+### 2026-12-19 — Antigravity：修正 PDF 表格內嵌章節橫幅拆解與矩陣表辨識（v2.21.1）
+- **根因**：Google Drive 將 PDF 轉成 Google 文件時，會把章節橫幅（`一、…`～`八、…`）與單格【填寫說明】／【附件】包成表格第一列，導致後續矩陣／明細表被橫幅列遮蔽、檢核表將「檢查項目 *」誤當成第一項、多個章節併入同一區段。
+- **修正（`apps-script/Data.gs`）**：新增 `tplNormalizeBlocks_` 預拆分表格內嵌橫幅與說明／附件列；擴充 OCR 符號容錯（`v / x`、`√ / ×`、`口`、`◎`）；表格欄型別改掃描整個表格非空樣本列；檢核表項目排除表頭字樣。並補上回歸測試與 `clasp` 部署。
+
+### 2026-12-19 — Antigravity：修正選項膠囊文字偏右溢出（v2.21.2）
+- **根因**：全站重設 `*{min-width:0}` 加上 `.opts.big label` 原本寫死 `flex:1 1 0; min-width:4.5em`，搭配「按鈕留白（`.roomy`）」左右各 `1.4em` 內距時，按鈕內實際可用寬度只剩 `1.7em`，內層 `<span>` 被壓扁後 `white-space:nowrap` 文字會從左側 `padding-left` 起算並一路往右衝出膠囊邊界（例如 5 選項「非常滿意」在單欄格子內明顯右偏溢出）。
+- **修正（`apps-script/UiKit.html`、`apps-script/Index.html`）**：
+  - `.opts label` 設 `flex:0 0 auto`、`.opts label::before, .opts label>span` 設 `flex:0 0 auto; min-width:auto`，防止內層文字盒被壓縮造成左右不對稱。
+  - `.opts.big label`、`.cl .ck label`、`.optb`（含表格選項與平板檢查表）將 `min-width: 4.5em / 4em` 改為 `min-width: max-content`，寬度充足時依然平均分寬、太窄時自動換行且永不截切或溢出。
+  - `fieldHtml()` 將 3 個以上選項的 `radio` 與 `checks` 預設跨全寬（`.f.wide`），2 選項滑動切換維持單欄精簡排法。
+
+### 2026-12-19 — Antigravity：修正手機版「總覽」數字卡選中框被裁切（v2.21.3）
+- **根因**：`button.fig[aria-pressed=true]` 原用 `outline: 2px solid var(--accent); outline-offset: 2px` 畫在卡片外 4px 處，而手機版（`<600px`）五張以上 `.figs` 採 `overflow-x: auto` 且上下無留白、未設 `scroll-padding-inline`，導致選中紅框上下被捲動區截斷只剩左右兩弧，且 `scroll-snap-align: start` 把第一張卡拉齊最左邊一起切掉。
+- **修正（`apps-script/Index.html`）**：
+  - `button.fig[aria-pressed=true]` 改為 `border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--sh1)`，選中改以卡片本身圓角 2px 實心強調框呈現，永不外凸被裁切。
+  - 手機版橫向滑動 `.figs:has(> :nth-child(5))` 補上 `scroll-padding-inline: var(--gutter)` 與上下 `4px` 留白（`padding: 4px var(--gutter); margin: -4px calc(var(--gutter)*-1) 20px`），卡片對齊「總覽」標題且陰影／焦點框完整顯示。
+
+### 2026-12-19 — Antigravity：表單設定單位下拉同步「職務負責人」清單（v2.21.4）
+- **根因**：`admForms` 原先自己從表單列字串拆出 `allUnits()`，未經 `cleanTitle_` 過濾也未呼叫 `listDuties`，導致試算表殘留字樣（如「個人卷宗NO-29」）出現在下拉選單、僅在「職務負責人」出現的職務（如「開發總監」）缺席，且預覽對應同仁時誤退回比對 `a.title`（職稱）而非 `a.titles`（對應總表職稱）。
+- **修正（`apps-script/Index.html`）**：
+  - 補齊與後端 `Auth.gs` 一致的 `cleanTitle` / `splitTitles`（濾除 `個人卷宗.*`、`NO-29`、括號與 `總表未列`/`簽到對象`）。
+  - `admForms` 開啟編輯與新增項次視窗時同步呼叫 `listDuties()`，下拉選單依「職務負責人」實際清單與順序呈現；儲存／新增後清掉快取重新同步。
+  - `pickStaff` 的 `matchByUnits` 改只比對 `a.titles`（與後端 `byTitles_` 一致），即時反映「職務負責人」的最新變更。
+
+### 2026-12-19 — Antigravity：全站圖示化＋展開式動態膠囊工具列與手機版「小」緊湊模式（v2.22.0）
+- **展開式動態圖示膠囊元件（`apps-script/UiKit.html`）**：新增 `.apill`／`.apb` 共用元件與全站一致線條 SVG 圖示庫（`icSvg`、`navIc`、`apb`、`apbLabel`、`apillDone`），支援滑過／聚焦平滑展開文字（`grid-template-columns: 0fr → 1fr`）、危險動作淡紅底警示、完成時平滑切換為綠色打勾 `✓` 確認回饋，以及列表列自動收合（`.auto-fold`）。
+- **全站圖示化改造（`apps-script/Index.html`）**：頂部導覽分頁與管理側欄全面加入線條圖示；表單填寫／審核頁底部動作列、表單設定列表三鍵快速操作、表單設定／人員／職務／建構器／日曆／帳號選單與填寫頁快捷鈕統一升級為動態圖示膠囊。
+- **手機版字體大小新增「小」緊湊模式（`apps-script/Index.html`）**：於 `<600px` 手機版使用者選單字體大小新增「小（`--k: 0.86` ＋ `:root[data-small="1"]`）」，同步縮小字級、頁首、卡片、列高、輸入框與按鈕內距以容納更多內容；桌機自動隱藏「小」並維持 3 段滑塊精準對齊。
+
+### 2026-12-19 — Antigravity：修正範本上傳打勾動畫、全站綠勾描繪與膠囊移開歸位（v2.22.1）
+- **根因**：
+  1. `v2.22.0` 將表單設定上傳鈕改為靜態 `upload/refresh` 圖示並於初繪即寫入 `.done`，導致原有 `TPL_SVG` 箭頭跳出／投回與打勾描繪動畫失效。
+  2. `UiKit.html` 的打勾圖示為 `<polyline>` 卻以 `.apb-ck path` 指定 `stroke-dashoffset`，且 `apillDone` 未先觸發 reflow + `requestAnimationFrame`，造成新繪按鈕略過打勾線條動畫。
+  3. 滑鼠移開非 `.auto-fold` 膠囊（如視窗底部五鍵列）時未自動歸位回預設主按鈕（如「儲存」）。
+- **修正（`apps-script/UiKit.html`、`apps-script/Index.html`）**：
+  - `UiKit.html` 改以 `<path pathLength="1"/>` 並於 `apillDone` 先強制 reflow 再於下一影格加上 `.done`，讓全站綠勾確實平滑描繪；新增 `data-def="1"` 與 `resetBar()`，滑鼠／焦點移開任何 `.apill` 時平滑歸位回預設按鈕（或於列表列收合）。
+  - 表單設定列右側上傳鈕（`.tpl-apb`）完整接回 `TPL_SVG` 首次跳出轉圈、重傳旋轉、箭頭投回箱子與綠色打勾描繪動畫，結束後自動恢復「重傳範本」並視游標位置收合。
+
+### 2026-12-19 — Antigravity：階段一前端架構現代化升級（v3.0.0，不含 Liquid Glass UI）
+- **架構升級（`web/` → `docs/`）**：
+  - 將原先單一巨型 `apps-script/Index.html` 前端正式模組化為 **`web/`（React 19 + TypeScript + Vite 8 + TanStack Query + Tailwind CSS v4 + Zod + Lucide Icons + PWA `manifest.webmanifest` / `sw.js`）**。
+  - **完全不含 Liquid Glass UI / WebGL / `@ui-sdk`**，保留雙福寶原版深淺色暖色系高對比視覺與超輕量打包產物（總 gzip 約 140 KB）。
+  - `scripts/build-pages.js` 改由 Vite 建置 `web/` 產出至 `docs/` 並同步更新 `apps-script/Version.gs`。
+  - `apps-script/Index.html` 改為精簡跳轉頁，導向 GitHub Pages，結束過去兩套前端並行維護的負擔；既有後端（`apps-script/*.gs`、`worker/src/index.js`）維持原狀零變動。
+- **100% 對齊 v2.22.1 全功能**：
+  - 全站線條圖示導覽、`ActionPill` / `ActionPillBtn` 展開式動態膠囊工具列（含滑鼠移開自動歸位、`pathLength="1"` 綠勾描繪動畫）與 `TplUploadBtn`（保留完整 `TPL_SVG` 箭頭跳出／投回／打勾動畫與上傳自動解析）。
+  - 填寫頁完整支援 13 種題型、選項膠囊置中防溢出（`.af-opt-pill`）、本機草稿暫存還原、審核留言（`can.comment`）、管理者代修（`can.coedit`）與審核修改歷程時間軸（`rec.history`）。
+  - 管理頁「表單設定」與「新增項次」採用合併式「填寫人（負責單位）／審核人（督促協助單位）」挑選器並直接同步 `listDuties()` 清單（濾除「個人卷宗NO-29」等雜質）。
+  - 電腦版專用（≥1024px）懸浮三欄式「視覺化表單欄位建構器」（左大綱、中點陣畫布含電腦／手機與 75%/85%/100% 縮放、右屬性／Word 佔位符／JSON 檢視器與「從範本解析」）。
+  - 手機版頁首下捲收起品牌列、總覽 5 張 KPI 卡完整 2px 選中框（`.af-fig-strip.five`）、以及手機限定「小」緊湊模式（`data-small="1"`）。
+- **驗證與分支狀態**：
+  - `npm --prefix web run typecheck` 0 錯誤、`node scripts/build-pages.js` 建置成功、`node --test tests/*.test.js` 全數 **53 / 53** 通過，並完成桌面（`1280×800`）與手機（`390×844`）全流程瀏覽器 E2E 驗證（0 console error）。
+  - 本機 `feat/react-liquid-glass` 分支原封不動保留，方便日後若要選配 Liquid Glass 參考。
+
+### 2026-12-19 — Antigravity：補齊 v3.0.0 遺漏之全數 v2.22.1 舊功能（v3.0.1）
+- **逐行盤點 `0a44f88:apps-script/Index.html` 對照 `web/src/`，全數 33 個後端 RPC 與 UI 功能 100% 補齊**：
+  - **表單設定（`AdminFormsTab.tsx`）**：補回「填寫限制」按鈕與完整規則彈窗（`getFieldRules`／`saveFieldRules`，支援必填、數字範圍／整數、日期最早最晚含 `today`、文字純數字／手機／市話／身分證／自訂正規表示式／最多字數）、週期下拉選單＋自訂、排程即時預覽文字、單位選擇器「＋輸入自訂單位／職稱…」。
+  - **系統設定（`AdminExtraTabs.tsx`）**：補回「職位審核層級表（Lv.1～Lv.5）」、網站網址、Google 日曆「開啟日曆」外部連結、同步日曆詳細結果彈窗（含分享名單與缺 Email 名單）、`SYNC_KEY` 密碼顯示切換、`啟用日期`自製月曆。
+  - **人員管理（`AdminStaffTab.tsx`）**：補回重設密碼雙模式彈窗（管理員直接設密碼 vs 產生 4 位代碼）、設為離職確認說明視窗、卡片右側最後登入時間與「沒有 Email」標籤、部門 `datalist` 自動建議與空院區提示。
+  - **職務負責人與修改紀錄（`AdminExtraTabs.tsx`）**：補回上方兩張 KPI 快篩卡、在系統張數、變更視窗搜尋與院區・部門分組清單，以及修改紀錄 JSON 中文化格式化（`humanLogDetail`）。
+  - **全站自製日期／時間選擇器（`DateTimePicker.tsx`）**：補回雙福寶風格月曆（清除／今天）與 24 小時制雙欄時間選擇器（清除／現在／確定），取代瀏覽器原生 date/time input。
+  - **電腦版欄位建構器（`FormBuilderModal.tsx`）**：補回區段／檢查項目／表格欄上下移動、檢查項目代碼與個別新增、表格欄代碼／必填／選項自訂／數字上下限、文字純數字與正規表示式、數字整數、日期範圍與畫布選中欄位紅框高亮。
+
+### 2026-12-19 — Antigravity：全面還原 v2.22.1 全寬版面、響應式卡片表與精簡視覺（v3.0.2）
+- **全寬貼邊版面（`AppHeader.tsx`、`App.tsx`、`RecordView.tsx`、`TodoView.tsx`、`AdminStaffTab.tsx`）**：移除 `max-w-[1280px]` 與 `max-w-[1000px]` 限寬，恢復原版 `clamp(16px, 2vw, 32px)` 全寬貼邊，人員與待辦卡片改回 `repeat(auto-fill, minmax(min(100%, 280px), 1fr))` 自動填滿寬螢幕。
+- **1:1 對齊 `v2.22.1` 視覺細節（`tokens.css`、`AdminFormsTab.tsx`、`AdminView.tsx`、`OverviewView.tsx`、`FormsView.tsx`、`FormDetailView.tsx`、`ReviewView.tsx`、`Adaptive.tsx`）**：
+  - 表單設定 `#fcl` 完整還原 `>=1180px` 固定欄寬表格（純文字頓號分隔人名、不換行標頭）與 `<1180px` 格線卡片。
+  - 手機版（`<600px`）表單／總覽／單一表單／審核表格改回堆疊卡片＋右側 `›` 箭頭，彈窗改回底部 Bottom Sheet（含頂部拖曳條）。
+  - 管理側欄精簡為單列圖示＋標題、移除總覽標題旁多餘灰字，全站 `th` 強制不換行。
+
+### 2026-12-19 — Antigravity：還原全套 v2.22.1 動畫、深淺色漸變、圖示對齊與膠囊下拉面板（v3.0.3）
+- **對齊修復（`AdminView.tsx`、`AppHeader.tsx`）**：管理側欄移除殘留的 `lg:items-start` 改統一 `items-center` 讓圖示與中文字完全置中對齊；頁首導覽分頁圖示改 `inline-flex items-center` 消除基線偏移，紅底線貼齊 header 底部並還原 `.af-tab::after` 展開動畫與 hover 微提示。
+- **深淺色切換漸變（`prefs.tsx`、`tokens.css`）**：補回 `document.startViewTransition`（搭配 `flushSync` 與 `::view-transition-old/new(root)` `0.32s` 漸變），深淺色切換恢復絲滑交叉淡入淡出。
+- **全套 Apple 風格動畫與膠囊下拉還原（`tokens.css`、`App.tsx`、`Adaptive.tsx`、`DateTimePicker.tsx`、`DynamicFormRenderer.tsx`、`pillDropdown.ts`）**：
+  - 補回換頁／區塊／KPI 卡／表格列交錯淡入上移（`.af-enter` + `@keyframes af-up`）。
+  - 補回彈窗／Bottom Sheet／使用者選單／日期時間選擇器彈出動畫（`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop`）。
+  - 補回選項按鈕點擊彈跳（`.af-tickpop`）與二選一彈性滑動切換塊（`.af-sw`）。
+  - 補回全站統一的圓角膠囊下拉選單面板（`.dd-menu`，相容 React controlled `<select>` 與 `<optgroup>`）。
+
+### 2026-12-19 — Antigravity：手機版「小」模式全介面按鍵／文字／空間等比縮小（v3.0.4）
+- **根元素 `rem` 驅動全站縮放（`tokens.css`、`prefs.tsx`）**：
+  - 於 `html` 加入 `font-size: calc(16px * var(--k, 1))`，讓全站 Tailwind spacing／sizing（`p-*`、`gap-*`、`size-*`、`rounded-*`）與所有元件高度、字級同步依 `--k` 縮放，完全不使用會導致 `position: fixed` 下拉選單座標偏移的 CSS `zoom`。
+  - 手機「小」模式（`data-small="1"`）將 `--k` 設為 `0.78`（相容既有儲存值 `'0.86'`，免重新選取），並同步收緊 `--gutter: 10px`、`--tap: 2.5rem`、KPI 卡（`.af-fig-btn`）、輸入框／下拉選單、動作膠囊與堆疊表列內距。
+  - 順手修正 `.dd-menu` 未定義變數 `var(--r3)` 為 `1.125rem`，讓膠囊下拉選單圓角更俐落。
+- **全站 491 處固定 `px` 轉 `rem`（16 支 `.tsx` 元件）**：
+  - 將全站 `text-[Npx]`、`min-h-[Npx]`、`min-w-[Npx]`、`size-[Npx]`、`rounded-[Npx]` 與卡片格線 `minmax` 全面轉為等值 `rem`；移除 `AppHeader.tsx` 重複的 `isSmall` 手動像素覆寫，避免雙重縮小。
+  - 「標準（`--k: 1`）」維持與 `v3.0.3` 100% 像素一致；「大（`1.12`）／特大（`1.25`）」亦同步等比放大全站按鈕與空間。
+
+### 2026-12-19 — Antigravity：修正捲動後彈窗／表單建構器未釘在可視畫面（v3.0.5）
+- **根因**：`.af-enter` 使用 `animation-fill-mode: both` 搭配 `@keyframes af-up`（含 `transform: translateY(0)`），導致動畫結束後仍永久保留 `transform` 並建立 CSS containing block，把內部的 `position: fixed` 視窗鎖在長列表區塊頂部而非螢幕視窗。
+- **雙重修復**：
+  - `ModalShell`（`Adaptive.tsx`）、`FormBuilderModal.tsx`、`DateTimePicker.tsx` 全面改以 `createPortal(..., document.body)` 渲染，確保遮罩覆蓋全螢幕（含頁首與左側欄）且視窗永遠置中釘在可視範圍；加入支援多層計數的 `useBodyScrollLock()` 防止背景跟著捲動。
+  - `tokens.css` 的 `.af-enter`、`.af-fade`、`.af-pop`、`.af-modal-sheet`、`.af-dtpop` 改用 `animation-fill-mode: backwards`，進場結束即釋放 `transform`。
+
+### 2026-12-19 — Antigravity：修正手機版「大／特大」上滑捲動頁首抖動（v3.0.6）
+- **根因**：`AppHeader.tsx` 原本在手機往下滑（`y > 60`）時對品牌列套用 `hidden`，瞬間移除約 `58–66px` 文件高度（在「大／特大」字體下甚至超過門檻差），造成 `window.scrollY` 瞬間被拉回 `< 24` 又展開品牌列，形成無限回流振盪抖動。
+- **修復（`AppHeader.tsx`）**：
+  - 改以 `transform: translateY(-navRef.current.offsetTop)` 滑動收起品牌列，文件高度 `scrollHeight` 全程維持 `0px` 變動，徹底杜絕回流振盪，且頁籤列精準貼齊畫面頂端 `y = 0`。
+  - 加上 `requestAnimationFrame` 節流、方向變化累計距離滯後（連續滑動 ≥ `24px` 才切換）與觸底 `24px` 彈性回彈保護區。
+
+### 2026-12-20 — Antigravity：補齊填寫頁選項膠囊按鈕樣式（v3.0.7）
+- **根因**：`tokens.css` 的 `.af-opt-pill` 僅有排版與圓角規則，遺漏背景色、邊框、`:hover`、`:active` 與 `.on` 選中狀態樣式，導致 3 選項以上單選（如意識狀態、整體滿意度）、多選（如評估理由）與複選人員（參與工作人員）在填寫頁與建構器畫布中看起來像純文字。
+- **修復（`tokens.css`、`DynamicFormRenderer.tsx`）**：補上 `.af-opt-pill` 完整膠囊底色（`--surface`＋`1px solid var(--line)`）、滑過（`--soft`）、按下縮放（`0.97`）與 `.on` 選中樣式（`--lime` 底＋`--accent` 框與字色），並為複選人員補上 `.af-tickpop` 點擊彈跳。
+
+### 2026-12-20 — Antigravity：修正表單建構器寬表格顯示不全與可橫向捲動（v3.0.8）
+- **畫布縮放邏輯寬度修正（`FormBuilderModal.tsx`）**：電腦預覽模式於 `60% / 75% / 85%` 縮放時將內部容器寬度反向設為 `100% / scale`（搭配 `transformOrigin: 'top left'` 與 `overflow-x-clip`），讓縮小畫布真正能容納更寬的表格欄位而非留白；放寬建構器大螢幕上限至 `min(96vw, 1520px)`、三欄格線精簡為 `248px / 1fr / 336px` 並新增 `60%` 縮放檔位。
+- **寬表格可見橫向捲軸與日期欄加寬（`tokens.css`、`DynamicFormRenderer.tsx`）**：新增 `.af-tbl-scroll` 覆寫全域隱藏捲軸規則，於固定列與動態增列明細表底部提供細緻可拖曳橫向捲軸；表格內日期欄由 `9.25rem` 放寬至 `10.5rem`，避免 `YYYY-MM-DD` 與日曆圖示重疊。
+
+### 2026-12-21 — Antigravity：表單欄位建構器右側屬性面板白話化與完整說明（v3.0.10）
+- **右側屬性檢查器全面升級（`FormBuilderModal.tsx`）**：
+  - 將「每月彙整輸出」、「套版代號（附即時 `{{代號}}` 說明）」、「開啟表單時自動預填」、「必填項目／橫跨整列顯示／允許選擇多位同仁」、「填寫提示說明」、「條件顯示（連動其他題目）」全面改為非工程人員一眼就懂的白話中文標題與說明。
+  - 日期範圍（最早／最晚可選日期）改為直向寬欄避免 placeholder 被截斷，新增「設為今天／清除」快速按鈕與 `today` 白話說明。
+  - 文字進階格式新增「手機／身分證／清除」一鍵套用，數字／單選／檢查表／表格／佔位符／JSON 分頁同步補上完整引導文字。

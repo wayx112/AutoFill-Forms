@@ -1,0 +1,39 @@
+# 每次開 PR、改 PR，和合併到線上分支後自動檢查。和 npm test 用同一套，不用密鑰，也不會部署。
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: 安裝套件（照鎖定的版本）
+        run: npm ci && npm --prefix web ci && npm --prefix worker ci
+      - name: 型別檢查
+        run: npm run typecheck
+      - name: 測試
+        run: npm test
+      - name: docs/ 是不是用現在的原始碼建置的
+        run: |
+          node scripts/build-pages.ts
+          if [ -n "$(git status --porcelain docs)" ]; then
+            git status --short docs
+            echo "::error::docs/ 和 web/ 的原始碼對不上。請先執行 npm --prefix web ci，再執行 node scripts/build-pages.ts，把 docs/ 一起提交。"
+            exit 1
+          fi
+      - name: Cloudflare Worker 能不能打包（不部署）
+        working-directory: worker
+        run: node build.ts && npx wrangler deploy --dry-run

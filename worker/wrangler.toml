@@ -1,7 +1,7 @@
 # 例行表單系統 API（Cloudflare Worker + D1）
-# 部署由 GitHub Actions（.github/workflows/worker.yml）執行；database_id 由部署流程自動填入。
+# 部署由 GitHub Actions（.github/workflows/deploy-worker.yml）執行；database_id 由部署流程自動填入。
 name = "autofill-forms-api"
-main = "src/index.js"
+main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 account_id = "496db61a1e9154bb854e61c831082509"
@@ -12,6 +12,9 @@ workers_dev = true
 GAS_URL = "https://script.google.com/macros/s/AKfycbyHTG4KkkuQ-A2o5LdUYsfYxOqGC8JEfelgwnjlRzmc8KgnN8lTFo7NbS6fdPUbevsZ/exec"
 APP_URL = "https://wayx112.github.io/AutoFill-Forms/"
 ALLOW_ORIGINS = "https://wayx112.github.io"
+# 用 Google 帳號登入的用戶端 ID（Google Cloud › Google Auth Platform › 用戶端）。這個 ID 本來就會公開在網頁上，不是密鑰；空白＝關閉。
+# 前端打包（web/vite.config.ts）也讀這一行，改了要重新建置 docs/
+GOOGLE_CLIENT_ID = "311839122612-pcebdpe6r489g4qao1ku0o9qq1l7kceh.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -22,6 +25,7 @@ database_id = "DATABASE_ID"
 [triggers]
 crons = ["*/10 * * * *"]
 
-# 讓 Worker 在靠近 D1（亞太）的機房執行：一次請求內多次讀資料庫不必每次跨區
+# 讓 Worker 在靠近 D1（新加坡）的機房執行：一次請求內多次讀寫資料庫不必每次跨區。
+# 原本的 mode = "smart" 要有大量、多地的流量才會生效，流量小時只會在使用者附近執行，所以直接指定地區。
 [placement]
-mode = "smart"
+region = "aws:ap-southeast-1"

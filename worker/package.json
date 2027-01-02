@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.cjs",
-    "dev": "node build.cjs && wrangler dev",
-    "deploy": "node build.cjs && wrangler deploy"
+    "build": "node build.ts",
+    "dev": "node build.ts && wrangler dev",
+    "deploy": "node build.ts && wrangler deploy"
   },
   "devDependencies": {
-    "wrangler": "^4"
+    "wrangler": "^4.177.0"
   }
 }

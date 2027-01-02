@@ -1,0 +1,5 @@
+# 一律用 LF：在 Windows 上換成 CRLF 的話，建置出來的 docs/ 和版本檔會和 GitHub 上的不一樣
+* text=auto eol=lf
+# GitHub 的程式語言統計不算：建置出來的網站、別人寫的 AI 工具
+docs/** linguist-generated
+.claude/skills/** linguist-vendored
