@@ -21,19 +21,19 @@ jobs:
         with:
           node-version: 26
       - name: 安裝套件（照鎖定的版本）
-        run: npm --prefix web ci && npm --prefix worker ci
+        run: npm ci && npm --prefix web ci && npm --prefix worker ci
       - name: 型別檢查
         run: npm run typecheck
       - name: 測試
         run: npm test
       - name: docs/ 是不是用現在的原始碼建置的
         run: |
-          node scripts/build-pages.js
-          if [ -n "$(git status --porcelain docs apps-script/Version.gs)" ]; then
-            git status --short docs apps-script/Version.gs
-            echo "::error::docs/ 和 web/ 的原始碼對不上。請先執行 npm --prefix web ci，再執行 node scripts/build-pages.js，把 docs/ 一起提交。"
+          node scripts/build-pages.ts
+          if [ -n "$(git status --porcelain docs)" ]; then
+            git status --short docs
+            echo "::error::docs/ 和 web/ 的原始碼對不上。請先執行 npm --prefix web ci，再執行 node scripts/build-pages.ts，把 docs/ 一起提交。"
             exit 1
           fi
       - name: Cloudflare Worker 能不能打包（不部署）
         working-directory: worker
-        run: node build.cjs && npx wrangler deploy --dry-run
+        run: node build.ts && npx wrangler deploy --dry-run

@@ -85,7 +85,7 @@ export function NavIc({ n }: { n: NavName }) {
         <path d={P[n]} />
       </svg>
       <svg className="u-svg so" viewBox="0 0 24 24" aria-hidden="true">
-        {SOLID[n].map(([d, cls]) => (
+        {SOLID[n].map(([d, cls]: readonly [d: string, cls?: string]) => (
           <path key={d} d={d} className={cls} pathLength={cls?.startsWith('cut') ? 1 : undefined} />
         ))}
       </svg>

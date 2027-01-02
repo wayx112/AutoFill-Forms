@@ -5,7 +5,7 @@ name: Deploy Apps Script (clasp)
 on:
   push:
     branches: [claude/project-thread-vvwvgy]
-    paths: ['apps-script/**', '.github/workflows/deploy-apps-script.yml']
+    paths: ['apps-script/**', 'scripts/gas.ts', 'VERSION', '.github/workflows/deploy-apps-script.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +38,10 @@ jobs:
         run: |
           umask 077
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          printf '{"scriptId":"%s","rootDir":"."}\n' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+          printf '{"scriptId":"%s","rootDir":"dist"}\n' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+      - name: 拿掉型別，產生要推上去的程式（apps-script/dist/）
+        if: steps.chk.outputs.skip != '1'
+        run: node scripts/gas.ts
       - name: 推送程式
         if: steps.chk.outputs.skip != '1'
         working-directory: apps-script

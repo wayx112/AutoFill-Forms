@@ -35,4 +35,4 @@
 
 - 金鑰只放在 GitHub Secrets、Cloudflare 的 secret 和 Apps Script 的指令碼屬性。本機用的 `worker/.dev.vars` 和 `.clasprc.json` 已經在 `.gitignore`。
 - 測試、示範和截圖一律用假的人名（王小明、李小華、陳主任…）。
-- 新的 API 一律登記在 `apps-script/Api.gs`，寫明需要的權限，並在函式第一行呼叫 `guard_`。畫面上藏起來的按鍵不算權限檢查。
+- 新的 API 一律登記在 `apps-script/Api.ts`，寫明需要的權限，並在函式第一行呼叫 `guard_`。畫面上藏起來的按鍵不算權限檢查。

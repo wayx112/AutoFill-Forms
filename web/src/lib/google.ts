@@ -1,5 +1,5 @@
 /**
- * 用 Google 帳號登入：整頁跳去 Google 選帳號，再帶著登入權杖回到這裡。權杖由後端驗證（worker/src/google.js）。
+ * 用 Google 帳號登入：整頁跳去 Google 選帳號，再帶著登入權杖回到這裡。權杖由後端驗證（worker/src/google.ts）。
  * 不用彈出視窗：iPhone 和加到主畫面的網站常常打不開。
  */
 import { getSession, setSession, storage } from '@/api/client'
