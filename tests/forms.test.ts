@@ -62,12 +62,37 @@ const noRowId = data => Object.fromEntries(Object.entries(data).map(([k, v]) =>
   [k, Array.isArray(v) ? v.map(r => { if (!r || typeof r !== 'object') return r; const { _id, ...rest } = r; return rest; }) : v]));
 /** 只記下文字的 Google 文件。 */
 function fakeDoc(out) {
-  const any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : any), apply: () => any });
+  const any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => ''
+    : k === 'setText' ? s => { out.push(s); } : any), apply: () => any });
   const body = new Proxy({}, { get: (_, k) => (k === 'appendTable'
     ? rows => { rows.forEach(r => { assert.strictEqual(r.length, rows[0].length, '每一列的格數要一樣'); out.push(...r); });
       return new Proxy({}, { get: (_t, m) => (m === 'getNumRows' ? () => rows.length : any) }); }
     : k === 'appendParagraph' ? s => { out.push(s); return any; } : any) });
-  return { getBody: () => body };
+  return { getBody: () => body, getId: () => 'temp', saveAndClose() {} };
+}
+
+for (const [no, form] of Object.entries<any>(master.表單).filter(([, f]) => f.monthExport)) {
+  test(no + ' 月彙整能寫入機構名稱和每日內容', () => {
+    const h = load({}), out = [], schema = expand(form);
+    const data = Object.fromEntries(fieldsOf(schema).map(f => [f.k, sample(f)]));
+    const rec = { no, label: '2026-12-03', campus: '大林', byName: '測試員' };
+    Object.assign(h.ctx, {
+      guard_() {}, canSee_: () => true, needCampus_: c => c, recRows_: () => [rec], dataOf_: () => data,
+      formOf_: () => ({ no, name: form.name, schema: { ...schema, monthExport: true } }),
+      DocumentApp: { create: () => fakeDoc(out), HorizontalAlignment: {} },
+      DriveApp: { getFileById: () => ({ setTrashed() {} }) },
+      outFolder_() {}, convert_: () => [], log_() {}
+    });
+    h.ctx.exportMonth(no, '2026-12', 'PDF', rec.campus);
+    assert.strictEqual(out[0], h.ctx.campusOrg_(rec.campus));
+    assert.ok(out.includes(form.name + '（2026 年 12 月）'));
+    if (data.rows) {
+      assert.ok(out.some(x => x.includes(rec.label)));
+      assert.ok(out.includes(data.rows[0].resident));
+    } else {
+      assert.ok(out.includes('✓'));
+    }
+  });
 }
 
 test('每一份都能存檔、送審、核可，輸出的文件有填的內容', () => {
