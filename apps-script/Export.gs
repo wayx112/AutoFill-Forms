@@ -60,13 +60,30 @@ function buildDoc_(f, r, data, doc) {
     p.editAsText().setFontSize(size).setBold(!!bold);
     return p;
   };
-  body.getParagraphs()[0].setText(campusOrg_(campusOf_(r))).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setFontSize(13).setBold(true);
+  var orgParagraph = body.getParagraphs()[0];
+  orgParagraph.setText(campusOrg_(campusOf_(r)));
+  orgParagraph.setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setFontSize(13).setBold(true);
   head(f.name, 18, true);
   var meta = [(isFixedCycle_(r.cycle) ? '期別：' : '日期：') + r.label];
   if (r.due && isFixedCycle_(r.cycle)) meta.push('應完成日：' + r.due);
   if (f.item) meta.push('評鑑項次：' + f.item);
   head(meta.join('　'), 10, false);
 
+  exportSections_(body, f, data);
+
+  var sp = body.appendParagraph('');
+  sp.setSpacingBefore(12);
+  var sign = body.appendTable([
+    ['填寫人', r.byName || '', '日期', String(r.submitted || r.updated || '').slice(0, 10)],
+    ['審核', r.status === ST.ok ? r.reviewer : '', '日期', r.status === ST.ok ? String(r.reviewed).slice(0, 10) : '']
+  ]);
+  sign.editAsText().setFontSize(10);
+  if (r.comment) body.appendParagraph('審核意見：' + r.comment).editAsText().setFontSize(10);
+  // 清掉 appendTable 後自動多出的空段落之外的格式
+  return doc;
+}
+
+function exportSections_(body, f, data) {
   (f.schema.sections || []).forEach(function (sec) {
     var fields = (sec.fields || []).filter(function (fd) { return fd.type !== 'note' && shown_(fd, data); });
     if (!fields.length) return;
@@ -92,18 +109,8 @@ function buildDoc_(f, r, data, doc) {
     });
     flush();
   });
-
-  var sp = body.appendParagraph('');
-  sp.setSpacingBefore(12);
-  var sign = body.appendTable([
-    ['填寫人', r.byName || '', '日期', String(r.submitted || r.updated || '').slice(0, 10)],
-    ['審核', r.status === ST.ok ? r.reviewer : '', '日期', r.status === ST.ok ? String(r.reviewed).slice(0, 10) : '']
-  ]);
-  sign.editAsText().setFontSize(10);
-  if (r.comment) body.appendParagraph('審核意見：' + r.comment).editAsText().setFontSize(10);
-  // 清掉 appendTable 後自動多出的空段落之外的格式
-  return doc;
 }
+
 function checklistTable_(body, fd, v) {
   var opts = fd.options || [];
   var rows = [['項目'].concat(opts).concat(['說明'])], lastG = '';
@@ -293,8 +300,31 @@ function exportMonth(no, ym, fmt, campus) {
   var name = [f.item, f.name, ym + '月彙整', campusSuffix_(campus)].filter(function (x) { return x; }).join('_');
   var doc = DocumentApp.create(name + '（暫存）'), body = doc.getBody();
   body.setPageWidth(842).setPageHeight(595).setMarginLeft(24).setMarginRight(24).setMarginTop(28).setMarginBottom(28);
-  body.getParagraphs()[0].setText(campusOrg_(campus)).setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(12);
+  var orgParagraph = body.getParagraphs()[0];
+  orgParagraph.setText(campusOrg_(campus));
+  orgParagraph.setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(12);
   body.appendParagraph(f.name + '（' + y + ' 年 ' + m + ' 月）').setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(16);
+  if (fd) {
+    monthChecklist_(body, fd, byDay, days, m);
+  } else {
+    var filled = false;
+    for (var d = 1; d <= days; d++) {
+      var rec = byDay[d];
+      if (!rec) continue;
+      filled = true;
+      body.appendParagraph(rec.label + '　填寫人：' + (rec.byName || '')).editAsText().setBold(true).setFontSize(11);
+      exportSections_(body, f, dataOf_(rec));
+    }
+    if (!filled) body.appendParagraph('本月尚無紀錄');
+  }
+  doc.saveAndClose();
+  var files = convert_(doc.getId(), outFolder_(f, ym), name, /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt);
+  DriveApp.getFileById(doc.getId()).setTrashed(true);
+  log_('輸出月彙整', f.name + ' ' + ym, files.map(function (x) { return x.name; }).join('、'));
+  return files;
+}
+
+function monthChecklist_(body, fd, byDay, days, m) {
   var head = ['項目'], rows = [];
   for (var d = 1; d <= days; d++) head.push(String(d));
   rows.push(head);
@@ -323,11 +353,6 @@ function exportMonth(no, ym, fmt, campus) {
     body.appendParagraph('異常說明').editAsText().setBold(true).setFontSize(11);
     notes.forEach(function (n) { body.appendListItem(n).editAsText().setFontSize(9).setBold(false); });
   }
-  doc.saveAndClose();
-  var files = convert_(doc.getId(), outFolder_(f, ym), name, /^(PDF|Word|兩者)$/.test(fmt) ? fmt : f.fmt);
-  DriveApp.getFileById(doc.getId()).setTrashed(true);
-  log_('輸出月彙整', f.name + ' ' + ym, files.map(function (x) { return x.name; }).join('、'));
-  return files;
 }
 
 var UPLOAD_TYPES_ = /^(image\/(jpeg|png|gif|webp|heic|heif)|application\/pdf)$/;
